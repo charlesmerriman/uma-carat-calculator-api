@@ -294,7 +294,7 @@ class AccountPreferencesSerializer(serializers.ModelSerializer):
             # down behind the person's back. Comments do not block it: with
             # the name blank they read "Unnamed trainer", which is also how
             # someone withdraws their name from old comments.
-            raise serializers.ValidationError("Take your posted teams down first.")
+            raise serializers.ValidationError("Take your gallery posts down first.")
         try:
             # The name is public beside gallery posts and comments, so it
             # passes the same blocked-terms list. Links are not refused here:
