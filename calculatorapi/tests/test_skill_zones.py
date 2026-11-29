@@ -144,6 +144,44 @@ class NoGuessingTests(CalculatorTestCase):
         self.assertEqual(unknown, [])
 
 
+def slot(condition, value):
+    """One effect slot in Skill.effects' shape: a target speed boost."""
+    return {"precondition": "", "condition": condition, "duration": 50000, "duration_usage": 1,
+            "cooldown": 5000000, "abilities": [{"type": 27, "value": value, "value_usage": 1,
+                                                "value_level_usage": 1, "target_type": 1}]}
+
+
+# The Duty of Dignity Calls, as the game has it: slot 1 is Long only (4500),
+# slot 2 the same trigger at any distance (3500). Board, 2026-11-27.
+DIGNITY_TRIGGER = "is_finalcorner==1&corner!=0&distance_diff_rate<=30"
+DIGNITY = [slot(f"{DIGNITY_TRIGGER}&distance_type==4&lastspurt==2", 4500), slot(DIGNITY_TRIGGER, 3500)]
+
+
+class LiveSlotsTests(CalculatorTestCase):
+    def test_a_slot_gated_to_another_distance_drops_out(self):
+        # Chukyo 1200 m is a sprint, so slot 1's Long gate fails and slot 2 stands alone.
+        condition, effects = skill_zones.live_slots(DIGNITY[0]["condition"], DIGNITY, CHUKYO)
+        self.assertEqual(condition, DIGNITY_TRIGGER)
+        self.assertEqual([s["abilities"][0]["value"] for s in effects], [3500])
+        self.assertEqual(zones_for(condition, CHUKYO)["kind"], "place")
+
+    def test_where_both_slots_apply_slot_1_still_leads(self):
+        long_course = RaceCourse(**{**{f.attname: getattr(CHUKYO, f.attname)
+                                       for f in RaceCourse._meta.concrete_fields}, "distance": 3200})
+        condition, effects = skill_zones.live_slots(DIGNITY[0]["condition"], DIGNITY, long_course)
+        self.assertEqual(condition, f"{DIGNITY[0]['condition']}@{DIGNITY_TRIGGER}")
+        self.assertEqual([s["abilities"][0]["value"] for s in effects], [4500, 3500])
+
+    def test_one_slot_or_no_slot_that_can_fire_comes_back_as_stored(self):
+        single = [slot("distance_type==4&phase==2", 4500)]
+        self.assertEqual(skill_zones.live_slots("distance_type==4&phase==2", single, CHUKYO),
+                         ("distance_type==4&phase==2", single))
+        both_long = [slot("distance_type==4", 4500), slot("distance_type==4&phase==2", 3500)]
+        self.assertEqual(skill_zones.live_slots("distance_type==4", both_long, CHUKYO),
+                         ("distance_type==4", both_long))
+        self.assertEqual(skill_zones.live_slots("phase==1", None, CHUKYO), ("phase==1", None))
+
+
 class SkillZonesEndpointTests(CalculatorTestCase):
     def setUp(self):
         self.course = RaceCourse.objects.create(**{
@@ -160,6 +198,16 @@ class SkillZonesEndpointTests(CalculatorTestCase):
     def test_the_map_has_every_global_skill(self):
         body = APIClient().get(self.url()).json()
         self.assertEqual(body[str(self.speed.id)]["zones"], [{"start": 300, "end": 788, "kind": "fixed"}])
+
+    def test_a_skill_whose_slot_1_is_long_only_fires_on_a_sprint(self):
+        dignity = Skill.objects.create(
+            game_id=100131, name="The Duty of Dignity Calls", group_id=10013, condition=DIGNITY[0]["condition"],
+            effects=DIGNITY, description="Does a thing.", rarity=5, tier=1, icon_id=20013, availability="global",
+        )
+        body = APIClient().get(self.url()).json()
+        # The final corner on Chukyo 1200 m, not "Can't fire on this course".
+        self.assertEqual(body[str(dignity.id)]["kind"], "place")
+        self.assertEqual(body[str(dignity.id)]["zones"], [{"start": 550, "end": 788, "kind": "fixed"}])
 
     def test_a_hidden_or_missing_course_is_a_404(self):
         RaceCourse.objects.filter(pk=self.course.id).update(show_map=False)
