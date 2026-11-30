@@ -87,6 +87,7 @@ from calculatorapi.views.gallery import (
     gallery_post_vote,
     gallery_report,
 )
+from calculatorapi.views.notifications import notification_count, notification_list, notification_read
 from calculatorapi.views.profile_card import profile_card_for_comment, profile_card_for_post
 from calculatorapi.views.plan_gallery import plan_gallery_feed, plan_post_copy, plan_publish
 from calculatorapi.views.pvp_gallery import pvp_gallery_feed, pvp_team_publish
@@ -314,6 +315,10 @@ urlpatterns = [
     path("gallery/comments/<int:comment_id>", gallery_comment_detail, name="gallery-comment-detail"),
     path("gallery/comments/<int:comment_id>/vote", gallery_comment_vote, name="gallery-comment-vote"),
     path("gallery/reports", gallery_report, name="gallery-report"),
+    # The bell: comments on your posts and replies to you. → views/notifications.py
+    path("notifications", notification_list, name="notifications"),
+    path("notifications/count", notification_count, name="notifications-count"),
+    path("notifications/read", notification_read, name="notifications-read"),
     # A gallery post's permanent link and its link-preview picture. Served
     # at /post on the SITE's host, not under /api: an ingress rule in
     # .do/app.yaml sends /post here. → views/gallery_share.py

@@ -123,6 +123,8 @@ PRIVATE_MODELS = (
     "GalleryComment",
     "GalleryReport",
     "BlockedTerm",
+    # Who was told about which comment (the bell).
+    "Notification",
     "PatreonSupporter",
     "PatreonCredentials",
     "DailyVisit",

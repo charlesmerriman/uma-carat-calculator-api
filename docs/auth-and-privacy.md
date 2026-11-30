@@ -350,6 +350,22 @@ guide tables. So the three conditions above do not apply to it; the gallery's do
   preview names the site and the event only, never the title, the author or the guide.
 - **Erasure**: `gallery.erase_users` removes a person's guide posts and working copies.
 
+### The bell shows only what the comment already shows
+
+The bell (`views/notifications.py`, `notes/comment-notifications-plan.md`) tells a person
+about comments on their posts and replies to them. It discloses nothing new:
+
+- A row holds a recipient, a comment id, a reason and a read time. **No name, text or
+  picture is copied**: they're read off the comment when the list loads, through
+  `public_identity.poster_block`, the same block shown beside the comment.
+- A comment the thread wouldn't show the reader (hidden, deleted, a blocked author, a hidden
+  post) is left out, and so is a post or guide the reader may no longer open
+  (`gallery_access.can_open`, `guide_access.can_read`).
+- The switches (`notifications_off`) and the seen time are preferences the person sets, on
+  `PATCH /account`'s whitelist; nothing comes from a provider.
+- **Erasure**: `gallery.erase_users` deletes the rows a person received. Rows about their
+  comments go with the comments or drop out once a comment is a "[deleted]" placeholder.
+
 ### Redirect URI must match byte-for-byte
 
 Derived once as `settings.OAUTH_REDIRECT_URI = f"{FRONTEND_URL}/auth/callback"`. It must

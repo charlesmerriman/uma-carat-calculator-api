@@ -122,7 +122,9 @@ from rest_framework import permissions, serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from calculatorapi import benefits, gallery, gallery_moderation, guide_gallery, public_identity, pvp_guide_editing
+from calculatorapi import (
+    benefits, gallery, gallery_moderation, guide_gallery, notifications, public_identity, pvp_guide_editing,
+)
 from calculatorapi.models import (
     OSHI_SLOT_CAP,
     CustomUser,
@@ -202,7 +204,21 @@ class AccountPreferencesSerializer(serializers.ModelSerializer):
         # show_supporter_badge: the person's switch for their tier and look
         # beside gallery posts and comments (public_identity.poster_block).
         # show_shared_plans_on_card: the same, for their profile card.
-        fields = ["display_name", "oshis", "show_supporter_badge", "show_shared_plans_on_card"]
+        # notifications_off: the bell's kinds this person switched off.
+        fields = [
+            "display_name", "oshis", "show_supporter_badge", "show_shared_plans_on_card",
+            "notifications_off",
+        ]
+
+    def validate_notifications_off(self, keys):
+        """A list of known kind keys (notifications.KINDS), each once, kept in
+        KINDS' order so the stored list never depends on the click order."""
+        if not isinstance(keys, list) or not all(isinstance(key, str) for key in keys):
+            raise serializers.ValidationError("Send a list of notification kinds.")
+        unknown = set(keys) - set(notifications.KINDS)
+        if unknown:
+            raise serializers.ValidationError(f"Unknown notification kind: {sorted(unknown)[0]}.")
+        return [kind for kind in notifications.KINDS if kind in keys]
 
     def validate_oshis(self, umas):
         """Distinct, on offer, and never MORE than the person is entitled to hold.
@@ -443,6 +459,11 @@ def _account_summary(user):
         # guide_gallery.can_use, early access for now). The client draws the
         # switch on it; every route checks again server side.
         "community_guides": guide_gallery.can_use(user),
+        # The bell's badge on page load, before its first poll
+        # (notes/comment-notifications-plan.md).
+        "unread_notifications": notifications.unread_count(user),
+        # The kinds they switched off; the Account page draws the switches.
+        "notifications_off": user.notifications_off,
         "linked_providers": LinkedProviderSerializer(linked, many=True).data,
         "supporter": _supporter_block(supporter),
     }

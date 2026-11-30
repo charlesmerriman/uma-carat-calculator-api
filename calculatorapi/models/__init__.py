@@ -139,6 +139,7 @@ from .gallery import (
     GALLERY_REPORT_NOTE_MAX_LENGTH,
 )
 from .pvp_community_guide import PvpCommunityGuide, COMMUNITY_GUIDE_TITLE_MAX_LENGTH
+from .notification import Notification, NotificationReason
 from .discord_message import DiscordMessage
 from .game_data_version import GameDataRegion, GameDataStatus, GameDataVersion
 from .team_queue import TeamQueueEntry

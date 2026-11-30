@@ -73,16 +73,9 @@ def _site(path=""):
 
 
 def _app_url(public_id, post=None):
-    if post is not None and post.is_plan:
-        return _site(f"/app/plans?{urlencode({'post': public_id})}")
-    if post is not None and post.is_guide:
-        # The guide's own event page, on Community guides with it open.
-        params = {"event": f"{post.event_kind}-{post.event.pk}", "guides": "community", "guide": public_id}
-        return _site(f"/app/pvp?{urlencode(params)}")
-    params = {"view": "gallery", "post": public_id}
     if post is not None:
-        params = {"event": f"{post.event_kind}-{post.event.pk}", **params}
-    return _site(f"/app/pvp?{urlencode(params)}")
+        return _site(gallery.app_path(post))
+    return _site(f"/app/pvp?{urlencode({'view': 'gallery', 'post': public_id})}")
 
 
 def _plan_rows(post):

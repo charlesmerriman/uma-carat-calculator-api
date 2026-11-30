@@ -203,6 +203,8 @@ _IRRELEVANT_MODELS = frozenset({
     "gallerycommentvote",
     "galleryreport",
     "blockedterm",
+    # The bell: written on every comment, read per account by /notifications.
+    "notification",
     # Accounts and auth.
     "customuser",
     "socialaccount",
