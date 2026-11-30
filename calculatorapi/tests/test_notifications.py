@@ -8,8 +8,8 @@ from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
-from calculatorapi import gallery, notifications
-from calculatorapi.models import GalleryComment, Notification, NotificationReason, PvpGuide
+from calculatorapi import gallery, gallery_access, notifications
+from calculatorapi.models import GalleryComment, GalleryPostKind, Notification, NotificationReason, PvpGuide
 from calculatorapi.tests.base import PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import auth_client
 from calculatorapi.tests.test_gallery import GalleryFixture
@@ -185,10 +185,10 @@ class BellRouteTests(GalleryFixture):
         own_client, _ = auth_client(plan_author)
         own = own_client.get("/notifications").json()["items"]
         self.assertEqual(len([item for item in own if item["kind"] == "comments"]), 1)
-        # The commenter has no early access, so the plan post is closed to them.
-        self.assertEqual(self.items(), [])
-        self.author.early_access = True
-        self.author.save()
+        # A plan post closed to the reader (the Library is open to everyone
+        # since 2026-11-30, so the gate is closed by hand here) drops out.
+        with mock.patch.dict(gallery_access._GATES, {GalleryPostKind.PLAN: lambda user: False}):  # pylint: disable=protected-access
+            self.assertEqual(self.items(), [])
         [item] = self.items()
         self.assertEqual(item["where"]["kind"], "plan")
         self.assertFalse(item["where"]["own"])
