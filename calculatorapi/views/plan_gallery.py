@@ -13,9 +13,10 @@ reports, taking it down) is on the shared /gallery/posts routes
 (views/gallery.py), as a team's is. The rules are plan_gallery.py's; these
 views only shape requests.
 
-All three refuse, with one sentence, anyone plan_gallery.can_use() says no
-to: early access first (the owner, 2026-11-20). The AllowAny on the feed and
-the copy is for when it opens to everyone; until then a guest is refused.
+All three ask plan_gallery.can_use() and refuse, with one sentence, anyone it
+says no to. Since the opening release (2026-11-30) it says yes to everyone,
+guests included, so the feed and the copy are open; posting still needs an
+account.
 
 POSTING IS THE OPT-IN, AND SO ARE NOTES AND INCOME
 --------------------------------------------------
