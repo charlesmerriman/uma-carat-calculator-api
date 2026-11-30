@@ -21,6 +21,7 @@ eight guide tables and nothing else.
 """
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from . import benefits, public_payload_cache, pvp_guide_document, pvp_guide_revisions, pvp_guides
 from .models import ChampionsMeeting, LeagueOfHeroes, PvpGuide, PvpGuideRevisionSource, PvpGuideVisibility
@@ -135,11 +136,24 @@ def set_visibility(guide, user, visibility, tools_public=False):
         visibility=visibility, tools_public=tools_public, is_published=is_published,
     )
     guide.visibility, guide.tools_public, guide.is_published = visibility, tools_public, is_published
+    stamp_public(guide)
     pvp_guide_revisions.record(
         guide, user,
         PvpGuideRevisionSource.PUBLISH if is_published else PvpGuideRevisionSource.UNPUBLISH,
     )
     public_payload_cache.invalidate()
+
+
+def stamp_public(guide):
+    """Record the first time a guide is Public (PvpGuide.public_at): the bell's
+    "new PvP guide" news. Once only, so taking a guide down and putting it
+    back makes no second piece of news. update(), never save(), like every
+    write to the guide row (backend-models.md); the column is not in the
+    public payload, so nothing to invalidate."""
+    if guide.visibility != PvpGuideVisibility.PUBLIC or guide.public_at is not None:
+        return
+    guide.public_at = timezone.now()
+    PvpGuide.objects.filter(pk=guide.pk, public_at__isnull=True).update(public_at=guide.public_at)
 
 
 def delete_guide(guide):

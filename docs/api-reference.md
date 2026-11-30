@@ -1632,14 +1632,16 @@ protected; `401` signed out.
 
 ### `GET /notifications`
 
-The newest 30 rows the caller may see, newest first, and the unread count. Empty, with
-`unread: 0`, when the caller switched `comments` off.
+The newest 30 items of every kind the caller has switched on, newest first, and the unread
+count. Every item has `id` (a stable string), `kind` (one of `notifications.KINDS`),
+`created_at`, `read` and `link` (an in-app path). A comment item:
 
 ```json
 {
   "unread": 1,
   "items": [{
-    "id": 12, "reason": "post", "created_at": "2026-11-30T12:00:00Z", "read": false,
+    "id": "comment-12", "kind": "comments", "reason": "post",
+    "created_at": "2026-11-30T12:00:00Z", "read": false,
     "who": {"display_name": "Alice", "portrait": "...", "portrait_layers": null,
             "tier_name": null, "gallery_style": null},
     "snippet": "Why Pace first?",
@@ -1657,9 +1659,22 @@ The newest 30 rows the caller may see, newest first, and the unread count. Empty
   guide's running style, `""` for the whole guide.
 - `link`: the in-app path that opens the thread (`gallery.app_path`, or the guide's section).
 
+The site's news (`site_news.py`, only confirmed Global dates, the last 14 days). A news item
+is read when it is older than the account's `notifications_seen_at` (blank: `date_joined`).
+
+| `kind` | Extra keys | `link` |
+|---|---|---|
+| `changelog` | `version` | `/changelog` |
+| `banner_confirmed`, `banner_started`, `banner_ending` | `banner: {id, title, names, image, starts_at, ends_at}` | the Timeline card (`/app` for `banner_ending`) |
+| `pvp_registration`, `pvp_guide` | `event` (the CM or LoH name) | the event's PvP page |
+
+`banner_ending` is the caller's own: a banner on their active plan (rows not excluded from
+the projection) whose confirmed end is within 24 hours.
+
 ### `GET /notifications/count`
 
-`{"unread": 1}`. The bell polls it every 5 minutes while a tab is visible. One indexed count.
+`{"unread": 1}`. The bell polls it every 5 minutes while a tab is visible: the comment rows'
+indexed count, the cached news filtered in memory, and one active-plan lookup.
 
 ### `POST /notifications/read`
 

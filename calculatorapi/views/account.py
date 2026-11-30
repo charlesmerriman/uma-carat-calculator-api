@@ -125,6 +125,7 @@ from rest_framework.response import Response
 from calculatorapi import (
     benefits, gallery, gallery_moderation, guide_gallery, notifications, public_identity, pvp_guide_editing,
 )
+from calculatorapi.views import notifications as notification_views
 from calculatorapi.models import (
     OSHI_SLOT_CAP,
     CustomUser,
@@ -461,7 +462,7 @@ def _account_summary(user):
         "community_guides": guide_gallery.can_use(user),
         # The bell's badge on page load, before its first poll
         # (notes/comment-notifications-plan.md).
-        "unread_notifications": notifications.unread_count(user),
+        "unread_notifications": notification_views.unread_total(user),
         # The kinds they switched off; the Account page draws the switches.
         "notifications_off": user.notifications_off,
         "linked_providers": LinkedProviderSerializer(linked, many=True).data,

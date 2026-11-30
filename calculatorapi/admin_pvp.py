@@ -1046,6 +1046,7 @@ class PvpGuideAdmin(ModelAdmin):
         super().save_related(request, form, formsets, change)
         guide = form.instance
         if {"visibility", "tools_public"} & set(form.changed_data):
+            pvp_guide_editing.stamp_public(guide)
             source = (
                 PvpGuideRevisionSource.PUBLISH if guide.is_out_of_draft
                 else PvpGuideRevisionSource.UNPUBLISH

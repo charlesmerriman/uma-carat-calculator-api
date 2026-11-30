@@ -931,6 +931,14 @@ CACHES = {
     # storage: default storage is the production Spaces bucket even on a
     # developer's machine. 64 entries caps it near 6 MB; a dropped image costs
     # one re-render the next time a crawler asks.
+    # The bell's site news (calculatorapi/site_news.py): ONE key, a few KB,
+    # the same list for every signed-in reader, rebuilt every five minutes.
+    # Its own alias so it never crowds "default". Same single-process caveat.
+    "site-news": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "site-news",
+        "OPTIONS": {"MAX_ENTRIES": 4},
+    },
     "gallery-previews": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "LOCATION": "gallery-previews",
