@@ -127,13 +127,9 @@ class PlanPostRouteTests(RouteFixture):  # pylint: disable=too-many-public-metho
         user.save()
         return user
 
-    def test_detail_is_early_access_and_says_its_kind(self):
-        self.assertEqual(APIClient().get(self.url).status_code, 403)
-        self.assertEqual(self.client_for(self.person()).get(self.url).status_code, 403)
-        reader = self.person()
-        reader.early_access = True
-        reader.save()
-        response = self.client_for(reader).get(self.url)
+    def test_detail_is_open_to_everyone_and_says_its_kind(self):
+        self.assertEqual(self.client_for(self.person()).get(self.url).status_code, 200)
+        response = APIClient().get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(response.data), PLAN_FULL_KEYS)
         self.assertEqual(response.data["kind"], "plan")
@@ -166,38 +162,30 @@ class PlanPostRouteTests(RouteFixture):  # pylint: disable=too-many-public-metho
         self.assertEqual(thread.status_code, 200)
         self.assertIn("Nice plan", str(thread.data))
 
-    def test_every_route_is_early_access_first(self):
+    def test_every_route_is_open_to_everyone(self):
         """Votes, comments, reports, views and cards ask the same gate as the
-        detail, so nobody without access reaches a plan post another way."""
+        detail (gallery_access.can_open), which lets everyone in since the
+        opening release (2026-11-30)."""
         comment = gallery.add_comment(self.reader(), self.post_row, "Nice plan")
         outsider = self.client_for(self.person())
         for client in (APIClient(), outsider):
-            self.assertEqual(client.get(f"{self.url}/comments").status_code, 404)
-            self.assertEqual(client.post(f"{self.url}/view").status_code, 204)
-            self.assertEqual(client.get(f"/profile-cards/post/{self.post_row.public_id}").status_code, 404)
-            self.assertEqual(client.get(f"/profile-cards/comment/{comment.pk}").status_code, 404)
-        self.assertEqual(outsider.put(f"{self.url}/vote", {"value": "up"}, format="json").status_code, 404)
-        self.assertEqual(outsider.post(f"{self.url}/comments", {"body": "Hi"}, format="json").status_code, 404)
-        self.assertEqual(outsider.post("/gallery/reports", {"post": self.post_row.public_id, "reason": "spam"},
-                                       format="json").status_code, 404)
-        self.assertEqual(outsider.post("/gallery/reports", {"comment": comment.pk, "reason": "spam"},
-                                       format="json").status_code, 404)
-        self.post_row.refresh_from_db()
-        self.assertEqual(self.post_row.view_count, 0)
-        self.assertEqual(gallery.tally(self.post_row.votes), (0, 0))
+            self.assertEqual(client.get(f"{self.url}/comments").status_code, 200)
+            self.assertEqual(client.get(f"/profile-cards/post/{self.post_row.public_id}").status_code, 200)
+            self.assertEqual(client.get(f"/profile-cards/comment/{comment.pk}").status_code, 200)
+        self.assertLess(outsider.put(f"{self.url}/vote", {"value": "up"}, format="json").status_code, 300)
+        self.assertEqual(outsider.post(f"{self.url}/comments", {"body": "Hi"}, format="json").status_code, 201)
+        self.assertEqual(gallery.tally(self.post_row.votes), (1, 0))
 
-    def test_a_card_lists_plan_posts_only_to_whoever_can_open_them(self):
+    def test_a_card_lists_plan_posts_to_everyone(self):
         team_post = self.post(self.author)
         card = f"/profile-cards/post/{team_post.public_id}"
 
         def listed(client):
             return {row["kind"] for row in client.get(card).data["posts"]}
 
-        self.assertEqual(listed(APIClient()), {"pvp_team"})
-        self.assertEqual(listed(self.client_for(self.person())), {"pvp_team"})
-        self.assertEqual(listed(self.client_for(self.reader())), {"pvp_team", "plan"})
-        # The author sees their own, early access or not.
-        self.assertEqual(listed(self.client_for(self.author)), {"pvp_team", "plan"})
+        # Everyone sees both kinds since the opening release (2026-11-30).
+        for client in (APIClient(), self.client_for(self.person()), self.client_for(self.author)):
+            self.assertEqual(listed(client), {"pvp_team", "plan"})
 
     def test_the_author_reaches_their_own_post_without_early_access(self):
         response = self.client_for(self.author).get(self.url)

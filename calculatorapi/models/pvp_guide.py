@@ -381,6 +381,11 @@ class PvpGuide(SkillMentionsMixin, models.Model):
     # stand still while the guide moves on.
     version = models.PositiveIntegerField(default=0, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
+    # When the guide FIRST turned Public: the bell's "new PvP guide" news.
+    # Set once, by pvp_guide_editing.stamp_public (the editor's and the
+    # admin's visibility writes), and never cleared, so a guide taken down
+    # and put back makes no second piece of news.
+    public_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     objects = PvpGuideQuerySet.as_manager()
 

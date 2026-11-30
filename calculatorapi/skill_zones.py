@@ -388,6 +388,38 @@ def zones_for(condition, course, once_per_race=False):
     return {"kind": "place", "zones": _merge(zones), "styles": style_keys}
 
 
+def live_slots(condition, effects, course):
+    """A skill's condition and effect slots as they apply on one course:
+    `(condition, effects)` for zones_for and skill_verdicts.verdict_for.
+
+    The game can give a skill two slots, each with its own condition and
+    values, and it fires when either slot's condition holds. `Skill.condition`
+    is slot 1's alone, so a skill whose slot 1 is gated to one distance read
+    `never` on every other course. The Duty of Dignity Calls is the case that
+    showed it (board, 2026-11-27): slot 1 is Long only at 4500, slot 2 the
+    same trigger at any distance at 3500, so a mile CM listed it as unable to
+    fire. 88 global skills had slots whose conditions differ.
+
+    So: drop the slots whose own condition can't fire on this course, and join
+    the conditions of the rest as alternatives (`@`). The kept slots stay in
+    the game's order, so where both apply slot 1 still leads, and on a mile
+    the verdict reads slot 2's own value instead of the Long one. When no slot
+    can fire, or the skill has one slot (or none, an older snapshot), the
+    stored condition and effects come back as they are.
+    """
+    slots = effects or []
+    if len(slots) < 2:
+        return condition, effects
+    live = [slot for slot in slots if zones_for(slot.get("condition") or "", course)["kind"] != "never"]
+    if not live:
+        return condition, effects
+    # A slot with no condition fires anywhere, and so does the skill. Joining
+    # an empty string into the `@` list would parse as a broken alternative.
+    if not all(slot.get("condition") for slot in live):
+        return "", live
+    return "@".join(slot["condition"] for slot in live), live
+
+
 def _style_keys(live):
     """The union of the styles of the alternatives that can fire, in the game's
     order (front first, as the guide's tabs run); None when one has no style

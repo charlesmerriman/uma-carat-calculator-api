@@ -204,11 +204,9 @@ class RangeTests(PlanGalleryFixture):
 
 class PublishTests(PlanGalleryFixture):
 
-    def test_needs_early_access_the_agree_box_a_name_and_a_title(self):
-        outsider = self.person()
-        with self.assertRaises(gallery.GalleryRefused) as refused:
-            self.publish(outsider)
-        self.assertEqual(refused.exception.status, 403)
+    def test_needs_the_agree_box_a_name_and_a_title_not_early_access(self):
+        # Any account may post since the opening release (2026-11-30).
+        self.assertIsNotNone(self.publish(self.person()))
         user = self.member()
         for fields, field in (({"confirm_public_identity": False}, None), ({"caption": "  "}, "caption")):
             with self.subTest(fields=fields):
@@ -346,9 +344,9 @@ class PublishTests(PlanGalleryFixture):
 
 class FeedTests(PlanGalleryFixture):
 
-    def test_early_access_first(self):
-        self.assertEqual(APIClient().get("/plan-gallery").status_code, 403)
-        self.assertEqual(self.client_for(self.person()).get("/plan-gallery").status_code, 403)
+    def test_open_to_everyone(self):
+        self.assertEqual(APIClient().get("/plan-gallery").status_code, 200)
+        self.assertEqual(self.client_for(self.person()).get("/plan-gallery").status_code, 200)
         self.assertEqual(self.feed().status_code, 200)
 
     def test_a_row_carries_the_plan_and_nothing_about_the_author(self):
@@ -504,12 +502,15 @@ class CopyTests(PlanGalleryFixture):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.data, {"error": "You can keep up to 5 plans."})
 
-    def test_a_guest_and_an_outsider_are_refused_and_a_get_makes_nothing(self):
-        self.assertEqual(APIClient().post(self.url).status_code, 403)
-        self.assertEqual(self.client_for(self.person()).post(self.url, {"name": "x"}, format="json").status_code, 403)
+    def test_anyone_may_copy_and_a_get_makes_nothing(self):
+        """Open to everyone since the opening release (2026-11-30): a guest
+        and an account without early access both copy."""
         self.assertEqual(self.client_for(self.member()).get(self.url).status_code, 405)
         self.post_row.refresh_from_db()
         self.assertEqual(self.post_row.copy_count, 0)
+        self.assertEqual(APIClient().post(self.url).status_code, 200)
+        outsider = self.client_for(self.person()).post(self.url, {"name": "Their plan"}, format="json")
+        self.assertLess(outsider.status_code, 300)
 
     def test_a_guest_copy_once_open_is_the_rows_and_never_the_income(self):
         with mock.patch.object(plan_gallery, "can_use", return_value=True):

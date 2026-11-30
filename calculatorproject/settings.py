@@ -538,6 +538,10 @@ REST_FRAMEWORK = {
         # Copy from a guide, load from the sheet, fill track greens: a
         # preview-then-apply loop, a handful per guide.
         "guide_editor_action": "60/hour",
+        # A player's own guide (views/guide_gallery.py): the editor's autosave
+        # rate, and starting a guide or starting over, a handful an hour.
+        "community_guide_save": "1200/hour",
+        "community_guide_action": "60/hour",
         # The /plan/<id> share page (views/plan_share.py), for the same reason.
         "plan_share": "600/hour",
         # The /guide/<kind>-<id> share page (views/guide_share.py), likewise.
@@ -927,6 +931,14 @@ CACHES = {
     # storage: default storage is the production Spaces bucket even on a
     # developer's machine. 64 entries caps it near 6 MB; a dropped image costs
     # one re-render the next time a crawler asks.
+    # The bell's site news (calculatorapi/site_news.py): ONE key, a few KB,
+    # the same list for every signed-in reader, rebuilt every five minutes.
+    # Its own alias so it never crowds "default". Same single-process caveat.
+    "site-news": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "site-news",
+        "OPTIONS": {"MAX_ENTRIES": 4},
+    },
     "gallery-previews": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "LOCATION": "gallery-previews",

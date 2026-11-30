@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 
 class BannerCategory(models.TextChoices):
@@ -67,6 +68,26 @@ class BannerTimeline(models.Model):
                   "global has slipped its schedule. Ignored once global dates are confirmed.",
     )
     image = models.ImageField(upload_to="banner_timelines/", blank=True, null=True)
+    # When an editor first filled global_start_date: the bell's "banner
+    # confirmed" news (notes/comment-notifications-plan.md, Design 7). Set by
+    # save() below, never typed. Blank on every row confirmed before the bell
+    # existed, so old banners never make news.
+    global_confirmed_at = models.DateTimeField(blank=True, null=True, editable=False)
+
+    def save(self, *args, **kwargs):
+        """Stamp global_confirmed_at the first time the Global start is filled
+        in: on a new row that arrives confirmed, or on an existing row whose
+        stored start was blank. A row confirmed before the column existed
+        keeps a blank stamp, so editing it later never makes old news."""
+        if self.global_start_date is not None and self.global_confirmed_at is None:
+            was_blank = self._state.adding or (
+                type(self).objects.filter(pk=self.pk, global_start_date__isnull=True).exists()
+            )
+            if was_blank:
+                self.global_confirmed_at = timezone.now()
+                if kwargs.get("update_fields") is not None:
+                    kwargs["update_fields"] = {*kwargs["update_fields"], "global_confirmed_at"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return str(self.name) if self.name else "Unnamed Timeline"

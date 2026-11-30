@@ -1,8 +1,10 @@
 """The admin-editable pages and FAQ: the seed, the endpoint, the admin, and the rebuild button."""
 
+import importlib
 from io import StringIO
 from unittest.mock import patch
 
+from django.apps import apps as django_apps
 from django.contrib.auth.models import Group
 from django.contrib.messages import get_messages
 from django.core.management import call_command
@@ -30,7 +32,8 @@ class SeedTests(CalculatorTestCase):
             [c.slug for c in categories],
             ["using-the-calculator", "the-numbers", "account-and-privacy", "about-the-site"],
         )
-        self.assertEqual(FaqItem.objects.count(), 16)
+        # 16 from the seed, and 0153's one question (Henry's PvP guide permission).
+        self.assertEqual(FaqItem.objects.count(), 17)
 
     def test_seed_body_matches_the_file(self):
         page = SitePage.objects.get(slug="about")
@@ -46,11 +49,12 @@ class SeedTests(CalculatorTestCase):
         item = FaqItem.objects.get(slug="do-i-need-an-account")
         item.answer = "Edited answer."
         item.save()
+        questions = FaqItem.objects.count()
 
         site_content_seed.seed(SitePage, FaqCategory, FaqItem)
 
         self.assertEqual(SitePage.objects.count(), 4)
-        self.assertEqual(FaqItem.objects.count(), 16)
+        self.assertEqual(FaqItem.objects.count(), questions)
         self.assertEqual(SitePage.objects.get(slug="about").body, "Edited in the admin.\n")
         self.assertEqual(FaqItem.objects.get(slug="do-i-need-an-account").answer, "Edited answer.")
 
@@ -63,6 +67,44 @@ class SeedTests(CalculatorTestCase):
             for item in category["items"]:
                 self.assertNotIn("—", item["answer"], item["slug"])
                 self.assertNotIn("—", item["question"], item["slug"])
+
+
+class PvpGuidesQuestionMigrationTests(CalculatorTestCase):
+    """0153 adds one FAQ question on deploy (the owner's call, 2026-11-29): once,
+    in About the Site, and never over an editor's own."""
+
+    def setUp(self):
+        super().setUp()
+        self.migration = importlib.import_module("calculatorapi.migrations.0153_faq_pvp_guides_in_your_content")
+
+    def run_migration(self):
+        self.migration.add_question(django_apps, None)
+
+    def test_migrate_added_it_last_in_about_the_site(self):
+        item = FaqItem.objects.get(slug=self.migration.SLUG)
+        self.assertEqual(item.category.slug, "about-the-site")
+        self.assertEqual(item.order, item.category.items.order_by("-order").first().order)
+        self.assertIn("credit Uma Carat Calculator", item.answer)
+        self.assertNotIn("\u2014", item.question + item.answer)
+
+    def test_rerun_keeps_an_editors_words_and_adds_nothing(self):
+        FaqItem.objects.filter(slug=self.migration.SLUG).update(answer="Edited in the admin.")
+        count = FaqItem.objects.count()
+        self.run_migration()
+        self.assertEqual(FaqItem.objects.count(), count)
+        self.assertEqual(FaqItem.objects.get(slug=self.migration.SLUG).answer, "Edited in the admin.")
+
+    def test_falls_back_to_the_last_section(self):
+        FaqItem.objects.filter(slug=self.migration.SLUG).delete()
+        FaqCategory.objects.filter(slug="about-the-site").delete()
+        self.run_migration()
+        last = FaqCategory.objects.order_by("-order", "-id").first()
+        self.assertEqual(FaqItem.objects.get(slug=self.migration.SLUG).category, last)
+
+    def test_a_database_with_no_faq_gets_nothing(self):
+        FaqCategory.objects.all().delete()
+        self.run_migration()
+        self.assertFalse(FaqItem.objects.exists())
 
 
 class EndpointTests(CalculatorTestCase):

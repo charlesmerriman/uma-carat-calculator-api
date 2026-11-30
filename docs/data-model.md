@@ -1332,8 +1332,37 @@ and the kind-specific columns are tied to their kind by check constraints on SCA
 only: `gallery_post_event_matches_kind` (the `PvpTeam` XOR idiom: a team has one event, a
 plan none) and `gallery_post_plan_matches_kind` (the plan columns are blank on a team). A
 `GenericForeignKey` would lose FK integrity and cascades; tables per gallery would write this
-twice. Code that reads a post's content asks `post.is_plan` first; code that works on any
-post (votes, comments, reports, moderation, erasure) never needs to.
+twice. Code that reads a post's content asks its kind by name first (`post.is_team`,
+`is_plan`, `is_guide`), never "not a plan"; code that works on any post (votes, comments,
+reports, moderation, erasure) never needs to.
+
+**The third kind: a player's own PvP guide** (`pvp_guide`, migration `0151`, 2026-11-28,
+`notes/community-guides-plan.md`). It has an event like a team (the event constraint now
+reads "a team or a guide has one event, a plan none"), so every read of an event's TEAMS
+goes through `gallery.visible_teams()` (the PvP Gallery's feed, Rankings), and one post per
+person per event is a TEAM rule only (`one_gallery_post_per_author_cm` / `_loh` carry
+`kind = pvp_team`). Its columns: `guide_snapshot` (JSON, the guide's content as posted) and
+`source_guide` (the working copy, SET_NULL, never serialized; `one_gallery_post_per_source_guide`
+makes posting again an update; `gallery_post_guide_matches_kind`). `caption` is the guide's
+title; `strategy` stays blank. Every route to a post asks ONE gate, `gallery_access.can_open`
+(teams anyone's, plans `plan_gallery.can_use`, guides `guide_gallery.can_use`, an author
+always their own).
+
+- **`PvpCommunityGuide`** (PRIVATE, `_IRRELEVANT_MODELS`, not in the admin): the working
+  copy a writer's editor autosaves. `author` (CASCADE), the CM / LoH pair (exactly one,
+  `exactly_one_community_guide_event`), `title` (140), `document` (JSON: the CONTENT keys of
+  the site editor's document, `community_guide_document.CONTENT_KEYS`; never editor notes or
+  the banner), `version` (the save's concurrency token), timestamps. Up to
+  `guide_gallery.COMMUNITY_GUIDE_CAP` = 5 per person per event, a count taken under a lock on
+  the person's row, not a constraint. Kept as JSON rather than in the site's guide tables on
+  purpose: those are CONTENT (`pull_prod_content` copies them) and Rankings, previews and the
+  Timeline read them, so a player's guide in them would need a filter everywhere. A saved
+  document is checked as a site guide is (`pvp_guide_document.DocumentInput` and `errors()`)
+  plus `guide_gallery.cap_errors`; posting runs every word through the gallery's filters.
+- **Drawn by the site guide's own serializer.** A posted guide is sent in the reader's shape by
+  `views/pvp_guide.serialize_guide`, fed an in-memory stand-in (`guide_gallery._standin`), so
+  skill versions, owners, JP-only tags, readable text, sources and the UmaTL flag come out
+  exactly as on the site's guide. A row whose uma, skill or card left the catalogue drops out.
 
 - **`GalleryPost`**: `public_id` (8 characters, the permanent link `/post/<public_id>`, kept
   through re-posts), `author` (CASCADE), `kind`, `caption` (140, the line on the feed's row;
@@ -1412,8 +1441,45 @@ post (votes, comments, reports, moderation, erasure) never needs to.
   cannot evict the `/calculator-data` payload from its 40 slots.
 - **Erasure**: `gallery.erase_users()` is the one function `DELETE /account` (before the row
   goes) and `purge_user_pii` both call: posts, votes and comments go (a comment others
-  replied to becomes "[deleted]"), reports keep their record with the reporter cleared.
+  replied to becomes "[deleted]"), community guides' working copies go, reports keep their
+  record with the reporter cleared.
 - **Demo data** for local work: `manage.py seed_gallery_demo` (SQLite only; `--clear`).
+
+### `Notification` and the bell
+
+`models/notification.py`, `notifications.py` (who is told), `views/notifications.py` (the
+list); `notes/comment-notifications-plan.md` has the design. PRIVATE and on
+`_IRRELEVANT_MODELS`, no admin page.
+
+- **One row per person per comment** (`one_notification_per_comment`): the comment, the
+  recipient and a `reason`, `post` ("commented on your post") or `reply` ("replied to you";
+  it wins when both apply). Written by `gallery.add_comment` in the comment's own
+  transaction: the post's author, the top comment's author on a reply, and the author of
+  the reply that was answered (a reply to a reply is stored under its top comment, so
+  `add_comment` passes that author along before flattening). Never the commenter. Edits,
+  votes and reports write nothing.
+- **Nothing is copied.** Name, picture and text are read off the comment when the list loads,
+  so a hidden, deleted or erased comment drops out by itself (hard delete: CASCADE; a
+  "[deleted]" placeholder or a hidden comment: filtered on read). The list also asks
+  `gallery_access.can_open` / `guide_access.can_read` per row.
+- **Each person keeps their newest 50** (`notifications.KEEP_PER_PERSON`), trimmed on every
+  write; there is no scheduled sweep.
+- **On `CustomUser`**: `notifications_off`, a JSON list of the kinds switched OFF
+  (`notifications.KINDS`; empty = everything on, so a new kind starts on with no migration),
+  and `notifications_seen_at`, when the bell was last opened (blank = since `date_joined`).
+  A kind switched off writes no rows and leaves the count.
+- **Erasure**: `gallery.erase_users` deletes the rows a person received (the purge keeps the
+  account row, so the CASCADE alone would miss them).
+- **Site news has no rows** (`site_news.py`): it's worked out from the tables that hold it,
+  cached 5 minutes in the `site-news` cache, the same list for everyone, and read against
+  `notifications_seen_at`. Three columns exist for it, all set by code and blank on rows
+  older than the bell, so old content never makes news:
+  `ChangelogEntry.created_at` (set on creation; `date` is the day a release is about, often
+  days before the deploy creates the row), `BannerTimeline.global_confirmed_at` (set by
+  `save()` the first time `global_start_date` is filled) and `PvpGuide.public_at` (set once,
+  the first time a guide is Public, by `pvp_guide_editing.stamp_public` from
+  `set_visibility` and the admin's `save_related`). Only confirmed dates make news, the
+  Discord bot's rule (`announcements.py`).
 
 ### Through tables carry recommendation text
 
@@ -1858,6 +1924,18 @@ admin (column and filter). It used to be derived from the text (an English descr
 meant on global); it became a column when the JP snapshot came in, because a JP-only skill
 can carry English too (a translation, or a name an editor filled in early).
 
+**A defined skill waits for its version (owner, 2026-11-28).** The CDN holds upcoming game
+data days before release, so a snapshot can define skills that aren't out yet (10008800
+defines 253, 236 of them evolved). `Skill.global_since_version` (migration `0152`) is the
+Global version whose snapshot first defined the skill, stamped once by the import from
+`meta.json`'s `cdn_version`; null for every skill defined before 2026-11-28. While it is
+newer than the version marked live in `GameDataVersion`, the import stores the skill as
+`announced`, so it reads "Coming to global" and an evolved one stays out of `on_global_q()`.
+"Mark live" flips them in one update (`game_data_versions.apply_live_version`; marking an
+older version rolls back). With no live version recorded, nothing is held. A release-date
+rule like the cards' was measured first and rejected: released outfits already teach 232 of
+those 253 through the JP evolution links, and 156 Global skills have nothing teaching them.
+
 **What a player may be shown is ONE rule, `on_global_q()`** in `models/skill.py`: on
 global; or announced and not evolved. `Skill.objects.on_global()` / `.not_on_global()`, the
 `Skill.is_on_global` property, the guide's skill prefetch and the recommendation FK's
@@ -1952,7 +2030,8 @@ the admin's "Mark live" action. The check (`scripts/masterdata_check.py`) makes 
 PR only from the live version. `master_size` / `master_hash` are the CDN manifest's, and
 change on a revision (`revised_at`). Constraints: unique (`region`, `version`); at most one
 `live` row per region. `mark_live()` also moves the previous live row, and any `new` row
-below it, to `old`. Ops state, not content: PRIVATE in `content_snapshot`, ignored by the
+below it, to `old`, and releases (or, going back, holds) the skills that version first
+defined (`Skill.global_since_version`, below). Ops state, not content: PRIVATE in `content_snapshot`, ignored by the
 payload cache.
 
 ## The game's master database (`master.mdb`) and the committed snapshot

@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 class ChangelogEntry(models.Model):
     title = models.CharField(max_length=255, null=False)
@@ -22,6 +23,12 @@ class ChangelogEntry(models.Model):
         ),
     )
 
+    # When the entry first appeared on the site: the bell's "changelog
+    # updated" news. Not `date`, which is the day the release is ABOUT and
+    # often days before sync_changelog creates the row at deploy. Set by
+    # save() on creation; blank on entries older than the bell.
+    created_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     class Meta:
         # Proper-noun casing (default capfirst would render "Changelog entrys").
         verbose_name = "Changelog Entry"
@@ -33,6 +40,8 @@ class ChangelogEntry(models.Model):
         # every write path — admin, shell, tests, sync_changelog — agrees.
         if not self.key:
             self.key = None
+        if self._state.adding and self.created_at is None:
+            self.created_at = timezone.now()
         return super().save(*args, **kwargs)
 
     def __str__(self):

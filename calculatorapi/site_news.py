@@ -1,0 +1,250 @@
+"""
+The bell's site news (notes/comment-notifications-plan.md, Design 7): what
+happened on the site lately that everyone may want to hear about.
+
+NOT A ROW PER PERSON
+--------------------
+A banner going live is news for every account. Writing a row each would be
+tens of thousands of writes per banner for a panel most people never open, so
+the news is worked out from the tables that already hold it, cached for a few
+minutes and shared by everyone. Each account keeps ONE time,
+CustomUser.notifications_seen_at, and news newer than that is unread
+(views/notifications.py). Only the comment notifications, which ARE per
+person, have rows (models/notification.py).
+
+    kind               news when                                         its time
+    changelog          an entry first appears (ChangelogEntry.created_at) created_at
+    banner_confirmed   an editor first fills a banner's Global start      global_confirmed_at
+    banner_started     a CONFIRMED banner's start passes                  its start
+    pvp_registration   a CONFIRMED CM's or LoH's registration opens       start + the constants' hours
+    pvp_guide          an official guide first turns Public               PvpGuide.public_at
+    banner_ending      (per person, ending_soon) a banner on the active   its end minus 24 h
+                       plan has a confirmed end within 24 hours
+
+ONE CALENDAR, THE BOT'S RULE
+----------------------------
+Dates come from build_effective_date_maps, the maps the Timeline, the planner
+and the Discord bot (announcements.py) read, and only a CONFIRMED date makes
+news, never a prediction: a predicted date can still move, and the bell must
+never sound surer than the Timeline. LoH registration makes no news while
+`loh_registration_opens_hours` is blank (it is until LoH 1).
+"""
+
+from datetime import timedelta
+from urllib.parse import urlencode
+
+from django.core.cache import caches
+from django.db.models import Prefetch
+from django.utils import timezone
+
+from calculatorapi.models import (
+    BannerTimeline,
+    CalculationConstants,
+    ChampionsMeeting,
+    ChangelogEntry,
+    LeagueOfHeroes,
+    Plan,
+    PvpGuide,
+    PvpGuideVisibility,
+    SupportsOnSupportBanner,
+    UmasOnUmaBanner,
+    UserPlannedBanner,
+)
+from calculatorapi.predictions import build_effective_date_maps
+# The link preview's module: featured_names is THE rule for who a banner
+# features (umas first, SSRs and pictured SRs, placeholders out) and app_path
+# the Timeline's deep link, so the bell and the preview can't disagree.
+from calculatorapi.views import banner_share
+
+# How far back the news goes. Someone away for longer sees the last two weeks.
+WINDOW = timedelta(days=14)
+# "Ends in 24 hours" for a banner on the active plan.
+ENDING_NOTICE = timedelta(hours=24)
+# Shared by everyone and cheap to rebuild; five minutes is how stale a "now
+# live" may be, the same as the bell's poll.
+CACHE_SECONDS = 5 * 60
+CACHE_KEY = "site-news:v1"
+
+CHANGELOG = "changelog"
+BANNER_CONFIRMED = "banner_confirmed"
+BANNER_STARTED = "banner_started"
+BANNER_ENDING = "banner_ending"
+PVP_REGISTRATION = "pvp_registration"
+PVP_GUIDE = "pvp_guide"
+
+
+def _cache():
+    return caches["site-news"]
+
+
+def recent():
+    """The site's news from the last WINDOW up to now, newest first: a list of
+    dicts with `key` (stable, unique), `kind`, `created_at`, `link`, and what
+    the kind's row draws. Cached; the same list for everyone."""
+    news = _cache().get(CACHE_KEY)
+    if news is None:
+        news = build()
+        _cache().set(CACHE_KEY, news, CACHE_SECONDS)
+    # Cached up to five minutes, so a "live" stamped ahead of now (a start
+    # still to come when it was built) waits until its moment.
+    now = timezone.now()
+    return [item for item in news if item["created_at"] <= now]
+
+
+def build(now=None):
+    """The news, uncached. Items up to CACHE_SECONDS in the future are kept so
+    a banner starting within the cache's life still shows on time."""
+    now = now or timezone.now()
+    since, until = now - WINDOW, now + timedelta(seconds=CACHE_SECONDS)
+    maps = build_effective_date_maps()
+    news = (
+        _changelog(since, until)
+        + _banners(maps[BannerTimeline], since, until)
+        + _registrations(maps, since, until)
+        + _guides(since, until)
+    )
+    return sorted(news, key=lambda item: (item["created_at"], item["key"]), reverse=True)
+
+
+def _changelog(since, until):
+    return [
+        {
+            "key": f"changelog-{entry.pk}",
+            "kind": CHANGELOG,
+            "created_at": entry.created_at,
+            # The owner: "Changelog should just have a link to the changelog."
+            "link": "/changelog",
+            "version": entry.version,
+        }
+        for entry in ChangelogEntry.objects.filter(created_at__gte=since, created_at__lte=until)
+    ]
+
+
+def _banner_rows(ids):
+    """The banners with their umas and cards in a fixed number of queries,
+    in the junction order the Timeline card uses (banner_share._lookup)."""
+    return BannerTimeline.objects.filter(pk__in=ids).prefetch_related(
+        Prefetch("uma_banners__umasonumabanner_set",
+                 queryset=UmasOnUmaBanner.objects.select_related("uma").order_by("id")),
+        Prefetch("support_banners__supportsonsupportbanner_set",
+                 queryset=SupportsOnSupportBanner.objects.select_related("support_card").order_by("id")),
+    )
+
+
+def banner_block(banner, entry):
+    """What a banner's row draws: the Timeline card's title, its art, who is
+    on it and its dates. `entry` is the banner's effective date map row."""
+    names = banner_share.featured_names(banner)
+    return {
+        "id": banner.pk,
+        "title": banner_share.featured_title(names) or banner.name,
+        "names": names,
+        "image": banner.image.url if banner.image else None,
+        "starts_at": entry["start_date"],
+        "ends_at": entry["end_date"],
+    }
+
+
+def _banners(emap, since, until):
+    confirmed = {
+        row.pk: row.global_confirmed_at
+        for row in BannerTimeline.objects.filter(global_confirmed_at__gte=since, global_confirmed_at__lte=until)
+    }
+    started = {
+        banner_id
+        for banner_id, entry in emap.items()
+        if not entry["is_predicted"] and entry["start_date"] is not None
+        and since <= entry["start_date"] <= until
+    }
+    news = []
+    for banner in _banner_rows(set(confirmed) | started):
+        entry = emap.get(banner.pk)
+        if entry is None or entry["is_predicted"]:
+            continue
+        block = banner_block(banner, entry)
+        link = banner_share.app_path(banner.pk)
+        if banner.pk in confirmed:
+            news.append({"key": f"banner-{banner.pk}-confirmed", "kind": BANNER_CONFIRMED,
+                         "created_at": confirmed[banner.pk], "link": link, "banner": block})
+        if banner.pk in started:
+            news.append({"key": f"banner-{banner.pk}-started", "kind": BANNER_STARTED,
+                         "created_at": entry["start_date"], "link": link, "banner": block})
+    return news
+
+
+def _registrations(maps, since, until):
+    constants = CalculationConstants.load()
+    news = []
+    for kind, model in (("cm", ChampionsMeeting), ("loh", LeagueOfHeroes)):
+        hours = getattr(constants, f"{kind}_registration_opens_hours")
+        if hours is None:
+            continue
+        for event in model.objects.all():
+            entry = maps[model].get(event.pk)
+            if not entry or entry["is_predicted"] or entry["start_date"] is None:
+                continue
+            opens = entry["start_date"] + timedelta(hours=hours)
+            if since <= opens <= until:
+                news.append({
+                    "key": f"{kind}-{event.pk}-registration",
+                    "kind": PVP_REGISTRATION,
+                    "created_at": opens,
+                    "link": f"/app/pvp?{urlencode({'event': f'{kind}-{event.pk}'})}",
+                    "event": event.name,
+                })
+    return news
+
+
+def _guides(since, until):
+    rows = PvpGuide.objects.filter(
+        public_at__gte=since, public_at__lte=until, visibility=PvpGuideVisibility.PUBLIC
+    ).select_related("champions_meeting", "league_of_heroes")
+    news = []
+    for guide in rows:
+        kind = "cm" if guide.champions_meeting_id else "loh"
+        event = guide.champions_meeting or guide.league_of_heroes
+        news.append({
+            "key": f"guide-{guide.pk}-public",
+            "kind": PVP_GUIDE,
+            "created_at": guide.public_at,
+            "link": f"/app/pvp?{urlencode({'event': f'{kind}-{event.pk}'})}",
+            "event": event.name,
+        })
+    return news
+
+
+def ending_soon(user, now=None):
+    """The banners on `user`'s ACTIVE plan whose confirmed Global end is
+    within 24 hours: the one personal kind of news, so never cached. Read
+    only: plans.get_active_plan would CREATE a plan for someone with none.
+    A row excluded from the projection counts as not planned (the planner's
+    own rule for background pulls)."""
+    now = now or timezone.now()
+    plan = Plan.objects.filter(user=user, is_active=True).first()
+    if plan is None:
+        return []
+    ids = set()
+    for row in UserPlannedBanner.objects.filter(plan=plan, excluded_from_projection=False).values_list(
+        "banner_uma__banner_timeline", "banner_support__banner_timeline", "banner_step_up__banner_timeline"
+    ):
+        ids.update(banner_id for banner_id in row if banner_id is not None)
+    soon = BannerTimeline.objects.filter(
+        pk__in=ids, global_end_date__gt=now, global_end_date__lte=now + ENDING_NOTICE
+    ).values_list("pk", flat=True)
+    if not soon:
+        return []
+    emap = build_effective_date_maps()[BannerTimeline]
+    news = []
+    for banner in _banner_rows(list(soon)):
+        entry = emap.get(banner.pk)
+        if entry is None or entry["is_predicted"] or entry["end_date"] is None:
+            continue
+        news.append({
+            "key": f"banner-{banner.pk}-ending",
+            "kind": BANNER_ENDING,
+            "created_at": entry["end_date"] - ENDING_NOTICE,
+            # The Calculator, where the plan's rows are.
+            "link": "/app",
+            "banner": banner_block(banner, entry),
+        })
+    return news

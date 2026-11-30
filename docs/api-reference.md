@@ -165,6 +165,10 @@ meaning anything instead of rendering a signed-in shell around nothing.
   editor: `true` for a staff account and nobody else (`pvp_guide_editing.can_edit`;
   the content-editor permission alone does not count). The client draws the Edit
   tab on it; every write under "PvP guide editor" is checked again server side.
+- **`community_guides`** is whether the PvP page offers this account community guides
+  (players' own guides, `guide_gallery.can_use`: early access for now). The client draws
+  the "Site guide / Community guides" switch on it; every route under "Community guides"
+  checks again.
 - **`avatar_url`** (top level) is the picture to show in the navbar: the first
   oshi's `image` **while `oshi_slots >= 1`** (skipping any whose picture was
   cleared), else **`null`** — null rather than `""`, so a client draws its
@@ -206,6 +210,11 @@ reflecting the write.
 ```json
 { "display_name": "Rhondal", "oshis": [42, 7, 113], "show_supporter_badge": false }
 ```
+
+- **`notifications_off`**: the bell's kinds switched off, a list of keys from
+  `notifications.KINDS` (`comments`, `changelog`, `banner_confirmed`, `banner_started`,
+  `banner_ending`, `pvp_registration`, `pvp_guide`). `400` for an unknown key; stored once
+  each, in that order. `GET /account` answers with it and with `unread_notifications`.
 
 - **`display_name`** — stripped of surrounding whitespace, at most 32
   characters, `""` to clear. `400` for a name containing control or invisible
@@ -924,12 +933,44 @@ would take the static FAQ page too. A browser lands on `/faq#<slug>`. Code:
 
 Throttled at `faq_share` (600/hour), in the `gallery` cache. Creates and counts nothing.
 
+### Community guides
+
+Players' own PvP guides (`views/guide_gallery.py`, `guide_gallery.py`, 2026-11-28,
+`notes/community-guides-plan.md`). A **working copy** is the writer's private draft in the
+site editor's document shape (below, "PvP guide editor"), content keys only, plus `title`,
+`kind`, `post` (the post's `public_id` or null) and `changed_since_posted`. Posting freezes
+it onto a gallery post of kind `pvp_guide`, read, voted on, commented on, reported and taken
+down through the shared `/gallery/posts/<public_id>` routes. Early access first: every route
+asks `guide_gallery.can_use` (writes also `can_write`); a reader without it gets
+`403 {"error": "Community guides are open to supporters first."}`. Someone else's working
+copy answers the same `404` as one that does not exist. Refusals answer the editor's shape,
+`{error, errors: [{path, message}]}`.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /community-guides?kind=cm&event=<id>` | | `{guides: [{id, kind, event, title, version, updated_at, post, changed_since_posted}], cap: 5, can_write}` (all events when `kind` is left out) |
+| `POST /community-guides` | `{kind, event, title?, start: "empty" \| "official" \| <one of my guide ids for this event>}` | `201` the document; `400` at 5 for the event (`"You can have 5 guides for one event. Delete one to write another."`), or `"official"` with no site guide this reader can read |
+| `GET /community-guides/<id>/document` | | `{document, guide}` (`guide`: the reader's shape, for the preview) |
+| `PUT /community-guides/<id>/document` | `{version, title?, ...content}` | `{document, guide}`; `400` with every problem's path (the site editor's checks plus the caps: 60 umas, 250 skills, 30 decks of up to 24 rows, 15 team comps, 15 stat rows, 6,000 / 500 / 4,000 characters of meta analysis / short description / an advice box, 100 KB in all); `409 {error, current}` on a stale `version` |
+| `POST /community-guides/<id>/start-over` | `{version, start: "official" \| <another of my guides>}` | `{document, guide}` |
+| `DELETE /community-guides/<id>` | | `204`; `400 "Take the post down first."` while posted |
+| `POST /community-guides/<id>/publish` | `{confirm_public_identity: true}` | the post (`201` new, `200` updated); `400` naming the field (`title`, or a document path such as `decks[0].label`) for a missing title or a refused word or link |
+| `GET /pvp-guide-gallery/<kind>/<event_id>?sort=top\|new` | | `{count, sort, has_more, results}`: post rows with `event` and `umas` (the three lead umas, most stars first) |
+
+A guide post's `GET /gallery/posts/<public_id>` adds `guide`: the posted guide in exactly the
+shape `GET /pvp-guides/<kind>/<event_id>` sends, drawn for the reader, with `comment_counts`
+empty (a guide post has one thread, the post's). `POST /gallery/posts/<public_id>/copy` on a
+guide counts a "Use this deck" and answers `204`. Its `/post/<public_id>` link preview names
+the site and the event only. Throttles: `community_guide_save` (1200/hour) on saves and the
+list, `community_guide_action` (60/hour) on starting and starting over, `gallery_publish` on
+posting.
+
 ### PvP guide editor
 
 The site's guide editor (`views/pvp_guide_editor.py`, 2026-10-21): a guide read and
 written as **one document**, the tables' content with catalogue ids where the public
 route embeds objects. All `IsAuthenticated`, then `pvp_guide_editing.can_edit` (staff
-accounts only; supporters' own guides are a later, separate gallery feature); a guide
+accounts only; players' own guides are "Community guides" above); a guide
 the caller may not edit answers the public route's `404 {"error": "Guide not found"}`,
 and the list and create routes answer `403 {"error": "Only guide editors can do that."}`
 to a signed-in non-staff account. Every write
@@ -1487,14 +1528,15 @@ lead: [{banner_uma, banner_support, banner_step_up}], has_notes, has_income}`, `
 runs up to, or null) and `stats.copies` on the row too (the list has a Copies column); in full also `rows` (the share link's row shape, with `note` only when
 the author posted notes) and `income` (the eleven income settings in `user_stats_data`'s shape,
 or null; never a balance). `lead` is the first four banners still ahead, else the first four.
-Reading a plan post is `403` without early access. The team copy route below answers `404`
+Reading a plan post is open to everyone since the opening release (2026-11-30; early access
+before). The team copy route below answers `404`
 for a plan post.
 
 | Route | Who | Returns |
 |---|---|---|
 | `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, eighteen cards, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error` |
 | `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas: [{uma, count}]}`: the top `limit` rows (20 by default, at most 200) |
-| `GET /gallery/posts/<public_id>` | anyone (a plan post: early access, else `403`) | the full post. Every other route on a plan post (vote, view, comments, reports, its profile card) answers a viewer without early access as a missing post; the author always reaches their own |
+| `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30 |
 | `DELETE /gallery/posts/<public_id>` | author | `204`, the post with its votes, comments and reports |
 | `PUT` / `DELETE /gallery/posts/<public_id>/vote` | signed in | PUT takes `{value: "up" \| "down"}` (no body = up; a second PUT switches); answers `{score, my_vote}`, plus `split` for staff; `400` on another value, `403` on your own post |
 | `POST /gallery/posts/<public_id>/view` | anyone | always `204`; counted once per viewer per day |
@@ -1507,9 +1549,9 @@ for a plan post.
 | `GET /pvp-guides/<kind>/<event_id>/comments?section=<style>&page=N` | anyone who can read the guide | a guide section's thread, the same shape as a post's; no `section` = the whole guide |
 | `POST /pvp-guides/<kind>/<event_id>/comments` `{body, parent?, section}` | signed in, display name | `201` the comment; `400` for a section that isn't `""` or a running style |
 | `POST /gallery/reports` `{post: public_id}` or `{comment: id}`, `reason`, `note?` | signed in | `201`, no body; `409` on a repeat |
-| `POST /plans/<id>/publish` `{caption, strategy?, spending?, sweat?, strategies?: [style], include_notes?, include_income?, confirm_public_identity: true, as_new?}` | the plan's owner, early access | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `caption` is the title and required; `strategy` is "About this plan"; the two include flags and the agree flag count only when literally `true`. Refusals name a `field` (`caption`, `strategy`, `spending`, `sweat`, `strategies`, `notes`); a note refusal names its banner. At most 5 plan posts per person |
-| `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spending=<v>&sweat=<v>&limit=N` | early access | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one. Unknown values are ignored. `filters` lists every choice with its `label` (a spending level also its `meaning`) and the scenarios some visible plan reaches |
-| `POST /plan-gallery/posts/<public_id>/copy` `{name}` | early access | signed in: `201` `PlanWithRows` of a new, inactive plan with the posted rows (and notes, if posted), never an income profile; `400` at the plan cap. A guest (once open): `{user_planned_banner_data, user_stats_data: null, user_planned_purchase_data: null}`. Counts a copy unless it is the author's own; `404` for a team post |
+| `POST /plans/<id>/publish` `{caption, strategy?, spending?, sweat?, strategies?: [style], include_notes?, include_income?, confirm_public_identity: true, as_new?}` | the plan's owner, with a display name | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `caption` is the title and required; `strategy` is "About this plan"; the two include flags and the agree flag count only when literally `true`. Refusals name a `field` (`caption`, `strategy`, `spending`, `sweat`, `strategies`, `notes`); a note refusal names its banner. At most 5 plan posts per person |
+| `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spending=<v>&sweat=<v>&limit=N` | anyone | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one. Unknown values are ignored. `filters` lists every choice with its `label` (a spending level also its `meaning`) and the scenarios some visible plan reaches |
+| `POST /plan-gallery/posts/<public_id>/copy` `{name}` | anyone | signed in: `201` `PlanWithRows` of a new, inactive plan with the posted rows (and notes, if posted), never an income profile; `400` at the plan cap. A guest (once open): `{user_planned_banner_data, user_stats_data: null, user_planned_purchase_data: null}`. Counts a copy unless it is the author's own; `404` for a team post |
 | `GET /post/<public_id>` | anyone | HTML: link-preview tags, then on to the post in the app. **Not under `/api`** |
 | `GET /post/<public_id>/preview.jpg?v=<version>` | anyone | the 1200x630 preview JPEG: the brand strip with the event's name, then the three umas (`gallery_preview.py`). The version is the team's hash plus the drawing's `LAYOUT`; an old one redirects |
 
@@ -1583,6 +1625,62 @@ plans' totals, never a plan's name or id. The name, picture and tier aren't sent
 already has them from the post or comment. A hidden post, a blocked author, a deleted or hidden
 comment, a comment on a hidden post or unpublished guide, and an unknown id all answer one `404`
 body. Throttled by `profile_card`.
+
+## Notifications
+
+The bell (`views/notifications.py`, `notes/comment-notifications-plan.md`). All three are
+protected; `401` signed out.
+
+### `GET /notifications`
+
+The newest 30 items of every kind the caller has switched on, newest first, and the unread
+count. Every item has `id` (a stable string), `kind` (one of `notifications.KINDS`),
+`created_at`, `read` and `link` (an in-app path). A comment item:
+
+```json
+{
+  "unread": 1,
+  "items": [{
+    "id": "comment-12", "kind": "comments", "reason": "post",
+    "created_at": "2026-11-30T12:00:00Z", "read": false,
+    "who": {"display_name": "Alice", "portrait": "...", "portrait_layers": null,
+            "tier_name": null, "gallery_style": null},
+    "snippet": "Why Pace first?",
+    "where": {"kind": "team", "own": true, "event": "CM 21", "section": ""},
+    "link": "/app/pvp?event=cm-21&view=gallery&post=k3Df8aQ2"
+  }]
+}
+```
+
+- `reason`: `post` (a comment on the caller's post) or `reply` (a reply to the caller).
+- `who`: `public_identity.poster_block`, the block shown beside the comment itself.
+- `snippet`: the comment's first 140 characters, `…` when cut.
+- `where.kind`: `team`, `plan` or `guide` (a post), or `official_guide`; `own` is whether the
+  post is the caller's; `event` the CM or LoH name (`null` on a plan); `section` an official
+  guide's running style, `""` for the whole guide.
+- `link`: the in-app path that opens the thread (`gallery.app_path`, or the guide's section).
+
+The site's news (`site_news.py`, only confirmed Global dates, the last 14 days). A news item
+is read when it is older than the account's `notifications_seen_at` (blank: `date_joined`).
+
+| `kind` | Extra keys | `link` |
+|---|---|---|
+| `changelog` | `version` | `/changelog` |
+| `banner_confirmed`, `banner_started`, `banner_ending` | `banner: {id, title, names, image, starts_at, ends_at}` | the Timeline card (`/app` for `banner_ending`) |
+| `pvp_registration`, `pvp_guide` | `event` (the CM or LoH name) | the event's PvP page |
+
+`banner_ending` is the caller's own: a banner on their active plan (rows not excluded from
+the projection) whose confirmed end is within 24 hours.
+
+### `GET /notifications/count`
+
+`{"unread": 1}`. The bell polls it every 5 minutes while a tab is visible: the comment rows'
+indexed count, the cached news filtered in memory, and one active-plan lookup.
+
+### `POST /notifications/read`
+
+Opening the bell: marks every row read and sets the account's `notifications_seen_at`.
+`{"unread": 0}`.
 
 ## Telemetry
 

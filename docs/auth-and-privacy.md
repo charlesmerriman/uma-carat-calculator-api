@@ -264,10 +264,11 @@ into "average a month"). **Never a balance**: carats, tickets, selector tickets,
 crystals stay on the account (the owner, 2026-11-20). Never the plan's name, its id,
 `pulls_already_made` or the source plan. A copy of a post is a plain plan on the copier's own
 stats. The link preview (`/post/<id>`) carries only counts and catalogue names, as a shared
-plan's does. Early access first, through one gate (`plan_gallery.can_use`), which every
-route that reaches a plan post asks through `plan_gallery.can_open`: the detail (a 403), and
-votes, comments, reports, views and the profile cards (the same 404 as a missing post; a card
-lists no plan posts to a viewer who can't open them). The author always reaches their own.
+plan's does. One gate (`plan_gallery.can_use`), which every route that reaches a plan post
+asks through `gallery_access.can_open`: the detail (a 403), and votes, comments, reports,
+views and the profile cards (the same 404 as a missing post). It was early access first and
+has answered yes to everyone, guests included, since the opening release (2026-11-30); it
+stays the one place to close it again. Posting still needs an account with a display name.
 
 ### Reports reach moderators in a private Discord channel, and leave it again
 
@@ -323,9 +324,48 @@ must match, is three conditions:
 3. **The route touches its own tables and nothing else**: the eight guide tables, no
    account, no PII, no other content.
 
-Supporters writing guides of their own (planned, not built) is a separate gallery
-feature with its own rules; it does not widen this function. The revision list shows
-authors by handle, never by display name.
+Supporters writing guides of their own is a separate gallery feature with its own rules
+(next section); it does not widen this function. The revision list shows authors by
+handle, never by display name.
+
+### A player's own guide is that player's data, not content (community guides)
+
+Community guides (2026-11-28, `guide_gallery.py`, `views/guide_gallery.py`,
+`notes/community-guides-plan.md`) let a person with early access write a PvP guide of
+their own and post it. Its write routes are on the token too, but they are **not** a
+content write route: a working copy (`PvpCommunityGuide`) is the person's own private
+draft, like a team or a plan, kept as JSON in a PRIVATE table and never in the site's
+guide tables. So the three conditions above do not apply to it; the gallery's do:
+
+- **One gate, `guide_gallery.can_use`** (early access for now), asked on every route to a
+  guide post through `gallery_access.can_open`; writing also needs `can_write` (not
+  `publishing_blocked`). `pvp_guide_editing.can_edit` is untouched: it still decides who
+  edits the SITE's guides and nobody else.
+- **Posting is the opt-in.** Only a post is public, beside `public_identity.poster_block`
+  (the one place a name shows), after `confirm_public_identity: true` and a display name.
+- **Every word is filtered when posting**: the title and every text field of the guide,
+  links refused, a refusal naming its field. A community guide's text draws no remote
+  pictures on the site.
+- **What never leaves**: a working copy, the site guide's editor notes (a guide started
+  from the site's guide copies its content without them), who voted. The `/post/<id>`
+  preview names the site and the event only, never the title, the author or the guide.
+- **Erasure**: `gallery.erase_users` removes a person's guide posts and working copies.
+
+### The bell shows only what the comment already shows
+
+The bell (`views/notifications.py`, `notes/comment-notifications-plan.md`) tells a person
+about comments on their posts and replies to them. It discloses nothing new:
+
+- A row holds a recipient, a comment id, a reason and a read time. **No name, text or
+  picture is copied**: they're read off the comment when the list loads, through
+  `public_identity.poster_block`, the same block shown beside the comment.
+- A comment the thread wouldn't show the reader (hidden, deleted, a blocked author, a hidden
+  post) is left out, and so is a post or guide the reader may no longer open
+  (`gallery_access.can_open`, `guide_access.can_read`).
+- The switches (`notifications_off`) and the seen time are preferences the person sets, on
+  `PATCH /account`'s whitelist; nothing comes from a provider.
+- **Erasure**: `gallery.erase_users` deletes the rows a person received. Rows about their
+  comments go with the comments or drop out once a comment is a "[deleted]" placeholder.
 
 ### Redirect URI must match byte-for-byte
 

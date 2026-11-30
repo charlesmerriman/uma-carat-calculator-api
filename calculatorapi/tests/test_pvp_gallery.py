@@ -378,7 +378,7 @@ class AccountPreferenceTests(RouteFixture):
         self.post(user)
         response = self.client_for(user).patch("/account", {"display_name": ""}, format="json")
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data["display_name"], ["Take your posted teams down first."])
+        self.assertEqual(response.data["display_name"], ["Take your gallery posts down first."])
         GalleryPost.objects.all().delete()
         response = self.client_for(user).patch("/account", {"display_name": ""}, format="json")
         self.assertEqual(response.status_code, 200)

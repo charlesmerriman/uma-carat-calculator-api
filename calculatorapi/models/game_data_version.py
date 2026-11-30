@@ -86,7 +86,8 @@ class GameDataVersion(models.Model):
     def mark_live(self, by=""):
         """Make this THE live version of its region. The previous live one, and
         any undecided version below this one, become old (the game moved past
-        them). Ignored rows stay ignored."""
+        them). Ignored rows stay ignored. Statuses only: callers go through
+        game_data_versions.mark_live(), which also releases the skills."""
         now = timezone.now()
         with transaction.atomic():
             GameDataVersion.objects.filter(region=self.region).exclude(pk=self.pk).filter(

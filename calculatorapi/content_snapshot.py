@@ -111,6 +111,9 @@ PRIVATE_MODELS = (
     "OwnedSupportCard",
     # A guide's saves name who saved them. The guide itself is content.
     "PvpGuideRevision",
+    # A player's own guide, as they are writing it (community-guides-plan.md).
+    # The site's guides are content; a player's are that player's data.
+    "PvpCommunityGuide",
     # The gallery: posts, votes, comments and reports are people's own
     # activity. Blocked terms are moderation config, not content: a local
     # database starts with an empty list rather than a copy of prod's.
@@ -120,6 +123,8 @@ PRIVATE_MODELS = (
     "GalleryComment",
     "GalleryReport",
     "BlockedTerm",
+    # Who was told about which comment (the bell).
+    "Notification",
     "PatreonSupporter",
     "PatreonCredentials",
     "DailyVisit",

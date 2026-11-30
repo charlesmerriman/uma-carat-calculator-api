@@ -13,6 +13,7 @@ text filters: gallery_moderation.py.
 
 import datetime
 import hashlib
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.cache import caches
@@ -20,7 +21,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, F
 from django.utils import timezone
 
-from calculatorapi import discord_messages, gallery_moderation, moderation_cards, visits
+from calculatorapi import discord_messages, gallery_moderation, moderation_cards, notifications, visits
 from calculatorapi.models import (
     GalleryComment,
     GalleryCommentVote,
@@ -29,6 +30,7 @@ from calculatorapi.models import (
     GalleryReport,
     GalleryReportReason,
     GalleryVote,
+    Notification,
     VoteValue,
     GALLERY_CAPTION_MAX_LENGTH,
     GALLERY_STRATEGY_MAX_LENGTH,
@@ -36,6 +38,7 @@ from calculatorapi.models import (
     GALLERY_REPORT_NOTE_MAX_LENGTH,
     PVP_DECK_SIZE,
     PVP_TEAM_SIZE,
+    PvpCommunityGuide,
     SupportCard,
     Uma,
 )
@@ -77,6 +80,14 @@ def visible_posts():
     return GalleryPost.objects.filter(is_hidden=False, author__publishing_blocked=False)
 
 
+def visible_teams():
+    """The visible TEAM posts. What every per-event team read starts from (the
+    PvP Gallery's feed, Rankings' gallery counts): a community guide posted for
+    the same event is a post of that event too, and must not be counted or
+    listed as a team (notes/community-guides-plan.md)."""
+    return visible_posts().filter(kind=GalleryPostKind.PVP_TEAM)
+
+
 def get_post(public_id, viewer=None):
     """The post with this public id IF `viewer` may see it, else
     GalleryPost.DoesNotExist. Its author always may, so the account page can
@@ -86,6 +97,19 @@ def get_post(public_id, viewer=None):
     if hidden and not (viewer and viewer.is_authenticated and viewer.pk == post.author_id):
         raise GalleryPost.DoesNotExist
     return post
+
+
+def app_path(post):
+    """The site path that opens `post` in the app: the Pull Plan Library for a
+    plan, the event's Community guides for a guide, the event's Gallery for a
+    team. Where /post/<id> sends a person, and where the bell's rows link."""
+    if post.is_plan:
+        return f"/app/plans?{urlencode({'post': post.public_id})}"
+    if post.is_guide:
+        params = {"event": f"{post.event_kind}-{post.event.pk}", "guides": "community", "guide": post.public_id}
+        return f"/app/pvp?{urlencode(params)}"
+    params = {"event": f"{post.event_kind}-{post.event.pk}", "view": "gallery", "post": post.public_id}
+    return f"/app/pvp?{urlencode(params)}"
 
 
 def generate_unique_post_id():
@@ -205,9 +229,10 @@ def publish_team(user, team, *, caption="", strategy="", confirm_public_identity
         "content_updated_at": now,
     }
     with transaction.atomic():
+        # kind: the same person may have guide posts for this event too.
         post = (
             GalleryPost.objects.select_for_update()
-            .filter(author=user, **event)
+            .filter(author=user, kind=GalleryPostKind.PVP_TEAM, **event)
             .first()
         )
         if post is None:
@@ -314,7 +339,11 @@ def _alert_if_sunk(post):
     if ups - downs > DOWNVOTE_ALERT_SCORE:
         return
     site = settings.FRONTEND_URL.rstrip("/")
-    what = "A pull plan" if post.is_plan else f"A team on {post.event}"
+    what = {
+        GalleryPostKind.PVP_TEAM: f"A team on {post.event}",
+        GalleryPostKind.PLAN: "A pull plan",
+        GalleryPostKind.PVP_GUIDE: f"A community guide on {post.event}",
+    }[post.kind]
     discord_messages.send(
         f"downvoted:post:{post.pk}",
         settings.DISCORD_MOD_QUEUE_CHANNEL_ID,
@@ -413,9 +442,9 @@ def copy_snapshot(request, post):
     (POST /pvp-teams, or a guest's device store), so the rules every path into
     a team applies, the card release rule included, apply here too.
 
-    Teams only. The view answers 404 for a plan post first; this is the
+    Teams only. The view answers 404 for any other kind first; this is the
     backstop for any other caller, before anything is counted."""
-    if post.is_plan:
+    if not post.is_team:
         raise GalleryRefused("Only a team can be copied to My team.", status=404)
     count_post_copy(request, post)
     return snapshot_for_display(post.team_snapshot)
@@ -469,13 +498,21 @@ def add_comment(user, post, body, parent_id=None, *, guide=None, section=""):  #
             parent = siblings.get(pk=int(parent_id), is_hidden=False)
         except (TypeError, ValueError, GalleryComment.DoesNotExist) as error:
             raise GalleryRefused("That comment isn't there any more.") from error
+        # Who was answered, before a reply to a reply moves up to its top
+        # comment: the bell tells them as well as the top comment's author.
+        answered_id = parent.author_id
         parent = parent.parent or parent
+    else:
+        answered_id = None
     since = timezone.now() - REPEAT_WINDOW
     if GalleryComment.objects.filter(author=user, body=body, created_at__gte=since).exists():
         raise GalleryRefused("You've already posted that comment.")
-    if post is not None:
-        return GalleryComment.objects.create(post=post, author=user, parent=parent, body=body)
-    return GalleryComment.objects.create(guide=guide, section=section, author=user, parent=parent, body=body)
+    where = {"post": post} if post is not None else {"guide": guide, "section": section}
+    # One transaction, so a comment and the bell's rows about it land together.
+    with transaction.atomic():
+        comment = GalleryComment.objects.create(author=user, parent=parent, body=body, **where)
+        notifications.notify_comment(comment, answered_id)
+    return comment
 
 
 def get_own_comment(user, comment_id):
@@ -607,17 +644,27 @@ def erase_users(users):
     DELETE /account (before the account row goes) and purge_user_pii.
 
       * their posts, with every vote, comment and report on them;
+      * their community guides' working copies;
       * their votes;
       * their comments: removed when nobody replied, otherwise "[deleted]"
         with the author and the text cleared, so replies keep their place;
-      * their reports stay, with the reporter cleared: the moderation record.
+      * their reports stay, with the reporter cleared: the moderation record;
+      * what the bell told them (comment-notifications-plan.md).
     Any moderation card in Discord drops their text and name to match.
 
     ONE function for both paths, so an account deletion and a purge cannot
     drift into erasing different things. Takes a queryset or list of users.
     """
     ids = [user.pk for user in users]
+    # What the bell told them. The purge keeps the account row, so the
+    # CASCADE on the recipient alone would leave these behind. Rows about
+    # THEIR comments go with the comments below, or drop out on read once
+    # a comment is a "[deleted]" placeholder.
+    Notification.objects.filter(recipient_id__in=ids).delete()
     GalleryPost.objects.filter(author_id__in=ids).delete()
+    # Their community guides' working copies: private drafts, never shown,
+    # but theirs (the purge keeps the account row, so CASCADE would not).
+    PvpCommunityGuide.objects.filter(author_id__in=ids).delete()
     GalleryVote.objects.filter(user_id__in=ids).delete()
     GalleryCommentVote.objects.filter(user_id__in=ids).delete()
     comments = GalleryComment.objects.filter(author_id__in=ids)
