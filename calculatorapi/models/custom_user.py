@@ -46,6 +46,15 @@ class CustomUser(GameStats, AbstractUser):
         default=False,
         help_text="The person's choice to list their shared plans on their profile card.",
     )
+    # The bell (notes/comment-notifications-plan.md). The kinds this person
+    # switched OFF, by key (notifications.KINDS): empty means every kind is
+    # on, so a kind added later starts on for everyone with no migration.
+    # Written only through PATCH /account, which accepts known keys only.
+    notifications_off = models.JSONField(default=list, blank=True)
+    # When they last opened the bell. Site news newer than this is unread;
+    # blank means "since the account was made" (date_joined), so a new
+    # account starts with nothing unread.
+    notifications_seen_at = models.DateTimeField(null=True, blank=True)
     # Admin only, never settable through PATCH /account. Blocks posting,
     # commenting, voting and reporting, and hides everything they posted
     # through the gallery's read filter WITHOUT deleting it, so unblocking

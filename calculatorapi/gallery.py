@@ -13,6 +13,7 @@ text filters: gallery_moderation.py.
 
 import datetime
 import hashlib
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.cache import caches
@@ -20,7 +21,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, F
 from django.utils import timezone
 
-from calculatorapi import discord_messages, gallery_moderation, moderation_cards, visits
+from calculatorapi import discord_messages, gallery_moderation, moderation_cards, notifications, visits
 from calculatorapi.models import (
     GalleryComment,
     GalleryCommentVote,
@@ -29,6 +30,7 @@ from calculatorapi.models import (
     GalleryReport,
     GalleryReportReason,
     GalleryVote,
+    Notification,
     VoteValue,
     GALLERY_CAPTION_MAX_LENGTH,
     GALLERY_STRATEGY_MAX_LENGTH,
@@ -95,6 +97,19 @@ def get_post(public_id, viewer=None):
     if hidden and not (viewer and viewer.is_authenticated and viewer.pk == post.author_id):
         raise GalleryPost.DoesNotExist
     return post
+
+
+def app_path(post):
+    """The site path that opens `post` in the app: the Pull Plan Library for a
+    plan, the event's Community guides for a guide, the event's Gallery for a
+    team. Where /post/<id> sends a person, and where the bell's rows link."""
+    if post.is_plan:
+        return f"/app/plans?{urlencode({'post': post.public_id})}"
+    if post.is_guide:
+        params = {"event": f"{post.event_kind}-{post.event.pk}", "guides": "community", "guide": post.public_id}
+        return f"/app/pvp?{urlencode(params)}"
+    params = {"event": f"{post.event_kind}-{post.event.pk}", "view": "gallery", "post": post.public_id}
+    return f"/app/pvp?{urlencode(params)}"
 
 
 def generate_unique_post_id():
@@ -483,13 +498,21 @@ def add_comment(user, post, body, parent_id=None, *, guide=None, section=""):  #
             parent = siblings.get(pk=int(parent_id), is_hidden=False)
         except (TypeError, ValueError, GalleryComment.DoesNotExist) as error:
             raise GalleryRefused("That comment isn't there any more.") from error
+        # Who was answered, before a reply to a reply moves up to its top
+        # comment: the bell tells them as well as the top comment's author.
+        answered_id = parent.author_id
         parent = parent.parent or parent
+    else:
+        answered_id = None
     since = timezone.now() - REPEAT_WINDOW
     if GalleryComment.objects.filter(author=user, body=body, created_at__gte=since).exists():
         raise GalleryRefused("You've already posted that comment.")
-    if post is not None:
-        return GalleryComment.objects.create(post=post, author=user, parent=parent, body=body)
-    return GalleryComment.objects.create(guide=guide, section=section, author=user, parent=parent, body=body)
+    where = {"post": post} if post is not None else {"guide": guide, "section": section}
+    # One transaction, so a comment and the bell's rows about it land together.
+    with transaction.atomic():
+        comment = GalleryComment.objects.create(author=user, parent=parent, body=body, **where)
+        notifications.notify_comment(comment, answered_id)
+    return comment
 
 
 def get_own_comment(user, comment_id):
@@ -625,13 +648,19 @@ def erase_users(users):
       * their votes;
       * their comments: removed when nobody replied, otherwise "[deleted]"
         with the author and the text cleared, so replies keep their place;
-      * their reports stay, with the reporter cleared: the moderation record.
+      * their reports stay, with the reporter cleared: the moderation record;
+      * what the bell told them (comment-notifications-plan.md).
     Any moderation card in Discord drops their text and name to match.
 
     ONE function for both paths, so an account deletion and a purge cannot
     drift into erasing different things. Takes a queryset or list of users.
     """
     ids = [user.pk for user in users]
+    # What the bell told them. The purge keeps the account row, so the
+    # CASCADE on the recipient alone would leave these behind. Rows about
+    # THEIR comments go with the comments below, or drop out on read once
+    # a comment is a "[deleted]" placeholder.
+    Notification.objects.filter(recipient_id__in=ids).delete()
     GalleryPost.objects.filter(author_id__in=ids).delete()
     # Their community guides' working copies: private drafts, never shown,
     # but theirs (the purge keeps the account row, so CASCADE would not).

@@ -211,6 +211,11 @@ reflecting the write.
 { "display_name": "Rhondal", "oshis": [42, 7, 113], "show_supporter_badge": false }
 ```
 
+- **`notifications_off`**: the bell's kinds switched off, a list of keys from
+  `notifications.KINDS` (`comments`, `changelog`, `banner_confirmed`, `banner_started`,
+  `banner_ending`, `pvp_registration`, `pvp_guide`). `400` for an unknown key; stored once
+  each, in that order. `GET /account` answers with it and with `unread_notifications`.
+
 - **`display_name`** — stripped of surrounding whitespace, at most 32
   characters, `""` to clear. `400` for a name containing control or invisible
   characters (zero-width spaces, bidi overrides and the like); the zero-width
@@ -1619,6 +1624,47 @@ plans' totals, never a plan's name or id. The name, picture and tier aren't sent
 already has them from the post or comment. A hidden post, a blocked author, a deleted or hidden
 comment, a comment on a hidden post or unpublished guide, and an unknown id all answer one `404`
 body. Throttled by `profile_card`.
+
+## Notifications
+
+The bell (`views/notifications.py`, `notes/comment-notifications-plan.md`). All three are
+protected; `401` signed out.
+
+### `GET /notifications`
+
+The newest 30 rows the caller may see, newest first, and the unread count. Empty, with
+`unread: 0`, when the caller switched `comments` off.
+
+```json
+{
+  "unread": 1,
+  "items": [{
+    "id": 12, "reason": "post", "created_at": "2026-11-30T12:00:00Z", "read": false,
+    "who": {"display_name": "Alice", "portrait": "...", "portrait_layers": null,
+            "tier_name": null, "gallery_style": null},
+    "snippet": "Why Pace first?",
+    "where": {"kind": "team", "own": true, "event": "CM 21", "section": ""},
+    "link": "/app/pvp?event=cm-21&view=gallery&post=k3Df8aQ2"
+  }]
+}
+```
+
+- `reason`: `post` (a comment on the caller's post) or `reply` (a reply to the caller).
+- `who`: `public_identity.poster_block`, the block shown beside the comment itself.
+- `snippet`: the comment's first 140 characters, `…` when cut.
+- `where.kind`: `team`, `plan` or `guide` (a post), or `official_guide`; `own` is whether the
+  post is the caller's; `event` the CM or LoH name (`null` on a plan); `section` an official
+  guide's running style, `""` for the whole guide.
+- `link`: the in-app path that opens the thread (`gallery.app_path`, or the guide's section).
+
+### `GET /notifications/count`
+
+`{"unread": 1}`. The bell polls it every 5 minutes while a tab is visible. One indexed count.
+
+### `POST /notifications/read`
+
+Opening the bell: marks every row read and sets the account's `notifications_seen_at`.
+`{"unread": 0}`.
 
 ## Telemetry
 

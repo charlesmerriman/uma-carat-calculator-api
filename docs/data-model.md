@@ -1445,6 +1445,32 @@ always their own).
   record with the reporter cleared.
 - **Demo data** for local work: `manage.py seed_gallery_demo` (SQLite only; `--clear`).
 
+### `Notification` and the bell
+
+`models/notification.py`, `notifications.py` (who is told), `views/notifications.py` (the
+list); `notes/comment-notifications-plan.md` has the design. PRIVATE and on
+`_IRRELEVANT_MODELS`, no admin page.
+
+- **One row per person per comment** (`one_notification_per_comment`): the comment, the
+  recipient and a `reason`, `post` ("commented on your post") or `reply` ("replied to you";
+  it wins when both apply). Written by `gallery.add_comment` in the comment's own
+  transaction: the post's author, the top comment's author on a reply, and the author of
+  the reply that was answered (a reply to a reply is stored under its top comment, so
+  `add_comment` passes that author along before flattening). Never the commenter. Edits,
+  votes and reports write nothing.
+- **Nothing is copied.** Name, picture and text are read off the comment when the list loads,
+  so a hidden, deleted or erased comment drops out by itself (hard delete: CASCADE; a
+  "[deleted]" placeholder or a hidden comment: filtered on read). The list also asks
+  `gallery_access.can_open` / `guide_access.can_read` per row.
+- **Each person keeps their newest 50** (`notifications.KEEP_PER_PERSON`), trimmed on every
+  write; there is no scheduled sweep.
+- **On `CustomUser`**: `notifications_off`, a JSON list of the kinds switched OFF
+  (`notifications.KINDS`; empty = everything on, so a new kind starts on with no migration),
+  and `notifications_seen_at`, when the bell was last opened (blank = since `date_joined`).
+  A kind switched off writes no rows and leaves the count.
+- **Erasure**: `gallery.erase_users` deletes the rows a person received (the purge keeps the
+  account row, so the CASCADE alone would miss them).
+
 ### Through tables carry recommendation text
 
 `UmasOnUmaBanner` and `SupportsOnSupportBanner` are explicit through models (not Django's auto-generated M2M table) because they carry a `recommendation` field — freeform admin notes about whether a card/uma on a banner is worth pulling. This text is exposed by the `BannerTimelineForViewingSerializer` used in `banner_timeline_data`.
