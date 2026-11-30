@@ -32,6 +32,20 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: notification-bell-and-library
+  date: 2026-11-30
+  title: "A notification bell, and the Pull Plan Library opens to everyone"
+  version: "v2.28"
+  changes:
+    - added: "Introducing the notification bell! Sign in and it sits at the top of every page."
+    - added: "It tells you when someone comments on your team, plan or guide or replies to you, when a banner's Global dates are confirmed or it goes live, when a banner on your plan ends within a day, when Champions Meeting registration opens, when a new PvP guide is up, and when this page changes. Each one has its own switch on your Account page."
+    - added: "The Pull Plan Library is open to everyone. Browse what other players are saving for, vote and comment, copy any plan into your own, and post yours from the plan menu."
+    - added: "Supporters: you can write your own PvP guide now, in the same editor ours are written in, and post it under Community guides on the event's page. May the best Pace build win."
+    - added: "Click a skill in a PvP guide to keep it lit on the course map. Click a second one to compare the two."
+    - fixed: "Skills like The Duty of Dignity Calls no longer say they can't fire on courses where they can."
+    - added: "New in the FAQ: can I use the PvP guides in my own videos or posts?"
+    - fixed: "The top bar fits on mid-size screens again."
+
 - key: shinko-windy-and-phone-skills
   date: 2026-11-28
   title: "Shinko Windy's full details, and General skills up top on a phone"
