@@ -111,7 +111,10 @@ class BellRouteTests(GalleryFixture):
         self.client_, _ = auth_client(self.author)
 
     def items(self):
-        return self.client_.get("/notifications").json()["items"]
+        """The comment items only: the fixture's CM and banners are site news
+        too (test_site_news covers those)."""
+        items = self.client_.get("/notifications").json()["items"]
+        return [item for item in items if item["kind"] == "comments"]
 
     def test_signed_out_gets_401(self):
         for method, url in (("get", "/notifications"), ("get", "/notifications/count"),
@@ -123,7 +126,7 @@ class BellRouteTests(GalleryFixture):
         gallery.add_comment(self.alice, self.post_row, "x" * 200)
         body = self.client_.get("/notifications").json()
         self.assertEqual(body["unread"], 1)
-        [item] = body["items"]
+        [item] = self.items()
         self.assertEqual(item["reason"], "post")
         self.assertFalse(item["read"])
         self.assertEqual(item["who"]["display_name"], "Alice")
@@ -180,7 +183,8 @@ class BellRouteTests(GalleryFixture):
         gallery.add_comment(plan_author, plan_post, "Next month", top.pk)
         # The post author always reaches their own post.
         own_client, _ = auth_client(plan_author)
-        self.assertEqual(len(own_client.get("/notifications").json()["items"]), 1)
+        own = own_client.get("/notifications").json()["items"]
+        self.assertEqual(len([item for item in own if item["kind"] == "comments"]), 1)
         # The commenter has no early access, so the plan post is closed to them.
         self.assertEqual(self.items(), [])
         self.author.early_access = True

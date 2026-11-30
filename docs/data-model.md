@@ -1470,6 +1470,16 @@ list); `notes/comment-notifications-plan.md` has the design. PRIVATE and on
   A kind switched off writes no rows and leaves the count.
 - **Erasure**: `gallery.erase_users` deletes the rows a person received (the purge keeps the
   account row, so the CASCADE alone would miss them).
+- **Site news has no rows** (`site_news.py`): it's worked out from the tables that hold it,
+  cached 5 minutes in the `site-news` cache, the same list for everyone, and read against
+  `notifications_seen_at`. Three columns exist for it, all set by code and blank on rows
+  older than the bell, so old content never makes news:
+  `ChangelogEntry.created_at` (set on creation; `date` is the day a release is about, often
+  days before the deploy creates the row), `BannerTimeline.global_confirmed_at` (set by
+  `save()` the first time `global_start_date` is filled) and `PvpGuide.public_at` (set once,
+  the first time a guide is Public, by `pvp_guide_editing.stamp_public` from
+  `set_visibility` and the admin's `save_related`). Only confirmed dates make news, the
+  Discord bot's rule (`announcements.py`).
 
 ### Through tables carry recommendation text
 
