@@ -58,7 +58,8 @@ def digest():
         "saved_last_7_days": users.filter(saved_since(now - datetime.timedelta(days=AVERAGE_DAYS))).count(),
         "active_supporters": sum(row["active"] for row in report["supporters"]),
         "gallery_last_24_hours": {
-            "posts": GalleryPost.objects.filter(published_at__gte=day_ago).count(),
+            # Posts in a gallery; a plan kept as a draft or a link is not one.
+            "posts": GalleryPost.objects.filter(published_at__gte=day_ago, visibility="public").count(),
             "comments": GalleryComment.objects.filter(created_at__gte=day_ago).count(),
             "reports": GalleryReport.objects.filter(created_at__gte=day_ago).count(),
         },

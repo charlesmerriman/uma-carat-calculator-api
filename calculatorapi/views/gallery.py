@@ -366,9 +366,20 @@ def post_payload(post, viewer):
     return serialize_posts(list(annotated), viewer, full=True)[0]
 
 
+class _LevelThrottle(GalleryThrottle):
+    """A level change counts as a publish: the same scope, so the same rate
+    and the same bucket as posting (views/pvp_gallery.GalleryPublishThrottle,
+    which can't be imported here without a cycle). The detail view itself is
+    throttled as a read, and a throttle class applies to a whole view."""
+
+    scope = "gallery_publish"
+
+
 def _move_level(request, post):
     """The author's PATCH: a plan post's level (plan_gallery.set_visibility),
     answered with the post in full."""
+    if not _LevelThrottle().allow_request(request, None):
+        return Response({"error": "Too many changes. Try again in a while."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
     try:
         post = plan_gallery.set_visibility(
             request.user,

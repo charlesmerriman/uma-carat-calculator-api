@@ -218,6 +218,13 @@ class GalleryPost(models.Model):
         choices=GalleryPostVisibility.choices,
         default=GalleryPostVisibility.PUBLIC,
     )
+    # When a PLAN post first joined the Library; null while it has only been a
+    # draft or a link. Joining the Library restarts `published_at` only while
+    # this is null (plan_gallery._level_fields), so taking a plan off the
+    # Library and listing it again is never a bump to the top of New, the same
+    # promise a re-post keeps. Team and guide posts never change level and
+    # don't read it.
+    listed_at = models.DateTimeField(null=True, blank=True)
 
     is_hidden = models.BooleanField(default=False)
     hidden_reason = models.CharField(

@@ -314,16 +314,22 @@ def _check_level(user, *, visibility, caption, confirm_public_identity, post=Non
 
 
 def _level_fields(post, visibility, now):
-    """The columns a change of level writes on an existing post. Joining the
-    Library starts the post fresh there: `published_at` is what New sorts by
-    and the Top windows age from, so a plan shared by link for a month and
-    then listed doesn't arrive already a month old. Its votes and comments
-    stay. Leaving the Library changes only the level."""
+    """The columns a change of level writes on an existing post.
+
+    The FIRST time a post joins the Library it starts fresh there:
+    `published_at` is what New sorts by and the Top windows age from, so a
+    plan shared by link for a month and then listed doesn't arrive already a
+    month old. `listed_at` records that it happened, and every later join
+    keeps the date: taking a plan off the Library and listing it again must
+    never be a way to the top of New (the promise a re-post keeps,
+    gallery_ranking). Votes and comments stay either way. Leaving the Library
+    changes only the level."""
     if post.visibility == visibility:
         return {}
     fields = {"visibility": visibility}
-    if visibility == GalleryPostVisibility.PUBLIC:
+    if visibility == GalleryPostVisibility.PUBLIC and post.listed_at is None:
         fields["published_at"] = now
+        fields["listed_at"] = now
     return fields
 
 
@@ -339,7 +345,10 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
     posted for the first time.
 
     `visibility` is the level (models/gallery.py, "THREE LEVELS"): private,
-    link or public, public when left out. _check_level holds what each needs.
+    link or public. Left out (a client from before the levels): a NEW post is
+    public, the only level there was, and an UPDATE keeps the post's level,
+    so an old tab's "Update my post" never lists a link-only plan in the
+    Library. _check_level holds what each level needs.
     The title (`caption`) is required for the Library only; the description
     (`strategy`, the gallery's column name) and the three filter picks are
     optional. Notes and income go only when their flag is literally True:
@@ -350,7 +359,8 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
     """
     if not can_use(user):
         raise gallery.GalleryRefused(REFUSED_TEXT, status=403)
-    visibility = clean_visibility(visibility)
+    # None stays None until the post is known (an update keeps its level).
+    requested = None if visibility is None else clean_visibility(visibility)
     gallery.check_may_publish(user)
     if plan.user_id != user.pk:
         # The view resolves the plan through plans.get_owned_plan; this is
@@ -388,11 +398,16 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
             .order_by("-published_at", "-pk")
             .first()
         )
+        if requested is not None:
+            visibility = requested
+        else:
+            visibility = post.visibility if post is not None else GalleryPostVisibility.PUBLIC
         _check_level(
             user, visibility=visibility, caption=caption,
             confirm_public_identity=confirm_public_identity, post=post, reposting=True,
         )
         if post is None:
+            listed = visibility == GalleryPostVisibility.PUBLIC
             post = GalleryPost.objects.create(
                 public_id=gallery.generate_unique_post_id(),
                 author=user,
@@ -400,6 +415,7 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
                 source_plan=plan,
                 published_at=now,
                 visibility=visibility,
+                listed_at=now if listed else None,
                 **fields,
             )
             created = True

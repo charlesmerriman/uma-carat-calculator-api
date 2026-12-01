@@ -644,6 +644,29 @@ class PlanLevelTests(PlanGalleryFixture):  # pylint: disable=too-many-public-met
         self.assertGreater(moved.published_at, timezone.now() - datetime.timedelta(minutes=1))
         self.assertEqual(moved.votes.count(), 1)
 
+    def test_listing_again_is_never_a_bump(self):
+        author, post = self.level_post("link")
+        listed = plan_gallery.set_visibility(author, post, "public", confirm_public_identity=True)
+        GalleryPost.objects.filter(pk=post.pk).update(published_at=timezone.now() - datetime.timedelta(days=30))
+        listed.refresh_from_db()
+        plan_gallery.set_visibility(author, listed, "link")
+        again = plan_gallery.set_visibility(author, listed, "public")
+        self.assertEqual(again.published_at, listed.published_at)
+
+    def test_an_update_that_names_no_level_keeps_the_level(self):
+        # An old tab's "Update my post" sends no level: it must never list a
+        # link-only plan in the Library.
+        user = self.member()
+        plan = self.plan(user)
+        self.publish(user, plan, visibility="link", caption="")
+        updated = self.publish(user, plan, caption="Pull plan, 3 banners")
+        self.assertEqual(updated.visibility, GalleryPostVisibility.LINK)
+        self.assertIsNone(updated.listed_at)
+
+    def test_a_new_post_in_the_library_is_listed_from_the_start(self):
+        _, post = self.level_post("public")
+        self.assertEqual(post.listed_at, post.published_at)
+
     def test_leaving_the_library_keeps_the_date(self):
         author, post = self.level_post("public")
         moved = plan_gallery.set_visibility(author, post, "link")
@@ -696,6 +719,20 @@ class PlanLevelTests(PlanGalleryFixture):  # pylint: disable=too-many-public-met
         )
         self.assertEqual(vote.status_code, 404)
         self.assertEqual(self.client_for(author).get(f"/gallery/posts/{post.public_id}").status_code, 200)
+
+    def test_its_comments_close_when_a_post_goes_private(self):
+        author, post = self.level_post("link")
+        reader = self.member()
+        comment = gallery.add_comment(reader, post, "Nice plan")
+        plan_gallery.set_visibility(author, post, "private")
+        other = self.client_for(self.member())
+        self.assertEqual(other.put(f"/gallery/comments/{comment.pk}/vote", {"value": "up"},
+                                   format="json").status_code, 404)
+        for target in ({"comment": comment.pk}, {"post": post.public_id}):
+            with self.subTest(target=target):
+                report = other.post("/gallery/reports", {**target, "reason": "spam"}, format="json")
+                self.assertGreaterEqual(report.status_code, 400)
+        self.assertEqual(other.get(f"/profile-cards/comment/{comment.pk}").status_code, 404)
 
     def test_a_private_posts_share_page_is_the_sites_own(self):
         _, private = self.level_post("private")

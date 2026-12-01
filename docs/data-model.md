@@ -1391,7 +1391,7 @@ always their own).
   `gallery.get_post()` hides a private post from all but its author like a missing id. The
   rules are `plan_gallery.py`: posting (`publish_plan`, at most `PLAN_POST_CAP` = 5 plan
   posts per person in the Library and `PLAN_POST_TOTAL_CAP` = 10 at every level),
-  `set_visibility` (joining the Library restarts `published_at`), the income whitelist (`POSTED_INCOME_FIELDS`,
+  `set_visibility` (joining the Library restarts `published_at` once: `listed_at`, filled for the posts before it by `0160`), the income whitelist (`POSTED_INCOME_FIELDS`,
   what the Average Monthly Income tiles read, never a balance), the range (`range_for`: the
   newest scenario started by the plan's last banner's end), and the feed. **Two copy counts,
   never mixed**: `Plan.copy_count` is copies through a share link, `GalleryPost.copy_count`
