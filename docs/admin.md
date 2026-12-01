@@ -111,7 +111,9 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
   event of a Legend Race kind, its races through `LegendRaceEntryInline`
   (`get_inlines`). `kind` is text on the model and a list on the form
   (`formfield_for_dbfield` builds it from `event_kind_choices()` each time), the list filters by
-  kind through `EventKindFilter`, and the Kind column reads an annotation, so the list asks
+  kind through `EventKindFilter`, the **Starts** column is each event's resolved start
+  (`resolve_event_dates` once for the page's rows, in `get_changelist_instance`), and the Kind
+  column reads an annotation, so the list asks
   nothing per row. **On the Timeline** is `show_on_timeline` as Automatic / Show / Hide.
   **How it pays**, **Other rewards** and **Sources and notes** hold the columns the Carat
   Data Sheet rework added; nothing reads them yet (`data-model.md`). The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are

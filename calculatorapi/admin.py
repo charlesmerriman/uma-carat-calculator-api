@@ -84,7 +84,7 @@ from .admin_patreon_import import (
     parse_patreon_csv,
 )
 from .global_release import card_is_released, uma_is_released
-from .predictions import GAME_EVENT_END_DATE_BUFFER
+from .predictions import GAME_EVENT_END_DATE_BUFFER, resolve_event_dates
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
     CustomUser, Uma, UmaKind, Skill, SkillAlias, SkillEvolutionCondition, UmaSkill, SupportCardSkill,
@@ -1024,8 +1024,8 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     describe) has no game id and stays editable throughout.
     """
     list_display = (
-        "__str__", "kind_label", "game_id", "banner_timeline", "global_start_at", "jp_start_at",
-        "carat_amount", "rewards_edited", "timeline_switch", "jp_source", "global_source",
+        "__str__", "kind_label", "game_id", "banner_timeline", "resolved_start", "global_start_at",
+        "jp_start_at", "carat_amount", "rewards_edited", "timeline_switch", "jp_source", "global_source",
     )
     list_filter = (EventKindFilter, EventDatesFilter, "in_income")
     list_select_related = ("banner_timeline",)
@@ -1101,6 +1101,32 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
                 slug=obj.kind, schedule=EventKindSchedule.LEGEND_RACE).exists():
             return (LegendRaceEntryInline,)
         return self.inlines
+
+    def get_changelist_instance(self, request):
+        # "Starts" is each event's resolved start: Global's own date, its
+        # banner's, or one predicted from its JP dates. Worked out once for the
+        # page's rows (a fixed handful of queries), never per row: the page's
+        # rows are swapped for a list carrying their dates, as the skill list
+        # does for its versions.
+        changelist = super().get_changelist_instance(request)
+        rows = list(changelist.result_list)
+        dates = resolve_event_dates(rows)
+        for row in rows:
+            row.resolved_dates = dates.get(row.pk)
+        changelist.result_list = rows
+        return changelist
+
+    @admin.display(description="Starts")
+    def resolved_start(self, obj):
+        if not hasattr(obj, "resolved_dates"):
+            # Not a list page (the lookup above did not run): say nothing,
+            # never "No date", which is a statement about the event.
+            return "–"
+        dates = obj.resolved_dates
+        if not dates or dates["start_date"] is None:
+            return "No date"
+        day = dates["start_date"].date().isoformat()
+        return f"{day}, predicted" if dates["is_predicted"] else day
 
     @admin.display(description="Kind", ordering="kind")
     def kind_label(self, obj):
