@@ -15,7 +15,8 @@ class HiddenEventsRouteTests(EngineTestCase):
     def setUp(self):
         super().setUp()
         EventKind.objects.create(slug="login_gift", name="Login gift")
-        self.banner = make_timeline(global_start_date=_dt(2026, 12, 1, 22), global_end_date=_dt(2026, 12, 10, 21, 59, 59))
+        self.banner = make_timeline(global_start_date=_dt(2026, 12, 1, 22),
+                                    global_end_date=_dt(2026, 12, 10, 21, 59, 59))
         self.shown = _event(banner=self.banner, name="Sweet Memories Teatime")
         self.gift = _event(game_id=None, kind="login_gift", working_name="Countdown",
                            global_start_at=_dt(2026, 12, 3, 22))

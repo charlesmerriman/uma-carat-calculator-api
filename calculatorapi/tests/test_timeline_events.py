@@ -18,7 +18,8 @@ class VisibilityRuleTests(CalculatorTestCase):
 
     def setUp(self):
         self.gift = EventKind.objects.create(slug="login_gift", name="Login gift")
-        self.tst = EventKind.objects.create(slug="trainer_skill_test", name="Trainer Skill Test", image="event_kinds/tst.png")
+        self.tst = EventKind.objects.create(slug="trainer_skill_test", name="Trainer Skill Test",
+                                            image="event_kinds/tst.png")
 
     def _shown(self):
         return set(timeline_visibility.shown_events().values_list("working_name", flat=True))
@@ -57,7 +58,8 @@ class TimelinePayloadTests(CalculatorTestCase):
                        carat_amount=2000)
         (row,) = _payload()
         self.assertEqual((row["id"], row["banner_timeline"]), (event.pk, self.second.pk))
-        self.assertEqual((row["kind"], row["kind_label"], row["kind_order"]), ("trainer_skill_test", "Trainer Skill Test", 80))
+        self.assertEqual((row["kind"], row["kind_label"], row["kind_order"]),
+                         ("trainer_skill_test", "Trainer Skill Test", 80))
         # No picture of its own: the kind's.
         self.assertIn("tst", row["image"])
         self.assertEqual(row["start_date"], "2026-12-14T22:00:00Z")

@@ -49,7 +49,7 @@ class Command(BaseCommand):
         parser.add_argument("--dry-run", action="store_true", help="Accepted; the command never writes.")
         parser.add_argument("--limit", type=int, default=60, help="How many banners ahead to list.")
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options):  # pylint: disable=too-many-locals
         now = timezone.now()
         maps = build_effective_date_maps()
         banners = maps[BannerTimeline]
