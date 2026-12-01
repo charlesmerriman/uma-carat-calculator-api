@@ -43,6 +43,7 @@ Two people on one record: every read carries a `version` (a hash of the
 values and rows); a save with an old one gets 409 and the current record.
 """
 
+import datetime
 import hashlib
 import json
 import re
@@ -228,6 +229,10 @@ def _cell(name, obj, model_admin_):  # pylint: disable=too-many-return-statement
     if field is None:
         if getattr(attr, "boolean", False):
             return bool(value)
+        if isinstance(value, (datetime.datetime, datetime.date)):
+            # A column method that answers a date (the list's Starts and Ends)
+            # crosses as a date field does, so the site formats both alike.
+            return codec.plain(value)
         text = "" if value is None else str(value)
         image = _IMG_SRC.search(text)
         if image:

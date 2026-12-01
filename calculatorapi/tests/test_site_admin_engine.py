@@ -31,7 +31,7 @@ from calculatorapi.models import (
 )
 from calculatorapi.site_admin import registry
 from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
-from .factories import auth_client, make_timeline, make_uma_banner, make_user
+from .factories import _dt, _iso, _predicted, auth_client, make_timeline, make_uma_banner, make_user
 
 UTC = datetime.timezone.utc
 
@@ -679,3 +679,86 @@ class SourceNotesTests(EngineTestCase):
             for row in payload[key]:
                 self.assertFalse(self.SOURCE_FIELDS & set(row), key)
         self.assertNotIn("Private.", self.client.get("/calculator-data").content.decode())
+
+
+class EffectiveDateListTests(EngineTestCase):
+    """The banner, CM and LoH lists carry the dates the SITE shows (admin.py
+    EffectiveDatesMixin): a predicted row has them too, and the list sorts and
+    filters on them through the Django admin's own query parameters."""
+
+    def setUp(self):
+        super().setUp()
+        # The anchor: the newest confirmed window, JP and global both known.
+        self.anchor_global = _dt(2026, 11, 4, 22)
+        self.confirmed = make_timeline(
+            "Confirmed", jp_start_date=_dt(2023, 1, 20, 22), jp_end_date=_dt(2023, 1, 30, 21, 59, 59),
+            global_start_date=self.anchor_global, global_end_date=_dt(2026, 11, 14, 21, 59, 59))
+        # 40 JP days later, global not announced: the site predicts it.
+        self.predicted = make_timeline(
+            "Predicted", jp_start_date=_dt(2023, 3, 1, 22), jp_end_date=_dt(2023, 3, 11, 21, 59, 59))
+
+    def rows(self, query=""):
+        answer = self.api.get(f"/site-admin/bannertimeline{query}").json()
+        names = [column["name"] for column in answer["columns"]]
+        return answer, [dict(zip(names, row["cells"]), label=row["label"]) for row in answer["rows"]]
+
+    def test_a_predicted_row_has_the_date_the_site_shows(self):
+        _, rows = self.rows()
+        by_name = {row["label"]: row for row in rows}
+        self.assertIsNone(by_name["Predicted"]["global_start_date"])
+        self.assertEqual(by_name["Predicted"]["starts"], _iso(_predicted(self.anchor_global, 40)))
+        self.assertEqual(by_name["Confirmed"]["starts"], _iso(self.anchor_global))
+        self.assertEqual(by_name["Confirmed"]["ends"], _iso(_dt(2026, 11, 14, 21, 59, 59)))
+
+    def test_the_new_columns_are_appended_so_the_live_webs_sort_by_position_holds(self):
+        # The site's Confirm dates tool sends o=3 and means the JP start.
+        answer, _ = self.rows()
+        index = {column["name"]: column["order_index"] for column in answer["columns"]}
+        self.assertEqual(index["jp_start_date"], 3)
+        self.assertEqual([column["name"] for column in answer["columns"]][-3:], ["starts", "ends", "image_preview"])
+        self.assertTrue(next(column for column in answer["columns"] if column["name"] == "starts")["sortable"])
+
+    def test_the_list_opens_newest_first_by_that_date(self):
+        _, rows = self.rows()
+        self.assertEqual([row["label"] for row in rows], ["Predicted", "Confirmed"])
+
+    def test_it_sorts_on_starts_both_ways(self):
+        answer, _ = self.rows()
+        starts = next(column for column in answer["columns"] if column["name"] == "starts")["order_index"]
+        _, up = self.rows(f"?o={starts}")
+        _, down = self.rows(f"?o=-{starts}")
+        self.assertEqual([row["label"] for row in up], ["Confirmed", "Predicted"])
+        self.assertEqual([row["label"] for row in down], ["Predicted", "Confirmed"])
+
+    def test_the_when_filter_reads_the_same_dates(self):
+        answer, _ = self.rows()
+        when = next(spec for spec in answer["filters"] if spec["title"] == "when")
+        self.assertEqual([choice["label"] for choice in when["choices"]],
+                         ["All", "Around today", "Running now", "Upcoming", "Past"])
+        far = make_timeline("Far off", jp_start_date=_dt(2030, 1, 1, 22), jp_end_date=_dt(2030, 1, 10, 21, 59, 59))
+        _, upcoming = self.rows("?when=upcoming")
+        self.assertIn(far.name, [row["label"] for row in upcoming])
+        _, past = self.rows("?when=past")
+        self.assertNotIn(far.name, [row["label"] for row in past])
+
+    def test_champions_meetings_carry_them_too(self):
+        from calculatorapi.tests.factories import make_champions_meeting  # pylint: disable=import-outside-toplevel
+        make_champions_meeting("Taurus Cup", cm_number=7)
+        answer = self.api.get("/site-admin/championsmeeting").json()
+        self.assertEqual([column["name"] for column in answer["columns"]][-3:], ["starts", "ends", "image_preview"])
+
+    def test_the_list_asks_nothing_per_row(self):
+        url = "/site-admin/bannertimeline"
+        self.api.get(url)  # warm the per-process caches first
+        with CaptureQueriesContext(connection) as two:
+            self.assertEqual(self.api.get(url).status_code, 200)
+        for number in range(12):
+            make_timeline(
+                f"More {number}", jp_start_date=_dt(2023, 4, 1 + number, 22), jp_end_date=_dt(2023, 4, 20, 21, 59, 59))
+        with CaptureQueriesContext(connection) as fourteen:
+            self.assertEqual(len(self.api.get(url).json()["rows"]), 14)
+        self.assertEqual(len(two), len(fourteen))
+
+    def test_an_empty_table_still_lists(self):
+        self.assertEqual(LeagueOfHeroes.objects.count(), 0)
+        self.assertEqual(self.api.get("/site-admin/leagueofheroes").json()["rows"], [])
