@@ -101,14 +101,32 @@ def sections_for(request):
     ]
 
 
+def pages_for(request):
+    """The keys of the panel's pages this account may open, in order, in the
+    overhaul's shape (registry.PAGES): a page opens when one of its sections
+    does, or when it is open to every site admin."""
+    open_sections = set(sections_for(request))
+    if not open_sections:
+        return []
+    return [
+        page.key for page in registry.PAGES
+        if page.always or open_sections.intersection(page.sections)
+    ]
+
+
 def account_block(request):
     """GET /account's `site_admin`: whether to offer Admin mode at all, which
     panel pages to draw, and the unlock's state ("none" until release 3).
     Every write is checked again server side, so a spoofed block opens
-    nothing."""
+    nothing.
+
+    `sections` is the shape the web has read since release 1; `pages` is the
+    overhaul's (registry.py). Both are sent until the web that reads `pages`
+    has been live for a release."""
     on = is_site_admin(request.user)
     return {
         "on": on,
         "sections": sections_for(request) if on else [],
+        "pages": pages_for(request) if on else [],
         "unlock": "none",
     }

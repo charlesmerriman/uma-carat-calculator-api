@@ -112,13 +112,37 @@ def site_admin_schema(request):
             "label": str(meta.verbose_name),
             "label_plural": str(meta.verbose_name_plural),
             "section": registry.section_of(model),
+            # The overhaul's shape, beside the old one (registry.py): the page
+            # the table is listed on, its group in the Library, and how many
+            # rows it holds (the Django admin's own queryset for it).
+            "page": registry.page_of(model),
+            "group": registry.group_of(model),
+            "count": engine.model_admin(model).get_queryset(request).count(),
             "tier": tiers.tier_for(model),
             "can": {action: access.can(request, model, action)
                     for action in (access.VIEW, access.ADD, access.CHANGE, access.DELETE)},
             "actions": engine.actions_for(request, model) if access.can(request, model, access.CHANGE) else [],
             "bulk": bulk.fields_for(model) if access.can(request, model, access.CHANGE) else [],
         })
-    return Response({"sections": access.sections_for(request), "resources": resources})
+    return Response({
+        "sections": access.sections_for(request),
+        "pages": access.pages_for(request),
+        "groups": _groups(resources),
+        "resources": resources,
+    })
+
+
+def _groups(resources):
+    """The Library's groups in the order they are drawn, each with its tables'
+    names in its own order (registry.GROUPS). A table this account cannot
+    open is left out, and so is a group left empty."""
+    viewable = {item["name"] for item in resources}
+    groups = []
+    for group in registry.GROUPS:
+        names = [name.lower() for name in group.model_names if name.lower() in viewable]
+        if names:
+            groups.append({"key": group.key, "label": group.label, "resources": names})
+    return groups
 
 
 def admin_models():

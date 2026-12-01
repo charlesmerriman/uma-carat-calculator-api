@@ -177,6 +177,23 @@ class GateTests(EngineTestCase):
         self.assertEqual(uma["section"], "content")
         self.assertEqual(uma["can"], {"view": True, "add": True, "change": True, "delete": True})
 
+    def test_the_schema_carries_the_overhauls_pages_and_groups(self):
+        # Beside the old keys, which the live web still reads (registry.py).
+        schema = self.api.get("/site-admin/schema").json()
+        self.assertEqual(schema["sections"], ["today", "content", "site", "history"])
+        self.assertEqual(schema["pages"], ["today", "schedule", "library", "history"])
+        self.assertEqual(
+            [group["label"] for group in schema["groups"]],
+            ["Banners", "Events", "Characters", "PvP", "Income", "Site"])
+        banners = schema["groups"][0]
+        self.assertEqual(banners["resources"], ["bannertimeline", "banneruma", "bannersupport", "bannerstepup"])
+        # The constants are tier B: no resource yet, so not in their group's list.
+        income = next(group for group in schema["groups"] if group["key"] == "income")
+        self.assertNotIn("calculationconstants", income["resources"])
+        uma = next(item for item in schema["resources"] if item["name"] == "uma")
+        self.assertEqual((uma["page"], uma["group"]), ("library", "characters"))
+        self.assertEqual(uma["count"], Uma.objects.count())
+
 
 class PermissionParityTests(EngineTestCase):
     """An account does on the site exactly what the Django admin lets it."""

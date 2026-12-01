@@ -64,6 +64,81 @@ SECTIONS = (
 )
 
 
+# ── The panel's pages and the Library's groups (notes/admin-overhaul-plan.md) ──
+#
+# The 2026-12-01 overhaul redraws the panel as Today, Schedule, Library, People
+# and History, and lists the Library's tables by job. SECTIONS above is still
+# what a table's permissions hang off, and still what `sections` and `section`
+# send, because Admin mode is live and the api deploys before the web: the web
+# that is live when this ships reads only those keys. The new shape is sent
+# beside them (`pages`, and each resource's `page` and `group`) and the old
+# keys come out a release after the web that reads the new ones.
+
+class Page(NamedTuple):
+    key: str
+    # The SECTIONS whose tables this page holds; a page opens when any does.
+    sections: tuple = ()
+    always: bool = False
+
+
+PAGES = (
+    Page("today", always=True),
+    # The board draws banner windows, Champions Meetings and League of Heroes,
+    # all content tables, so it opens with the content section.
+    Page("schedule", ("content",)),
+    Page("library", ("content", "site")),
+    Page("people", ("people",)),
+    Page("history", always=True),
+)
+
+# Which page a section's tables are listed on. "history" holds one table
+# (game data versions), drawn on the History page itself.
+_PAGE_OF_SECTION = {"content": "library", "site": "library", "people": "people", "history": "history"}
+
+
+class Group(NamedTuple):
+    key: str
+    label: str
+    model_names: tuple
+
+
+# The Library's list, by job, in the order it is drawn. Every table on the
+# Library page is in exactly one group; a test fails for a new one until it is.
+GROUPS = (
+    Group("banners", "Banners", ("BannerTimeline", "BannerUma", "BannerSupport", "BannerStepUp")),
+    Group("events", "Events", (
+        "ChampionsMeeting", "LeagueOfHeroes", "GameEvent", "StoryEvent", "Scenario",
+        "DailyLegendRaceRelease", "AnniversaryEvent", "EventKind",
+    )),
+    Group("characters", "Characters", ("Uma", "SupportCard", "Skill")),
+    Group("pvp", "PvP", ("PvpGuide", "RaceCourse")),
+    Group("income", "Income", (
+        "ClubRank", "TeamTrialsRank", "ChampionsMeetingRank", "LeagueOfHeroesRank", "CalculationConstants",
+    )),
+    Group("site", "Site", ("SitePage", "FaqCategory", "ChangelogEntry", "PatreonTier")),
+)
+
+
+def page_of(model):
+    """The panel page a resource is listed on, or None."""
+    return _PAGE_OF_SECTION.get(section_of(model))
+
+
+def group_of(model):
+    """The Library group a resource belongs to, or None for a table that is
+    not on the Library page."""
+    name = model.__name__
+    for group in GROUPS:
+        if name in group.model_names:
+            return group.key
+    return None
+
+
+def library_models():
+    """Every table on the Library page, in the order its groups list them."""
+    return [apps.get_model("calculatorapi", name) for group in GROUPS for name in group.model_names]
+
+
 def resource_name(model):
     """The resource a model is reached by: its model name, lower case."""
     return model._meta.model_name  # pylint: disable=protected-access
