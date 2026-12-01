@@ -196,8 +196,8 @@ def community_guide_publish(request, guide_id):
 @permission_classes([permissions.AllowAny])
 @throttle_classes([GalleryReadThrottle])
 def pvp_guide_gallery_feed(request, kind, event_id):
-    """One event's community guides, Top or New. Early access first: anyone
-    else gets the same 403 the guides themselves answer."""
+    """One event's community guides, Top or New. Open to everyone, guests
+    included; still asks the gate, so closing it again is one function."""
     if not guide_gallery.can_use(request.user):
         return Response(REFUSED, status=status.HTTP_403_FORBIDDEN)
     try:

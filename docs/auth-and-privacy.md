@@ -359,15 +359,17 @@ all content, and adds a fourth:
 ### A player's own guide is that player's data, not content (community guides)
 
 Community guides (2026-11-28, `guide_gallery.py`, `views/guide_gallery.py`,
-`notes/community-guides-plan.md`) let a person with early access write a PvP guide of
+`notes/community-guides-plan.md`) let any signed-in person write a PvP guide of
 their own and post it. Its write routes are on the token too, but they are **not** a
 content write route: a working copy (`PvpCommunityGuide`) is the person's own private
 draft, like a team or a plan, kept as JSON in a PRIVATE table and never in the site's
 guide tables. So the three conditions above do not apply to it; the gallery's do:
 
-- **One gate, `guide_gallery.can_use`** (early access for now), asked on every route to a
-  guide post through `gallery_access.can_open`; writing also needs `can_write` (not
-  `publishing_blocked`). `pvp_guide_editing.can_edit` is untouched: it still decides who
+- **One gate, `guide_gallery.can_use`** (open to everyone, guests included, since
+  2026-12-01; early access before), asked on every route to a guide post through
+  `gallery_access.can_open`; writing also needs `can_write` (an account, not
+  `publishing_blocked`). A guide may start from the site's guide only while that guide is
+  Public: a post is public, so a copy of a Supporters guide would hand it to everyone. `pvp_guide_editing.can_edit` is untouched: it still decides who
   edits the SITE's guides and nobody else.
 - **Posting is the opt-in.** Only a post is public, beside `public_identity.poster_block`
   (the one place a name shows), after `confirm_public_identity: true` and a display name.
