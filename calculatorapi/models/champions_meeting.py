@@ -8,13 +8,15 @@ class ChampionsMeeting(SourceNotes):
     # JP server dates: always known well in advance (JP runs content first).
     # Nullable so historical rows migrated from the old schema (which only had
     # confirmed global dates) can be backfilled gradually in the admin.
-    jp_start_date = models.DateTimeField(blank=True, null=True)
-    jp_end_date = models.DateTimeField(blank=True, null=True)
+    # Named as an editor says them ("JP start"), not as the columns are spelled
+    # ("Jp start date"): both admins read these labels.
+    jp_start_date = models.DateTimeField("JP start", blank=True, null=True)
+    jp_end_date = models.DateTimeField("JP end", blank=True, null=True)
     # Global server dates: only filled once the meeting is officially confirmed
     # (~1 month out). When null, the global dates are predicted from the JP
     # dates (see calculatorapi/predictions.py).
-    global_start_date = models.DateTimeField(blank=True, null=True)
-    global_end_date = models.DateTimeField(blank=True, null=True)
+    global_start_date = models.DateTimeField("Global start", blank=True, null=True)
+    global_end_date = models.DateTimeField("Global end", blank=True, null=True)
     # Manual correction to the JP-based prediction, for when global slips its
     # schedule. Pushes this row AND every dated row after it (banners, Champions
     # Meetings and League of Heroes alike) forward by this many days; offsets

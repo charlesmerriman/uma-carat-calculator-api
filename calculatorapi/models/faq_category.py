@@ -26,7 +26,7 @@ class FaqCategory(models.Model):
     class Meta:
         ordering = ("order", "id")
         verbose_name = "FAQ category"
-        verbose_name_plural = "FAQ categories"
+        verbose_name_plural = "FAQ"
 
     def __str__(self):
         return str(self.title)

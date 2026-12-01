@@ -159,7 +159,7 @@ UNFOLD = {
                 "collapsible": True,
                 "items": [
                     {
-                        "title": _("Timelines"),
+                        "title": _("Banner windows"),
                         "icon": "calendar_month",
                         "link": reverse_lazy("admin:calculatorapi_bannertimeline_changelist"),
                     },
@@ -174,7 +174,7 @@ UNFOLD = {
                         "link": reverse_lazy("admin:calculatorapi_bannersupport_changelist"),
                     },
                     {
-                        "title": _("Step-up banners"),
+                        "title": _("Step-ups"),
                         "icon": "stairs",
                         "link": reverse_lazy("admin:calculatorapi_bannerstepup_changelist"),
                     },
@@ -222,7 +222,7 @@ UNFOLD = {
                         "link": reverse_lazy("admin:calculatorapi_pvpguide_changelist"),
                     },
                     {
-                        "title": _("Anniversary campaigns"),
+                        "title": _("Campaigns"),
                         "icon": "redeem",
                         "link": reverse_lazy("admin:calculatorapi_anniversaryevent_changelist"),
                     },
@@ -335,7 +335,7 @@ UNFOLD = {
                         "link": reverse_lazy("admin:calculatorapi_patreonsupporter_changelist"),
                     },
                     {
-                        "title": _("Patreon tiers"),
+                        "title": _("Supporter tiers"),
                         "icon": "workspace_premium",
                         "link": reverse_lazy("admin:calculatorapi_patreontier_changelist"),
                     },
