@@ -143,6 +143,8 @@ PRIVATE_MODELS = (
     "GameDataVersion",
     # The admins' change trail (site_admin/trail.py): who changed what, when.
     "AdminChange",
+    # Admin mode's "Mark as fine" (site_admin/attention.py): who dismissed what.
+    "AttentionDismissal",
 )
 
 

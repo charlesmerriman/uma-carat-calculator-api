@@ -23,7 +23,10 @@ from calculatorapi.views.user import user_logout
 from calculatorapi.views.account import account_detail
 from calculatorapi.views.site_admin import (
     site_admin_action,
+    site_admin_attention,
+    site_admin_attention_dismiss,
     site_admin_batch,
+    site_admin_bot_preview,
     site_admin_changes,
     site_admin_delete_preview,
     site_admin_images,
@@ -264,6 +267,12 @@ urlpatterns = [
     path("site-admin/changes", site_admin_changes, name="site-admin-changes"),
     path("site-admin/changes/<int:change_id>/revert", site_admin_revert, name="site-admin-revert"),
     path("site-admin/pick/<str:resource>", site_admin_pick, name="site-admin-pick"),
+    path("site-admin/attention", site_admin_attention, name="site-admin-attention"),
+    path(
+        "site-admin/attention/<str:check_key>/<int:object_id>",
+        site_admin_attention_dismiss, name="site-admin-attention-dismiss",
+    ),
+    path("site-admin/bot-preview", site_admin_bot_preview, name="site-admin-bot-preview"),
     path("site-admin/<str:resource>", site_admin_list, name="site-admin-list"),
     path("site-admin/<str:resource>/new", site_admin_new, name="site-admin-new"),
     path("site-admin/<str:resource>/actions/<str:name>", site_admin_action, name="site-admin-action"),

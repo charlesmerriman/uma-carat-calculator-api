@@ -160,8 +160,8 @@ from calculatorapi import course_zones_cache, public_payload_cache, pvp_catalogu
 from calculatorapi.models import GameDataRegion, GameDataStatus, GameDataVersion
 from calculatorapi.models import Skill, SkillAlias, SkillEvolutionCondition, Spark, SparkKind, SupportCard, Uma
 from calculatorapi.game_data_sources import (
-    SUPPORT_CARD_SKILLS, UMA_SKILLS, SecondarySources, jp_names, jp_owner_links, name_matches,
-    plan_evolutions, plan_gametora_aliases, superseded_uma_skills,
+    SNAPSHOT_DIR, SUPPORT_CARD_SKILLS, UMA_SKILLS, SecondarySources, jp_names, jp_owner_links, missing_cards,
+    name_matches, plan_evolutions, plan_gametora_aliases, superseded_uma_skills,
 )
 from calculatorapi.game_data_values import card_values, jp_uma_values, merged, objective_values, uma_values
 from calculatorapi.models.skill import SkillAvailability, SkillRarity, SkillTier
@@ -177,7 +177,7 @@ from calculatorapi.story_event_import import (
 
 CONFIRM_PHRASE = "import"
 
-DEFAULT_SNAPSHOT = Path(__file__).resolve().parents[3] / "scripts" / "data" / "master_snapshot"
+DEFAULT_SNAPSHOT = SNAPSHOT_DIR
 
 
 def load_snapshot(directory):
@@ -578,14 +578,15 @@ class Command(BaseCommand):
         Python objects, so a dry run is as cheap as it looks.
         """
         by_game_id = {row.game_id: row for row in model.objects.exclude(game_id__isnull=True)}
-        changed, missing, mismatched = [], [], []
+        changed, mismatched = [], []
+        # The same list Admin mode's "missing from the game files" check reads.
+        missing = [f"{card['id']}  {card['name']}" for card in missing_cards(cards, by_game_id)]
         current = set()  # game_ids already as the game says; _add_values may move one out
         distrusted = set()  # game_ids the name check rejected; junctions skip them too
 
         for card in cards:
             row = by_game_id.get(card["id"])
             if row is None:
-                missing.append(f"{card['id']}  {card['name']}")
                 continue
             if not name_matches(row.name, card["chara_name"]):
                 mismatched.append(

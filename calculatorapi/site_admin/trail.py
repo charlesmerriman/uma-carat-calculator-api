@@ -178,6 +178,11 @@ def record(*, actor, source, obj, action, before=None, after=None, rows=(), note
         undo_blocked = DELETE_IS_FINAL
     if action == ADD and not undo_blocked:
         undo_blocked = ADD_IS_A_DELETE
+    # Every admin write can change what needs attention: drop that answer.
+    # Imported here: the checks read models and the date maps, which the
+    # admin's own import of this module must not pull in at load.
+    from . import attention  # pylint: disable=import-outside-toplevel
+    attention.forget()
     return AdminChange.objects.create(
         actor=actor if getattr(actor, "is_authenticated", False) else None,
         source=source,
