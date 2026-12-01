@@ -1,0 +1,65 @@
+"""Legend Race events on /calculator-data (notes/carat-data-sheet-plan.md, PR 7):
+an event with its races, each dated by the fixed step, sorted by start, and
+never on the Timeline."""
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from rest_framework.test import APIClient
+
+from calculatorapi.models import EventKind, EventKindSchedule, LegendRaceEntry, Uma
+from calculatorapi.public_payload_cache import invalidate
+
+from .base import CalculatorTestCase
+from .factories import _dt
+from .test_story_events import _event, _payload
+
+
+def _legend_events():
+    invalidate()
+    return APIClient().get("/calculator-data").json()["legend_race_event_data"]
+
+
+class LegendRaceEventPayloadTests(CalculatorTestCase):
+
+    def setUp(self):
+        EventKind.objects.create(slug="legend_race", name="Legend Race", schedule=EventKindSchedule.LEGEND_RACE)
+        self.palmer = Uma.objects.create(name="Mejiro Palmer", game_id=106401, rarity=3)
+        self.scarlet = Uma.objects.create(name="Daiwa Scarlet", game_id=100901, rarity=3)
+
+    def _event(self, name, start, umas):
+        event = _event(game_id=None, kind="legend_race", working_name=name, global_start_at=start,
+                       carat_amount=250 * len(umas))
+        for order, uma in enumerate(umas):
+            LegendRaceEntry.objects.create(event=event, uma=uma, order=order, carat_amount=250, sr_shard_amount=1)
+        return event
+
+    def test_an_event_with_its_races_dated_by_the_step(self):
+        self._event("16th Legend Race: Arima Kinen", _dt(2026, 10, 19, 22), [self.palmer, self.scarlet])
+        (event,) = _legend_events()
+        self.assertEqual(event["name"], "16th Legend Race: Arima Kinen")
+        self.assertEqual((event["start_date"], event["end_date"]), ("2026-10-19T22:00:00Z", "2026-10-25T14:59:59Z"))
+        self.assertEqual([race["name"] for race in event["races"]], ["Mejiro Palmer", "Daiwa Scarlet"])
+        second = event["races"][1]
+        self.assertEqual((second["start_date"], second["end_date"]), ("2026-10-22T15:00:00Z", "2026-10-25T14:59:59Z"))
+        self.assertEqual((second["carat_amount"], second["sr_shard_amount"], second["game_id"]), (250, 1, 100901))
+        self.assertIn("portrait_layers", second)
+
+    def test_sorted_by_start_undated_last_and_never_on_the_timeline(self):
+        self._event("Later", _dt(2027, 1, 1, 22), [self.palmer])
+        self._event("Undated", None, [self.scarlet])
+        self._event("Sooner", _dt(2026, 12, 1, 22), [self.scarlet])
+        self.assertEqual([event["name"] for event in _legend_events()], ["Sooner", "Later", "Undated"])
+        self.assertEqual(_payload(), [])
+
+    def test_the_cost_does_not_grow_with_the_events(self):
+        self._event("One", _dt(2027, 1, 1, 22), [self.palmer])
+        _legend_events()   # a fresh database makes its one-off rows on first use
+        invalidate()
+        with CaptureQueriesContext(connection) as few:
+            APIClient().get("/calculator-data")
+        for number in range(8):
+            self._event(f"More {number}", _dt(2027, 2, 1, 22), [self.palmer, self.scarlet])
+        invalidate()
+        with CaptureQueriesContext(connection) as many:
+            APIClient().get("/calculator-data")
+        self.assertEqual(len(few), len(many))
