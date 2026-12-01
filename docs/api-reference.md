@@ -176,10 +176,6 @@ meaning anything instead of rendering a signed-in shell around nothing.
   tier B and opens for nobody until the authenticator unlock exists. **`unlock`** is
   that unlock's state, `"none"` until then. Every Admin mode route checks again server
   side through `site_admin/access.can`.
-- **`community_guides`** is whether the PvP page offers this account community guides
-  (players' own guides, `guide_gallery.can_use`: early access for now). The client draws
-  the "Site guide / Community guides" switch on it; every route under "Community guides"
-  checks again.
 - **`avatar_url`** (top level) is the picture to show in the navbar: the first
   oshi's `image` **while `oshi_slots >= 1`** (skipping any whose picture was
   cleared), else **`null`** — null rather than `""`, so a client draws its
@@ -951,16 +947,18 @@ Players' own PvP guides (`views/guide_gallery.py`, `guide_gallery.py`, 2026-11-2
 site editor's document shape (below, "PvP guide editor"), content keys only, plus `title`,
 `kind`, `post` (the post's `public_id` or null) and `changed_since_posted`. Posting freezes
 it onto a gallery post of kind `pvp_guide`, read, voted on, commented on, reported and taken
-down through the shared `/gallery/posts/<public_id>` routes. Early access first: every route
-asks `guide_gallery.can_use` (writes also `can_write`); a reader without it gets
-`403 {"error": "Community guides are open to supporters first."}`. Someone else's working
+down through the shared `/gallery/posts/<public_id>` routes. Open to everyone since
+2026-12-01 (early access before): reading needs nothing, writing an account, and every
+route still asks `guide_gallery.can_use` (writes also `can_write`, which refuses a
+`publishing_blocked` account with `403 {"error": "Your account can't post in the gallery."}`).
+Someone else's working
 copy answers the same `404` as one that does not exist. Refusals answer the editor's shape,
 `{error, errors: [{path, message}]}`.
 
 | Route | Body | Answer |
 |---|---|---|
 | `GET /community-guides?kind=cm&event=<id>` | | `{guides: [{id, kind, event, title, version, updated_at, post, changed_since_posted}], cap: 5, can_write}` (all events when `kind` is left out) |
-| `POST /community-guides` | `{kind, event, title?, start: "empty" \| "official" \| <one of my guide ids for this event>}` | `201` the document; `400` at 5 for the event (`"You can have 5 guides for one event. Delete one to write another."`), or `"official"` with no site guide this reader can read |
+| `POST /community-guides` | `{kind, event, title?, start: "empty" \| "official" \| <one of my guide ids for this event>}` | `201` the document; `400` at 5 for the event (`"You can have 5 guides for one event. Delete one to write another."`), or `"official"` when the event's site guide is not Public (a posted copy would be public) |
 | `GET /community-guides/<id>/document` | | `{document, guide}` (`guide`: the reader's shape, for the preview) |
 | `PUT /community-guides/<id>/document` | `{version, title?, ...content}` | `{document, guide}`; `400` with every problem's path (the site editor's checks plus the caps: 60 umas, 250 skills, 30 decks of up to 24 rows, 15 team comps, 15 stat rows, 6,000 / 500 / 4,000 characters of meta analysis / short description / an advice box, 100 KB in all); `409 {error, current}` on a stale `version` |
 | `POST /community-guides/<id>/start-over` | `{version, start: "official" \| <another of my guides>}` | `{document, guide}` |

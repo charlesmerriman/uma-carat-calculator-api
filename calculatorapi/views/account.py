@@ -123,7 +123,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from calculatorapi import (
-    benefits, gallery, gallery_moderation, guide_gallery, notifications, public_identity, pvp_guide_editing,
+    benefits, gallery, gallery_moderation, notifications, public_identity, pvp_guide_editing,
 )
 from calculatorapi.site_admin import access as site_admin_access
 from calculatorapi.views import notifications as notification_views
@@ -466,10 +466,6 @@ def _account_summary(request):
         # permissions open. Same shape for everyone, so the client never
         # checks for a missing key. Every write is checked again server side.
         "site_admin": site_admin_access.account_block(request),
-        # Whether the PvP page offers community guides (players' own guides:
-        # guide_gallery.can_use, early access for now). The client draws the
-        # switch on it; every route checks again server side.
-        "community_guides": guide_gallery.can_use(user),
         # The bell's badge on page load, before its first poll
         # (notes/comment-notifications-plan.md).
         "unread_notifications": notification_views.unread_total(user),

@@ -8,13 +8,16 @@ what only a guide has: who may use it, the working copy (its checks, its caps,
 where it starts), posting it, the event's list, and drawing a posted guide in
 the reader's own shape.
 
-WHO, FOR NOW: EARLY ACCESS (the owner, 2026-11-27: "Patreon-gated feature, at
-least at the beginning"; decision 1: everyone with early access reads AND
-writes). Two functions, so reading can open to everyone on a later day while
-writing stays with supporters, with no second code path added that day:
+WHO: EVERYONE (the owner, 2026-12-01: "set reading and writing to both be
+available to everyone"). It was early access first (2026-11-27, decision 1).
+Two functions still, so closing either again is one place:
 
-    can_use(user)    read the list and the guides, vote, comment, report
-    can_write(user)  start, save and post a guide of one's own
+    can_use(user)    read the list and the guides (guests included)
+    can_write(user)  start, save and post a guide of one's own (an account
+                     that is not publishing_blocked; posting also needs a
+                     display name, gallery.check_may_publish)
+
+Voting, commenting and reporting need an account, as on every gallery post.
 
 Every route that reaches a guide post asks gallery_access.can_open, which
 asks can_use for this kind; the page never decides alone.
@@ -56,7 +59,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from calculatorapi import (
-    benefits, gallery, gallery_moderation, gallery_ranking, guide_access, moderation_cards,
+    gallery, gallery_moderation, gallery_ranking, guide_access, moderation_cards,
     pvp_guide_document, pvp_guide_editing,
 )
 from calculatorapi.models import (
@@ -74,7 +77,12 @@ from calculatorapi.models import (
 from calculatorapi.community_guide_document import CONTENT_KEYS, content_of, empty_content, public_texts
 from calculatorapi.pvp_guides import guide_queryset
 
+# What a reader the gate refuses is told. Unreachable while can_use opens to
+# everyone; kept so closing it again needs no new wording on every route.
 REFUSED_TEXT = "Community guides are open to supporters first."
+# A writer can_write refuses: an account blocked from publishing. The
+# gallery's own wording (gallery.check_may_publish).
+BLOCKED_TEXT = "Your account can't post in the gallery."
 
 # Guides one person may hold for one event (the owner, 2026-11-27, decision 4:
 # several, capped at five). Counted on the working copies, each of which has
@@ -112,22 +120,22 @@ FEED_SORTS = (gallery_ranking.SORT_TOP, gallery_ranking.SORT_NEW)
 GuideRefused = gallery.GalleryRefused
 
 
-def can_use(user):
-    """Whether `user` may read community guides right now."""
-    return benefits.early_access(user)
+def can_use(user):  # pylint: disable=unused-argument
+    """Whether `user` may read community guides right now: anyone, guests
+    included (2026-12-01). Kept as the one gate every route asks."""
+    return True
 
 
 def can_write(user):
-    """Whether `user` may start, save or post a guide of their own right now.
-    A blocked account keeps reading but cannot write; a lapsed supporter keeps
-    their guides and posts (a lapse never deletes data) and writes again when
-    the pledge comes back."""
-    return can_use(user) and not user.publishing_blocked
+    """Whether `user` may start, save or post a guide of their own right now:
+    any account (the write routes already require one) that is not blocked
+    from publishing. A blocked account keeps reading but cannot write."""
+    return user.is_authenticated and can_use(user) and not user.publishing_blocked
 
 
 def _check_may_write(user):
     if not can_write(user):
-        raise GuideRefused(REFUSED_TEXT, status=403)
+        raise GuideRefused(BLOCKED_TEXT, status=403)
 
 
 # ── The document ─────────────────────────────────────────────────────────────
@@ -208,12 +216,16 @@ def mine(user, kind=None, event_id=None):
 def _starting_content(user, event, field, start):
     """Where a guide starts: empty, the event's site guide (Henry, 2026-11-27:
     "allow people to copy from my guides like I can"), or another of the
-    writer's own guides for the same event."""
+    writer's own guides for the same event.
+
+    Only a site guide open to EVERYONE may be a starting point (the owner,
+    2026-12-01): a community guide is public once posted, so a copy of a
+    Supporters guide would hand it to every reader."""
     if start == "empty":
         return empty_content()
     if start == "official":
         guide = guide_queryset().filter(**{field: event}).first()
-        if guide is None or not guide_access.can_read(user, guide):
+        if guide is None or not guide_access.open_to_everyone(guide):
             raise GuideRefused("This event has no site guide to start from.")
         return content_of(pvp_guide_document.serialize(guide))
     source = PvpCommunityGuide.objects.filter(pk=start, author=user, **{field: event}).first()
