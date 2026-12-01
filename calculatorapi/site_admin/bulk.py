@@ -36,7 +36,14 @@ FIELDS = {
     "bannersupport": {"is_recommended": "Recommended"},
     "uma": {"is_time_limited": "Time-limited"},
     "supportcard": {"is_placeholder": "Placeholder"},
+    # Whole kinds at once (notes/carat-data-sheet-plan.md, PR 8): Automatic,
+    # Show or Hide, the switch's three values.
+    "storyevent": {"show_on_timeline": "On the Timeline"},
 }
+
+# A field whose third value, null, is a choice of its own: offered and
+# accepted beside true and false.
+TRISTATE = {("storyevent", "show_on_timeline"): [[None, "Automatic"], [True, "Show"], [False, "Hide"]]}
 
 
 def _model_field(model, name):
@@ -49,7 +56,10 @@ def fields_for(model):
     for name, label in FIELDS.get(registry.resource_name(model), {}).items():
         field = _model_field(model, name)
         entry = {"name": name, "label": label}
-        if field.choices:
+        tristate = TRISTATE.get((registry.resource_name(model), name))
+        if tristate:
+            entry.update(type="choice", choices=tristate)
+        elif field.choices:
             entry.update(type="choice", choices=[[value, str(label)] for value, label in field.choices])
         else:
             entry["type"] = "boolean"
@@ -60,6 +70,10 @@ def fields_for(model):
 def _value(model, name, value):
     """The value as the column holds it, or the refusal."""
     field = _model_field(model, name)
+    if (registry.resource_name(model), name) in TRISTATE:
+        if value is not None and not isinstance(value, bool):
+            raise engine.EngineError(400, "Send true, false or null.")
+        return value
     if field.choices:
         if value not in {choice for choice, _label in field.choices}:
             raise engine.EngineError(400, "That isn't one of the choices.")
