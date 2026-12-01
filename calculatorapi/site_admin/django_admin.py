@@ -51,7 +51,29 @@ from . import trail
 
 # The request attribute the notes travel in, for one save.
 _NOTES = "_site_admin_trail"
+# The request attribute the site's engine sets around its writes (site_context).
+_CONTEXT = "_site_admin_context"
 NO_FIELDS_RECORDED = "Made by a list action, which does not say which fields it changed."
+
+
+def set_site_context(request, **context):
+    """Called by the site's engine before it drives a save through the admin's
+    hooks: the trail rows that save writes say `source: site`, and carry the
+    batch, an Undo's `reverts` and action name, and why Undo is blocked. Set
+    on the underlying Django request, which the API's request object hands
+    every attribute it does not have itself."""
+    target = getattr(request, "_request", request)
+    setattr(target, _CONTEXT, {"source": AdminChangeSource.SITE, **context})
+
+
+def clear_site_context(request):
+    target = getattr(request, "_request", request)
+    if hasattr(target, _CONTEXT):
+        delattr(target, _CONTEXT)
+
+
+def _context(request):
+    return getattr(request, _CONTEXT, None) or {"source": AdminChangeSource.DJANGO}
 
 
 def with_change_trail(model, admin_class):
@@ -166,10 +188,11 @@ class ChangeTrailMixin:
 
     def log_deletions(self, request, queryset):
         entries = super().log_deletions(request, queryset)
+        context = _context(request)
         for obj in queryset:
             trail.record(
-                actor=request.user, source=AdminChangeSource.DJANGO, obj=obj,
-                action=trail.DELETE, before=trail.snapshot(obj),
+                actor=request.user, source=context["source"], obj=obj,
+                action=trail.DELETE, before=trail.snapshot(obj), batch=context.get("batch"),
             )
         return entries
 
@@ -177,13 +200,18 @@ class ChangeTrailMixin:
         notes = getattr(request, _NOTES, None) or {}
         if hasattr(request, _NOTES):
             delattr(request, _NOTES)
+        context = _context(request)
+        common = {"actor": request.user, "source": context["source"], "obj": obj,
+                  "batch": context.get("batch")}
         if "fields" not in notes:
             # A list action logging for itself: no form, so no values. The
-            # list's POST names the action; a page button's does not.
-            name = request.POST.get("action", "") if request.method == "POST" else ""
+            # list's POST names the action; a page button's does not; the
+            # site's engine names it in the context.
+            name = context.get("action") or (
+                request.POST.get("action", "") if request.method == "POST" else "")
             trail.record(
-                actor=request.user, source=AdminChangeSource.DJANGO, obj=obj,
-                action=name or action, note=message if isinstance(message, str) else "",
+                **common, action=name or action,
+                note=message if isinstance(message, str) else "",
                 undo_blocked=NO_FIELDS_RECORDED,
             )
             return
@@ -192,6 +220,7 @@ class ChangeTrailMixin:
         if action == trail.CHANGE and not after and not rows:
             return  # Saved with nothing changed: Django logs it, History needn't.
         trail.record(
-            actor=request.user, source=AdminChangeSource.DJANGO, obj=obj,
-            action=action, before=before, after=after, rows=rows,
+            **common, action=context.get("action") or action, before=before, after=after,
+            rows=rows, reverts=context.get("reverts"),
+            undo_blocked=context.get("undo_blocked", ""),
         )

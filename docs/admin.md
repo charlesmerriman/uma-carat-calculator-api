@@ -618,6 +618,24 @@ the action, and Undo is not offered for it because no form said which fields cha
 recorded yet: the import tools (Patreon sync and CSV, Import courses, Link courses), which
 write through their own functions and get rows of their own when they move to the site.
 
+## The site's admin runs this admin's own classes
+
+Admin mode's API (`/site-admin/`, `api-reference.md` "Admin mode") has no serializers of its
+own: for each table it asks this admin's page for its form, its inline formsets and its
+permissions, and runs them as the change view does (`site_admin/engine.py`). So a page here
+IS the site's editor for that table, and three habits keep the two the same:
+
+- **A rule a save must keep lives in the form or the model**, never only in a template or in
+  unfold's JavaScript. The site never draws the template.
+- **A field the page shows read-only cannot be changed on the site either**, by name. An
+  import-owned field locked through `get_readonly_fields` is locked in both places.
+- **A list action that writes calls `log_change` per row** (above), and returns nothing:
+  an action that answers with a page of its own only runs here.
+
+The site keeps two things this admin does not: a save changes only the fields the editor
+sent (this admin also rewrites a NULL text as "" or drops a trailing newline on every save),
+and removing an inline row that other records hang off asks for the count first.
+
 ## Local gotcha
 
 The local Django server runs with `DEBUG=False` and `collectstatic` has never been run

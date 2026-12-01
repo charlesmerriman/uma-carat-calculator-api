@@ -1523,6 +1523,46 @@ row keeps the game's whole object (`game_data`, not on the wire; other players' 
 for veterans). **`400 {"error": ...}`** for an
 unknown uma or card, one twice in a request, a value out of range, a `game_data` over 64 KB.
 
+## Admin mode (`/site-admin/`)
+
+Staff editing the site from the site (`views/site_admin.py`, `calculatorapi/site_admin/`,
+`notes/admin-mode-plan.md`). Every table with a Django admin page is a **resource**, named
+by its model name in lower case (`uma`, `bannertimeline`, `clubrank`), and is read and
+written **through that page's own form classes** (`site_admin/engine.py`): its fields,
+validation, read-only fields, inline rows, permissions and save hooks. All
+`IsAuthenticated`, then `site_admin.access`: Admin mode switched on (`SITE_ADMIN_ENABLED`)
+and an active staff account. Anyone else, a resource the caller may not open (including
+every tier B and C table until the authenticator unlock), and a missing id all get the same
+`404 {"error": "Not found."}`. Refusals otherwise use the guide editor's shape:
+`{error, errors: [{path, message}]}`, a `path` like `fields.name` or
+`inlines.uma_banners.12.free_pulls` (`new.0` for an added row). Every write leaves an
+`AdminChange` row with `source: "site"`. Throttles: `site_admin` (600/hour) on saves,
+deletes and batches; `site_admin_action` (120/hour) on list actions and uploads.
+
+**Values** use the change trail's format both ways (`site_admin/codec.py`): a foreign key
+is its id, a many-to-many a sorted list of ids, a picture its storage key, a date
+`"2026-12-01"`, a date and time ISO 8601 in UTC (`"2026-12-01T15:00:00Z"`), a decimal a
+string, a JSON field its JSON. A save sends only what changed; every field it does not send
+is kept exactly as stored.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /site-admin/schema` | | `{sections, resources: [{name, label, label_plural, section, tier, can: {view, add, change, delete}, actions: [{name, label}]}]}`: what this account may open |
+| `GET /site-admin/<resource>` | `?q=&o=&p=` and each filter's own parameter | the Django admin list's own result: `{columns: [{name, label, sortable, order_index}], rows: [{id, label, cells}], count, total, page, pages, search, query, filters: [{title, choices: [{label, query, selected}]}], editable}`. A cell is a value, `{image: url}` or `null`; `o` takes a column's `order_index` (`-` for descending); a filter choice's `query` is the query string to send. `400` for a filter or sort the page does not have |
+| `GET /site-admin/<resource>/new` | | the add form: as a record below, with no `id`, `version` or `changes` |
+| `POST /site-admin/<resource>` | `{fields, inlines?}` | `201` the new record |
+| `GET /site-admin/<resource>/<id>` | | `{resource, id, label, layout: [{title, description, fields}], fields: {name: {name, type, label, help, required, locked, ...}}, values, display, inlines: [{prefix, label, model, resource, fields, can_add, can_change, can_delete, min_num, max_num}], rows: {prefix: [{id, label, values, display}]}, refs: {"app.model": {id: {label, image}}}, can: {change, delete}, version, changes}`. A field's `type` is one of `text`, `textarea`, `slug`, `url`, `email`, `integer`, `number`, `boolean`, `date`, `datetime`, `time`, `choice` (with `choices`), `one` / `many` (with `resource` to search through the picker, or `choices`), `image` / `file` (with `folder` and `pickable`), `json`, or `display` (read-only, its value in `display`). `refs` names every record a foreign key points at; `changes` are the last five trail rows |
+| `PATCH /site-admin/<resource>/<id>` | `{version, fields?, inlines?: {prefix: {change: [{id, fields}], add: [{fields}], delete: [id]}}, confirm_removals?}` | the saved record. `409 {error, current}` when `version` is behind (someone saved since). Removing a row other records hang off (a banner in its window takes players' planned rows with it) is `409 {error, code: "confirm_removals", preview}` until `confirm_removals` equals `preview.others`; its trail row then offers no Undo |
+| `GET /site-admin/<resource>/<id>/delete` | | `{counts: [{label, count}], total, others, players, protected, blocked}`: what a delete takes with it (the Django admin's collector). `blocked` names tables this account may not delete from; `protected`, records that refuse it |
+| `DELETE /site-admin/<resource>/<id>` | `{confirm}` | `{deleted: true}` once `confirm` equals the preview's `total`, else `409 {code: "confirm_delete", preview}` |
+| `POST /site-admin/<resource>/actions/<name>` | `{ids}` | `{messages}`: one of the page's list actions (not `delete_selected`), what it told the editor |
+| `GET /site-admin/pick/<resource>` | `?q=` or `?ids=1,2` | `{results: [{id, label, image}]}`, searched as the page's own autocomplete does (20 at most) |
+| `GET /site-admin/images` | `?prefix=umas/&refresh=1` | `{prefix, images, available}`: one picture folder (the Django admin picker's allow-list) |
+| `POST /site-admin/images` | multipart `{prefix, file}` | `201 {key, url}`: an upload (8 MB at most, an image Pillow reads), to pick by its key. Layered uma art is stored as lossless WebP |
+| `POST /site-admin/batch` | `{writes: [{op: "create" \| "update" \| "delete" \| "action", resource, id?, body?, confirm?, name?, ids?}]}` | `{batch, results}`: all in ONE transaction, all or nothing (`400` with the failing write's `index`). A later write names an earlier create's new id as `{"$ref": index}`. The trail rows share the batch id |
+| `GET /site-admin/changes` | `?resource=&id=&batch=&p=` | `{results: [{id, at, by, is_you, source, action, resource, object_id, label, note, before, after, rows, batch, reverts, undo_blocked}], page, pages, count}`: the trail for the content this account may view, newest first; `by` is a handle |
+| `POST /site-admin/changes/<id>/revert` | `{confirm_removals?}` | `{record, skipped}`: Undo. Only a change (`action` `change` or `revert`) with no `undo_blocked`, and only if nothing it set has moved since (`409 {moved, current}` otherwise). `skipped` names fields the page's form does not edit (left to its save hooks) |
+
 ## Gallery
 
 Posting a PvP team and everything about a post (`views/pvp_gallery.py`, `views/gallery.py`,

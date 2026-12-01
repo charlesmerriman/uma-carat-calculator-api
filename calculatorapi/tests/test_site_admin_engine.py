@@ -1,0 +1,590 @@
+"""Admin mode's engine (calculatorapi/site_admin/engine.py and its routes in
+views/site_admin.py): content read and written through the Django admin's own
+forms, the version check, delete previews, batches, Undo, pickers, pictures."""
+
+import datetime
+import shutil
+import tempfile
+from io import BytesIO, StringIO
+
+from django.contrib import admin
+from django.contrib.auth.models import Group
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.db import connection
+from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
+from PIL import Image
+
+from calculatorapi.models import (
+    AdminChange,
+    BannerUma,
+    ChampionsMeeting,
+    ClubRank,
+    LeagueOfHeroes,
+    Plan,
+    Skill,
+    SupportCard,
+    Uma,
+    UmaSkill,
+    UserPlannedBanner,
+)
+from calculatorapi.site_admin import registry
+from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
+from .factories import auth_client, make_timeline, make_uma_banner, make_user
+
+UTC = datetime.timezone.utc
+
+
+def _superuser(username="root"):
+    user = make_user(username, is_staff=True)
+    user.is_superuser = True
+    user.save(update_fields=["is_superuser"])
+    return user
+
+
+def make_skill(name, game_id):
+    return Skill.objects.create(
+        name=name, game_id=game_id, rarity=1, group_id=game_id // 10, tier=1, icon_id=10011)
+
+
+# Picture URLs go through default_storage, which is the production bucket
+# unless swapped; every engine test reads pictures.
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class EngineTestCase(CalculatorTestCase):
+    """A superuser's API client, and helpers for the routes."""
+
+    def setUp(self):
+        self.root = _superuser()
+        self.api, _ = auth_client(self.root)
+
+    def read(self, resource, object_id, client=None):
+        response = (client or self.api).get(f"/site-admin/{resource}/{object_id}")
+        self.assertEqual(response.status_code, 200, response.content[:500])
+        return response.json()
+
+    def patch(self, resource, object_id, body, client=None):
+        return (client or self.api).patch(f"/site-admin/{resource}/{object_id}", body, format="json")
+
+
+class SpikeTests(EngineTestCase):
+    """The plan's spike: one page with one inline, one with inlines and three
+    mixins, and one edited as a grid. If these hold, the engine drives the
+    Django admin's own forms."""
+
+    def test_an_uma_reads_and_saves_unchanged(self):
+        uma = Uma.objects.create(name="Kitasan Black", game_id=106801, image="umas/Kitasan.png")
+        record = self.read("uma", uma.pk)
+        self.assertEqual(record["values"]["name"], "Kitasan Black")
+        self.assertEqual(record["values"]["image"], "umas/Kitasan.png")
+        self.assertEqual(record["fields"]["image"]["type"], "image")
+        self.assertTrue(record["fields"]["image"]["pickable"])
+        self.assertTrue(record["display"]["image"]["image"].endswith("umas/Kitasan.png"))
+        self.assertEqual([inline["prefix"] for inline in record["inlines"]], ["skills"])
+        # A save that changes nothing leaves the record as it was, and no row.
+        response = self.patch("uma", uma.pk, {"version": record["version"]})
+        self.assertEqual(response.status_code, 200, response.content[:800])
+        self.assertEqual(response.json()["values"], record["values"])
+        self.assertFalse(AdminChange.objects.exists())
+
+    def test_an_uma_saves_a_name_a_picture_and_a_skill_row(self):
+        uma = Uma.objects.create(name="Kitasan Black", game_id=106801)
+        skill = make_skill("Corner Recovery", 200331)
+        record = self.read("uma", uma.pk)
+        response = self.patch("uma", uma.pk, {
+            "version": record["version"],
+            "fields": {"name": "Kitasan Black (New Year)", "image": "umas/Kitasan NY.png"},
+            "inlines": {"skills": {"add": [{"fields": {"skill": skill.pk, "source": "unique", "level": 1}}]}},
+        })
+        self.assertEqual(response.status_code, 200, response.content[:800])
+        uma.refresh_from_db()
+        self.assertEqual(uma.name, "Kitasan Black (New Year)")
+        self.assertEqual(uma.image.name, "umas/Kitasan NY.png")
+        self.assertTrue(UmaSkill.objects.filter(uma=uma, skill=skill).exists())
+        row = AdminChange.objects.get()
+        self.assertEqual(row.source, "site")
+        self.assertEqual(row.after["name"], "Kitasan Black (New Year)")
+        self.assertEqual([entry["op"] for entry in row.rows], ["add"])
+
+    def test_a_banner_window_saves_its_dates_and_its_banner_rows(self):
+        window = make_timeline(name="Kitasan's window", jp_start_date=datetime.datetime(2026, 1, 1, tzinfo=UTC))
+        banner = make_uma_banner(timeline=window, name="Kitasan's banner")
+        record = self.read("bannertimeline", window.pk)
+        self.assertEqual(record["fields"]["global_start_date"]["type"], "datetime")
+        self.assertEqual(record["values"]["jp_start_date"], "2026-01-01T00:00:00Z")
+        prefixes = [inline["prefix"] for inline in record["inlines"]]
+        self.assertEqual(prefixes, ["uma_banners", "support_banners"])
+        response = self.patch("bannertimeline", window.pk, {
+            "version": record["version"],
+            "fields": {"global_start_date": "2026-03-05T22:00:00Z"},
+            "inlines": {"uma_banners": {"change": [{"id": banner.pk, "fields": {"is_recommended": True}}]}},
+        })
+        self.assertEqual(response.status_code, 200, response.content[:800])
+        window.refresh_from_db()
+        banner.refresh_from_db()
+        self.assertEqual(window.global_start_date, datetime.datetime(2026, 3, 5, 22, tzinfo=UTC))
+        self.assertTrue(banner.is_recommended)
+        self.assertEqual(response.json()["values"]["global_start_date"], "2026-03-05T22:00:00Z")
+
+    def test_the_rank_grid_lists_and_saves_a_cell(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        listing = self.api.get("/site-admin/clubrank").json()
+        self.assertEqual(listing["editable"], ["income_amount"])
+        names = [column["name"] for column in listing["columns"]]
+        self.assertEqual(names, ["name", "income_amount"])
+        record = self.read("clubrank", rank.pk)
+        response = self.patch("clubrank", rank.pk, {
+            "version": record["version"], "fields": {"income_amount": 450}})
+        self.assertEqual(response.status_code, 200)
+        rank.refresh_from_db()
+        self.assertEqual(rank.income_amount, 450)
+
+
+def plan_row(username, banner):
+    """A player's planned row on an uma banner."""
+    user = make_user(username)
+    plan = Plan.objects.create(user=user, name="Main plan", is_active=True)
+    return UserPlannedBanner.objects.create(user=user, plan=plan, banner_uma=banner, number_of_pulls=10)
+
+
+class GateTests(EngineTestCase):
+    """Who reaches the routes at all: the same 404 for every refusal."""
+
+    def test_a_player_gets_404_everywhere(self):
+        player, _ = auth_client(make_user("player"))
+        for path in ("/site-admin/schema", "/site-admin/uma", "/site-admin/changes"):
+            self.assertEqual(player.get(path).status_code, 404, path)
+
+    def test_signed_out_is_refused(self):
+        self.assertEqual(self.client.get("/site-admin/schema").status_code, 401)
+
+    @override_settings(SITE_ADMIN_ENABLED=False)
+    def test_the_kill_switch_hides_every_route(self):
+        self.assertEqual(self.api.get("/site-admin/schema").status_code, 404)
+        self.assertEqual(self.api.get("/site-admin/uma").status_code, 404)
+
+    def test_people_settings_and_the_gate_are_not_resources_yet(self):
+        # Tier B waits for the unlock (release 3); tier C never comes.
+        for resource in ("customuser", "calculationconstants", "plan", "patreonsupporter", "group", "nothing"):
+            self.assertEqual(self.api.get(f"/site-admin/{resource}").status_code, 404, resource)
+
+    def test_the_schema_lists_what_this_account_can_open(self):
+        schema = self.api.get("/site-admin/schema").json()
+        names = {item["name"] for item in schema["resources"]}
+        self.assertIn("uma", names)
+        self.assertNotIn("customuser", names)
+        uma = next(item for item in schema["resources"] if item["name"] == "uma")
+        self.assertEqual(uma["section"], "content")
+        self.assertEqual(uma["can"], {"view": True, "add": True, "change": True, "delete": True})
+
+
+class PermissionParityTests(EngineTestCase):
+    """An account does on the site exactly what the Django admin lets it."""
+
+    def setUp(self):
+        super().setUp()
+        call_command("create_content_editor_group", stdout=StringIO())
+        self.pvp_group = Group.objects.create(name="PvP")
+        from django.contrib.auth.models import Permission  # pylint: disable=import-outside-toplevel
+        self.pvp_group.permissions.set(Permission.objects.filter(
+            content_type__app_label="calculatorapi",
+            content_type__model__in=["pvpguide", "championsmeeting", "leagueofheroes"],
+            codename__regex=r"^(view|change)_",
+        ))
+
+    def account(self, username, group=None, staff=True):
+        user = make_user(username, is_staff=staff)
+        if group:
+            user.groups.add(Group.objects.get(name=group))
+        return user
+
+    def test_the_schema_matches_the_django_admins_own_answers(self):
+        from django.test import RequestFactory  # pylint: disable=import-outside-toplevel
+        for user in (self.root, self.account("editor", "Content editors"), self.account("pvp", "PvP")):
+            client, _ = auth_client(user)
+            schema = {item["name"]: item["can"] for item in client.get("/site-admin/schema").json()["resources"]}
+            request = RequestFactory().get("/")
+            request.user = user
+            for model, model_admin in admin.site._registry.items():  # pylint: disable=protected-access
+                name = registry.resource_name(model)
+                if name not in schema:
+                    continue
+                self.assertEqual(schema[name]["change"], model_admin.has_change_permission(request), (user, name))
+                self.assertEqual(schema[name]["add"], model_admin.has_add_permission(request), (user, name))
+
+    def test_the_pvp_group_edits_events_and_not_umas(self):
+        client, _ = auth_client(self.account("pvp", "PvP"))
+        self.assertEqual(client.get("/site-admin/championsmeeting").status_code, 200)
+        self.assertEqual(client.get("/site-admin/uma").status_code, 404)
+
+    def test_staff_with_no_permissions_open_nothing(self):
+        client, _ = auth_client(self.account("bare"))
+        self.assertEqual(client.get("/site-admin/uma").status_code, 404)
+        self.assertEqual(client.get("/site-admin/schema").json()["resources"], [])
+
+
+class RoundTripTests(EngineTestCase):
+    """Every content resource reads, and saves unchanged with nothing moving."""
+
+    def test_every_content_record_saves_unchanged(self):
+        from calculatorapi.tests import factories  # pylint: disable=import-outside-toplevel
+        window = factories.make_timeline()
+        factories.make_uma_banner(timeline=window)
+        factories.make_support_banner(timeline=window)
+        factories.make_step_up_banner(timeline=window)
+        cm = factories.make_champions_meeting()
+        factories.make_league_of_heroes()
+        factories.make_game_event(banner_timeline=window)
+        factories.make_daily_legend_race(banner_timeline=window)
+        from calculatorapi.models import PvpGuide  # pylint: disable=import-outside-toplevel
+        PvpGuide.objects.create(champions_meeting=cm, visibility="private")
+        SupportCard.objects.create(name="Kitasan Black", game_id=30028)
+        factories.make_scenario(banner_timeline=window)
+        factories.make_anniversary_event()
+        Uma.objects.create(name="Kitasan Black", game_id=106801)
+        make_skill("Corner Recovery", 200331)
+        schema = self.api.get("/site-admin/schema").json()["resources"]
+        covered = []
+        for item in schema:
+            model = registry.resource_model(item["name"])
+            obj = model._default_manager.order_by("pk").first()  # pylint: disable=protected-access
+            if obj is None:
+                continue
+            with self.subTest(resource=item["name"]):
+                record = self.read(item["name"], obj.pk)
+                if not record["can"]["change"]:
+                    continue
+                response = self.patch(item["name"], obj.pk, {"version": record["version"]})
+                self.assertEqual(response.status_code, 200, response.content[:600])
+                self.assertEqual(response.json()["values"], record["values"])
+                covered.append(item["name"])
+        self.assertFalse(AdminChange.objects.exists(), list(AdminChange.objects.values("object_label", "after")))
+        self.assertGreaterEqual(len(covered), 20, covered)
+
+    def test_every_content_add_form_reads(self):
+        schema = self.api.get("/site-admin/schema").json()["resources"]
+        for item in schema:
+            if item["can"]["add"]:
+                with self.subTest(resource=item["name"]):
+                    response = self.api.get(f"/site-admin/{item['name']}/new")
+                    self.assertEqual(response.status_code, 200, response.content[:400])
+
+
+class AddAndDeleteTests(EngineTestCase):
+    """The owner's named cases: umas, cards, skills, CMs and LoHs, added and
+    removed from the site."""
+
+    def create(self, resource, fields):
+        response = self.api.post(f"/site-admin/{resource}", {"fields": fields}, format="json")
+        self.assertEqual(response.status_code, 201, response.content[:800])
+        return response.json()
+
+    def delete(self, resource, object_id):
+        preview = self.api.get(f"/site-admin/{resource}/{object_id}/delete").json()
+        refused = self.api.delete(f"/site-admin/{resource}/{object_id}", {"confirm": 0}, format="json")
+        self.assertEqual(refused.status_code, 409)
+        response = self.api.delete(
+            f"/site-admin/{resource}/{object_id}", {"confirm": preview["total"]}, format="json")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+
+    def test_an_uma(self):
+        record = self.create("uma", {"name": "Durandal", "game_id": 109901})
+        self.assertTrue(Uma.objects.filter(name="Durandal").exists())
+        self.delete("uma", record["id"])
+        self.assertFalse(Uma.objects.filter(name="Durandal").exists())
+        self.assertEqual(
+            list(AdminChange.objects.order_by("id").values_list("action", "source")),
+            [("add", "site"), ("delete", "site")],
+        )
+
+    def test_a_support_card(self):
+        record = self.create("supportcard", {"name": "Kitasan Black", "game_id": 30028})
+        self.delete("supportcard", record["id"])
+        self.assertFalse(SupportCard.objects.exists())
+
+    def test_a_skill(self):
+        record = self.create("skill", {"name": "Groundwork", "rarity": 1, "group_id": 20001, "tier": 1,
+                                       "icon_id": 10011, "game_id": 200012})
+        self.delete("skill", record["id"])
+        self.assertFalse(Skill.objects.filter(name="Groundwork").exists())
+
+    def test_a_champions_meeting_and_a_league_of_heroes(self):
+        course = {"track": "Tokyo", "surface_type": "Turf", "distance": "Mile", "length": "1600m",
+                  "track_condition": "Firm", "season": "Spring", "weather": "Sunny", "direction": "Left"}
+        cm = self.create("championsmeeting", {"name": "Taurus Cup", "cm_number": 7, **course})
+        self.assertTrue(ChampionsMeeting.objects.filter(name="Taurus Cup").exists())
+        self.delete("championsmeeting", cm["id"])
+        loh = self.create("leagueofheroes", {"name": "League 3", "loh_number": 3})
+        self.assertTrue(LeagueOfHeroes.objects.filter(name="League 3").exists())
+        self.delete("leagueofheroes", loh["id"])
+
+    def test_a_refused_add_says_which_field(self):
+        response = self.api.post("/site-admin/clubrank", {"fields": {"name": "X", "income_amount": "lots"}},
+                                 format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["errors"][0]["path"], "fields.income_amount")
+
+
+class ConflictTests(EngineTestCase):
+    """Two people on one record."""
+
+    def test_an_old_version_gets_409_and_the_current_record(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        record = self.read("clubrank", rank.pk)
+        self.patch("clubrank", rank.pk, {"version": record["version"], "fields": {"income_amount": 450}})
+        response = self.patch("clubrank", rank.pk, {"version": record["version"], "fields": {"name": "SS+"}})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["current"]["values"]["income_amount"], 450)
+        rank.refresh_from_db()
+        self.assertEqual(rank.name, "SS")
+
+    def test_a_row_changed_by_someone_else_is_a_conflict_too(self):
+        window = make_timeline()
+        banner = make_uma_banner(timeline=window)
+        record = self.read("bannertimeline", window.pk)
+        banner.free_pulls = 10
+        banner.save()
+        response = self.patch("bannertimeline", window.pk, {"version": record["version"],
+                                                            "fields": {"name": "Renamed"}})
+        self.assertEqual(response.status_code, 409)
+
+    def test_a_field_the_page_shows_read_only_is_refused(self):
+        uma = Uma.objects.create(name="Kitasan Black")
+        record = self.read("uma", uma.pk)
+        locked = [name for name, spec in record["fields"].items() if spec["locked"]]
+        self.assertTrue(locked)
+        response = self.patch("uma", uma.pk, {"version": record["version"], "fields": {locked[0]: "x"}})
+        self.assertEqual(response.status_code, 400)
+
+
+class RemovalTests(EngineTestCase):
+    """Deleting, and removing a row other records hang off."""
+
+    def setUp(self):
+        super().setUp()
+        self.window = make_timeline()
+        self.banner = make_uma_banner(timeline=self.window)
+        plan_row("player_one", self.banner)
+        plan_row("player_two", self.banner)
+
+    def test_the_delete_preview_counts_the_players_rows(self):
+        preview = self.api.get(f"/site-admin/bannertimeline/{self.window.pk}/delete").json()
+        counts = {row["label"]: row["count"] for row in preview["counts"]}
+        self.assertEqual(counts["user planned banners"], 2)
+        self.assertEqual(preview["players"], 2)
+
+    def test_removing_a_banner_from_its_window_waits_for_the_count(self):
+        record = self.read("bannertimeline", self.window.pk)
+        body = {"version": record["version"], "inlines": {"uma_banners": {"delete": [self.banner.pk]}}}
+        response = self.patch("bannertimeline", self.window.pk, body)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["code"], "confirm_removals")
+        self.assertTrue(BannerUma.objects.filter(pk=self.banner.pk).exists())
+        self.assertEqual(UserPlannedBanner.objects.count(), 2)
+
+        body["confirm_removals"] = response.json()["preview"]["others"]
+        response = self.patch("bannertimeline", self.window.pk, body)
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        self.assertFalse(BannerUma.objects.filter(pk=self.banner.pk).exists())
+        self.assertEqual(UserPlannedBanner.objects.count(), 0)
+        self.assertNotEqual(AdminChange.objects.get().undo_blocked, "")
+
+
+class BatchTests(EngineTestCase):
+    def test_a_batch_that_fails_on_its_last_write_writes_nothing(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        version = self.read("clubrank", rank.pk)["version"]
+        response = self.api.post("/site-admin/batch", {"writes": [
+            {"op": "update", "resource": "clubrank", "id": rank.pk,
+             "body": {"version": version, "fields": {"income_amount": 450}}},
+            {"op": "create", "resource": "clubrank", "body": {"fields": {"name": "X", "income_amount": "lots"}}},
+        ]}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["index"], 1)
+        rank.refresh_from_db()
+        self.assertEqual(rank.income_amount, 400)
+        self.assertFalse(AdminChange.objects.exists())
+
+    def test_a_later_write_can_name_what_an_earlier_one_made(self):
+        window = make_timeline()
+        version = self.read("bannertimeline", window.pk)["version"]
+        response = self.api.post("/site-admin/batch", {"writes": [
+            {"op": "create", "resource": "uma", "body": {"fields": {"name": "Durandal"}}},
+            {"op": "update", "resource": "bannertimeline", "id": window.pk,
+             "body": {"version": version, "fields": {"name": "Durandal's window"}}},
+        ]}, format="json")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        rows = AdminChange.objects.all()
+        self.assertEqual(rows.count(), 2)
+        self.assertEqual(len({row.batch for row in rows}), 1)
+
+
+class UndoTests(EngineTestCase):
+    def change_rank(self, rank, **fields):
+        version = self.read("clubrank", rank.pk)["version"]
+        response = self.patch("clubrank", rank.pk, {"version": version, "fields": fields})
+        self.assertEqual(response.status_code, 200)
+        return AdminChange.objects.latest("id")
+
+    def test_undo_puts_the_old_value_back_and_says_so(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        change = self.change_rank(rank, income_amount=450)
+        response = self.api.post(f"/site-admin/changes/{change.pk}/revert")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        rank.refresh_from_db()
+        self.assertEqual(rank.income_amount, 400)
+        undo = AdminChange.objects.latest("id")
+        self.assertEqual((undo.action, undo.reverts_id), ("revert", change.pk))
+        again = self.api.post(f"/site-admin/changes/{change.pk}/revert")
+        self.assertEqual(again.status_code, 409)
+
+    def test_undo_refuses_to_overwrite_a_later_edit(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        change = self.change_rank(rank, income_amount=450)
+        self.change_rank(rank, income_amount=500)
+        response = self.api.post(f"/site-admin/changes/{change.pk}/revert")
+        self.assertEqual(response.status_code, 409)
+        rank.refresh_from_db()
+        self.assertEqual(rank.income_amount, 500)
+
+    def test_undo_puts_a_removed_row_back(self):
+        uma = Uma.objects.create(name="Kitasan Black")
+        skill = make_skill("Corner Recovery", 200331)
+        row = UmaSkill.objects.create(uma=uma, skill=skill, source="unique", level=1)
+        version = self.read("uma", uma.pk)["version"]
+        self.patch("uma", uma.pk, {"version": version, "inlines": {"skills": {"delete": [row.pk]}}})
+        self.assertFalse(UmaSkill.objects.exists())
+        change = AdminChange.objects.latest("id")
+        response = self.api.post(f"/site-admin/changes/{change.pk}/revert")
+        self.assertEqual(response.status_code, 200, response.content[:600])
+        self.assertTrue(UmaSkill.objects.filter(uma=uma, skill=skill, source="unique").exists())
+
+    def test_a_delete_cannot_be_undone(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        self.api.delete(f"/site-admin/clubrank/{rank.pk}", {"confirm": 1}, format="json")
+        change = AdminChange.objects.get(action="delete")
+        response = self.api.post(f"/site-admin/changes/{change.pk}/revert")
+        self.assertEqual(response.status_code, 400)
+
+    def test_the_trail_lists_content_changes_only(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        self.change_rank(rank, income_amount=450)
+        listing = self.api.get("/site-admin/changes").json()
+        self.assertEqual(listing["count"], 1)
+        self.assertEqual(listing["results"][0]["by"], self.root.username)
+        self.assertTrue(listing["results"][0]["is_you"])
+
+
+class ListTests(EngineTestCase):
+    def test_a_list_asks_the_same_number_of_queries_for_5_rows_or_25(self):
+        window = make_timeline()
+        for index in range(5):
+            make_uma_banner(timeline=window, name=f"Banner {index}")
+        with CaptureQueriesContext(connection) as few:
+            self.assertEqual(self.api.get("/site-admin/banneruma").status_code, 200)
+        for index in range(5, 25):
+            make_uma_banner(timeline=window, name=f"Banner {index}")
+        with CaptureQueriesContext(connection) as many:
+            self.assertEqual(self.api.get("/site-admin/banneruma").status_code, 200)
+        self.assertEqual(len(few.captured_queries), len(many.captured_queries))
+
+    def test_search_filters_and_columns_come_from_the_admin_page(self):
+        Uma.objects.create(name="Kitasan Black")
+        Uma.objects.create(name="Durandal")
+        listing = self.api.get("/site-admin/uma", {"q": "Kita"}).json()
+        self.assertEqual([row["label"] for row in listing["rows"]], ["Kitasan Black"])
+        self.assertTrue(listing["search"])
+        self.assertTrue(listing["filters"])
+
+    def test_a_bad_filter_is_a_400(self):
+        self.assertEqual(self.api.get("/site-admin/uma", {"nonsense__in": "x"}).status_code, 400)
+
+
+class PickerTests(EngineTestCase):
+    def test_a_picker_searches_like_the_admins_autocomplete(self):
+        Uma.objects.create(name="Kitasan Black", image="umas/Kitasan.png")
+        Uma.objects.create(name="Durandal")
+        results = self.api.get("/site-admin/pick/uma", {"q": "kita"}).json()["results"]
+        self.assertEqual([row["label"] for row in results], ["Kitasan Black"])
+        self.assertTrue(results[0]["image"].endswith("Kitasan.png"))
+
+
+class ActionTests(EngineTestCase):
+    def test_a_list_action_runs_and_leaves_its_rows(self):
+        from calculatorapi.models import PvpGuide  # pylint: disable=import-outside-toplevel
+        from calculatorapi.tests.factories import make_champions_meeting  # pylint: disable=import-outside-toplevel
+        guide = PvpGuide.objects.create(champions_meeting=make_champions_meeting(), visibility="private")
+        response = self.api.post("/site-admin/pvpguide/actions/make_public_selected",
+                                 {"ids": [guide.pk]}, format="json")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        self.assertEqual(response.json()["messages"], ["1 guide(s) set to Public."])
+        guide.refresh_from_db()
+        self.assertEqual(guide.visibility, "public")
+        row = AdminChange.objects.get()
+        self.assertEqual((row.source, row.action), ("site", "make_public_selected"))
+
+    def test_delete_selected_is_not_an_action_here(self):
+        response = self.api.post("/site-admin/uma/actions/delete_selected", {"ids": [1]}, format="json")
+        self.assertEqual(response.status_code, 404)
+
+
+def _png(width=4, height=4):
+    buffer = BytesIO()
+    Image.new("RGBA", (width, height), (255, 0, 0, 255)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+class PictureTests(EngineTestCase):
+    """Uploads go to a temporary folder: default storage is the production
+    bucket unless a test swaps it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._media = tempfile.mkdtemp()
+        cls._overrides = override_settings(STORAGES=PLAIN_TEST_STORAGES, MEDIA_ROOT=cls._media)
+        cls._overrides.enable()
+        super().setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        cls._overrides.disable()
+        shutil.rmtree(cls._media, ignore_errors=True)
+
+    def upload(self, prefix, name, content):
+        return self.api.post("/site-admin/images", {
+            "prefix": prefix, "file": SimpleUploadedFile(name, content)}, format="multipart")
+
+    def test_an_upload_lands_in_its_folder_and_comes_back_as_a_key(self):
+        response = self.upload("umas/", "Durandal.png", _png())
+        self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertTrue(response.json()["key"].startswith("umas/Durandal"))
+
+    def test_layered_art_is_stored_as_lossless_webp(self):
+        response = self.upload("umas_layered/foreground/", "Durandal.png", _png())
+        self.assertTrue(response.json()["key"].endswith(".webp"))
+
+    def test_not_a_picture_and_not_a_folder_are_refused(self):
+        self.assertEqual(self.upload("umas/", "notes.png", b"not an image").status_code, 400)
+        self.assertEqual(self.upload("../secrets/", "x.png", _png()).status_code, 400)
+
+
+class ThrottleTests(EngineTestCase):
+    """The write budget is spent by writes alone: reading the library and
+    opening records never brings an editor closer to a refused Save."""
+
+    def test_reads_never_spend_the_write_budget(self):
+        from unittest import mock  # pylint: disable=import-outside-toplevel
+        from calculatorapi.views.site_admin import SiteAdminWriteThrottle  # pylint: disable=import-outside-toplevel
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        with mock.patch.object(SiteAdminWriteThrottle, "rate", "2/hour", create=True):
+            for _ in range(5):
+                self.assertEqual(self.api.get("/site-admin/clubrank").status_code, 200)
+                self.read("clubrank", rank.pk)
+            for amount in (410, 420):
+                version = self.read("clubrank", rank.pk)["version"]
+                response = self.patch("clubrank", rank.pk, {"version": version, "fields": {"income_amount": amount}})
+                self.assertEqual(response.status_code, 200)
+            version = self.read("clubrank", rank.pk)["version"]
+            response = self.patch("clubrank", rank.pk, {"version": version, "fields": {"income_amount": 430}})
+            self.assertEqual(response.status_code, 429)

@@ -328,6 +328,34 @@ Supporters writing guides of their own is a separate gallery feature with its ow
 (next section); it does not widen this function. The revision list shows authors by
 handle, never by display name.
 
+### The second content write route: Admin mode (`/site-admin/`)
+
+Admin mode (2026-12-01, `calculatorapi/site_admin/`, `views/site_admin.py`,
+`notes/admin-mode-plan.md`) lets staff edit every content table on the site, through
+the Django admin's own form classes. It meets the three conditions above, widened to
+all content, and adds a fourth:
+
+1. **One function decides**: `site_admin.access.can(request, model, action)`. An active
+   staff account first (the staff flag is required, as for the guide editor), then the
+   table's tier, then the table's own Django admin permission check. So an account does
+   on the site exactly what it can do in the Django admin, minus the tiers below. Anyone
+   else gets the same 404 as a path that does not exist.
+2. **Every write leaves a row with its author**: `AdminChange` (data-model.md), written
+   inside the write's transaction. The Django admin writes the same rows, so History is
+   one list.
+3. **Content tables only, on the token alone**: tier A in `site_admin/tiers.py` (every
+   content table but the calculation constants). Accounts, supporters, players' plans,
+   moderation and the constants (tier B) open only after an authenticator code typed on
+   the site (release 3: a secret held by that one device, because one sign-in token
+   serves every device). The admin's own security (staff flags, groups, permissions,
+   passwords, authenticators, the lockout log: tier C) never opens on the site.
+4. **The change trail copies nothing personal**: a row about a record that is not
+   content keeps field names and on/off values only, with a label like "User #93";
+   `gallery.erase_users` blanks what it says about an erased account.
+
+`SITE_ADMIN_ENABLED=False` turns it all off (every route 404, `site_admin.on` false on
+`GET /account`) without touching the Django admin.
+
 ### A player's own guide is that player's data, not content (community guides)
 
 Community guides (2026-11-28, `guide_gallery.py`, `views/guide_gallery.py`,
