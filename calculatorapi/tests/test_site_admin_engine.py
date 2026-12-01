@@ -566,3 +566,24 @@ class PictureTests(EngineTestCase):
     def test_not_a_picture_and_not_a_folder_are_refused(self):
         self.assertEqual(self.upload("umas/", "notes.png", b"not an image").status_code, 400)
         self.assertEqual(self.upload("../secrets/", "x.png", _png()).status_code, 400)
+
+
+class ThrottleTests(EngineTestCase):
+    """The write budget is spent by writes alone: reading the library and
+    opening records never brings an editor closer to a refused Save."""
+
+    def test_reads_never_spend_the_write_budget(self):
+        from unittest import mock  # pylint: disable=import-outside-toplevel
+        from calculatorapi.views.site_admin import SiteAdminWriteThrottle  # pylint: disable=import-outside-toplevel
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        with mock.patch.object(SiteAdminWriteThrottle, "rate", "2/hour", create=True):
+            for _ in range(5):
+                self.assertEqual(self.api.get("/site-admin/clubrank").status_code, 200)
+                self.read("clubrank", rank.pk)
+            for amount in (410, 420):
+                version = self.read("clubrank", rank.pk)["version"]
+                response = self.patch("clubrank", rank.pk, {"version": version, "fields": {"income_amount": amount}})
+                self.assertEqual(response.status_code, 200)
+            version = self.read("clubrank", rank.pk)["version"]
+            response = self.patch("clubrank", rank.pk, {"version": version, "fields": {"income_amount": 430}})
+            self.assertEqual(response.status_code, 429)

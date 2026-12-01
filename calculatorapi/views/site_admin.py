@@ -43,13 +43,25 @@ NOT_FOUND = {"error": "Not found."}
 CHANGES_PER_PAGE = 50
 
 
-class SiteAdminWriteThrottle(UserRateThrottle):
+class _WritesOnlyThrottle(UserRateThrottle):
+    """DRF throttles every method a view takes, and the list, record and
+    picture routes answer reads too. The budget is for writes: browsing the
+    tables and opening records never spends it, or an editor clicking through
+    the library would be refused at Save."""
+
+    def allow_request(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return super().allow_request(request, view)
+
+
+class SiteAdminWriteThrottle(_WritesOnlyThrottle):
     """Saves, deletes and batches. Each save drops the public payload, so a
     runaway client is capped well above what a person can click."""
     scope = "site_admin"
 
 
-class SiteAdminActionThrottle(UserRateThrottle):
+class SiteAdminActionThrottle(_WritesOnlyThrottle):
     """List actions and uploads: heavier, rarer."""
     scope = "site_admin_action"
 
