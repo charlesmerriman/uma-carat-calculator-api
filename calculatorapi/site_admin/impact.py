@@ -45,8 +45,19 @@ DATED = {BannerTimeline: "bannertimeline", ChampionsMeeting: "championsmeeting",
 DATE_FIELDS = ("jp_start_date", "jp_end_date", "global_start_date", "global_end_date", "schedule_offset_days")
 # How far ahead the bot's moments are compared: its own longest look-ahead.
 BOT_DAYS = announcements.MAX_DAYS
-REWARD_MODELS = (GameEvent, StoryEvent)
-REWARD_HINTS = ("carat", "ticket", "shard")
+REWARD_HINTS = ("carat", "ticket", "shard", "payout", "in_income", "later_days_at")
+
+
+def _counts_in_income(model):
+    """Whether a reward edit to this record moves players' projections: the
+    planner reads game events OR the event rows, one at a time
+    (CalculationConstants.event_income_source)."""
+    source = CalculationConstants.load().event_income_source
+    if model is GameEvent:
+        return source == "game_events"
+    if model is StoryEvent:
+        return source == "events"
+    return False
 
 
 def _parse(fields):
@@ -155,7 +166,7 @@ def preview(request, model, obj, body):
     removing = _removed_rows(request, model, obj, body)
     if removing:
         answer["removes"] = engine.delete_preview(request, removing)
-    if model in REWARD_MODELS and any(hint in name for name in fields for hint in REWARD_HINTS):
+    if _counts_in_income(model) and any(hint in name for name in fields for hint in REWARD_HINTS):
         answer["notes"].append("Changes players' projections from this event on.")
     if model is CalculationConstants:
         answer["notes"].append("Changes every player's projection.")
