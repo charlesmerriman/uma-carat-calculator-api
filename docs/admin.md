@@ -102,9 +102,19 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
 
 - `GameEvent`'s reward amounts are plain fields on its own edit page (a "Rewards"
   fieldset), **not** an inline — a `GameEvent` carries at most one reward package.
+- `EventKind` ("Event kinds") is the list of kinds beyond the four built in. Its `slug` is
+  read-only once saved, a kind that events still use offers no delete, and the page has no
+  "delete selected" action (a queryset delete would skip the model's guard). The Events
+  column is a subquery count, since an event names its kind by text.
 - `StoryEvent` ("Free card events") edits its rewards through `StoryEventCardInline`
-  (a support card OR an uma per row, autocomplete, `must_get`, `note`, `order`), and filters by
-  `kind`. The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
+  (a support card OR an uma per row, autocomplete, `must_get`, `note`, `order`), or, on an
+  event of a Legend Race kind, its races through `LegendRaceEntryInline`
+  (`get_inlines`). `kind` is text on the model and a list on the form
+  (`formfield_for_dbfield` builds it from `event_kind_choices()` each time), the list filters by
+  kind through `EventKindFilter`, and the Kind column reads an annotation, so the list asks
+  nothing per row. **On the Timeline** is `show_on_timeline` as Automatic / Show / Hide.
+  **How it pays**, **Other rewards** and **Sources and notes** hold the columns the Carat
+  Data Sheet rework added; nothing reads them yet (`data-model.md`). The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
   read-only on an event the import made (one with a `game_id`), so an edit can't be undone by
   the next deploy; an event made by hand has no `game_id` and stays editable throughout. `save_model` ticks `rewards_edited` whenever a reward field changes, which is what
   stops the import writing rewards (the team's figures win). Display only: nothing here feeds

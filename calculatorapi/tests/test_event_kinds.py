@@ -15,7 +15,7 @@ from calculatorapi.models import CustomUser, StoryEvent, StoryEventCard, StoryEv
 
 from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
 from .factories import _dt, make_timeline
-from .test_story_events import _card, _event, _payload, _resolve
+from .test_story_events import EVENT_FORM_UNTOUCHED, _card, _event, _payload, _resolve
 
 DAY = datetime.timedelta(days=1)
 
@@ -202,6 +202,7 @@ class EventKindAdminTests(CalculatorTestCase):
             "jp_start_at_0": "", "jp_start_at_1": "", "jp_end_at_0": "", "jp_end_at_1": "",
             "carat_amount": 0, "uma_ticket_amount": 0, "support_ticket_amount": 0,
             "ssr_shard_amount": 0, "sr_shard_amount": 0,
+            **EVENT_FORM_UNTOUCHED,
             "cards-TOTAL_FORMS": 0, "cards-INITIAL_FORMS": 0,
             "cards-MIN_NUM_FORMS": 0, "cards-MAX_NUM_FORMS": 1000,
             **changes,

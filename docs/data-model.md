@@ -1744,6 +1744,52 @@ anniversary's card off `AnniversaryEvent` (that is the paid campaign, drawn abov
   transparent 2:1 PNG like the story event logos; a batch is named by kind and id
   (`main-story-7.png`, `anniversary-138.png`, `special-1001.png`).
 
+### `EventKind`, the event row's newer columns, and `LegendRaceEntry` (stored, not read yet)
+
+`StoryEvent` is becoming the row for every in-game event, so the planner's event income can
+come from the events themselves (plan: `notes/carat-data-sheet-plan.md`). Its first PR added
+the schema below and **nothing reads it yet**: the table is still display only, every row
+still shows on the Timeline, and `/calculator-data` sends the same event row as before (a test
+pins the row's keys).
+
+**A kind is text, checked against two lists.** `StoryEvent.kind` has no `choices`. It holds
+one of the four built-in kinds (`StoryEventKind`: story, main_story, anniversary, special) or
+the `slug` of an `EventKind` row, and `StoryEvent.clean()` refuses anything else.
+`event_kind_choices()` is the one list of both, which the admin form offers. Editors add a
+kind as a row; it is never a deploy. Three rules stop a kind's events being stranded, since
+no foreign key protects them: a slug is never a built-in kind, it can't change once events
+use it, and a kind in use can't be deleted (`EventKind.delete()` raises `ProtectedError`).
+
+| `EventKind` column | Holds |
+|---|---|
+| `slug`, `name`, `order` | The value stored on an event, the label a player reads, the sort order |
+| `image` | One picture for every event of the kind that has none of its own (`event_kinds/`) |
+| `date_source` | `banner` (the event runs with its banner) or `own` (its own JP dates) |
+| `prediction_anchor` | `banners` (the banner calendar) or `own_kind` (the last confirmed event of the kind) |
+| `schedule` | `standard`, or `legend_race` (the event holds races, three days apart) |
+
+| `StoryEvent` column | Holds |
+|---|---|
+| `carat_amount` (unchanged) | The event's WHOLE carat total, as the import, the Timeline and every row already mean it |
+| `payout_days` | How many days the carats are paid over. Default 1: everything at the start |
+| `first_day_carats` | The part of the total paid in one go at the start. A check constraint keeps it within `carat_amount` |
+| `later_days_at` | `start_time` or `reset` (15:00 UTC): when day 2 onward arrives |
+| `start_hour` | 22 or 15: the hour a predicted start snaps to |
+| `other_rewards` | JSON, `[{"label", "amount"}]`: what the planner never counts. Kept for the record |
+| `in_income` | Whether the planner will count the row. Off on every row today |
+| `sheet_key` | Which Carat Data Sheet row made it; unique when set, blank on a row typed by hand |
+| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind or has a picture, its own or its kind's. Yes and no are an editor's choice |
+| `jp_link`, `global_link`, `extra_links`, `editor_notes` | `SourceNotes`, as on banner windows: for the team, never public |
+
+A login gift of 3,300 carats then 300 a day for nine more days is `carat_amount` 6,000,
+`first_day_carats` 3,000, `payout_days` 10: day 1 pays the 3,000 and its own 300.
+
+**`LegendRaceEntry`** is one race of a Legend Race event (an event whose kind's `schedule` is
+`legend_race`): the `uma`, an `order`, carats and shards, `other_rewards` and a picture
+(`legend_races/`). It has no dates: race 1 starts with the event and each later race three
+days on, so dates come from the event's start and the row's order. No uniqueness on the uma
+(one has run in two events).
+
 ### `Scenario` borrows a start and never has an end — the fourth date shape
 
 A **training scenario** is a new, optional way to play the game (URA Finals, Aoharu, Grand Live, Hashire! Mecha Umamusume). It grants nothing: it exists to mark *when the game changed* on the timeline and in the calculator's section bands.

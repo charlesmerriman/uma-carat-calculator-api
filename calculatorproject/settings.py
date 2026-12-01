@@ -196,6 +196,11 @@ UNFOLD = {
                         "link": reverse_lazy("admin:calculatorapi_storyevent_changelist"),
                     },
                     {
+                        "title": _("Event kinds"),
+                        "icon": "category",
+                        "link": reverse_lazy("admin:calculatorapi_eventkind_changelist"),
+                    },
+                    {
                         "title": _("Champions Meetings"),
                         "icon": "emoji_events",
                         "link": reverse_lazy("admin:calculatorapi_championsmeeting_changelist"),

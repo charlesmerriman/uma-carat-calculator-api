@@ -285,6 +285,14 @@ event by itself, with their free cards and characters, and leaves your picture, 
 marks and banner choice alone. Their reward amounts (carats, tickets) start at zero, because the
 game's files don't list them; fill them in if you want them shown.
 
+**New on this page, and not in use yet.** The page has gained **On the Timeline**, **How it
+pays**, **Other rewards** and **Sources and notes**, and the sidebar has gained **Event
+kinds**. They are being prepared for showing every in-game event and for counting event
+carats on the day the game pays them. Filling them in changes nothing on the site for now, so
+you can leave them alone. An event you give a kind from **Event kinds** is saved but does not
+appear on the site yet. **Sources and notes** is the exception: it works today, as it does
+on a banner, and is only ever seen by the team.
+
 **Adding one by hand.** Some free cards come from gifts and collaborations the game's files
 don't describe. Click **Add**, pick the kind (usually **Special event**), leave **Game id**
 blank, type the name in **Working name**, pick the banner it ran with, and add its free card
