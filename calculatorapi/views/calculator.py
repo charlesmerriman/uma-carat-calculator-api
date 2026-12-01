@@ -58,6 +58,7 @@ from calculatorapi.views.anniversary_event import AnniversaryEventSerializer
 from calculatorapi.views.scenario import ScenarioSerializer
 from calculatorapi.views.story_event import StoryEventSerializer, story_event_queryset
 from calculatorapi.timeline_visibility import banner_placements
+from calculatorapi.views.legend_race_event import legend_race_event_payload, legend_race_event_queryset
 from calculatorapi.views.daily_legend_race import DailyLegendRaceReleaseSerializer
 from calculatorapi.views.ledger import IncomeLedgerRowSerializer
 from calculatorapi.views.calculation_constants import CalculationConstantsSerializer
@@ -572,6 +573,12 @@ class CalculatorViewSet(ViewSet):
         )
         event_kinds = {kind.slug: kind for kind in EventKind.objects.all()}
 
+        # Legend Race events: their place is the Legend Races page, never the
+        # Timeline (notes/carat-data-sheet-plan.md, PR 7).
+        legend_race_events = list(legend_race_event_queryset())
+        legend_race_event_data = legend_race_event_payload(
+            legend_race_events, resolve_event_dates(legend_race_events))
+
         # Selector eligibility keys off each card's earliest JP banner. Built
         # once here and handed to every serializer that nests a card, because
         # resolving it per card would be an N+1 across the whole catalogue.
@@ -686,6 +693,7 @@ class CalculatorViewSet(ViewSet):
                 daily_legend_race_data, many=True,
                 context={"effective_dates": daily_legend_race_emap}
             ).data,
+            "legend_race_event_data": legend_race_event_data,
             "story_event_data": StoryEventSerializer(
                 story_event_data, many=True,
                 context={"effective_dates": story_event_emap, "placements": story_event_placements,
