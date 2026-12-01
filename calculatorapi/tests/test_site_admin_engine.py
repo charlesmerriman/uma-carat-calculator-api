@@ -532,6 +532,18 @@ class UndoTests(EngineTestCase):
 
 
 class ListTests(EngineTestCase):
+    def test_a_banner_list_answers_for_the_ids_on_a_page_with_planned_by(self):
+        # "Figures on the page" reads the count from here (notes/admin-overhaul-plan.md):
+        # the Django admin's own Planned by column, for the banners a page draws.
+        # No route of its own, so there is one way to count and one gate.
+        window = make_timeline()
+        wanted = make_uma_banner(timeline=window, name="Wanted")
+        make_uma_banner(timeline=window, name="Other")
+        answer = self.api.get(f"/site-admin/banneruma?id__in={wanted.pk}").json()
+        self.assertEqual([row["id"] for row in answer["rows"]], [wanted.pk])
+        names = [column["name"] for column in answer["columns"]]
+        self.assertEqual(answer["rows"][0]["cells"][names.index("planned_by")], "0 users")
+
     def test_a_list_asks_the_same_number_of_queries_for_5_rows_or_25(self):
         window = make_timeline()
         for index in range(5):
