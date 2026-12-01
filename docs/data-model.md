@@ -1628,7 +1628,7 @@ The calculator view builds one effective-date map per content type (keyed by row
 The prediction factor assumes global keeps a steady pace. When it doesn't — a delayed banner, an inserted break week — *every* prediction after the slip is wrong by the same number of days. `schedule_offset_days` (an `IntegerField(default=0)` on all three models) is the manual correction, applied by `apply_schedule_offsets()` as a **second layer on top of** the anchor math, which it leaves untouched.
 
 - The offset pushes **its own row and every dated row after it** forward by that many days. Both ends move, so the run length is preserved.
-- Offsets **stack**: a row's applied offset is the sum of `schedule_offset_days` from every offset-carrying row whose base start date is at or before its own.
+- Offsets **stack**: a row's applied offset is the sum of `schedule_offset_days` from every offset-carrying row whose base start date is at or before its own. "At or before" is counted in **days**: every predicted banner, CM and LoH starts at 22:00:00, so for them it is the same as comparing instants, and an event that opens at 15:00:00 on the day a banner slips is delayed with it (see "An event's own dates").
 - The cascade **spans all three content types at once** — one shared calendar. This is the one place rows *are* mixed across models; anchors remain strictly per-model. `build_effective_date_maps()` is the composed entry point (per-model base maps, then one shared offset pass) and is what `/calculator-data` calls; don't call `build_effective_date_map()` per model there or offsets will be resolved against an incomplete calendar.
 - **Only predicted rows take part, as source or target.** A confirmed date is a fact and is never shifted — and because a confirmed row stops *contributing* too, an offset goes inert by itself once its row is confirmed. That second half matters: the newly confirmed row becomes the anchor, so its real date already carries the slip, and a still-live offset would count the same delay twice. Nothing has to be cleaned up by hand.
 - **An offset at or before the target's own anchor is skipped.** Same reasoning, one step further out. A prediction is measured forward from its model's anchor, whose global date already embodies every slip up to itself; re-applying those slips double-counts them. `compute_effective_dates()` stamps `anchor_start` on every entry so the (model-blind) offset pass can tell where each row was measured from. The rule above can't cover this on its own — it only sees a slip and the row that absorbed it being *the same row*, never a different model's anchor sitting after the offset.
@@ -1810,6 +1810,39 @@ Otherwise it follows `GameEvent`'s precedent exactly: a nullable `banner_timelin
 `scenario_effective_dates()` is deliberately its **own** function rather than a generalisation shared with `anniversary_event_effective_dates()`. `predictions.py`'s convention is one function per derivation shape: the mechanisms are shared (`_ResolvedDateMixin`, `effective_sort_key`), the policies are not. An anniversary's range is a *sales window* whose start is the instant purchases are credited; a scenario's start is just when a new way to play appeared. Merging them would put a scenario-only concern inside anniversary date maths the first time the two diverge.
 
 `image` is nullable by workflow, not by accident: scenarios get entered while a feature is being built and the art arrives later. Every consumer must render without it.
+
+### An event's own dates (resolved, not read by the site yet)
+
+A story event runs with its banner and borrows the banner's window. A login gift, a race
+mission or a Trainer Skill Test does not: it has JP dates of its own. `predictions.py`
+resolves an event in this order (`story_event_dates`, plan: `notes/carat-data-sheet-plan.md`):
+
+1. **Global's own start is set** (`global_start_at`): a fact, never predicted.
+2. **The kind's `date_source`.** `banner` (the four built-in kinds, and a kind that says so):
+   the linked banner's resolved window. `own`: the event's JP dates, predicted with **the
+   banner calendar's anchor and factor** through the same `compute_effective_dates` the
+   banners use, so an event that shares a banner's JP day lands on that banner's day.
+3. **Whichever is missing falls back to the other.** Neither: no date.
+
+| Rule | Why |
+|---|---|
+| An event kind has no anchor of its own | Most kinds have no confirmed event to be one (Masters Challenge has none). The banner calendar's anchor is the last thing Global confirmed |
+| Except `prediction_anchor = own_kind` | Race missions are measured from the last confirmed race mission, so none is predicted before it; the banner anchor stands in until one has run |
+| Events are TARGETS of schedule offsets, never a source | A slip on the calendar delays a predicted event. An offset on an event would push every later banner, so events carry none |
+| The offset pass compares DAYS | An event can open at 15:00 (`start_hour`), seven hours before the banner that slips the same day, and is delayed with it. Every banner, CM and LoH starts at 22:00, so nothing changed for them |
+| `jp_day_instant` first | The game files give a real JP instant (12:00 JST); a banner stores the JP calendar day at 22:00 UTC. Both are put on the banner's convention before a gap is measured, or an event would come out 19 hours short of its own banner |
+
+`build_effective_date_maps(events=..., event_kinds=...)` adds the events' own dates under
+the key `StoryEvent`, resolved inside the same offset pass; `resolve_event_dates(events)` is
+the one call that does everything (five queries whatever the number of events). Without
+`events` the maps are exactly what they were, and `/calculator-data` does not pass it yet:
+the four built-in kinds still take their banner's dates, and events of the newer kinds are
+not sent at all.
+
+**A Legend Race event's races follow a fixed step** (`legend_race_dates`): race 1 opens
+with the event, each later race three days on at 15:00:00, and each closes at 14:59:59
+three days after its own day. The dates come from the event's resolved start and the race's
+place in the order; none is stored.
 
 ### `DailyLegendRaceRelease`: shape 4 with a day offset
 
