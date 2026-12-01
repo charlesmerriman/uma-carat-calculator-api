@@ -125,6 +125,7 @@ from .gallery import (
     GalleryHiddenReason,
     GalleryPost,
     GalleryPostKind,
+    GalleryPostVisibility,
     GalleryReport,
     GalleryReportReason,
     GalleryReportResolution,

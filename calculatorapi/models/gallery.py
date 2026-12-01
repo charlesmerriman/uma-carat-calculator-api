@@ -34,6 +34,18 @@ another). What stops that being gamed now: the post says "Edited" whenever
 earlier version", and the ranking ages a post from `published_at`, so a
 re-post is never a bump (gallery_ranking.py).
 
+THREE LEVELS, FOR A PLAN (notes/pull-plan-database-plan-3.md)
+-------------------------------------------------------------
+`visibility` says who may read a post: `public` (listed in its gallery, the
+default and the only level a team or guide post has), `link` (anyone holding
+its address, listed nowhere) or `private` (its author alone: a draft). Since
+2026-12-01 a plan's "Share" and "Post" are one action, and the level is the
+difference between them (Daptrius's design, the owner's answers). Two gates
+decide it, in gallery.py: visible_posts() is what a LIST may show (public
+only), get_post() is what one ADDRESS may show (private to its author only,
+answered like an id that doesn't exist). The old share links on Plan
+(`is_shared`) still work and are a separate, frozen path: views/plan_public.py.
+
 PRIVATE, AND OFF THE CACHED ROUTE
 ---------------------------------
 Every model here is user data (content_snapshot.PRIVATE_MODELS) and is listed
@@ -107,6 +119,15 @@ class PlanSweat(models.TextChoices):
 # and shown: the guide's own style keys, without runaway and everyone (Henry's
 # list), so "front" means the same on a plan as in a guide.
 PLAN_STRATEGIES = (PvpStyle.FRONT.value, PvpStyle.PACE.value, PvpStyle.LATE.value, PvpStyle.END.value)
+
+
+class GalleryPostVisibility(models.TextChoices):
+    """Who may read a post (the docstring's "THREE LEVELS"). The labels are
+    what the author picks between."""
+
+    PRIVATE = "private", "Only me"
+    LINK = "link", "Anyone with the link"
+    PUBLIC = "public", "In the Library"
 
 
 class GalleryHiddenReason(models.TextChoices):
@@ -187,6 +208,23 @@ class GalleryPost(models.Model):
     # Moves on every re-post. A comment older than this was written about an
     # earlier version of the team.
     content_updated_at = models.DateTimeField(default=timezone.now)
+
+    # Who may read it. `public` for every team and guide post; a plan's author
+    # picks (plan_gallery.publish_plan, set_visibility). Default public so the
+    # posts from before the levels, and an older client that sends none, stay
+    # exactly as they were.
+    visibility = models.CharField(
+        max_length=10,
+        choices=GalleryPostVisibility.choices,
+        default=GalleryPostVisibility.PUBLIC,
+    )
+    # When a PLAN post first joined the Library; null while it has only been a
+    # draft or a link. Joining the Library restarts `published_at` only while
+    # this is null (plan_gallery._level_fields), so taking a plan off the
+    # Library and listing it again is never a bump to the top of New, the same
+    # promise a re-post keeps. Team and guide posts never change level and
+    # don't read it.
+    listed_at = models.DateTimeField(null=True, blank=True)
 
     is_hidden = models.BooleanField(default=False)
     hidden_reason = models.CharField(
@@ -339,6 +377,13 @@ class GalleryPost(models.Model):
             models.CheckConstraint(
                 condition=_hidden_is_explained(),
                 name="gallery_post_hidden_has_reason",
+            ),
+            # Only a plan has the other two levels. A team or guide post that
+            # were "link" would vanish from its event's lists with nothing on
+            # the site that could ever list it again.
+            models.CheckConstraint(
+                condition=Q(kind=GalleryPostKind.PLAN) | Q(visibility=GalleryPostVisibility.PUBLIC),
+                name="gallery_post_levels_are_plans",
             ),
             # The plan columns belong to plan posts. Scalar columns only: a
             # JSON comparison inside a constraint behaves differently on

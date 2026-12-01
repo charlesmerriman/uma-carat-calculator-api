@@ -1382,8 +1382,16 @@ always their own).
   scalar so it can sit in the check constraint), `plan_range` (the `Scenario` the plan runs
   up to, worked out at posting, SET_NULL) and `source_plan` (SET_NULL, never serialized;
   a plan may have several posts since `0145`, 2026-11-24). `caption` is a plan's title and `strategy`
-  its "About this plan". The rules are `plan_gallery.py`: posting (`publish_plan`, at most
-  `PLAN_POST_CAP` = 5 plan posts per person), the income whitelist (`POSTED_INCOME_FIELDS`,
+  its "About this plan". **`visibility`** (`0159`, `GalleryPostVisibility`): `public`
+  (listed, the default and the only level a team or guide post may have, by the
+  `gallery_post_levels_are_plans` check), `link` (anyone with the address, listed nowhere) or
+  `private` (the author's draft); Share and Post became one action on 2026-12-01
+  (notes/pull-plan-database-plan-3.md). `gallery.visible_posts()` is the LIST filter (public
+  only), `gallery.readable_posts()` what a holder of the address may read, and
+  `gallery.get_post()` hides a private post from all but its author like a missing id. The
+  rules are `plan_gallery.py`: posting (`publish_plan`, at most `PLAN_POST_CAP` = 5 plan
+  posts per person in the Library and `PLAN_POST_TOTAL_CAP` = 10 at every level),
+  `set_visibility` (joining the Library restarts `published_at` once: `listed_at`, filled for the posts before it by `0160`), the income whitelist (`POSTED_INCOME_FIELDS`,
   what the Average Monthly Income tiles read, never a balance), the range (`range_for`: the
   newest scenario started by the plan's last banner's end), and the feed. **Two copy counts,
   never mixed**: `Plan.copy_count` is copies through a share link, `GalleryPost.copy_count`

@@ -21,6 +21,7 @@ from calculatorapi import gallery, gallery_moderation, moderation_cards, plan_ga
 from calculatorapi.models import (
     PLAN_CAP,
     GalleryPost,
+    GalleryPostVisibility,
     GalleryVote,
     Plan,
     UserPlannedBanner,
@@ -243,7 +244,7 @@ class PublishTests(PlanGalleryFixture):
             make_plan_post(user)
         with self.assertRaises(gallery.GalleryRefused) as refused:
             self.publish(user)
-        self.assertIn("up to 5 plans posted", refused.exception.message)
+        self.assertIn("up to 5 plans in the Library", refused.exception.message)
 
     def test_a_repost_keeps_the_link_and_votes_and_marks_edits_only_when_the_plan_changed(self):
         user = self.member()
@@ -291,7 +292,7 @@ class PublishTests(PlanGalleryFixture):
             self.publish(user, plan, as_new=True)
         with self.assertRaises(gallery.GalleryRefused) as refused:
             self.publish(user, plan, as_new=True)
-        self.assertIn("up to 5 plans posted", refused.exception.message)
+        self.assertIn("up to 5 plans in the Library", refused.exception.message)
         # An update of a posted plan is not a new post, so it still goes through.
         self.assertIsNotNone(self.publish(user, plan, caption="Edited"))
 
@@ -561,3 +562,214 @@ class DemoCommandTests(PlanGalleryFixture):
         self.assertEqual(demo().count(), 10)
         call_command("seed_plan_gallery_demo", "--clear", stdout=StringIO())
         self.assertEqual(demo().count(), 0)
+
+
+class PlanLevelTests(PlanGalleryFixture):  # pylint: disable=too-many-public-methods
+    """The three levels (notes/pull-plan-database-plan-3.md): what each needs
+    to post, the caps, and every reader that must keep a link-only plan out
+    of its lists and a private one out of everything but its author's view."""
+
+    def level_post(self, visibility, user=None, **kwargs):
+        author = user or self.member()
+        return author, self.publish(author, visibility=visibility, **kwargs)
+
+    # ── posting ──────────────────────────────────────────────────────────
+
+    def test_an_older_client_posts_to_the_library(self):
+        _, post = self.level_post(None)
+        self.assertEqual(post.visibility, GalleryPostVisibility.PUBLIC)
+
+    def test_an_unknown_level_is_refused(self):
+        with self.assertRaises(gallery.GalleryRefused) as refused:
+            self.level_post("everyone")
+        self.assertEqual(refused.exception.field, "visibility")
+
+    def test_only_the_library_needs_a_title(self):
+        with self.assertRaises(gallery.GalleryRefused) as refused:
+            self.level_post("public", caption="")
+        self.assertEqual(refused.exception.field, "caption")
+        for level in ("link", "private"):
+            with self.subTest(level=level):
+                _, post = self.level_post(level, caption="")
+                self.assertEqual(post.caption, "")
+
+    def test_an_untitled_post_reads_as_its_banner_count(self):
+        author, post = self.level_post("link", caption="")
+        data = self.client_for(self.person()).get(f"/gallery/posts/{post.public_id}").data
+        self.assertEqual(data["caption"], "Pull plan, 3 banners")
+        self.assertTrue(data["untitled"])
+        self.assertEqual(data["visibility"], "link")
+        titled = self.publish(author, visibility="link", caption="Mine", as_new=True)
+        self.assertFalse(self.client_for(author).get(f"/gallery/posts/{titled.public_id}").data["untitled"])
+
+    def test_only_a_draft_skips_the_agree_box(self):
+        _, post = self.level_post("private", confirm_public_identity=False)
+        self.assertEqual(post.visibility, GalleryPostVisibility.PRIVATE)
+        for level in ("link", "public"):
+            with self.subTest(level=level):
+                with self.assertRaises(gallery.GalleryRefused):
+                    self.level_post(level, confirm_public_identity=False)
+
+    def test_five_in_the_library_ten_in_all(self):
+        user = self.member()
+        plan = self.plan(user)
+        for _ in range(plan_gallery.PLAN_POST_CAP):
+            self.publish(user, plan, as_new=True)
+        with self.assertRaises(gallery.GalleryRefused):
+            self.publish(user, plan, as_new=True)
+        # Full in the Library, not in all: links and drafts still go.
+        for _ in range(plan_gallery.PLAN_POST_TOTAL_CAP - plan_gallery.PLAN_POST_CAP):
+            self.publish(user, plan, as_new=True, visibility="link")
+        with self.assertRaises(gallery.GalleryRefused) as refused:
+            self.publish(user, plan, as_new=True, visibility="private")
+        self.assertIn("up to 10 plans", refused.exception.message)
+
+    def test_a_link_cant_join_a_full_library(self):
+        user = self.member()
+        for _ in range(plan_gallery.PLAN_POST_CAP):
+            make_plan_post(user)
+        _, link = self.level_post("link", user=user)
+        with self.assertRaises(gallery.GalleryRefused):
+            plan_gallery.set_visibility(user, link, "public", confirm_public_identity=True)
+
+    # ── changing level ──────────────────────────────────────────────────
+
+    def test_joining_the_library_starts_fresh_and_keeps_the_votes(self):
+        author, post = self.level_post("link")
+        gallery.vote(self.person(), post, VoteValue.UP)
+        GalleryPost.objects.filter(pk=post.pk).update(published_at=timezone.now() - datetime.timedelta(days=30))
+        post.refresh_from_db()
+        moved = plan_gallery.set_visibility(author, post, "public", confirm_public_identity=True)
+        self.assertEqual(moved.visibility, GalleryPostVisibility.PUBLIC)
+        self.assertGreater(moved.published_at, timezone.now() - datetime.timedelta(minutes=1))
+        self.assertEqual(moved.votes.count(), 1)
+
+    def test_listing_again_is_never_a_bump(self):
+        author, post = self.level_post("link")
+        listed = plan_gallery.set_visibility(author, post, "public", confirm_public_identity=True)
+        GalleryPost.objects.filter(pk=post.pk).update(published_at=timezone.now() - datetime.timedelta(days=30))
+        listed.refresh_from_db()
+        plan_gallery.set_visibility(author, listed, "link")
+        again = plan_gallery.set_visibility(author, listed, "public")
+        self.assertEqual(again.published_at, listed.published_at)
+
+    def test_an_update_that_names_no_level_keeps_the_level(self):
+        # An old tab's "Update my post" sends no level: it must never list a
+        # link-only plan in the Library.
+        user = self.member()
+        plan = self.plan(user)
+        self.publish(user, plan, visibility="link", caption="")
+        updated = self.publish(user, plan, caption="Pull plan, 3 banners")
+        self.assertEqual(updated.visibility, GalleryPostVisibility.LINK)
+        self.assertIsNone(updated.listed_at)
+
+    def test_a_new_post_in_the_library_is_listed_from_the_start(self):
+        _, post = self.level_post("public")
+        self.assertEqual(post.listed_at, post.published_at)
+
+    def test_leaving_the_library_keeps_the_date(self):
+        author, post = self.level_post("public")
+        moved = plan_gallery.set_visibility(author, post, "link")
+        self.assertEqual((moved.visibility, moved.published_at), ("link", post.published_at))
+
+    def test_joining_the_library_needs_a_title(self):
+        author, post = self.level_post("link", caption="")
+        with self.assertRaises(gallery.GalleryRefused) as refused:
+            plan_gallery.set_visibility(author, post, "public", confirm_public_identity=True)
+        self.assertEqual(refused.exception.field, "caption")
+
+    def test_the_route_moves_only_the_authors_own_post(self):
+        author, post = self.level_post("public")
+        url = f"/gallery/posts/{post.public_id}"
+        stranger = self.client_for(self.member()).patch(url, {"visibility": "private"}, format="json")
+        self.assertEqual(stranger.status_code, 404)
+        self.assertEqual(APIClient().patch(url, {"visibility": "private"}, format="json").status_code, 404)
+        response = self.client_for(author).patch(url, {"visibility": "link"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["visibility"], "link")
+
+    def test_a_team_post_has_no_levels(self):
+        author = self.member()
+        team_post = self.post(author)
+        with self.assertRaises(gallery.GalleryRefused):
+            plan_gallery.set_visibility(author, team_post, "link")
+
+    def test_the_plan_menu_says_the_level(self):
+        user = self.member()
+        plan = self.plan(user)
+        self.publish(user, plan, visibility="link")
+        listed = {row["id"]: row for row in self.client_for(user).get("/plans").data}
+        self.assertEqual(listed[plan.id]["post_visibility"], "link")
+
+    # ── who reads what ──────────────────────────────────────────────────
+
+    def test_a_private_post_is_a_missing_post_to_everyone_but_its_author(self):
+        author, post = self.level_post("private")
+        missing = "/gallery/posts/nothere1"
+        for client in (APIClient(), self.client_for(self.member())):
+            for suffix in ("", "/comments"):
+                with self.subTest(suffix=suffix):
+                    response = client.get(f"/gallery/posts/{post.public_id}{suffix}")
+                    self.assertEqual(response.status_code, 404)
+                    self.assertEqual(response.data, client.get(f"{missing}{suffix}").data)
+            self.assertEqual(client.get(f"/profile-cards/post/{post.public_id}").status_code, 404)
+            self.assertEqual(client.post(f"/plan-gallery/posts/{post.public_id}/copy").status_code, 404)
+        vote = self.client_for(self.member()).put(
+            f"/gallery/posts/{post.public_id}/vote", {"value": "up"}, format="json"
+        )
+        self.assertEqual(vote.status_code, 404)
+        self.assertEqual(self.client_for(author).get(f"/gallery/posts/{post.public_id}").status_code, 200)
+
+    def test_its_comments_close_when_a_post_goes_private(self):
+        author, post = self.level_post("link")
+        reader = self.member()
+        comment = gallery.add_comment(reader, post, "Nice plan")
+        plan_gallery.set_visibility(author, post, "private")
+        other = self.client_for(self.member())
+        self.assertEqual(other.put(f"/gallery/comments/{comment.pk}/vote", {"value": "up"},
+                                   format="json").status_code, 404)
+        for target in ({"comment": comment.pk}, {"post": post.public_id}):
+            with self.subTest(target=target):
+                report = other.post("/gallery/reports", {**target, "reason": "spam"}, format="json")
+                self.assertGreaterEqual(report.status_code, 400)
+        self.assertEqual(other.get(f"/profile-cards/comment/{comment.pk}").status_code, 404)
+
+    def test_a_private_posts_share_page_is_the_sites_own(self):
+        _, private = self.level_post("private")
+        page = APIClient().get(f"/post/{private.public_id}").content.replace(private.public_id.encode(), b"ID")
+        missing = APIClient().get("/post/nothere1").content.replace(b"nothere1", b"ID")
+        self.assertEqual(page, missing)
+
+    def test_a_link_post_opens_by_its_address_and_is_listed_nowhere(self):
+        author, link = self.level_post("link", caption="By link only")
+        public = self.publish(author, visibility="public", caption="In the Library", as_new=True)
+        reader = self.client_for(self.member())
+        self.assertEqual(reader.get(f"/gallery/posts/{link.public_id}").status_code, 200)
+        comment = reader.post(f"/gallery/posts/{link.public_id}/comments", {"body": "Nice"}, format="json")
+        self.assertEqual(comment.status_code, 201)
+        self.assertEqual(APIClient().get(f"/post/{link.public_id}").status_code, 200)
+        plan_gallery.forget_ranking()
+        for params in ({"sort": "new"}, {"sort": "top", "window": "all"}):
+            with self.subTest(params=params):
+                listed = [row["public_id"] for row in self.feed(**params).data["results"]]
+                self.assertEqual(listed, [public.public_id])
+        card = reader.get(f"/profile-cards/post/{public.public_id}").data["posts"]
+        self.assertEqual([row["public_id"] for row in card], [public.public_id])
+
+    def test_the_author_lists_every_level_as_their_own(self):
+        author, link = self.level_post("link")
+        private = self.publish(author, visibility="private", as_new=True)
+        mine = {row["public_id"]: row["visibility"] for row in self.client_for(author).get("/gallery/my-posts").data}
+        self.assertEqual(mine, {link.public_id: "link", private.public_id: "private"})
+
+    def test_a_reply_on_a_post_gone_private_leaves_the_bell(self):
+        author, post = self.level_post("link")
+        commenter = self.member()
+        first = gallery.add_comment(commenter, post, "Question")
+        gallery.add_comment(author, post, "Answer", parent_id=first.pk)
+        bell = self.client_for(commenter)
+        # The bell's LIST applies the gates; its count is a plain indexed
+        # count by design (views/notifications.py), as for a hidden post.
+        before = len(bell.get("/notifications").data["items"])
+        plan_gallery.set_visibility(author, post, "private")
+        self.assertEqual(len(bell.get("/notifications").data["items"]), before - 1)
