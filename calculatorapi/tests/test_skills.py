@@ -255,6 +255,23 @@ class SkillTextAheadImportTests(CalculatorTestCase):
             [{"precondition": "", "condition": "rotation==1", **effects[0]}],
         )
 
+    def test_a_third_slot_keeps_its_own_condition(self):
+        # JP's 100751 (2026-12-01) is the first skill with three slots. The
+        # snapshot writes condition_3 only on such a skill, and each stored
+        # slot carries the condition at its own position.
+        slot = {"duration": 30000, "duration_usage": 1, "cooldown": 5000000, "abilities": []}
+        write_snapshot(self.tmp.name, [snapshot_skill(
+            condition_2="is_activate_other_skill_detail==1&phase==2",
+            precondition_3="", condition_3="is_activate_other_skill_detail==2&phase==3",
+            effects=[slot, slot, slot],
+        )])
+        import_game_data(self.tmp.name)
+        self.assertEqual(
+            [stored["condition"] for stored in Skill.objects.get(game_id=200012).effects],
+            ["rotation==1", "is_activate_other_skill_detail==1&phase==2",
+             "is_activate_other_skill_detail==2&phase==3"],
+        )
+
     def test_only_one_outfit_holds_an_evolved_skill(self):
         evolved = Skill.objects.create(game_id=100101111, name="", rarity=6, group_id=10010111,
                                        tier=1, availability="jp")
