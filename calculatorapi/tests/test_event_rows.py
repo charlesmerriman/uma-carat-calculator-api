@@ -124,12 +124,12 @@ class EventRowRuleTests(CalculatorTestCase):
         LegendRaceEntry.objects.create(event=other, uma=palmer)
 
 
-class NothingAPlayerGetsHasChangedTests(CalculatorTestCase):
-    """PR 1 adds columns and reads none. The payload row is what it was, and
-    the team's links and notes stay off every public route."""
+class WhatAPlayerGetsTests(CalculatorTestCase):
+    """The payload row carries the kind's words and none of the team's columns.
+    Which events are sent is timeline_visibility's rule (test_timeline_events)."""
 
     ROW_KEYS = {
-        "id", "kind", "game_id", "name", "image", "banner_timeline",
+        "id", "kind", "kind_label", "kind_order", "game_id", "name", "image", "banner_timeline",
         "start_date", "end_date", "claim_end_date", "is_predicted", "applied_offset_days",
         "carat_amount", "uma_ticket_amount", "support_ticket_amount",
         "ssr_shard_amount", "sr_shard_amount", "cards", "umas",
@@ -139,7 +139,7 @@ class NothingAPlayerGetsHasChangedTests(CalculatorTestCase):
         self.banner = make_timeline(
             global_start_date=_dt(2026, 11, 9, 22), global_end_date=_dt(2026, 11, 23, 21, 59, 59))
 
-    def test_the_payload_row_carries_none_of_the_new_columns(self):
+    def test_the_payload_row_carries_none_of_the_teams_columns(self):
         _event(
             banner=self.banner, name="Sweet Memories Teatime", carat_amount=2160,
             payout_days=4, in_income=True, other_rewards=[{"label": "Gold", "amount": 5}],
@@ -147,34 +147,19 @@ class NothingAPlayerGetsHasChangedTests(CalculatorTestCase):
         )
         (row,) = _payload()
         self.assertEqual(set(row), self.ROW_KEYS)
-        self.assertEqual(row["carat_amount"], 2160)
+        self.assertEqual((row["carat_amount"], row["kind_label"]), (2160, None))
         body = self.client.get("/calculator-data").content.decode()
         self.assertNotIn("Private.", body)
         self.assertNotIn("example.com/jp", body)
 
-    def test_a_hidden_event_still_shows_until_the_switch_is_read(self):
-        # The switch is stored in PR 1 and read in a later PR: until then an
-        # event set to Hide is sent like any other, so no row vanishes early.
-        _event(banner=self.banner, show_on_timeline=False)
-        self.assertEqual(len(_payload()), 1)
-
-    def test_an_event_of_a_new_kind_is_not_sent_yet(self):
-        # The live Timeline reads a kind it doesn't know as a story event, so
-        # a login gift or a Legend Race event would be drawn under the wrong
-        # label. Even with a banner, a picture and Show, they wait for the PR
-        # that sends their label.
-        _kind()
+    def test_a_legend_race_event_is_never_sent_here(self):
         _kind("legend_race", "Legend Race", schedule=EventKindSchedule.LEGEND_RACE)
-        _event(game_id=None, kind="login_gift", working_name="Countdown to New Year's",
-               banner=self.banner, carat_amount=750, show_on_timeline=True)
         legend = _event(game_id=None, kind="legend_race", working_name="16th Legend Race",
                         banner=self.banner, show_on_timeline=True)
         LegendRaceEntry.objects.create(
             event=legend, uma=Uma.objects.create(name="Mejiro Palmer", game_id=106401, rarity=3),
             carat_amount=250)
-        special = _event(game_id=None, kind="special", working_name="A gift", banner=self.banner)
-        self.assertEqual([row["id"] for row in _payload()], [special.pk])
-        self.assertEqual(self.client.get("/calculator-data").status_code, 200)
+        self.assertEqual(_payload(), [])
 
 
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)

@@ -23,7 +23,7 @@ from calculatorapi.predictions import (
     build_effective_date_maps,
     build_game_event_date_map,
     build_scenario_date_map,
-    build_story_event_date_map,
+
     resolve_event_dates,
     effective_sort_key,
     planned_effective_start,
@@ -57,6 +57,7 @@ from calculatorapi.views.banner_timeline import BannerTimelineForViewingSerializ
 from calculatorapi.views.anniversary_event import AnniversaryEventSerializer
 from calculatorapi.views.scenario import ScenarioSerializer
 from calculatorapi.views.story_event import StoryEventSerializer, story_event_queryset
+from calculatorapi.timeline_visibility import banner_placements
 from calculatorapi.views.daily_legend_race import DailyLegendRaceReleaseSerializer
 from calculatorapi.views.ledger import IncomeLedgerRowSerializer
 from calculatorapi.views.calculation_constants import CalculationConstantsSerializer
@@ -557,12 +558,19 @@ class CalculatorViewSet(ViewSet):
         # card(s) the event gives. Display only, never income (the ledger reads
         # GameEvent) and never eligibility (story_event.py says why). Only
         # events with a banner are sent, since the Timeline places them by it.
+        # Any event an editor shows (notes/carat-data-sheet-plan.md, PR 6):
+        # a built-in kind takes its banner's dates, a newer kind its own
+        # (resolve_event_dates), and each sits under the banner running at its
+        # start when it has no banner of its own. One that cannot be placed is
+        # not sent: the Timeline draws events under banner cards only.
         story_event_data = list(story_event_queryset())
-        story_event_emap = build_story_event_date_map(story_event_data, emap)
+        story_event_emap = resolve_event_dates(story_event_data)
+        story_event_placements = banner_placements(story_event_data, story_event_emap, emap)
         story_event_data = sorted(
-            story_event_data,
+            (event for event in story_event_data if event.id in story_event_placements),
             key=lambda ev: effective_sort_key(story_event_emap.get(ev.id)),
         )
+        event_kinds = {kind.slug: kind for kind in EventKind.objects.all()}
 
         # Selector eligibility keys off each card's earliest JP banner. Built
         # once here and handed to every serializer that nests a card, because
@@ -680,7 +688,8 @@ class CalculatorViewSet(ViewSet):
             ).data,
             "story_event_data": StoryEventSerializer(
                 story_event_data, many=True,
-                context={"effective_dates": story_event_emap}
+                context={"effective_dates": story_event_emap, "placements": story_event_placements,
+                         "kinds": event_kinds}
             ).data,
             "champions_meeting_data": ChampionsMeetingSerializer(
                 champions_meeting_data, many=True, context={"effective_dates": cm_emap}
