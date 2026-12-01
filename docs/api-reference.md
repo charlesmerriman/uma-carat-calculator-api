@@ -112,6 +112,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "ad_free": true,
   "early_access": true,
   "guide_editor": false,
+  "site_admin": { "on": false, "sections": [], "unlock": "none" },
   "linked_providers": [
     { "provider": "google", "linked_at": "2026-07-02" },
     { "provider": "patreon", "linked_at": "2026-09-08" }
@@ -165,6 +166,16 @@ meaning anything instead of rendering a signed-in shell around nothing.
   editor: `true` for a staff account and nobody else (`pvp_guide_editing.can_edit`;
   the content-editor permission alone does not count). The client draws the Edit
   tab on it; every write under "PvP guide editor" is checked again server side.
+- **`site_admin`** is Admin mode (staff editing the site from the site,
+  `notes/admin-mode-plan.md`), the same shape for every account. **`on`** is whether
+  to offer the "Admin mode" switch: an active staff account, while
+  `SITE_ADMIN_ENABLED` is on (`site_admin/access.is_site_admin`). **`sections`** are
+  the keys of the Admin panel pages this account may open, in order (`today`,
+  `content`, `site`, `people`, `history`; `site_admin/registry.py`): a page opens when
+  the account's own Django admin permissions let it view one table on it. `people` is
+  tier B and opens for nobody until the authenticator unlock exists. **`unlock`** is
+  that unlock's state, `"none"` until then. Every Admin mode route checks again server
+  side through `site_admin/access.can`.
 - **`community_guides`** is whether the PvP page offers this account community guides
   (players' own guides, `guide_gallery.can_use`: early access for now). The client draws
   the "Site guide / Community guides" switch on it; every route under "Community guides"

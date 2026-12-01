@@ -2034,6 +2034,26 @@ below it, to `old`, and releases (or, going back, holds) the skills that version
 defined (`Skill.global_since_version`, below). Ops state, not content: PRIVATE in `content_snapshot`, ignored by the
 payload cache.
 
+### `AdminChange`: the admins' change trail
+
+One row per write an admin makes, whichever admin made it (`models/admin_change.py`,
+migration `0156`; `notes/admin-mode-plan.md`, Design 5). Who (`actor`, SET_NULL, shown by
+handle at read time), when, where from (`source`: `site`, `django`, `import`), which record
+(`content_type` + `object_id`, and `object_label`, what it was called then), what (`action`:
+`add`, `change`, `delete`, `revert`, or an admin action's name), and the values: `before` /
+`after` for the record's changed fields (the whole record on an add or a delete) and `rows`
+for the inline rows the same save added, changed or removed, each kept whole on its side.
+`batch` groups one batch's rows; `reverts` points an Undo at the row it put back;
+`undo_blocked` says why Undo is not offered (always on a delete).
+
+Every Django admin save writes one through `site_admin/django_admin.ChangeTrailMixin`, which
+`CalculatorAdminSite.register` mixes into every app model's admin; Django's `LogEntry` is
+still written beside it. Only this app's tables are recorded. **For a record that is not
+content** (tier B or C, `site_admin/tiers.py`), a row keeps field names and on/off values
+only, and its label is neutral ("User #93"): no email, handle or name is ever copied in.
+`gallery.erase_users` (account deletion and `purge_user_pii`) blanks the rows about an
+account down to its id. PRIVATE in `content_snapshot`, ignored by the payload cache.
+
 ## The game's master database (`master.mdb`) and the committed snapshot
 
 The skills work imports from the global game client's own database rather than a fan

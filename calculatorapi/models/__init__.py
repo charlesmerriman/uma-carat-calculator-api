@@ -144,3 +144,4 @@ from .discord_message import DiscordMessage
 from .game_data_version import GameDataRegion, GameDataStatus, GameDataVersion
 from .team_queue import TeamQueueEntry
 from .rankings_snapshot import RankingsSnapshot
+from .admin_change import AdminChange, AdminChangeSource

@@ -252,6 +252,9 @@ _IRRELEVANT_MODELS = frozenset({
     # The admin analytics report's daily copy. Written once a day by a staff
     # page load or a deploy, never part of the catalogue.
     "analyticssnapshot",
+    # The admins' change trail (site_admin/trail.py). Written beside every
+    # admin save; the save itself is what drops the payload, never this row.
+    "adminchange",
 })
 
 
