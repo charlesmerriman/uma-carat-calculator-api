@@ -23,6 +23,10 @@ that the page's form does not let anyone edit (set by a save hook, like a
 story event's `rewards_edited`) is left to the hook, and listed as `skipped`.
 """
 
+import uuid
+
+from django.db import transaction
+
 from ..models import AdminChange
 from . import access, engine, tiers, trail
 
@@ -70,7 +74,7 @@ def _row_edits(change, current):
     return {prefix: edits for prefix, edits in inlines.items() if any(edits.values())}, moved
 
 
-def revert(request, change_id, confirm_removals=None):
+def revert(request, change_id, confirm_removals=None, *, batch=None):
     change, model = _undoable(request, change_id)
     obj = engine.get_object(request, model, change.object_id)
     current = engine.read(request, model, obj)
@@ -88,5 +92,25 @@ def revert(request, change_id, confirm_removals=None):
         "inlines": inlines,
         "confirm_removals": confirm_removals,
     }
-    record = engine.save(request, model, obj, body, action=trail.REVERT, reverts=change)
+    record = engine.save(request, model, obj, body, action=trail.REVERT, reverts=change, batch=batch)
     return {"record": record, "skipped": [name for name in change.before if name not in held]}
+
+
+def revert_batch(request, batch_id):
+    """Undo every change of one batch (a bulk set-field, a tool's batch) as ONE
+    action: all in one transaction, under a batch of its own, newest first.
+    Any change that can't be undone refuses the lot, with its reason and the
+    record it is about, so nothing is half undone."""
+    changes = list(AdminChange.objects.filter(batch=batch_id).order_by("-id").values_list("pk", "object_label"))
+    if not changes:
+        raise engine.not_found()
+    undo_batch = uuid.uuid4()
+    results = []
+    with transaction.atomic():
+        for change_id, label in changes:
+            try:
+                results.append(revert(request, change_id, batch=undo_batch))
+            except engine.EngineError as exc:
+                exc.payload["error"] = f"{label}: {exc.payload.get('error', '')}"
+                raise
+    return {"batch": str(undo_batch), "undone": len(results)}

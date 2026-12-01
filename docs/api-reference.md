@@ -1547,7 +1547,7 @@ is kept exactly as stored.
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /site-admin/schema` | | `{sections, resources: [{name, label, label_plural, section, tier, can: {view, add, change, delete}, actions: [{name, label}]}]}`: what this account may open |
+| `GET /site-admin/schema` | | `{sections, resources: [{name, label, label_plural, section, tier, can: {view, add, change, delete}, actions: [{name, label}], bulk: [{name, label, type, choices?}]}]}`: what this account may open; `bulk` the fields set-field may set on many rows |
 | `GET /site-admin/<resource>` | `?q=&o=&p=` and each filter's own parameter | the Django admin list's own result: `{columns: [{name, label, sortable, order_index}], rows: [{id, label, cells}], count, total, page, pages, search, query, filters: [{title, choices: [{label, query, selected}]}], editable}`. A cell is a value, `{image: url}` or `null`; `o` takes a column's `order_index` (`-` for descending); a filter choice's `query` is the query string to send. `400` for a filter or sort the page does not have. A table with source links (windows, CMs, LoHs) also gives each row `sources: [{label, url}]`. `?attention=<check>` lists that needs-attention check's rows (`attention` in the answer names it, and every filter choice's `query` keeps it); `400` for a check of another table |
 | `GET /site-admin/<resource>/new` | | the add form: as a record below, with no `id`, `version` or `changes` |
 | `POST /site-admin/<resource>` | `{fields, inlines?}` | `201` the new record, with `saved_change` as below |
@@ -1566,6 +1566,9 @@ is kept exactly as stored.
 | `POST /site-admin/attention/<check>/<id>` | | `201`: Mark as fine (one row out of one check). `404` for an unknown check or one this account may not change. Throttled as a write |
 | `DELETE /site-admin/attention/<check>/<id>` | | `204`: its Undo |
 | `GET /site-admin/bot-preview` | | `{moments: [{key, kind, milestone, name, at, predicted, claimed}]}`: the Discord bot's moments for the next 14 days (`announcements.upcoming`, the function `GET /bot/upcoming` serves), `claimed` when the bot already took the post's key |
+| `GET /site-admin/search` | `?q=` (two letters at least) | `{groups: [{resource, label, section, results: [{id, label}]}]}`: the command bar's search, each table by its own Django admin search (`get_search_results`), five rows a table, only tables this account may view (`site_admin/search.py`) |
+| `POST /site-admin/<resource>/actions/set-field` | `{ids, field, value, preview?}` | one field on up to 200 rows (`site_admin/bulk.py`): only the fields the schema's `bulk` lists for that table. With `preview`: `{rows, changing}`, nothing written. Else `{batch, changed}`: each changing row saved through the engine in one batch and one transaction (rows already holding the value are skipped) |
+| `POST /site-admin/changes/batch/<uuid>/revert` | | `{batch, undone}`: Undo every change of one batch as one, newest first, in one transaction. Any change that can't be undone refuses the lot (its reason, prefixed with the record's name) |
 | `POST /site-admin/changes/<id>/revert` | `{confirm_removals?}` | `{record, skipped}`: Undo. Only a change (`action` `change` or `revert`) with no `undo_blocked`, and only if nothing it set has moved since (`409 {moved, current}` otherwise). `skipped` names fields the page's form does not edit (left to its save hooks) |
 
 ## Gallery
