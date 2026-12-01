@@ -42,6 +42,7 @@ REVERT = "revert"
 
 LABEL_MAX = 200
 DELETE_IS_FINAL = "A delete cannot be undone."
+ADD_IS_A_DELETE = "An added record is taken away with Delete, not Undo."
 
 
 def is_trailed(model):
@@ -175,6 +176,8 @@ def record(*, actor, source, obj, action, before=None, after=None, rows=(), note
         return None
     if action == DELETE and not undo_blocked:
         undo_blocked = DELETE_IS_FINAL
+    if action == ADD and not undo_blocked:
+        undo_blocked = ADD_IS_A_DELETE
     return AdminChange.objects.create(
         actor=actor if getattr(actor, "is_authenticated", False) else None,
         source=source,

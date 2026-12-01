@@ -7,10 +7,16 @@ server half. It is built in steps; what is here so far:
 
   tiers.py         which records the site may open at all (A content, B people
                    and settings behind an authenticator code, C never)
-  registry.py      which panel page each admin page belongs to
+  registry.py      which panel page each admin page belongs to, and resource names
   access.py        `can()`, the ONE function that decides who may do what
   trail.py         the change trail: an AdminChange row for every admin write
   django_admin.py  the mixin that writes that row from the Django admin's saves
+  engine.py        reads and writes any table through its Django admin page's own
+                   form classes (the API in views/site_admin.py)
+  codec.py         between a form field and the JSON the site sends
+  undo.py          Undo of one change, through the same save
+  pickers.py       foreign key search, as the admin's autocomplete
+  images.py        the picture library: list a folder, upload into one
 
 THE RULE THIS PACKAGE KEEPS
 ---------------------------

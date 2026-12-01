@@ -538,6 +538,11 @@ REST_FRAMEWORK = {
         # Copy from a guide, load from the sheet, fill track greens: a
         # preview-then-apply loop, a handful per guide.
         "guide_editor_action": "60/hour",
+        # Admin mode (views/site_admin.py): saves, deletes and batches, each
+        # one a click with a Save button (nothing autosaves), so a person
+        # never nears it; and list actions and picture uploads, rarer still.
+        "site_admin": "600/hour",
+        "site_admin_action": "120/hour",
         # A player's own guide (views/guide_gallery.py): the editor's autosave
         # rate, and starting a guide or starting over, a handful an hour.
         "community_guide_save": "1200/hour",

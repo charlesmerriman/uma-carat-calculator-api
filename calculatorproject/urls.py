@@ -21,6 +21,19 @@ from calculatorapi.views.admin_images import admin_image_library
 from calculatorapi.views.analytics import analytics_dashboard
 from calculatorapi.views.user import user_logout
 from calculatorapi.views.account import account_detail
+from calculatorapi.views.site_admin import (
+    site_admin_action,
+    site_admin_batch,
+    site_admin_changes,
+    site_admin_delete_preview,
+    site_admin_images,
+    site_admin_list,
+    site_admin_new,
+    site_admin_pick,
+    site_admin_record,
+    site_admin_revert,
+    site_admin_schema,
+)
 from calculatorapi.views.plan_routes import plan_detail, plan_list
 from calculatorapi.views.plan_public import public_plan_copy, public_plan_summary
 from calculatorapi.views.account_linking import (
@@ -239,6 +252,24 @@ urlpatterns = [
     path(
         "pvp-guides/<int:guide_id>/actions/track-greens",
         pvp_guide_track_greens, name="pvp-guide-track-greens",
+    ),
+    # Admin mode: staff editing the site from the site, through the Django
+    # admin's own forms. Staff only, and 404 to everyone else and while
+    # SITE_ADMIN_ENABLED is off. The fixed names come before <resource>.
+    # → views/site_admin.py, calculatorapi/site_admin/
+    path("site-admin/schema", site_admin_schema, name="site-admin-schema"),
+    path("site-admin/batch", site_admin_batch, name="site-admin-batch"),
+    path("site-admin/images", site_admin_images, name="site-admin-images"),
+    path("site-admin/changes", site_admin_changes, name="site-admin-changes"),
+    path("site-admin/changes/<int:change_id>/revert", site_admin_revert, name="site-admin-revert"),
+    path("site-admin/pick/<str:resource>", site_admin_pick, name="site-admin-pick"),
+    path("site-admin/<str:resource>", site_admin_list, name="site-admin-list"),
+    path("site-admin/<str:resource>/new", site_admin_new, name="site-admin-new"),
+    path("site-admin/<str:resource>/actions/<str:name>", site_admin_action, name="site-admin-action"),
+    path("site-admin/<str:resource>/<int:object_id>", site_admin_record, name="site-admin-record"),
+    path(
+        "site-admin/<str:resource>/<int:object_id>/delete",
+        site_admin_delete_preview, name="site-admin-delete-preview",
     ),
     # The team builder's catalogue: umas, cards and skills with aptitudes and
     # skill links. Public, cached, fetched lazily. → views/pvp_catalogue.py
