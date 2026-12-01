@@ -610,6 +610,26 @@ class SourceNotesTests(EngineTestCase):
         self.assertEqual(window.extra_links, [{"label": "Sheet", "url": "https://docs.google.com/spreadsheets/d/x"}])
         self.assertEqual(window.source_count(), 2)
 
+    def test_the_read_and_the_list_carry_the_links_for_the_site(self):
+        window = make_timeline()
+        window.jp_link = "https://umamusume.jp/news/1"
+        window.extra_links = [{"label": "", "url": "https://example.com/a"}]
+        window.save()
+        record = self.read("bannertimeline", window.pk)
+        # The extra links are drawn as label and address rows, not a JSON box.
+        self.assertEqual(record["fields"]["extra_links"]["type"], "links")
+        expected = [
+            {"label": "JP source", "url": "https://umamusume.jp/news/1"},
+            {"label": "Link", "url": "https://example.com/a"},
+        ]
+        self.assertEqual(record["sources"], expected)
+        rows = self.api.get("/site-admin/bannertimeline").json()["rows"]
+        self.assertEqual(next(row for row in rows if row["id"] == window.pk)["sources"], expected)
+        # A table without SourceNotes carries no key at all.
+        Uma.objects.create(name="Kitasan Black", game_id=106801)
+        self.assertNotIn("sources", self.api.get("/site-admin/uma").json()["rows"][0])
+        self.assertNotIn("sources", self.read("uma", Uma.objects.get(game_id=106801).pk))
+
     def test_a_link_that_is_not_a_web_address_is_refused_at_its_field(self):
         cm = ChampionsMeeting.objects.create(name="Taurus Cup", cm_number=7)
         record = self.read("championsmeeting", cm.pk)
