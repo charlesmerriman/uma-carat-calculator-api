@@ -271,6 +271,28 @@ def _letters(text):
     return re.sub(r"[^a-z0-9]", "", (text or "").casefold())
 
 
+def event_values(course, link):
+    """A CM's or LoH's typed details as the game states them: the race link's
+    ground, season and weather, and, when the course is on the site, its track,
+    surface, distance band, length and direction. Only what is stated: a value
+    the game leaves blank is left out. One mapping for the disagreement check
+    below and Admin mode's "from the game files" draft (site_admin/game_files.py)."""
+    values = {
+        "track_condition": GROUNDS.get(link.get("ground"), ""),
+        "season": SEASONS.get(link.get("season"), ""),
+        "weather": WEATHERS.get(link.get("weather"), ""),
+    }
+    if course is not None:
+        values.update(
+            track=course.racecourse,
+            surface_type=course.get_surface_display(),
+            distance=distance_band(course.distance),
+            length=str(course.distance),
+            direction=DIRECTION_WORDS.get(course.direction, ""),
+        )
+    return {name: value for name, value in values.items() if value}
+
+
 def typed_disagreements(event, course, link):
     """Each typed course detail on the event that disagrees with the game.
 

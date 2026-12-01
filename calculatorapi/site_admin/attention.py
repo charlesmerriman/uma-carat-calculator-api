@@ -55,7 +55,7 @@ from ..models import (
     Uma,
 )
 from ..game_data_sources import name_matches
-from . import registry
+from . import game_files, registry
 
 CACHE_ALIAS = "site-admin"
 KEY = "attention"
@@ -180,6 +180,12 @@ def _free_card_events_without_picture(_context):
     return _items(StoryEvent.objects.filter(_blank("image")).order_by("jp_start_at"), "name", "working_name")
 
 
+def _global_dates_known(_context):
+    """Predicted windows the global game file already dates (PR 15): each item
+    carries the file's dates, so its editor opens with them filled in."""
+    return game_files.global_dates_known()
+
+
 def _missing(model, snapshot_name):
     def find(_context):
         known = set(model.objects.exclude(game_id__isnull=True).values_list("game_id", flat=True))
@@ -215,6 +221,8 @@ CHECKS = (
           _batches_without_banner),
     Check("free-card-event-no-picture", StoryEvent, "Free card events with no picture", "No picture",
           _free_card_events_without_picture),
+    Check("window-global-dates-known", BannerTimeline, "Banners whose Global dates the game files already have",
+          "Global dates in the game files", _global_dates_known),
     Check("uma-missing", Uma, "Umas in the game files but not on the site", "Not on the site",
           _missing(Uma, "cards"), kind=MISSING),
     Check("card-missing", SupportCard, "Support cards in the game files but not on the site", "Not on the site",
