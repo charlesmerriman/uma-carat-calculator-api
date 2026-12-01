@@ -576,8 +576,10 @@ class CalculatorViewSet(ViewSet):
         # Legend Race events: their place is the Legend Races page, never the
         # Timeline (notes/carat-data-sheet-plan.md, PR 7).
         legend_race_events = list(legend_race_event_queryset())
+        legend_race_dates_map = resolve_event_dates(legend_race_events)
         legend_race_event_data = legend_race_event_payload(
-            legend_race_events, resolve_event_dates(legend_race_events))
+            legend_race_events, legend_race_dates_map,
+            placements=banner_placements(legend_race_events, legend_race_dates_map, emap))
 
         # Selector eligibility keys off each card's earliest JP banner. Built
         # once here and handed to every serializer that nests a card, because

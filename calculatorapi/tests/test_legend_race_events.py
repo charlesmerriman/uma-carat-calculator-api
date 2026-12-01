@@ -44,11 +44,26 @@ class LegendRaceEventPayloadTests(CalculatorTestCase):
         self.assertEqual((second["carat_amount"], second["sr_shard_amount"], second["game_id"]), (250, 1, 100901))
         self.assertIn("portrait_layers", second)
 
-    def test_sorted_by_start_undated_last_and_never_on_the_timeline(self):
+    def test_it_sits_under_the_banner_running_at_its_start_unless_hidden(self):
+        from .factories import make_timeline  # pylint: disable=import-outside-toplevel
+        first = make_timeline(name="First", global_start_date=_dt(2026, 10, 15, 22),
+                              global_end_date=_dt(2026, 10, 25, 21, 59, 59))
+        make_timeline(name="Later", global_start_date=_dt(2026, 10, 26, 22),
+                      global_end_date=_dt(2026, 11, 5, 21, 59, 59))
+        event = self._event("16th Legend Race", _dt(2026, 10, 19, 22), [self.palmer, self.scarlet])
+        (row,) = _legend_events()
+        # The whole event under one banner, though its second race starts later.
+        self.assertEqual((row["banner_timeline"], row["on_timeline"]), (first.pk, True))
+        event.show_on_timeline = False
+        event.save()
+        self.assertFalse(_legend_events()[0]["on_timeline"])
+
+    def test_sorted_by_start_undated_last_and_never_a_story_event_row(self):
         self._event("Later", _dt(2027, 1, 1, 22), [self.palmer])
         self._event("Undated", None, [self.scarlet])
         self._event("Sooner", _dt(2026, 12, 1, 22), [self.scarlet])
         self.assertEqual([event["name"] for event in _legend_events()], ["Sooner", "Later", "Undated"])
+        # Their Timeline row is their own (banner_timeline), never a story event row.
         self.assertEqual(_payload(), [])
 
     def test_the_cost_does_not_grow_with_the_events(self):
