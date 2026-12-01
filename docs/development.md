@@ -130,6 +130,16 @@ the PR with `import_game_data --dry-run` on its branch; it ships with the next r
 red run means the CDN refused the runner, a known version disappeared, or the API is
 unreachable; the log's `::error::` line says which.
 
+**JP rides along** (since 2026-12-01). JP's current build token comes from
+`https://uma.moe/api/ver?region=jp` (a community site); the run walks the JP CDN to its
+`master.mdb`, reports it to #calc-ops, and opens a JP snapshot PR (`data/jp-masterdata-...`)
+with UmaTL's slice refreshed whenever the build differs from `jp_snapshot/meta.json`. No
+Mark live for JP. Skill icons the game leaves blank are kept from the committed snapshot;
+the PR names any new skill still without one, to fill from Daptrius's
+`skill_data_processed.csv` (`--skill-icons`) before merging. If uma.moe or the JP CDN fails,
+Global's part still runs and the run ends red with `::error::JP skipped`. By hand:
+`python scripts/cdn_masterdata.py jp-check`.
+
 - `scripts/extract_master_snapshot.py --region jp` also writes `jp_snapshot/race_links.json`
   (each CM's and LoH's course), which "Link courses" reads. A JP snapshot refresh is what
   brings a new event's course.

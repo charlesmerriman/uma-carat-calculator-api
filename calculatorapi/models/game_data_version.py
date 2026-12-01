@@ -36,8 +36,8 @@ from django.utils import timezone
 
 class GameDataRegion(models.TextChoices):
     GLOBAL = "global", "Global"
-    # Not fetched yet: the JP CDN's root manifest URL is unknown (the plan's
-    # add-on C). The column exists so JP needs no migration when it is.
+    # JP's current build, read daily since 2026-12-01 (the plan's add-on C).
+    # Never marked live: JP rows stay "new" (scripts/masterdata_check.py).
     JP = "jp", "JP"
 
 

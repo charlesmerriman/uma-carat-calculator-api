@@ -239,6 +239,17 @@ class SkillIconFillTests(CalculatorTestCase):
         with self.assertRaisesRegex(SystemExit, "1 skill\\(s\\) missing from it"):
             extractor.load_skill_icons(self.conn, self.csv_path)
 
+    def test_kept_icons_fill_only_blanks_from_the_committed_snapshot(self):
+        # The daily check can't reach the CSV: it keeps what an earlier
+        # refresh filled. A skill new since then stays blank.
+        conn = skill_db([(100011, 20013, "order==1"), (100751, 0, "phase==3"), (100761, 0, "phase==2")])
+        self.addCleanup(conn.close)
+        committed = self.csv_path.parent / "skills.json"
+        committed.write_text(json.dumps([{"id": 100011, "icon_id": 20099}, {"id": 100751, "icon_id": 20011}]),
+                             encoding="utf-8")
+        self.assertEqual(extractor.kept_icons(conn, committed), {100751: 20011})
+        self.assertEqual(extractor.kept_icons(conn, committed.parent / "missing.json"), {})
+
     def test_an_icon_the_mdb_sets_is_never_replaced(self):
         self.write([(100011, 20099, "order==1"), (100751, 20011, "phase==3")])
         with self.assertRaisesRegex(SystemExit, "changes skill 100011's icon"):
