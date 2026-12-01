@@ -307,7 +307,7 @@ change to what a sync *means* belongs in `admin_patreon_import.py`, never in a c
   which is how existing rows get their id with no data migration (`Patreon id filled` in
   the summary). The one thing the reconcile refuses to guess at is an id-less row whose
   name matches **two** stored rows — nothing is written and the summary says so.
-- New tiers are created at the bottom of the order; reorder them on the Supporter tiers
+- New tiers are created at the bottom of the order; reorder them on the Patreon Tiers
   page or with `set_patreon_tier_order`.
 - `patron_since` is **filled, never overwritten**. Only the API supplies it (the CSV has
   no such column), and a date an editor corrected by hand survives the next sync. The

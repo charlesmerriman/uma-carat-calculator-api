@@ -127,7 +127,7 @@ Banners are organized in three levels:
 1. **Banners → Timelines → Add**. Fill in the name, dates, and
    image, then **Save and continue editing**.
 2. Still on the timeline page, add rows under **Uma banners** and/or
-   **Support banners** (name + free pulls). Save.
+   **Support card banners** (name + free pulls). Save.
 3. Click the **Change** link next to a banner row to open the banner's own
    page. Under **Umas on banner** (or **Support cards on banner**), pick each
    featured uma/card — start typing a name and the box searches for you — and
@@ -145,8 +145,8 @@ as a **Confirmed** (green) or **Predicted** (amber) badge, and the **Global
 dates** filter in the sidebar lists everything still awaiting confirmation, so
 you can spot what needs dates filled in.
 
-This same JP/Global date system applies to **banner windows, Champions
-Meetings, and League of Heroes** — all three have split JP/Global date
+This same JP/Global date system applies to **banner timelines, Champions
+Meetings, and League of Heroes events** — all three have split JP/Global date
 sections, the Confirmed/Predicted badge, and the Global dates filter.
 
 ### Fixing predicted dates when global falls behind schedule
@@ -212,7 +212,7 @@ Timeline**:
 
 Tick **Recommended** on an uma or support card banner when it is exceptionally
 worth pulling on. You can tick it on the banner's own page, straight from the
-**Uma banners** / **Support banners** lists (it's a column there), or on
+**Uma banners** / **Support card banners** lists (it's a column there), or on
 the banner rows of a timeline's page.
 
 Players see it two ways: the banner's **Featured Umamusume** / **Featured
@@ -414,7 +414,7 @@ blank, which it is by default.
 
 The thank-you list at the bottom of the home page. Two pages in **Site content**:
 
-- **Supporter tiers** — your pledge tiers. Each has a name and an **order** number;
+- **Patreon tiers** — your pledge tiers. Each has a name and an **order** number;
   lower numbers show first, and the first two tiers get a bit more visual emphasis
   on the site. You can renumber the whole ladder on the list screen and save once.
   **The tier name is shown on the site**, as the heading above that tier's
@@ -467,7 +467,7 @@ Two things worth knowing:
   switch off everyone it happens to leave out.
 
 If new tiers appear in the file they're created for you at the bottom of the
-order; set their proper order on the Supporter tiers page afterwards.
+order; set their proper order on the Patreon tiers page afterwards.
 
 ## Champions Meetings & League of Heroes
 
@@ -475,7 +475,7 @@ order; set their proper order on the Supporter tiers page afterwards.
   server dates** (see *Confirmed vs. predicted dates* above) and **Track details**
   (surface, distance, weather, …). Recommended stats, umas, skills and decks go
   in the event's PvP guide, below.
-- **League of Heroes**: the same page as Champions Meetings, section for
+- **League of Heroes events**: the same page as Champions Meetings, section for
   section.
 
 ### Course maps (Race courses)
