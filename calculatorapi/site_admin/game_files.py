@@ -60,7 +60,10 @@ def _ssr_cards(rate_ups):
     game_ids = [card["card"] for card in rate_ups if card["rarity"] == SSR]
     rows = {game_id: (pk, name) for pk, game_id, name in
             SupportCard.objects.filter(game_id__in=game_ids).values_list("pk", "game_id", "name")}
-    names = {card["id"]: card.get("name", "") for card in snapshot_cards("support_cards")}
+    # The site's name, else the global file's, else the JP file's (a card JP
+    # has run and Global hasn't yet is only there).
+    names = {card["id"]: card.get("name", "") for card in snapshot_cards("support_cards", JP_DIR)}
+    names.update({card["id"]: card.get("name", "") for card in snapshot_cards("support_cards") if card.get("name")})
     return [
         {"game_id": game_id, "name": rows[game_id][1] if game_id in rows else names.get(game_id, ""),
          "id": rows[game_id][0] if game_id in rows else None}
