@@ -86,6 +86,7 @@ from calculatorapi.models import (
     CustomUser,
     GalleryPost,
     GalleryPostKind,
+    GalleryPostVisibility,
     PlanSpending,
     PlanSweat,
     Scenario,
@@ -97,10 +98,15 @@ from calculatorapi.views.plan_public import SharedPlannedBannerSerializer, rows_
 
 REFUSED_TEXT = "The Pull Plan Library is open to supporters first."
 
-# Live plan posts one person may have at once: the plan cap's number. A team
-# post is limited to one per event; a plan has no event, so without a count
-# one person could fill the feed.
+# Plan posts one person may have IN THE LIBRARY at once: the plan cap's
+# number. A team post is limited to one per event; a plan has no event, so
+# without a count one person could fill the feed.
 PLAN_POST_CAP = 5
+# Plan posts one person may have at all, every level counted (the owner,
+# 2026-12-01, notes/pull-plan-database-plan-3.md): drafts and link-only posts
+# are listed nowhere, but they are still rows and still reportable, so they
+# don't pile up without limit either.
+PLAN_POST_TOTAL_CAP = 10
 # A note is shown beside a name once posted, so it goes through the gallery's
 # text filters. Its length matches what the Calculator lets you write
 # (views/user_planned_banner.NOTE_MAX_LENGTH), 1,000 since 2026-11-23 (was
@@ -264,36 +270,93 @@ def _preview_version(snapshot):
     return hashlib.sha1(drawn.encode("utf-8")).hexdigest()[:12]
 
 
+def clean_visibility(value):
+    """One of the three levels, or GalleryRefused. None (an older client that
+    sends no level) means public, the only level there was."""
+    if value is None:
+        return GalleryPostVisibility.PUBLIC
+    if value not in GalleryPostVisibility.values:
+        raise gallery.GalleryRefused("Pick who can see your plan.", field="visibility")
+    return value
+
+
+def _check_level(user, *, visibility, caption, confirm_public_identity, post=None, reposting=False):  # pylint: disable=too-many-arguments
+    """The rules a level brings, for a new post (`post` None) or one moving to
+    `visibility`. Raises GalleryRefused; the caller holds the author's row lock.
+
+    - Link and public show the author's name, so they need the agree box:
+      on every post and re-post (`reposting`, publish_plan, as it always
+      has), and on a level change only when the post comes OUT of private.
+      Moving between link and the Library shows the same name to fewer or
+      more people, which is the choice itself. A draft needs no box at all.
+    - Only the Library needs a title (the owner, 2026-12-01). A link-only or
+      private post without one is read as "Pull plan, N banners" (title_of).
+    - At most PLAN_POST_CAP in the Library and PLAN_POST_TOTAL_CAP in all.
+    """
+    shows_name_now = post is not None and post.visibility != GalleryPostVisibility.PRIVATE
+    needs_agree = visibility != GalleryPostVisibility.PRIVATE and (reposting or not shows_name_now)
+    if needs_agree and confirm_public_identity is not True:
+        raise gallery.GalleryRefused("Tick the box to agree to what will show with your plan.")
+    if visibility == GalleryPostVisibility.PUBLIC and not caption:
+        raise gallery.GalleryRefused("Give your plan a title to post it in the Library.", field="caption")
+    mine = GalleryPost.objects.filter(author=user, kind=GalleryPostKind.PLAN)
+    if post is None and mine.count() >= PLAN_POST_TOTAL_CAP:
+        raise gallery.GalleryRefused(
+            f"You can have up to {PLAN_POST_TOTAL_CAP} plans posted or shared. Take one down to add another."
+        )
+    joining_library = visibility == GalleryPostVisibility.PUBLIC and (
+        post is None or post.visibility != GalleryPostVisibility.PUBLIC
+    )
+    if joining_library and mine.filter(visibility=GalleryPostVisibility.PUBLIC).count() >= PLAN_POST_CAP:
+        raise gallery.GalleryRefused(
+            f"You can have up to {PLAN_POST_CAP} plans in the Library. Take one down or share it by link instead."
+        )
+
+
+def _level_fields(post, visibility, now):
+    """The columns a change of level writes on an existing post. Joining the
+    Library starts the post fresh there: `published_at` is what New sorts by
+    and the Top windows age from, so a plan shared by link for a month and
+    then listed doesn't arrive already a month old. Its votes and comments
+    stay. Leaving the Library changes only the level."""
+    if post.visibility == visibility:
+        return {}
+    fields = {"visibility": visibility}
+    if visibility == GalleryPostVisibility.PUBLIC:
+        fields["published_at"] = now
+    return fields
+
+
 def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
-                 include_notes=False, include_income=False, confirm_public_identity=False, as_new=False):
-    """Post `plan` to Community plans, or update its post. Returns (post, created).
+                 include_notes=False, include_income=False, confirm_public_identity=False, as_new=False,
+                 visibility=None):
+    """Post `plan` at a level, or update its post. Returns (post, created).
 
     A plan may have several posts (owner, 2026-11-24). `as_new=True` always
-    makes a new one, within PLAN_POST_CAP. Otherwise a plan that has posts
+    makes a new one, within the caps. Otherwise a plan that has posts
     updates its NEWEST one (what "Update my post" means, and what an older
     client that sends no flag has always meant), and a plan with none is
     posted for the first time.
 
-    The title (`caption`) is required; the description (`strategy`, the
-    gallery's column name) and the three filter picks are optional. Notes and
-    income go only when their flag is literally True: posting them is the
-    author's choice every time, never a share link's settings. A re-post keeps
-    the link, the comments and the votes, and moves `content_updated_at`
-    (the "Edited" mark) only when what readers see of the plan changed: its
-    rows or its income. A hidden post stays hidden.
+    `visibility` is the level (models/gallery.py, "THREE LEVELS"): private,
+    link or public, public when left out. _check_level holds what each needs.
+    The title (`caption`) is required for the Library only; the description
+    (`strategy`, the gallery's column name) and the three filter picks are
+    optional. Notes and income go only when their flag is literally True:
+    posting them is the author's choice every time, never a share link's
+    settings. A re-post keeps the link, the comments and the votes, and moves
+    `content_updated_at` (the "Edited" mark) only when what readers see of the
+    plan changed: its rows or its income. A hidden post stays hidden.
     """
     if not can_use(user):
         raise gallery.GalleryRefused(REFUSED_TEXT, status=403)
-    if confirm_public_identity is not True:
-        raise gallery.GalleryRefused("Tick the box to agree to what will show with your plan.")
+    visibility = clean_visibility(visibility)
     gallery.check_may_publish(user)
     if plan.user_id != user.pk:
         # The view resolves the plan through plans.get_owned_plan; this is
         # the backstop for any other caller.
         raise gallery.GalleryRefused("That plan isn't yours.", status=403)
     caption = gallery.clean_text(caption, field="caption", label="title", limit=GALLERY_CAPTION_MAX_LENGTH)
-    if not caption:
-        raise gallery.GalleryRefused("Give your plan a title.", field="caption")
     strategy = gallery.clean_text(strategy, field="strategy", label="description", limit=GALLERY_STRATEGY_MAX_LENGTH)
     spending = _clean_choice(
         spending, PlanSpending.values, field="spending", message="Pick a spending level from the list."
@@ -325,18 +388,18 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
             .order_by("-published_at", "-pk")
             .first()
         )
+        _check_level(
+            user, visibility=visibility, caption=caption,
+            confirm_public_identity=confirm_public_identity, post=post, reposting=True,
+        )
         if post is None:
-            posted = GalleryPost.objects.filter(author=user, kind=GalleryPostKind.PLAN).count()
-            if posted >= PLAN_POST_CAP:
-                raise gallery.GalleryRefused(
-                    f"You can have up to {PLAN_POST_CAP} plans posted. Take one down to post another."
-                )
             post = GalleryPost.objects.create(
                 public_id=gallery.generate_unique_post_id(),
                 author=user,
                 kind=GalleryPostKind.PLAN,
                 source_plan=plan,
                 published_at=now,
+                visibility=visibility,
                 **fields,
             )
             created = True
@@ -344,6 +407,7 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
             before = post.plan_snapshot or {}
             if before.get("rows") == snapshot["rows"] and before.get("income") == snapshot.get("income"):
                 del fields["content_updated_at"]
+            fields.update(_level_fields(post, visibility, now))
             for name, value in fields.items():
                 setattr(post, name, value)
             post.save(update_fields=list(fields))
@@ -353,6 +417,47 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
         # A reported post that is re-posted shows its new words on its card.
         moderation_cards.refresh(post)
     return post, created
+
+
+def set_visibility(user, post, visibility, *, confirm_public_identity=False):
+    """Move `user`'s own plan post to another level without posting the plan
+    again (the account page's list, the open post's own control). The same
+    rules as publish_plan's, on the post's current title. Returns the post."""
+    if not post.is_plan:
+        # Only a plan has levels (the model's gallery_post_levels_are_plans).
+        raise gallery.GalleryRefused("Only a pull plan can change who sees it.")
+    if post.author_id != user.pk:
+        # The view answers someone else's post as a missing one; this is the
+        # backstop for any other caller.
+        raise gallery.GalleryRefused("That post isn't yours.", status=403)
+    visibility = clean_visibility(visibility)
+    if visibility != GalleryPostVisibility.PRIVATE:
+        # Showing a name again checks the account as posting does.
+        gallery.check_may_publish(user)
+    with transaction.atomic():
+        CustomUser.objects.select_for_update().get(pk=user.pk)
+        post = GalleryPost.objects.select_for_update().get(pk=post.pk)
+        if post.visibility == visibility:
+            return post
+        _check_level(
+            user, visibility=visibility, caption=post.caption,
+            confirm_public_identity=confirm_public_identity, post=post,
+        )
+        fields = _level_fields(post, visibility, timezone.now())
+        for name, value in fields.items():
+            setattr(post, name, value)
+        post.save(update_fields=list(fields))
+    forget_ranking()
+    return post
+
+
+def title_of(post, row_count):
+    """What a reader sees as the plan's title: its own, or for a link-only or
+    private post the author left untitled, "Pull plan, 12 banners" (the owner,
+    2026-12-01: a title is required only for the Library)."""
+    if post.caption:
+        return post.caption
+    return f"Pull plan, {row_count} {'banner' if row_count == 1 else 'banners'}"
 
 
 def posted_plan_ids(user):

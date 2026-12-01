@@ -245,6 +245,12 @@ def _plan_fields(post, full, known):
             "has_notes": any(row.get("note") for row in rows),
             "has_income": "income" in snapshot,
         },
+        # Replaces the row's caption: an untitled link-only or private post
+        # reads "Pull plan, 12 banners". `untitled` tells the author's own
+        # dialog to start the title box empty rather than with those words.
+        "caption": plan_gallery.title_of(post, row_count),
+        "untitled": not post.caption,
+        "visibility": post.visibility,
         "spending": post.plan_spending or None,
         "sweat": post.plan_sweat or None,
         "strategies": plan_gallery.strategies_of(post),
@@ -360,21 +366,42 @@ def post_payload(post, viewer):
     return serialize_posts(list(annotated), viewer, full=True)[0]
 
 
-@api_view(["GET", "DELETE"])
+def _move_level(request, post):
+    """The author's PATCH: a plan post's level (plan_gallery.set_visibility),
+    answered with the post in full."""
+    try:
+        post = plan_gallery.set_visibility(
+            request.user,
+            post,
+            request.data.get("visibility"),
+            confirm_public_identity=request.data.get("confirm_public_identity", False),
+        )
+    except gallery.GalleryRefused as refusal:
+        return refused(refusal)
+    return Response(post_payload(post, request.user))
+
+
+@api_view(["GET", "PATCH", "DELETE"])
 @permission_classes([permissions.AllowAny])
 @throttle_classes([GalleryReadThrottle])
 def gallery_post_detail(request, public_id):
+    """GET the post; its author may PATCH `visibility` (a plan's level, with
+    `confirm_public_identity` when it starts showing their name) or DELETE
+    it (take it down)."""
     post = _post_or_404(public_id, request.user, gated=False)
     if post is None:
         return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
     if request.method == "GET" and not gallery_access.can_open(post, request.user):
         return Response({"error": gallery_access.refused_text(post)}, status=status.HTTP_403_FORBIDDEN)
-    if request.method == "DELETE":
+    if request.method in ("PATCH", "DELETE"):
         if not request.user.is_authenticated or request.user.pk != post.author_id:
             # Somebody else's post reads as no post at all.
             return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    if request.method == "DELETE":
         gallery.take_down(post)
         return Response(status=status.HTTP_204_NO_CONTENT)
+    if request.method == "PATCH":
+        return _move_level(request, post)
     payload = post_payload(post, request.user)
     if post.is_guide:
         # The guide itself, in the reader's own shape, drawn for this reader

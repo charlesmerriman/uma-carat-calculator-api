@@ -30,7 +30,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from calculatorapi import gallery, gallery_access, guide_access, notifications, public_identity, site_news
-from calculatorapi.models import Notification
+from calculatorapi.models import GalleryPostVisibility, Notification
 
 # How many rows the bell's panel lists. The table keeps up to
 # notifications.KEEP_PER_PERSON; the panel shows the newest of them.
@@ -51,11 +51,15 @@ def _candidates(user):
             comment__author__isnull=False,
             comment__author__publishing_blocked=False,
         )
-        # A comment on a guide has no post; one on a post needs it visible
-        # (gallery.visible_posts' two conditions).
+        # A comment on a guide has no post; one on a post needs it readable
+        # (gallery.readable_posts' three conditions). Readable, not listed: a
+        # reply on a link-only plan reaches the people who commented there.
         .filter(
             Q(comment__post__isnull=True)
-            | Q(comment__post__is_hidden=False, comment__post__author__publishing_blocked=False)
+            | (
+                Q(comment__post__is_hidden=False, comment__post__author__publishing_blocked=False)
+                & ~Q(comment__post__visibility=GalleryPostVisibility.PRIVATE)
+            )
         )
         .select_related(
             "comment__author",

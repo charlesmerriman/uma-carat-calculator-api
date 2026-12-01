@@ -33,10 +33,13 @@ class PlanSerializer(serializers.ModelSerializer):
     `post_public_id`: the plan's Community plans post, or null, so the plan
     menu can say "Posted" and open it. Read from `gallery_posts`, which the
     list routes prefetch (one query for every plan, not one each).
+    `post_visibility` is that post's level (private, link or public), so the
+    menu can say which, or null.
     """
 
     income_profile_id = serializers.IntegerField(read_only=True, allow_null=True)
     post_public_id = serializers.SerializerMethodField()
+    post_visibility = serializers.SerializerMethodField()
 
     class Meta:
         model = Plan
@@ -51,10 +54,12 @@ class PlanSerializer(serializers.ModelSerializer):
             "share_notes",
             "copy_count",
             "post_public_id",
+            "post_visibility",
             "updated_at",
         )
         read_only_fields = (
-            "id", "public_id", "is_active", "copy_count", "post_public_id", "updated_at",
+            "id", "public_id", "is_active", "copy_count", "post_public_id", "post_visibility",
+            "updated_at",
         )
 
     def get_post_public_id(self, plan):
@@ -62,6 +67,11 @@ class PlanSerializer(serializers.ModelSerializer):
         # and .first() would run its own query per plan regardless.
         posts = list(plan.gallery_posts.all())
         return posts[0].public_id if posts else None
+
+    def get_post_visibility(self, plan):
+        # The same newest post as get_post_public_id (the model's ordering).
+        posts = list(plan.gallery_posts.all())
+        return posts[0].visibility if posts else None
 
     def validate_name(self, value):
         # CharField already trims the ends and rejects blank. This collapses

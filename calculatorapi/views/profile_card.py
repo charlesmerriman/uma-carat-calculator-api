@@ -130,7 +130,9 @@ def _comment_author(comment_id, viewer):
     )
     if comment is None or comment.author is None or comment.author.publishing_blocked:
         return None
-    if comment.post_id and not gallery.visible_posts().filter(pk=comment.post_id).exists():
+    # readable, not visible: a reader on a link-only plan can open its
+    # commenters' cards, since they hold the post already.
+    if comment.post_id and not gallery.readable_posts().filter(pk=comment.post_id).exists():
         return None
     if comment.post_id and not gallery_access.can_open(comment.post, viewer):
         return None

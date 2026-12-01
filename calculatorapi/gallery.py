@@ -27,6 +27,7 @@ from calculatorapi.models import (
     GalleryCommentVote,
     GalleryPost,
     GalleryPostKind,
+    GalleryPostVisibility,
     GalleryReport,
     GalleryReportReason,
     GalleryVote,
@@ -72,13 +73,28 @@ class GalleryRefused(Exception):
 # ── Reading ─────────────────────────────────────────────────────────────────
 
 
-def visible_posts():
-    """Posts anyone may see: not hidden, and not by a blocked account.
+def readable_posts():
+    """Posts anyone may READ who holds their address: not hidden, not by a
+    blocked account, and not private. Includes link-only plans, so it is for a
+    check on one post a reader already has (a comment's post), never a list.
 
-    THE read filter. `publishing_blocked` hides through here rather than by
-    changing the posts, which is what lets unblocking restore them.
+    `publishing_blocked` hides through here rather than by changing the posts,
+    which is what lets unblocking restore them.
     """
-    return GalleryPost.objects.filter(is_hidden=False, author__publishing_blocked=False)
+    return GalleryPost.objects.filter(is_hidden=False, author__publishing_blocked=False).exclude(
+        visibility=GalleryPostVisibility.PRIVATE
+    )
+
+
+def visible_posts():
+    """Posts any LIST may show: readable, and listed (public).
+
+    THE list filter (models/gallery.py, "THREE LEVELS"). A link-only plan is
+    readable by its address and must never turn up in a feed, a profile card
+    or a count, so every list starts here; a list that starts anywhere else
+    is the leak this column exists to stop.
+    """
+    return readable_posts().filter(visibility=GalleryPostVisibility.PUBLIC)
 
 
 def visible_teams():
@@ -92,9 +108,16 @@ def visible_teams():
 def get_post(public_id, viewer=None):
     """The post with this public id IF `viewer` may see it, else
     GalleryPost.DoesNotExist. Its author always may, so the account page can
-    show a hidden post as "Hidden while we review it"."""
+    show a hidden post as "Hidden while we review it", and their own private
+    plan. Anyone else gets a private post exactly as an id that was never
+    issued, so a probe can't tell it's there. A link-only post is readable:
+    holding its address is the point of it."""
     post = GalleryPost.objects.select_related("author").get(public_id=public_id)
-    hidden = post.is_hidden or post.author.publishing_blocked
+    hidden = (
+        post.is_hidden
+        or post.author.publishing_blocked
+        or post.visibility == GalleryPostVisibility.PRIVATE
+    )
     if hidden and not (viewer and viewer.is_authenticated and viewer.pk == post.author_id):
         raise GalleryPost.DoesNotExist
     return post
