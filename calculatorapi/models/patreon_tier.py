@@ -23,8 +23,8 @@ class PatreonTier(models.Model):
     )
 
     class Meta:
-        verbose_name = "supporter tier"
-        verbose_name_plural = "supporter tiers"
+        verbose_name = "Patreon Tier"
+        verbose_name_plural = "Patreon Tiers"
         ordering = ("order", "name")
 
     def __str__(self):

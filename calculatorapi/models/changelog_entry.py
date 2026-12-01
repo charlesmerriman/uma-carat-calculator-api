@@ -31,8 +31,8 @@ class ChangelogEntry(models.Model):
 
     class Meta:
         # Proper-noun casing (default capfirst would render "Changelog entrys").
-        verbose_name = "changelog entry"
-        verbose_name_plural = "changelog"
+        verbose_name = "Changelog Entry"
+        verbose_name_plural = "Changelog Entries"
 
     def save(self, *args, **kwargs):
         # A blank admin field submits "", which the unique constraint allows

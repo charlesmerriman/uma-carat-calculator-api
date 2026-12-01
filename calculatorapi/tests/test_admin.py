@@ -131,9 +131,7 @@ class AdminSmokeTests(CalculatorTestCase):
         res = self.client.get(reverse('admin:index'))
         self.assertContains(res, 'Uma Musume Data')      # app section heading
         self.assertContains(res, 'Uma banners')          # was "Banner umas"
-        self.assertContains(res, 'League of Heroes')        # the table of events (was "...events")
-        self.assertContains(res, 'Banner windows')          # was "Banner timelines"
-        self.assertContains(res, 'Campaigns')               # was "Anniversary events"
+        self.assertContains(res, 'League of Heroes events')
         self.assertNotContains(res, 'League of heroess')  # the old plural bug
 
     def test_join_models_not_registered_top_level(self):

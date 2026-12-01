@@ -33,8 +33,8 @@ class BannerSupport(models.Model):
 
     class Meta:
         # Default would be "banner support / banner supports" — confusing for editors.
-        verbose_name = "support banner"
-        verbose_name_plural = "support banners"
+        verbose_name = "support card banner"
+        verbose_name_plural = "support card banners"
 
     def __str__(self):
         return str(self.name)

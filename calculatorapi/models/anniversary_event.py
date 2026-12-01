@@ -64,10 +64,8 @@ class AnniversaryEvent(models.Model):
     )
 
     class Meta:
-        # A New Year or other campaign is a row here too, and the Timeline labels
-        # every one of them "Campaign" (owner, 2026-12-01).
-        verbose_name = "campaign"
-        verbose_name_plural = "campaigns"
+        verbose_name = "anniversary event"
+        verbose_name_plural = "anniversary events"
 
     def __str__(self):
         return str(self.name)

@@ -95,8 +95,8 @@ class BannerStepUp(models.Model):
     class Meta:
         ordering = ["order", "id"]
         # Default would be "banner step up / banner step ups" — confusing for editors.
-        verbose_name = "step-up"
-        verbose_name_plural = "step-ups"
+        verbose_name = "step-up banner"
+        verbose_name_plural = "step-up banners"
 
     def clean(self):
         """The two FKs must agree: the timeline has to be one of the campaign's

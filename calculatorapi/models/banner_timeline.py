@@ -50,15 +50,13 @@ class BannerTimeline(SourceNotes):
     # JP server dates: always known well in advance (JP runs banners first).
     # Nullable so historical rows migrated from the old schema (which only had
     # confirmed global dates) can be backfilled gradually in the admin.
-    # Named as an editor says them ("JP start"), not as the columns are spelled
-    # ("Jp start date"): both admins read these labels.
-    jp_start_date = models.DateTimeField("JP start", blank=True, null=True)
-    jp_end_date = models.DateTimeField("JP end", blank=True, null=True)
+    jp_start_date = models.DateTimeField(blank=True, null=True)
+    jp_end_date = models.DateTimeField(blank=True, null=True)
     # Global server dates: only filled once the banner is officially confirmed
     # (~1 month out). When null, the global dates are predicted from the JP
     # dates (see calculatorapi/predictions.py).
-    global_start_date = models.DateTimeField("Global start", blank=True, null=True)
-    global_end_date = models.DateTimeField("Global end", blank=True, null=True)
+    global_start_date = models.DateTimeField(blank=True, null=True)
+    global_end_date = models.DateTimeField(blank=True, null=True)
     # Manual correction to the JP-based prediction, for when global slips its
     # schedule. Pushes this row AND every dated row after it (banners, Champions
     # Meetings and League of Heroes alike) forward by this many days; offsets
@@ -92,12 +90,6 @@ class BannerTimeline(SourceNotes):
                 if kwargs.get("update_fields") is not None:
                     kwargs["update_fields"] = {*kwargs["update_fields"], "global_confirmed_at"}
         super().save(*args, **kwargs)
-
-    class Meta:
-        # "Banner window" is the team's word for it (the site's tools already say
-        # "Add a banner window"); the table's own name reads as the Timeline page.
-        verbose_name = "banner window"
-        verbose_name_plural = "banner windows"
 
     def __str__(self):
         return str(self.name) if self.name else "Unnamed Timeline"
