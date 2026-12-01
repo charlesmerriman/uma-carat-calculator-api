@@ -28,6 +28,7 @@ from calculatorapi.models import (
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     UmasOnUmaBanner, SupportsOnSupportBanner,
     GameEvent,
+    StoryEvent, StoryEventCard, EventKind, LegendRaceEntry,
     ChampionsMeeting,
     LeagueOfHeroes,
     PvpGuide, PvpStatConfig, PvpUmaRecommendation, PvpSkillRecommendation,
@@ -52,6 +53,11 @@ CONTENT_MODELS = [
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     UmasOnUmaBanner, SupportsOnSupportBanner,
     GameEvent,
+    # Events on the Timeline, their free rewards, the kinds of event and a
+    # Legend Race event's races. The first two were left off this list when
+    # they were added (v2.21), so until 2026-12 only a superuser could edit
+    # them; the rows are content like every other entry here.
+    StoryEvent, StoryEventCard, EventKind, LegendRaceEntry,
     # The course map's records: an editor imports them and links the events
     # to them (both buttons are on the Race courses page).
     RaceCourse,

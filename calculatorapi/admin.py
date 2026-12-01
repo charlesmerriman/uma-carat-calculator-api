@@ -45,12 +45,13 @@ with the site. The two event admins here only link to it (pvp_guide_link).
 
 from datetime import timedelta
 
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
 from django.db import models
-from django.db.models import Count, F, Min, Q
+from django.db.models import Count, F, Min, OuterRef, Q, Subquery
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
@@ -65,7 +66,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from unfold.overrides import FORMFIELD_OVERRIDES_INLINE
-from unfold.widgets import UnfoldAdminExpandableTextareaWidget
+from unfold.widgets import UnfoldAdminExpandableTextareaWidget, UnfoldAdminSelectWidget
 
 from .admin_image_picker import SpacesImagePickerMixin
 # Importing admin_pvp registers the PvP guide admin; the mixin and fieldset
@@ -95,7 +96,8 @@ from .models import (
     ChampionsMeeting,
     SupportsOnSupportBanner, UmasOnUmaBanner,
     GameEvent, LeagueOfHeroes, Scenario,
-    StoryEvent, StoryEventCard,
+    StoryEvent, StoryEventCard, StoryEventKind,
+    EventKind, EventKindSchedule, LegendRaceEntry, event_kind_choices,
     DailyLegendRaceRelease, DailyLegendRaceUma,
     ChangelogEntry, ChangelogChange,
     SocialAccount,
@@ -275,6 +277,21 @@ class StoryEventCardInline(PicturePickersMixin, TabularInline):
     model = StoryEventCard
     fields = ("support_card", "uma", "must_get", "note", "order")
     autocomplete_fields = ("support_card", "uma")
+    ordering = ("order", "id")
+    extra = 0
+
+
+class LegendRaceEntryInline(PicturePickersMixin, TabularInline):
+    """The races of a Legend Race event, edited on the event's page: the uma to
+    beat and what beating her pays. Shown in place of the free rewards when the
+    event's kind is a Legend Race kind (StoryEventAdmin.get_inlines).
+
+    No dates: a race's dates follow from the event's start and its place in
+    the order (models/story_event.py, LegendRaceEntry).
+    """
+    model = LegendRaceEntry
+    fields = ("uma", "order", "carat_amount", "ssr_shard_amount", "sr_shard_amount", "image")
+    autocomplete_fields = ("uma",)
     ordering = ("order", "id")
     extra = 0
 
@@ -947,14 +964,59 @@ STORY_EVENT_GAME_FIELDS = (
 )
 
 
+# The switch stores three values (models/story_event.py); these are their names.
+SHOW_ON_TIMELINE_CHOICES = (("unknown", "Automatic"), ("true", "Show"), ("false", "Hide"))
+SHOW_ON_TIMELINE_LABELS = {None: "Automatic", True: "Show", False: "Hide"}
+
+
+class EventKindFilter(admin.SimpleListFilter):
+    """The kind filter on the event list. `kind` is text with no choices on the
+    model, so Django's own filter would list raw slugs; this lists the four
+    built-in kinds and the Event kinds table by their labels. One query."""
+    title = "kind"
+    parameter_name = "kind"
+
+    def lookups(self, request, model_admin):
+        return event_kind_choices()
+
+    def queryset(self, request, queryset):
+        return queryset.filter(kind=self.value()) if self.value() else queryset
+
+
+class EventDatesFilter(admin.SimpleListFilter):
+    """Finds the events nothing can date: no Global start, no JP start and no
+    banner to borrow one from."""
+    title = "dates"
+    parameter_name = "dates"
+
+    def lookups(self, request, model_admin):
+        return (("none", "No date at all"),)
+
+    def queryset(self, request, queryset):
+        if self.value() == "none":
+            return queryset.filter(
+                global_start_at__isnull=True, jp_start_at__isnull=True, banner_timeline__isnull=True)
+        return queryset
+
+
+def _source_link(url, label):
+    """A source as a link that opens beside the admin, or an en dash for none
+    (.claude/rules/copy.md: an empty cell is an en dash, never an em dash)."""
+    if not url:
+        return "–"
+    return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', url, label)
+
+
 @admin.register(StoryEvent)
 class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
-    """An event and its free rewards: a row under a banner on the Timeline. A
-    story event, a main story chapter, an anniversary's missions or a special
-    event (`kind`).
+    """An event: a row under a banner on the Timeline. A story event, a main
+    story chapter, an anniversary's missions, a special event, or one of the
+    kinds in Event kinds (`kind`).
 
-    Display only, never income: the planner's numbers come from Game events.
-    notes/story-events-plan.md and notes/story-events-plan-2.md have the why.
+    Display only for now, never income: the planner's numbers still come from
+    Game events. The "How it pays" block, the Timeline switch and the sources
+    were added by the first PR of notes/carat-data-sheet-plan.md and nothing
+    reads them yet. notes/story-events-plan.md and -plan-2.md have the rest.
 
     The import's columns are read-only on an event it made (one with a game
     id), so an edit can't be quietly undone by the next deploy. An event an
@@ -962,10 +1024,10 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     describe) has no game id and stays editable throughout.
     """
     list_display = (
-        "__str__", "kind", "game_id", "banner_timeline", "global_start_at", "jp_start_at",
-        "carat_amount", "rewards_edited",
+        "__str__", "kind_label", "game_id", "banner_timeline", "global_start_at", "jp_start_at",
+        "carat_amount", "rewards_edited", "timeline_switch", "jp_source", "global_source",
     )
-    list_filter = ("kind",)
+    list_filter = (EventKindFilter, EventDatesFilter, "in_income")
     list_select_related = ("banner_timeline",)
     search_fields = ("name", "working_name", "jp_name", "=game_id")
     autocomplete_fields = ("banner_timeline",)
@@ -976,18 +1038,89 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
             "kind", "game_id", "name", "working_name", "jp_name", "banner_timeline",
             "image", "image_preview",
         )}),
+        ("On the Timeline", {
+            "fields": ("show_on_timeline",),
+            "description": (
+                "Saved, and not in use yet. For now every story event, main story chapter, "
+                "anniversary's missions and special event shows as before whatever is picked "
+                "here, and an event of a kind from Event kinds does not show at all."
+            ),
+        }),
         ("Dates from the game", {"fields": (
             "global_start_at", "global_end_at", "global_claim_end_at",
             "jp_start_at", "jp_end_at",
         )}),
         ("Rewards", {"fields": (*STORY_EVENT_REWARD_FIELDS, "rewards_edited")}),
+        ("How it pays", {
+            "fields": ("payout_days", "first_day_carats", "later_days_at", "start_hour", "in_income"),
+            "description": "Kept for the planner's event income. The planner does not read these yet.",
+        }),
+        ("Other rewards", {"classes": ("collapse",), "fields": ("other_rewards", "sheet_key")}),
+        SOURCES_FIELDSET,
     )
 
+    def get_queryset(self, request):
+        # The kind's label for a kind that lives in the Event kinds table, read
+        # with the rows: the list's Kind column asks nothing per row.
+        kind_name = EventKind.objects.filter(slug=OuterRef("kind")).values("name")[:1]
+        return super().get_queryset(request).annotate(kind_name=Subquery(kind_name))
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "kind":
+            # Text on the model, a list on the form: the four built-in kinds and
+            # the Event kinds table, read each time the form is built, so a
+            # kind added a moment ago is on offer with no restart.
+            return forms.ChoiceField(
+                choices=event_kind_choices, label="Kind", initial=db_field.default,
+                help_text=db_field.help_text, widget=UnfoldAdminSelectWidget,
+            )
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "show_on_timeline" and field is not None:
+            field.widget.choices = SHOW_ON_TIMELINE_CHOICES
+        return field
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None or obj.game_id is None:
+            return fieldsets
+        # On an event the import made, the kind is not editable. Shown by its
+        # label, since a read-only text field would print the bare slug.
+        (title, first), *rest = fieldsets
+        fields = tuple("kind_label" if name == "kind" else name for name in first["fields"])
+        return ((title, {**first, "fields": fields}), *rest)
+
     def get_readonly_fields(self, request, obj=None):
-        readonly = ("image_preview",)
+        readonly = ("image_preview", "sheet_key")
         if obj is None or obj.game_id is None:
             return readonly
-        return readonly + ("kind",) + STORY_EVENT_GAME_FIELDS
+        return readonly + ("kind_label",) + STORY_EVENT_GAME_FIELDS
+
+    def get_inlines(self, request, obj=None):
+        # A Legend Race event has races where another event has free rewards.
+        if obj is not None and obj.kind not in StoryEventKind.values and EventKind.objects.filter(
+                slug=obj.kind, schedule=EventKindSchedule.LEGEND_RACE).exists():
+            return (LegendRaceEntryInline,)
+        return self.inlines
+
+    @admin.display(description="Kind", ordering="kind")
+    def kind_label(self, obj):
+        if obj.kind in StoryEventKind.values:
+            return StoryEventKind(obj.kind).label
+        # `kind_name` is the annotation from get_queryset; a kind whose row
+        # was deleted under its events still reads as its slug.
+        return getattr(obj, "kind_name", None) or obj.kind
+
+    @admin.display(description="On the Timeline", ordering="show_on_timeline")
+    def timeline_switch(self, obj):
+        return SHOW_ON_TIMELINE_LABELS[obj.show_on_timeline]
+
+    @admin.display(description="JP")
+    def jp_source(self, obj):
+        return _source_link(obj.jp_link, "JP")
+
+    @admin.display(description="Global")
+    def global_source(self, obj):
+        return _source_link(obj.global_link, "Global")
 
     def save_model(self, request, obj, form, change):
         # A reward an editor changes is theirs from now on: the import stops
@@ -996,6 +1129,56 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         if change and set(form.changed_data) & set(STORY_EVENT_REWARD_FIELDS):
             obj.rewards_edited = True
         super().save_model(request, obj, form, change)
+
+
+@admin.register(EventKind)
+class EventKindAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
+    """The kinds of event beyond the four built in: a label, an order, one
+    picture for the whole kind, and the rules its events' dates follow
+    (models/event_kind.py). A new kind of event is a row here, never a deploy.
+
+    A kind's short name can't change once saved, and a kind that events still
+    use can't be deleted: `StoryEvent.kind` is text, so nothing else would
+    stop either from stranding those events.
+    """
+    list_display = ("name", "slug", "order", "date_source", "prediction_anchor", "schedule", "event_count")
+    search_fields = ("name", "slug")
+    ordering = ("order", "name")
+    fieldsets = (
+        (None, {"fields": ("name", "slug", "order", "image", "image_preview")}),
+        ("Rules", {
+            "fields": ("date_source", "prediction_anchor", "schedule"),
+            "description": "How this kind's events are dated. Nothing reads these yet.",
+        }),
+    )
+
+    def get_queryset(self, request):
+        # How many events are of each kind, counted with the rows. A subquery,
+        # because `kind` on an event is text and there is no join to count over.
+        events = (
+            StoryEvent.objects.filter(kind=OuterRef("slug")).order_by()
+            .values("kind").annotate(total=Count("pk")).values("total")
+        )
+        return super().get_queryset(request).annotate(event_total=Subquery(events))
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("image_preview", "slug") if obj is not None else ("image_preview",)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.events_in_use().exists():
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def get_actions(self, request):
+        # "Delete selected" deletes through the queryset, which would skip the
+        # model's own guard on a kind that is in use. One at a time only.
+        actions = super().get_actions(request)
+        actions.pop("delete_selected", None)
+        return actions
+
+    @admin.display(description="Events", ordering="event_total")
+    def event_count(self, obj):
+        return getattr(obj, "event_total", None) or 0
 
 
 @admin.register(GameEvent)
