@@ -177,6 +177,35 @@ def site_admin_record(request, resource, object_id):
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 @_gate
+def site_admin_timeline_events(request):
+    """The events the Timeline does NOT show, for Admin view to draw beside
+    the shown ones (notes/carat-data-sheet-plan.md, PR 8): each in the public
+    row's shape, with its resolved dates and the banner it would sit under,
+    and every event's stored switch (null: automatic). Never cached and never
+    public: only a site admin who may view events gets an answer."""
+    from ..models import EventKind, StoryEvent  # pylint: disable=import-outside-toplevel
+    from .. import predictions, timeline_visibility  # pylint: disable=import-outside-toplevel
+    from .story_event import StoryEventSerializer  # pylint: disable=import-outside-toplevel
+
+    if not access.can(request, StoryEvent, access.VIEW):
+        return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    hidden = list(timeline_visibility.hidden_events().prefetch_related("cards__support_card", "cards__uma"))
+    dates = predictions.resolve_event_dates(hidden)
+    banners = predictions.build_effective_date_maps()[predictions.BannerTimeline]
+    placements = timeline_visibility.banner_placements(hidden, dates, banners)
+    placed = [event for event in hidden if event.id in placements]
+    kinds = {kind.slug: kind for kind in EventKind.objects.all()}
+    rows = StoryEventSerializer(
+        placed, many=True,
+        context={"effective_dates": dates, "placements": placements, "kinds": kinds, "request": request},
+    ).data
+    switches = dict(StoryEvent.objects.values_list("id", "show_on_timeline"))
+    return Response({"hidden": rows, "switches": {str(key): value for key, value in switches.items()}})
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
 def site_admin_delete_preview(request, resource, object_id):
     model = engine.resource(request, resource, access.DELETE)
     obj = engine.get_object(request, model, object_id)

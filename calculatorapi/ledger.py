@@ -37,8 +37,8 @@ already-resolved rows and date maps, so it unit-tests directly without fixtures.
 
 from datetime import timedelta
 
-from . import race_payouts
-from .predictions import GAME_EVENT_END_DATE_BUFFER
+from . import race_payouts, reward_schedule
+from .predictions import GAME_EVENT_END_DATE_BUFFER, legend_race_dates
 
 # Row kinds. `event` rows carry amounts; the two race kinds are indicator rows
 # that the client scales by the user's rank (the sheet's BL/BM columns), because
@@ -116,6 +116,10 @@ def _row(*, date, kind, source_id, name, is_predicted, **amounts):
         "payouts": [],
         "tickets_at": None,
         "shards_at": None,
+        # Event rows from the events themselves (`_event_rows`): the kind's
+        # slug, and on a multi-day event the carats each of `payouts` brings.
+        "event_kind": None,
+        "day_carats": [],
     }
     for field in AMOUNT_FIELDS:
         row[field] = 0
@@ -178,6 +182,60 @@ def _game_event_rows(game_events, game_event_emap):
     return rows
 
 
+def _event_rows(events, event_dates, legend_kinds):
+    """Rows from the event rows themselves, when the planner reads them
+    (CalculationConstants.event_income_source == "events").
+
+    One row per event that counts in income (`in_income`) and has a date. A
+    multi-day event carries its payout instants in `payouts` and the carats of
+    each in `day_carats` (reward_schedule.py); its `carats` is the WHOLE
+    event, so a client that predates `day_carats` counts it all at the start
+    rather than not at all. Tickets and shards come at the start.
+
+    A Legend Race event (a kind in `legend_kinds`) is one row per RACE, each
+    at that race's start, with that race's carats and shards.
+    """
+    rows = []
+    for event in events:
+        if not event.in_income:
+            continue
+        entry = event_dates.get(event.id)
+        start = entry["start_date"] if entry else None
+        if start is None:
+            continue
+        name = event.shown_name or event.kind
+        if event.kind in legend_kinds:
+            races = list(event.legend_races.all())
+            for race, (race_start, _end) in zip(races, legend_race_dates(start, len(races))):
+                amounts = {"carats": race.carat_amount, "ssr_shards": race.ssr_shard_amount,
+                           "sr_shards": race.sr_shard_amount}
+                if not any(amounts.values()):
+                    continue
+                row = _row(date=race_start, kind=KIND_EVENT, source_id=event.id,
+                           name=f"{name}: {race.uma.name}", is_predicted=entry["is_predicted"], **amounts)
+                row["event_kind"] = event.kind
+                rows.append(row)
+            continue
+        amounts = {
+            "carats": event.carat_amount,
+            "uma_tickets": event.uma_ticket_amount,
+            "support_tickets": event.support_ticket_amount,
+            "ssr_shards": event.ssr_shard_amount,
+            "sr_shards": event.sr_shard_amount,
+        }
+        if not any(amounts.values()):
+            continue
+        row = _row(date=start, kind=KIND_EVENT, source_id=event.id, name=name,
+                   is_predicted=entry["is_predicted"], **amounts)
+        row["event_kind"] = event.kind
+        payouts = reward_schedule.event_payouts(event, start)
+        if len(payouts) > 1:
+            row["payouts"] = [instant for instant, _carats in payouts]
+            row["day_carats"] = [carats for _instant, carats in payouts]
+        rows.append(row)
+    return rows
+
+
 def _race_rows(events, emap, kind):
     """One indicator row per Champions Meeting / League of Heroes event.
 
@@ -219,7 +277,8 @@ def _race_rows(events, emap, kind):
     return rows
 
 
-def build_income_ledger(*, game_events, game_event_emap, race_sources):
+def build_income_ledger(*, game_events, game_event_emap, race_sources, events=None,  # pylint: disable=too-many-arguments
+                        event_dates=None, legend_kinds=()):
     """
     Assemble the full ledger, sorted by date.
 
@@ -244,9 +303,15 @@ def build_income_ledger(*, game_events, game_event_emap, race_sources):
     The sort key breaks ties on (kind, source_id) so the order is total and
     stable — two events sharing an instant must not reorder between requests, or
     a cached response and a fresh one disagree for no reason.
+
+    `events` (with `event_dates`, predictions.resolve_event_dates) takes the
+    place of `game_events` when the planner reads the event rows: the view
+    passes one or the other, never both (`event_income_source`).
     """
     rows = _game_event_rows(game_events, game_event_emap)
-    for kind, events, emap in race_sources:
-        rows += _race_rows(events, emap, kind)
+    if events is not None:
+        rows += _event_rows(events, event_dates or {}, set(legend_kinds))
+    for kind, race_events, emap in race_sources:
+        rows += _race_rows(race_events, emap, kind)
     rows.sort(key=lambda row: (row["date"], row["kind"], row["source_id"]))
     return rows

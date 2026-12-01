@@ -39,18 +39,21 @@ from typing import Callable
 
 from django.core.cache import caches
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.utils import timezone
 
-from .. import game_data_sources, predictions
+from .. import game_data_sources, predictions, timeline_visibility
 from ..models import (
     AttentionDismissal,
     BannerSupport,
     BannerTimeline,
     BannerUma,
     DailyLegendRaceRelease,
+    EventKind,
+    EventKindSchedule,
     GameEvent,
     StoryEvent,
+    StoryEventKind,
     SupportCard,
     Uma,
 )
@@ -177,7 +180,44 @@ def _batches_without_banner(_context):
 
 
 def _free_card_events_without_picture(_context):
-    return _items(StoryEvent.objects.filter(_blank("image")).order_by("jp_start_at"), "name", "working_name")
+    # Shown events only: a hidden one with no picture is the normal state of a
+    # login gift or a race mission (timeline_visibility's rule).
+    shown = timeline_visibility.shown_events(StoryEvent.objects.filter(_blank("image"), kind__in=StoryEventKind.values))
+    return _items(shown.order_by("jp_start_at"), "name", "working_name")
+
+
+EVENT_REWARD_FIELDS = (
+    "carat_amount", "uma_ticket_amount", "support_ticket_amount", "ssr_shard_amount", "sr_shard_amount",
+)
+
+
+def _events_undated(_context):
+    """Events in the planner's income that nothing can date: no Global
+    start, no JP start and no banner."""
+    return _items(StoryEvent.objects.filter(
+        in_income=True, global_start_at__isnull=True, jp_start_at__isnull=True, banner_timeline__isnull=True,
+    ).order_by("pk"), "name", "working_name", "kind")
+
+
+def _income_events_without_rewards(context):
+    """Upcoming events in the planner's income with every reward at zero."""
+    events = [event for event in StoryEvent.objects.filter(
+        in_income=True, **{name: 0 for name in EVENT_REWARD_FIELDS}).prefetch_related("legend_races")
+        if not any(race.carat_amount for race in event.legend_races.all())]
+    if not events:
+        return []
+    dates = predictions.resolve_event_dates(events)
+    return [
+        {"id": event.pk, "label": event.shown_name or event.kind}
+        for event in events
+        if dates[event.pk]["start_date"] and dates[event.pk]["start_date"] >= context.now
+    ]
+
+
+def _legend_events_with_one_race(_context):
+    legend = EventKind.objects.filter(schedule=EventKindSchedule.LEGEND_RACE).values("slug")
+    events = StoryEvent.objects.filter(kind__in=legend).annotate(races=Count("legend_races")).filter(races__lt=2)
+    return _items(events.order_by("pk"), "name", "working_name")
 
 
 def _global_dates_known(_context):
@@ -221,6 +261,12 @@ CHECKS = (
           _batches_without_banner),
     Check("free-card-event-no-picture", StoryEvent, "Free card events with no picture", "No picture",
           _free_card_events_without_picture),
+    Check("event-undated", StoryEvent, "Events in the planner with no date at all", "No date",
+          _events_undated),
+    Check("event-income-no-rewards", StoryEvent, "Upcoming events in the planner with every reward at zero",
+          "Every reward at zero", _income_events_without_rewards),
+    Check("legend-race-one-race", StoryEvent, "Legend Race events with fewer than two races", "Fewer than two races",
+          _legend_events_with_one_race),
     Check("window-global-dates-known", BannerTimeline, "Banners whose Global dates the game files already have",
           "Global dates in the game files", _global_dates_known),
     Check("uma-missing", Uma, "Umas in the game files but not on the site", "Not on the site",

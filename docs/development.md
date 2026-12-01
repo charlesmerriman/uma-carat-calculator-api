@@ -70,6 +70,23 @@ result depends on which tests ran before it.
 
 ## Management commands
 
+**Event pictures** (`notes/carat-data-sheet-plan.md` PR 9): `scripts/data/event_art.csv` lists
+which of Daptrius's Drive files becomes which picture (`scripts/build_event_art_list.py`
+builds it from a listing of his `Output/Event Images` folder). `python
+scripts/upload_event_art.py` reports; `--upload` fetches each file, converts it to WebP and
+puts it in the Space, skipping names already there: it writes to the production bucket, so
+it runs by hand on the owner's go. `link_event_art` (on every deploy, after the other art
+linkers, and at the end of a sheet import) gives each race, story event and kind with no
+picture the file named for it; add-only, except that a race on its own name logo moves to
+the banner with the uma once one arrives.
+
+**`import_event_sheet`** (the Carat Data Sheet's event tabs into event rows, `event_sheet.py`;
+`notes/carat-data-sheet-plan.md` PR 3). On production Claude runs it by hand, one tab at a
+time, never on a deploy: `--tab "Login Gifts" --dry-run`, the owner's go, then `--apply
+--expect <fingerprint>`. It adds events, fills only blanks on rows already there (the site is
+the source after an import), never adds a story event and never deletes. `--all --csv-dir
+<dir>` runs every tab on SQLite only; `--csv <file>` reads a saved tab instead of fetching it.
+
 | Command | What it does |
 |---|---|
 | `sync_changelog` | Writes `calculatorapi/data/changelog.yaml` into the changelog table. Runs on every deploy; use `--dry-run --strict` locally to validate the file |

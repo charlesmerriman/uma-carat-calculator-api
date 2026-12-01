@@ -32,6 +32,21 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: community-guides-for-everyone
+  date: 2026-12-01
+  title: "Community guides open to everyone, and Legend Race events"
+  version: "v2.29"
+  changes:
+    - added: "Community guides are open to everyone. Read other players' PvP guides on any event with a free guide, and sign in to write and post your own."
+    - added: "Writing a guide? The new Formatting help button shows how to mention skills and umas, rank the positions and tag your deck cards, with examples."
+    - added: "The Legend Races page now lists the upcoming Legend Race events, each with its races, their dates and what they pay."
+    - added: "More events show on the Timeline under their banners: Trainer Skill Tests, Agnes Tachyon's Sparks for Science, Aim for the Stars, Racing Carnivals and Masters Challenges, each with its dates and rewards."
+    - added: "The Encyclopedia has the newest skills, outfits and support cards from the Japanese version."
+    - changed: "An open post in the Pull Plan Library keeps its Collapse button pinned in view, so you can close it from anywhere in the post."
+    - fixed: "Skills like Silent Letter now say they activate when a runner behind is pressuring you, not when you're trying to pass."
+    - fixed: "Skills with a third part now read \"After Part 2 fires\" where they used to show a raw condition."
+    - fixed: "Leap into a New World! now shows its rewards."
+
 - key: notification-bell-and-library
   date: 2026-11-30
   title: "A notification bell, and the Pull Plan Library opens to everyone"
