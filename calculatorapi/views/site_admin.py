@@ -19,6 +19,9 @@ POST   /site-admin/images                        multipart {prefix, file}
 POST   /site-admin/batch                         {writes: [...]} all or nothing
 GET    /site-admin/changes?resource=&id=&p=      the change trail
 POST   /site-admin/changes/<id>/revert           Undo one change
+POST   /site-admin/changes/batch/<uuid>/revert   Undo a whole batch, as one
+GET    /site-admin/search?q=                     the command bar's record search
+POST   /site-admin/<resource>/actions/set-field  {ids, field, value, preview} one field on many rows
 GET    /site-admin/attention[?dismissed=1]       what needs attention (or what was marked fine)
 POST   /site-admin/attention/<check>/<id>        Mark as fine
 DELETE /site-admin/attention/<check>/<id>        its Undo
@@ -44,7 +47,9 @@ from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi.models import AdminChange
 from calculatorapi import announcements, discord_messages
-from calculatorapi.site_admin import access, attention, engine, images, impact, lists, pickers, registry, tiers, undo
+from calculatorapi.site_admin import (
+    access, attention, bulk, engine, images, impact, lists, pickers, registry, search, tiers, undo,
+)
 
 NOT_FOUND = {"error": "Not found."}
 CHANGES_PER_PAGE = 50
@@ -109,6 +114,7 @@ def site_admin_schema(request):
             "can": {action: access.can(request, model, action)
                     for action in (access.VIEW, access.ADD, access.CHANGE, access.DELETE)},
             "actions": engine.actions_for(request, model) if access.can(request, model, access.CHANGE) else [],
+            "bulk": bulk.fields_for(model) if access.can(request, model, access.CHANGE) else [],
         })
     return Response({"sections": access.sections_for(request), "resources": resources})
 
@@ -193,6 +199,8 @@ def site_admin_impact(request, resource, object_id):
 @_gate
 def site_admin_action(request, resource, name):
     model = engine.resource(request, resource, access.CHANGE)
+    if name == "set-field":
+        return Response(bulk.set_field(request, model, request.data or {}))
     ids = request.data.get("ids") or []
     if not isinstance(ids, list) or not ids:
         raise engine.EngineError(400, "Pick at least one row.")
@@ -334,3 +342,18 @@ def site_admin_changes(request):
 @_gate
 def site_admin_revert(request, change_id):
     return Response(undo.revert(request, change_id, request.data.get("confirm_removals")))
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+def site_admin_revert_batch(request, batch_id):
+    return Response(undo.revert_batch(request, batch_id))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_search(request):
+    return Response({"groups": search.search(request, request.query_params.get("q", ""))})

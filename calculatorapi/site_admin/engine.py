@@ -650,13 +650,15 @@ class _Save:  # pylint: disable=too-many-instance-attributes
     def edits_for(self, prefix):
         return (self.body.get("inlines") or {}).get(prefix) or {}
 
-    def check(self):
-        """Allowed at all, and nobody changed the record since it was read."""
+    def check(self, fresh=False):
+        """Allowed at all, and nobody changed the record since it was read.
+        `fresh`: the edit was built on the server from the row as it is, in
+        this transaction (a bulk set-field), so there is no read to compare."""
         if self.add and not self.model_admin.has_add_permission(self.request):
             raise not_found()
         if not self.add and not self.model_admin.has_change_permission(self.request, self.obj):
             raise not_found()
-        if not self.add:
+        if not self.add and not fresh:
             current = read(self.request, self.model, self.obj)
             if self.body.get("version") != current["version"]:
                 raise EngineError(409, "Someone changed this since you opened it.", current=current)
@@ -766,7 +768,7 @@ class _Save:  # pylint: disable=too-many-instance-attributes
             clear_site_context(self.request)
 
 
-def save(request, model, obj, body, *, batch=None, action=None, reverts=None):  # pylint: disable=too-many-arguments
+def save(request, model, obj, body, *, batch=None, action=None, reverts=None, bulk=False):  # pylint: disable=too-many-arguments
     """Create (`obj=None`) or change a record from the site's JSON:
 
         {"version": "...", "fields": {name: value},
@@ -777,15 +779,22 @@ def save(request, model, obj, body, *, batch=None, action=None, reverts=None):  
     Returns the saved record, read again, with `saved_change`: the trail row
     this save wrote (None when it changed nothing), which the site's Ctrl+Z
     undoes. Runs inside the caller's transaction when there is one (a batch),
-    else its own."""
+    else its own.
+
+    `bulk` (site_admin/bulk.py): one row of a set-field over many, built on
+    the server from the row as it is. The same form, formsets, hooks and
+    trail row, without the version read before or the record read after:
+    answers only {"id", "saved_change"}."""
     job = _Save(request, model, obj, body)
-    job.check()
+    job.check(fresh=bulk)
     job.build_form()
     job.build_formsets()
     undo_blocked = job.confirm_removals()
     job.note_originals()
     new_object = job.validate()
     job.persist(new_object, batch=batch, action=action, reverts=reverts, undo_blocked=undo_blocked)
+    if bulk:
+        return {"id": new_object.pk, "saved_change": job.recorded}
     answer = read(request, model, get_object(request, model, new_object.pk))
     answer["saved_change"] = job.recorded
     return answer
