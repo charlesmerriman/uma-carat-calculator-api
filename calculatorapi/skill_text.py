@@ -79,9 +79,12 @@ ALL_RUNNERS = 10
 
 # variable == 1 (or another fixed value) reads as one fixed phrase.
 FLAGS = {
-    # A two-part skill whose second part waits for its first (Daptrius, board,
-    # 2026-11-17). Every one of the 146 JP skills using it has two parts.
+    # A skill whose later part waits for an earlier one (Daptrius, board,
+    # 2026-11-17). The value names the part waited for: 2 is "after Part 2
+    # fires" (Daptrius, 2026-12-01), first used by JP's 100751, whose three
+    # parts fire in sequence.
     ("is_activate_other_skill_detail", 1): "After Part 1 fires",
+    ("is_activate_other_skill_detail", 2): "After Part 2 fires",
     ("is_lastspurt", 1): "In the last spurt",
     ("is_finalcorner", 1): "On the final corner or later",
     ("is_finalcorner", 0): "Before the final corner",

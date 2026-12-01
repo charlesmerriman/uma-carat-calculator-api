@@ -367,6 +367,17 @@ class EffectTextTests(CalculatorTestCase):
         self.assertIn("After Part 1 fires", texts(chained["slots"][1]["when"]["all"]))
         self.assertTrue(chained["complete"])
 
+    def test_a_third_part_waits_for_the_second(self):
+        # JP's 100751 (2026-12-01): three parts, each after the one before.
+        three = describe(skill(effects=[
+            slot([ability(27, 500)], condition="phase==1"),
+            slot([ability(27, 500)], condition="is_activate_other_skill_detail==1&phase==2"),
+            slot([ability(27, 2500)], condition="is_activate_other_skill_detail==2&phase==3"),
+        ]), CONTEXT)
+        self.assertIs(three["chained"], True)
+        self.assertIn("After Part 2 fires", texts(three["slots"][2]["when"]["all"]))
+        self.assertTrue(three["complete"])
+
     def test_a_skill_without_effects_still_reads_its_condition(self):
         described = describe(skill(condition="phase==1"), CONTEXT)
         self.assertEqual(texts(described["slots"][0]["when"]["all"]), ["Mid-race"])
