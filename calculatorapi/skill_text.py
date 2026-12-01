@@ -183,7 +183,9 @@ SECONDS = {
     "blocked_front_continuetime": "Blocked in front for {n} s or more",
     "infront_near_lane_time": "A runner close ahead in your lane for {n} s or more",
     "behind_near_lane_time": "A runner close behind in your lane for {n} s or more",
-    "overtake_target_time": "Trying to pass a runner for {n} s or more",
+    # A runner behind is trying to pass YOU (JP 近寄られる/詰め寄られる; Global
+    # "pressured"). Pop & Polish sets it against is_overtake, the other way round.
+    "overtake_target_time": "Pressured from behind for {n} s or more",
     # Certain Victory: "after being on the heels of another runner"; the
     # variable's own name says without moving up a place.
     "overtake_target_no_order_up_time": "On another runner's heels for {n} s or more without passing",
