@@ -10,6 +10,7 @@ POST   /site-admin/<resource>                    create          400 {error, err
 GET    /site-admin/<resource>/<id>               one record, its rows, version, changes
 PATCH  /site-admin/<resource>/<id>               save            409 {error, current}
 GET    /site-admin/<resource>/<id>/delete        what a delete takes with it
+POST   /site-admin/<resource>/<id>/impact        {fields, inlines?} what a save would change
 DELETE /site-admin/<resource>/<id>               {confirm: total}  409 {code, preview}
 POST   /site-admin/<resource>/actions/<name>     {ids} a list action
 GET    /site-admin/pick/<resource>?q=&ids=       picker search, with pictures
@@ -37,7 +38,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi.models import AdminChange
-from calculatorapi.site_admin import access, engine, images, pickers, registry, tiers, undo
+from calculatorapi.site_admin import access, engine, images, impact, pickers, registry, tiers, undo
 
 NOT_FOUND = {"error": "Not found."}
 CHANGES_PER_PAGE = 50
@@ -160,6 +161,18 @@ def site_admin_delete_preview(request, resource, object_id):
     model = engine.resource(request, resource, access.DELETE)
     obj = engine.get_object(request, model, object_id)
     return Response(engine.delete_preview(request, [obj]))
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_impact(request, resource, object_id):
+    """What saving these values would change, worked out in memory: writes
+    nothing (site_admin/impact.py). Not throttled as a write, since it is
+    not one; the editor asks it as the editor types."""
+    model = engine.resource(request, resource, access.CHANGE)
+    obj = engine.get_object(request, model, object_id)
+    return Response(impact.preview(request, model, obj, request.data or {}))
 
 
 @api_view(["POST"])

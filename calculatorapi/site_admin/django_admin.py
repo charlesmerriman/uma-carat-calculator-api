@@ -76,6 +76,14 @@ def _context(request):
     return getattr(request, _CONTEXT, None) or {"source": AdminChangeSource.DJANGO}
 
 
+def recorded_change(request):
+    """The id of the trail row the site's save just wrote, or None (a save
+    that changed nothing writes none). Read by the engine before it clears
+    the context, so the site's Ctrl+Z undoes exactly that row."""
+    target = getattr(request, "_request", request)
+    return (getattr(target, _CONTEXT, None) or {}).get("recorded")
+
+
 def with_change_trail(model, admin_class):
     """`admin_class`, with ChangeTrailMixin in front of it when `model` is
     one the trail records. The subclass keeps the class's name and module so
@@ -209,18 +217,18 @@ class ChangeTrailMixin:
             # site's engine names it in the context.
             name = context.get("action") or (
                 request.POST.get("action", "") if request.method == "POST" else "")
-            trail.record(
+            context["recorded"] = trail.record(
                 **common, action=name or action,
                 note=message if isinstance(message, str) else "",
                 undo_blocked=NO_FIELDS_RECORDED,
-            )
+            ).pk
             return
         before, after = notes["fields"]
         rows = notes.get("rows", [])
         if action == trail.CHANGE and not after and not rows:
             return  # Saved with nothing changed: Django logs it, History needn't.
-        trail.record(
+        context["recorded"] = trail.record(
             **common, action=context.get("action") or action, before=before, after=after,
             rows=rows, reverts=context.get("reverts"),
             undo_blocked=context.get("undo_blocked", ""),
-        )
+        ).pk

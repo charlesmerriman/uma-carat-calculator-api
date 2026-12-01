@@ -27,6 +27,7 @@ from calculatorapi.views.site_admin import (
     site_admin_changes,
     site_admin_delete_preview,
     site_admin_images,
+    site_admin_impact,
     site_admin_list,
     site_admin_new,
     site_admin_pick,
@@ -270,6 +271,10 @@ urlpatterns = [
     path(
         "site-admin/<str:resource>/<int:object_id>/delete",
         site_admin_delete_preview, name="site-admin-delete-preview",
+    ),
+    path(
+        "site-admin/<str:resource>/<int:object_id>/impact",
+        site_admin_impact, name="site-admin-impact",
     ),
     # The team builder's catalogue: umas, cards and skills with aptitudes and
     # skill links. Public, cached, fetched lazily. → views/pvp_catalogue.py

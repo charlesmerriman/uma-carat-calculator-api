@@ -191,11 +191,15 @@ def _legend_race_moments(request, banner_map):
     return moments
 
 
-def upcoming(request, days):
-    """Every moment due from LATE_WINDOW ago to `days` ahead, soonest first."""
+def upcoming(request, days, maps=None):
+    """Every moment due from LATE_WINDOW ago to `days` ahead, soonest first.
+
+    `maps` replaces the effective-date maps read from the database: Admin
+    mode's impact preview (site_admin/impact.py) passes the maps an unsaved
+    edit would give, to say how the bot's posts would move, writing nothing."""
     days = max(1, min(days, MAX_DAYS))
     now = timezone.now()
-    maps = build_effective_date_maps()
+    maps = build_effective_date_maps() if maps is None else maps
     banner_map = maps[BannerTimeline]
     constants = CalculationConstants.load()
     moments = [
