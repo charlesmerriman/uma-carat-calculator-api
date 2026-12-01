@@ -4,6 +4,97 @@ How to manage the game data behind the Uma Musume Carat Calculator through the
 admin site. Written for content editors — no technical background needed.
 
 
+## Editing on the site (Admin mode)
+
+You can now edit the site from the site itself, on the page you are looking at.
+Everything below the next heading (the separate admin site) still works, and the
+two stay in step: a change made in one shows in the other.
+
+**Switching it on.** Sign in to the site as usual (Google, Discord or Patreon) with
+your staff account. Open the menu at the right end of the navbar: there is an
+**Admin mode** switch above Theme. Switch it on. The navbar gains an **Admin view**
+button, and on a computer an **Admin** place beside Rankings (on a phone, Admin panel
+is a row in the menu).
+
+**Admin view: click a thing to edit it.** Press **Admin view**. Everything you can
+edit is outlined in blue: a banner window, each banner, every uma and support card
+(anywhere on the site), a Champions Meeting or League of Heroes, a course map, a
+skill. Click one and its editor opens beside it. Hold **Alt** while you click to use
+the page normally instead. Press Admin view again to see the page exactly as a
+player does.
+
+**The editor.** It holds the same fields as that record's page in the admin site, in
+the same sections, with the same help text.
+- Dates and times are in **UTC**, as in the admin site.
+- A picture: **Library** picks one already uploaded, **Upload** adds a new one from
+  your computer.
+- A row that has a page of its own (a banner inside its window) has an **Open** arrow;
+  **Back** returns to the window.
+- Nothing saves until you press **Save**. If someone else saved the same record while
+  you were editing, you are asked: **Reload theirs** (drop your changes) or **Keep mine**
+  (save yours over theirs).
+- Removing a banner from its window also removes every player's planned rows on it. You
+  are shown how many and asked first, and that save cannot be undone.
+- **Delete** (the bin icon) shows what goes with the record before it deletes anything.
+- Greyed outlines on a page (an uma's aptitudes, a skill's "How it works") come from the
+  game files: they are rewritten on every update, so they are not edited here.
+- A skill row an uma or card gets from the game files comes back at the next update if
+  you remove it. A row you added yourself stays.
+
+**The admin window** (bottom left while Admin view is on) holds what has nothing to
+click: on the Timeline, **Add a banner window** and the other adds, and **Confirm
+global dates**, which takes a run of predicted banners at once. On the PvP page, **Add
+a Champions Meeting** (its number filled in) and the other adds, **Edit this course**,
+**Rank rewards** and **Edit this guide**. On the Encyclopedia, **Add an uma**, **Add a
+support card** and **Add a skill**: after you save, the new page opens.
+
+**The Admin panel** (`/app/admin`) has every table as a searchable list: **Today**
+(quick adds and the latest changes), **Content**, **Site**, and **History & tools**.
+**History** lists every change anyone made, on the site or in the admin site, newest
+first, with **Undo** where a change can be put back. If it can't (a delete, a list
+action), it says why.
+
+**Before you save.** While you edit, the page behind shows your unsaved values, marked
+**Not saved**, and the bar above Save lists what the save would change: which banners and
+events would move to new dates, and what the Discord bot would post differently. Nothing
+changes for players until you press Save.
+
+**Keys** (never while you are typing in a box): **E** opens whatever is under the pointer,
+**J** and **K** step to the next and previous record of the same kind, **Escape** closes
+the editor, **Ctrl+Z** (Cmd+Z on a Mac) undoes your last change in this tab, and **Ctrl+K**
+opens the command bar to find any record or tool by name. Ctrl+Z writes to the live site
+like Save does, and it says what it undid. It won't undo past a delete.
+
+**Many at once.** Tick rows in a list in the Admin panel, or Shift-click tiles on a page,
+to set one thing on all of them (Recommended, a banner's category, time-limited, a
+placeholder card). It shows how many would change first, and History shows the lot as one
+change with one **Undo all**. **Add to changes** beside Save sets an edit aside instead, to
+publish several together with **Publish all** in the admin window.
+
+**What needs a look.** Today lists what probably wants an editor (a window with no
+picture, an event with every reward at zero, cards in the game files that aren't on the
+site yet), and each record shows its own. **Mark as fine** takes one off the list; **Show
+dismissed** brings it back. Today also lists what starts in the next two weeks and what
+the Discord bot will post.
+
+**From the game files.** **Add a banner from the game files** (Timeline) drafts a window
+from a support banner the game has and the site doesn't; a new Champions Meeting or League
+of Heroes fills its course and conditions once you type its number. A draft is only ever
+unsaved values: you check it, name it, and save it.
+
+**Schedule** (first in the Content list) shows banners and events on one calendar. Pick a
+predicted one and step its offset to see where every later row would land before you save.
+On the Calculator, a planner row in Admin view opens **where its income comes from**.
+
+**Search engines.** A change shows to visitors at once. Search engines read a copy of
+each page made when the site is built, so press **Rebuild website** (on the Pages list
+in the admin site) once at the end of a session of edits, as before.
+
+**Still in the admin site only:** user accounts, supporters, moderation, players' plans,
+the calculation constants, and the sign-in and security pages. The History & tools page
+links to the security pages.
+
+
 ## Logging in
 
 Go to `https://<your-domain>/admin/` and sign in with the staff account you
@@ -193,6 +284,14 @@ Like story events, the deploy adds main story chapters, anniversary missions and
 event by itself, with their free cards and characters, and leaves your picture, working name,
 marks and banner choice alone. Their reward amounts (carats, tickets) start at zero, because the
 game's files don't list them; fill them in if you want them shown.
+
+**New on this page, and not in use yet.** The page has gained **On the Timeline**, **How it
+pays**, **Other rewards** and **Sources and notes**, and the sidebar has gained **Event
+kinds**. They are being prepared for showing every in-game event and for counting event
+carats on the day the game pays them. Filling them in changes nothing on the site for now, so
+you can leave them alone. An event you give a kind from **Event kinds** is saved but does not
+appear on the site yet. **Sources and notes** is the exception: it works today, as it does
+on a banner, and is only ever seen by the team.
 
 **Adding one by hand.** Some free cards come from gifts and collaborations the game's files
 don't describe. Click **Add**, pick the kind (usually **Special event**), leave **Game id**

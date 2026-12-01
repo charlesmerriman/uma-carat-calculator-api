@@ -122,6 +122,11 @@ def has_message(key):
     return DiscordMessage.objects.filter(key=key).exists()
 
 
+def recorded_keys(keys):
+    """Which of `keys` have anything recorded, in one query (has_message for many)."""
+    return set(DiscordMessage.objects.filter(key__in=list(keys)).values_list("key", flat=True))
+
+
 def send(key, channel_id, *, content=None, embed=None, ping_roles=(), components=None):  # pylint: disable=too-many-arguments
     """Post a message under `key`, once ever. Returns nothing: the post happens
     after the transaction commits.

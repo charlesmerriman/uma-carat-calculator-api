@@ -27,6 +27,7 @@ from calculatorapi.models import (
     GalleryCommentVote,
     GalleryPost,
     GalleryPostKind,
+    GalleryPostVisibility,
     GalleryReport,
     GalleryReportReason,
     GalleryVote,
@@ -43,6 +44,7 @@ from calculatorapi.models import (
     Uma,
 )
 from calculatorapi.public_ids import generate_public_id
+from calculatorapi.site_admin import trail as site_admin_trail
 
 # How long one viewer's view of one post is remembered, so opening it again
 # the same day is not a second view.
@@ -71,13 +73,28 @@ class GalleryRefused(Exception):
 # ── Reading ─────────────────────────────────────────────────────────────────
 
 
-def visible_posts():
-    """Posts anyone may see: not hidden, and not by a blocked account.
+def readable_posts():
+    """Posts anyone may READ who holds their address: not hidden, not by a
+    blocked account, and not private. Includes link-only plans, so it is for a
+    check on one post a reader already has (a comment's post), never a list.
 
-    THE read filter. `publishing_blocked` hides through here rather than by
-    changing the posts, which is what lets unblocking restore them.
+    `publishing_blocked` hides through here rather than by changing the posts,
+    which is what lets unblocking restore them.
     """
-    return GalleryPost.objects.filter(is_hidden=False, author__publishing_blocked=False)
+    return GalleryPost.objects.filter(is_hidden=False, author__publishing_blocked=False).exclude(
+        visibility=GalleryPostVisibility.PRIVATE
+    )
+
+
+def visible_posts():
+    """Posts any LIST may show: readable, and listed (public).
+
+    THE list filter (models/gallery.py, "THREE LEVELS"). A link-only plan is
+    readable by its address and must never turn up in a feed, a profile card
+    or a count, so every list starts here; a list that starts anywhere else
+    is the leak this column exists to stop.
+    """
+    return readable_posts().filter(visibility=GalleryPostVisibility.PUBLIC)
 
 
 def visible_teams():
@@ -91,9 +108,16 @@ def visible_teams():
 def get_post(public_id, viewer=None):
     """The post with this public id IF `viewer` may see it, else
     GalleryPost.DoesNotExist. Its author always may, so the account page can
-    show a hidden post as "Hidden while we review it"."""
+    show a hidden post as "Hidden while we review it", and their own private
+    plan. Anyone else gets a private post exactly as an id that was never
+    issued, so a probe can't tell it's there. A link-only post is readable:
+    holding its address is the point of it."""
     post = GalleryPost.objects.select_related("author").get(public_id=public_id)
-    hidden = post.is_hidden or post.author.publishing_blocked
+    hidden = (
+        post.is_hidden
+        or post.author.publishing_blocked
+        or post.visibility == GalleryPostVisibility.PRIVATE
+    )
     if hidden and not (viewer and viewer.is_authenticated and viewer.pk == post.author_id):
         raise GalleryPost.DoesNotExist
     return post
@@ -649,13 +673,16 @@ def erase_users(users):
       * their comments: removed when nobody replied, otherwise "[deleted]"
         with the author and the text cleared, so replies keep their place;
       * their reports stay, with the reporter cleared: the moderation record;
-      * what the bell told them (comment-notifications-plan.md).
+      * what the bell told them (comment-notifications-plan.md);
+      * what the admins' change trail says about their account
+        (site_admin/trail.py): the rows stay, blanked down to the account id.
     Any moderation card in Discord drops their text and name to match.
 
     ONE function for both paths, so an account deletion and a purge cannot
     drift into erasing different things. Takes a queryset or list of users.
     """
     ids = [user.pk for user in users]
+    site_admin_trail.forget_accounts(ids)
     # What the bell told them. The purge keeps the account row, so the
     # CASCADE on the recipient alone would leave these behind. Rows about
     # THEIR comments go with the comments below, or drop out on read once

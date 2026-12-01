@@ -9,6 +9,7 @@ route to a post asks, and that no team read ever counts a guide post.
 # Every class here sits on RouteFixture's chain plus this module's own fixture.
 # pylint: disable=too-many-ancestors
 
+from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError, connection, transaction
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
@@ -28,7 +29,6 @@ from calculatorapi.models import (
 from calculatorapi.models.skill import SkillAvailability
 from calculatorapi.tests.base import PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import make_league_of_heroes
-from calculatorapi.tests.test_gallery import SENIOR
 from calculatorapi.tests.test_pvp_gallery import RouteFixture, all_keys
 from calculatorapi.tests.test_pvp_guides import make_skill
 
@@ -162,7 +162,8 @@ class TeamReadsTests(GuideFixture):
 
 
 class GateTests(GuideFixture):
-    """gallery_access.can_open: a guide post is early access first on every route."""
+    """gallery_access.can_open: a guide post is open to everyone on every route
+    (2026-12-01; early access before)."""
 
     def setUp(self):
         super().setUp()
@@ -171,27 +172,28 @@ class GateTests(GuideFixture):
         self.url = f"/gallery/posts/{self.post.public_id}"
 
     def test_the_rule(self):
-        plain, member = self.person(), self.member()
-        self.assertFalse(gallery_access.can_open(self.post, plain))
-        self.assertTrue(gallery_access.can_open(self.post, member))
-        self.assertTrue(gallery_access.can_open(self.post, self.person(SENIOR)))
+        self.assertTrue(gallery_access.can_open(self.post, AnonymousUser()))
+        self.assertTrue(gallery_access.can_open(self.post, self.person()))
+        self.assertTrue(gallery_access.can_open(self.post, self.member()))
         self.assertTrue(gallery_access.can_open(self.post, self.author))
 
-    def test_a_reader_without_early_access_is_refused_everywhere(self):
+    def test_an_account_without_early_access_reads_votes_comments_and_reports(self):
         plain = self.client_for(self.person())
-        detail = plain.get(self.url)
-        self.assertEqual(detail.status_code, 403)
-        self.assertEqual(detail.data, {"error": "Community guides are open to supporters first."})
-        self.assertEqual(APIClient().get(self.url).status_code, 403)
-        self.assertEqual(plain.put(f"{self.url}/vote", {"value": "up"}, format="json").status_code, 404)
-        self.assertEqual(plain.post(f"{self.url}/comments", {"body": "Hi"}, format="json").status_code, 404)
-        self.assertEqual(plain.get(f"{self.url}/comments").status_code, 404)
+        self.assertEqual(plain.get(self.url).status_code, 200)
+        self.assertEqual(plain.put(f"{self.url}/vote", {"value": "up"}, format="json").status_code, 200)
+        self.assertEqual(plain.post(f"{self.url}/comments", {"body": "Hi"}, format="json").status_code, 201)
+        self.assertEqual(plain.get(f"{self.url}/comments").status_code, 200)
         report = plain.post("/gallery/reports", {"post": self.post.public_id, "reason": "spam"}, format="json")
-        self.assertEqual(report.status_code, 404)
-        self.assertEqual(plain.get(f"/profile-cards/post/{self.post.public_id}").status_code, 404)
-        plain.post(f"{self.url}/view")
-        self.post.refresh_from_db()
-        self.assertEqual(self.post.view_count, 0)
+        self.assertEqual(report.status_code, 201)
+        self.assertEqual(plain.get(f"/profile-cards/post/{self.post.public_id}").status_code, 200)
+
+    def test_a_guest_reads_and_must_sign_in_to_vote(self):
+        guest = APIClient()
+        detail = guest.get(self.url)
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.data["kind"], "pvp_guide")
+        self.assertEqual(guest.get(f"{self.url}/comments").status_code, 200)
+        self.assertEqual(guest.put(f"{self.url}/vote", {"value": "up"}, format="json").status_code, 401)
 
     def test_a_member_reads_votes_and_comments(self):
         member = self.client_for(self.member())
@@ -208,15 +210,14 @@ class GateTests(GuideFixture):
         self.author.save()
         self.assertEqual(self.client_for(self.author).get(self.url).status_code, 200)
 
-    def test_a_profile_card_lists_guides_only_for_readers_who_may_open_them(self):
+    def test_a_profile_card_lists_guides_to_every_reader(self):
         comment_author = self.member()
         make_guide_post(comment_author, self.cm, caption="Theirs")
         team = self.team_post(comment_author)
         url = f"/profile-cards/post/{team.public_id}"
-        kinds = [row["kind"] for row in self.client_for(self.person()).get(url).data["posts"]]
-        self.assertEqual(kinds, ["pvp_team"])
-        kinds = sorted(row["kind"] for row in self.client_for(self.member()).get(url).data["posts"])
-        self.assertEqual(kinds, ["pvp_guide", "pvp_team"])
+        for client in (APIClient(), self.client_for(self.person())):
+            kinds = sorted(row["kind"] for row in client.get(url).data["posts"])
+            self.assertEqual(kinds, ["pvp_guide", "pvp_team"])
 
 
 class EraseTests(GuideFixture):
@@ -297,13 +298,20 @@ class StartTests(WritingFixture):
 
     def test_who_may_start_one(self):
         self.assertEqual(APIClient().post("/community-guides", {}, format="json").status_code, 401)
-        plain = self.start(self.client_for(self.person()))
-        self.assertEqual(plain.status_code, 403)
-        self.assertEqual(plain.data["error"], "Community guides are open to supporters first.")
-        blocked = self.member()
+        self.assertEqual(self.start(self.client_for(self.person())).status_code, 201)
+        blocked = self.person()
         blocked.publishing_blocked = True
         blocked.save()
-        self.assertEqual(self.start(self.client_for(blocked)).status_code, 403)
+        refused = self.start(self.client_for(blocked))
+        self.assertEqual(refused.status_code, 403)
+        self.assertEqual(refused.data["error"], "Your account can't post in the gallery.")
+        listed = self.client_for(blocked).get("/community-guides", {"kind": "cm", "event": self.cm.id})
+        self.assertFalse(listed.data["can_write"])
+
+    def test_an_account_without_early_access_posts(self):
+        plain = self.client_for(self.person())
+        document = self.written(client=plain)
+        self.assertEqual(self.publish(document["id"], plain).status_code, 201)
 
     def test_an_empty_start(self):
         response = self.start(title="  My guide  ")
@@ -336,7 +344,7 @@ class StartTests(WritingFixture):
 
     def test_starting_from_the_site_guide(self):
         site = PvpGuide.objects.create(
-            champions_meeting=self.cm, visibility="supporters", style_ranking="Pace > End",
+            champions_meeting=self.cm, visibility="public", style_ranking="Pace > End",
             admin_comments="Henry's private note",
         )
         PvpUmaRecommendation.objects.create(guide=site, style="pace", uma=self.umas[2], stars=4)
@@ -346,11 +354,17 @@ class StartTests(WritingFixture):
         self.assertEqual(document["admin_comments"], "")
         self.assertNotIn("Henry's private note", str(document))
 
-    def test_no_site_guide_to_start_from_when_it_is_private(self):
-        PvpGuide.objects.create(champions_meeting=self.cm, visibility="private")
-        response = self.start(start="official")
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data["error"], "This event has no site guide to start from.")
+    def test_no_site_guide_to_start_from_unless_it_is_public(self):
+        # A posted guide is public, so a copy of a Supporters guide would hand
+        # it to every reader (the owner, 2026-12-01). The writer here has
+        # early access and can read it; it is still refused.
+        guide = PvpGuide.objects.create(champions_meeting=self.cm, visibility="private")
+        for visibility in ("private", "supporters"):
+            guide.visibility = visibility
+            guide.save()
+            response = self.start(start="official")
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(response.data["error"], "This event has no site guide to start from.")
 
     def test_starting_from_one_of_mine_and_not_from_someone_elses(self):
         mine = self.written()
@@ -532,8 +546,8 @@ class ReadingTests(WritingFixture):
         second = self.publish(other_doc["id"], other_client).data["public_id"]
         other_client.put(f"/gallery/posts/{top}/vote", {"value": "up"}, format="json")
         url = f"/pvp-guide-gallery/cm/{self.cm.id}"
-        self.assertEqual(self.client_for(self.person()).get(url).status_code, 403)
-        self.assertEqual(APIClient().get(url).status_code, 403)
+        self.assertEqual(self.client_for(self.person()).get(url).data["count"], 2)
+        self.assertEqual(APIClient().get(url).data["count"], 2)
         listed = other_client.get(url)
         self.assertEqual(listed.status_code, 200)
         self.assertEqual(listed.data["count"], 2)
@@ -574,10 +588,6 @@ class ReadingTests(WritingFixture):
         self.assertNotIn(self.writer.display_name, page)
         self.assertIn("guides=community", page)
         self.assertEqual(APIClient().get(f"/post/{public_id}/preview.jpg").status_code, 404)
-
-    def test_the_account_says_who_gets_community_guides(self):
-        self.assertTrue(self.client_w.get("/account").data["community_guides"])
-        self.assertFalse(self.client_for(self.person()).get("/account").data["community_guides"])
 
     def test_a_moderation_card_carries_the_guides_words(self):
         public_id = self.posted()

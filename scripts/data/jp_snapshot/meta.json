@@ -1,18 +1,27 @@
 {
  "region": "jp",
- "extracted_at": "2026-11-02T22:17:08+00:00",
- "mdb_size_bytes": 35319808,
- "mdb_modified_at": "2026-11-02T19:58:46+00:00",
+ "extracted_at": "2026-12-01T18:28:42+00:00",
+ "mdb_size_bytes": 46325760,
  "counts": {
-  "skills": 2223,
-  "cards": 272,
-  "card_skills": 2210,
-  "support_cards": 566,
-  "support_hints": 4029,
-  "evolutions_outfit": 636,
+  "skills": 2255,
+  "cards": 276,
+  "card_skills": 2244,
+  "support_cards": 572,
+  "support_hints": 4094,
+  "evolutions_outfit": 647,
   "evolutions_scenario": 53,
   "evolutions_succession": 3,
+  "support_effects": 572,
   "race_links_champions": 50,
-  "race_links_heroes": 16
- }
+  "race_links_heroes": 17,
+  "objectives": 136,
+  "characters": 171,
+  "story_events": 58,
+  "free_card_events": 21,
+  "support_gachas": 102
+ },
+ "cdn_version": 10021500,
+ "cdn_token": "10021500:TRxCkLAWpLLM",
+ "cdn_master_size": 15579002,
+ "cdn_master_hash": "9fc4c41b968989f40000000000000000"
 }

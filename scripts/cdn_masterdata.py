@@ -1,11 +1,12 @@
 """
 cdn_masterdata.py
 
-Fetches the Global game's master.mdb straight from the game's public CDN, the
-same files the client downloads, with no install, key or login. The extractor
-(`extract_master_snapshot.py --cdn-version N`) and the daily check
-(`masterdata_check.py`) both go through this module, so the manifest format is
-decoded in one place. Plan and research: notes/masterdata-cdn-plan.md (notes repo).
+Fetches the game's master.mdb straight from its public CDN, Global's and JP's,
+the same files the client downloads, with no install, key or login. The
+extractor (`extract_master_snapshot.py --cdn-version N`, `--cdn-token T`) and
+the daily check (`masterdata_check.py`) both go through this module, so the
+manifest format is decoded in one place. Plan and research:
+notes/masterdata-cdn-plan.md (notes repo).
 
 HOW THE CDN IS LAID OUT (checked against the live CDN, 2026-11-27):
 
@@ -29,6 +30,18 @@ HOW THE CDN IS LAID OUT (checked against the live CDN, 2026-11-27):
   it). Varints are big-endian 7-bit groups, high bit set on every byte but the
   last.
 
+JP (Daptrius's recipe, verified against the live CDN 2026-12-01): the same
+manifests, names and walk, on another host (JP_CDN_BASE), with one difference
+at the top. A JP build is named by a TOKEN, `<build>:<base64>`, which the
+game's API hands the client (10021500:TRxCkLAWpLLM). The base64 decodes to the
+root manifest's packed length (big-endian, the bytes before the last eight)
+and its 8-byte checksum (the last eight), so the root is an ordinary object:
+  {JP_CDN_BASE}/resources/Manifest/XX/<asset_name(checksum, length, b"root")>
+A build number alone can't be turned into a URL, so JP can't be scanned the
+way Global is: the current token is read from uma.moe (JP_TOKEN_URL), a
+community site that tracks it (Daptrius's pointer). A wrong or stale token
+can't sneak bad data in: it names no object, or the root's length disagrees.
+
 WHAT "VERSION" MEANS: the CDN has no listing and nothing on it says which
 version the game is running. A version exists when its root manifest answers;
 a missing one answers 403 (not 404) on this CDN. So a 403 is ambiguous: "no
@@ -43,11 +56,15 @@ CLI, from backend/ (needs `lz4`, in requirements-dev.txt; never in production):
     python scripts/cdn_masterdata.py check 10008795       # size and hash
     python scripts/cdn_masterdata.py fetch 10008795 /tmp/mdb   # writes master.mdb
     python scripts/cdn_masterdata.py scan 10008790 20     # which numbers exist
+    python scripts/cdn_masterdata.py jp-check             # JP's current build, from uma.moe
+    python scripts/cdn_masterdata.py jp-fetch /tmp/jp [--token T]
 """
 
 import argparse
 import base64
+import binascii
 import hashlib
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -55,6 +72,12 @@ from pathlib import Path
 import requests
 
 CDN_BASE = "https://assets-umamusume-en.akamaized.net/dl/vertical"
+# JP: the same layout under /dl, with no version in any path (see above).
+JP_CDN_BASE = "https://prd-storage-app-umamusume.akamaized.net/dl"
+# Where JP's current token is read: {"app_version", "resource_version", "updated_at"}.
+JP_TOKEN_URL = "https://uma.moe/api/ver?region=jp"
+JP_TOKEN = re.compile(r"^(\d{1,12}):([A-Za-z0-9+/]{4,64}={0,2})$")
+ROOT_NAME = b"root"
 PLATFORM = b"Windows"
 MASTER_CATEGORY = b"master"
 MASTER_FILE = b"master.mdb.lz4"
@@ -141,8 +164,33 @@ def root_manifest_url(version):
     return f"{CDN_BASE}/{int(version)}/manifests/manifestdat/root.manifest.bsv.lz4"
 
 
-def object_url(folder, name):
-    return f"{CDN_BASE}/resources/{folder}/{name[:2]}/{name}"
+def object_url(folder, name, base=None):
+    return f"{base or CDN_BASE}/resources/{folder}/{name[:2]}/{name}"
+
+
+def parse_jp_token(token):
+    """
+    A JP build token, `<build>:<base64>`: (build number, root checksum8, root
+    packed length). Raises CdnError on anything else, since the token comes
+    from a third-party site.
+    """
+    match = JP_TOKEN.match(token or "")
+    if not match:
+        raise CdnError(f"not a JP build token: {token!r}")
+    padded = match.group(2) + "=" * (-len(match.group(2)) % 4)
+    try:
+        raw = base64.b64decode(padded, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise CdnError(f"a JP build token whose suffix isn't base64: {token!r}") from exc
+    if len(raw) < 9:
+        raise CdnError(f"a JP build token too short to hold a checksum and a length: {token!r}")
+    return int(match.group(1)), raw[-8:], int.from_bytes(raw[:-8], "big")
+
+
+def jp_root_url(token):
+    """The JP root manifest's URL for a build token."""
+    _, checksum, length = parse_jp_token(token)
+    return object_url("Manifest", asset_name(checksum, length, ROOT_NAME), JP_CDN_BASE)
 
 
 # ---------------------------------------------------------------- the network
@@ -177,20 +225,37 @@ def _master_entry_raw(version, session):
     root = _get(root_manifest_url(version), session)
     if root is None:
         return None
+    return _walk(root, CDN_BASE, version, session)
+
+
+def _jp_master_entry_raw(token, session):
+    """The same for a JP build token. A token that names no root is an error,
+    not "no such version": the token was read as the CURRENT one."""
+    build, _, length = parse_jp_token(token)
+    root = _get(jp_root_url(token), session)
+    if root is None:
+        raise CdnError(f"JP build token {token} names no root manifest on the JP CDN")
+    if len(root) != length:
+        raise CdnError(f"JP root manifest is {len(root)} bytes, the token says {length}")
+    return _walk(root, JP_CDN_BASE, build, session)
+
+
+def _walk(root, base, label, session):
+    """From a root manifest's bytes down to the master.mdb entry, on `base`."""
     platforms = parse_platform_manifest(_unpack(root))
     platform = next((p for p in platforms if p[0] == PLATFORM), None)
     if platform is None:
-        raise CdnError(f"version {version} has no {PLATFORM.decode()} platform")
+        raise CdnError(f"version {label} has no {PLATFORM.decode()} platform")
     name = asset_name(platform[2], platform[1], platform[0])
-    categories = parse_platform_manifest(_unpack(_required(object_url("Manifest", name), session)))
+    categories = parse_platform_manifest(_unpack(_required(object_url("Manifest", name, base), session)))
     category = next((c for c in categories if c[0] == MASTER_CATEGORY), None)
     if category is None:
-        raise CdnError(f"version {version} has no master category")
+        raise CdnError(f"version {label} has no master category")
     name = asset_name(category[2], category[1], category[0])
-    entries = parse_category_manifest(_unpack(_required(object_url("Manifest", name), session)))
+    entries = parse_category_manifest(_unpack(_required(object_url("Manifest", name, base), session)))
     entry = next((e for e in entries if e[0][0] == MASTER_FILE), None)
     if entry is None:
-        raise CdnError(f"version {version}'s master category has no {MASTER_FILE.decode()}")
+        raise CdnError(f"version {label}'s master category has no {MASTER_FILE.decode()}")
     return entry
 
 
@@ -217,8 +282,46 @@ def download_mdb(version, out_path, session=None):
     entry = _master_entry_raw(version, session)
     if entry is None:
         raise CdnError(f"version {version} is not on the CDN")
+    _write_mdb(entry, CDN_BASE, out_path, session)
+    _, size, digest = entry
+    return {"version": int(version), "size": size, "hash": digest.hex()}
+
+
+def jp_master_entry(token, session=None):
+    """{"version", "size", "hash", "token"} for a JP build token's master.mdb.
+    Raises CdnError when the token names nothing (see _jp_master_entry_raw)."""
+    _, size, digest = _jp_master_entry_raw(token, session or requests.Session())
+    return {"version": parse_jp_token(token)[0], "size": size, "hash": digest.hex(), "token": token}
+
+
+def jp_download_mdb(token, out_path, session=None):
+    """download_mdb() for a JP build token; returns jp_master_entry()'s dict."""
+    session = session or requests.Session()
+    entry = _jp_master_entry_raw(token, session)
+    _write_mdb(entry, JP_CDN_BASE, out_path, session)
+    _, size, digest = entry
+    return {"version": parse_jp_token(token)[0], "size": size, "hash": digest.hex(), "token": token}
+
+
+def fetch_jp_token(session=None):
+    """JP's current build token, from uma.moe (JP_TOKEN_URL). CdnError when the
+    site is down or answers something that isn't a token."""
+    session = session or requests.Session()
+    try:
+        response = session.get(JP_TOKEN_URL, timeout=TIMEOUT)
+        if response.status_code != 200:
+            raise CdnError(f"{JP_TOKEN_URL} answered HTTP {response.status_code}")
+        token = response.json().get("resource_version")
+    except (requests.RequestException, ValueError, AttributeError) as exc:
+        raise CdnError(f"couldn't read JP's build token from {JP_TOKEN_URL}: {exc}") from exc
+    parse_jp_token(token)
+    return token
+
+
+def _write_mdb(entry, base, out_path, session):
+    """Download a master entry's file from `base`, check it, write it unpacked."""
     names, size, digest = entry
-    raw = _required(object_url("Generic", asset_name(digest[:8], size, names[0])), session)
+    raw = _required(object_url("Generic", asset_name(digest[:8], size, names[0]), base), session)
     if len(raw) != size:
         raise CdnError(f"master.mdb.lz4 is {len(raw)} bytes, the manifest says {size}")
     data = _unpack(raw)
@@ -233,7 +336,6 @@ def download_mdb(version, out_path, session=None):
         conn.execute("select count(*) from sqlite_master").fetchone()
     finally:
         conn.close()
-    return {"version": int(version), "size": size, "hash": digest.hex()}
 
 
 def version_exists(version, session=None):
@@ -261,7 +363,21 @@ def main(argv=None):
     scan_cmd = commands.add_parser("scan", help="list which version numbers exist")
     scan_cmd.add_argument("start", type=int)
     scan_cmd.add_argument("count", type=int)
+    commands.add_parser("jp-check", help="JP's current build token (from uma.moe), size and hash")
+    jp_fetch = commands.add_parser("jp-fetch", help="download a JP build's master.mdb")
+    jp_fetch.add_argument("out_dir", type=Path)
+    jp_fetch.add_argument("--token", help="a build token (default: the current one, from uma.moe)")
     args = parser.parse_args(argv)
+
+    if args.command == "jp-check":
+        entry = jp_master_entry(fetch_jp_token())
+        print(f"JP {entry['token']}: master.mdb.lz4 {entry['size']} bytes, hash {entry['hash']}")
+        return 0
+    if args.command == "jp-fetch":
+        out = args.out_dir / "master.mdb"
+        entry = jp_download_mdb(args.token or fetch_jp_token(), out)
+        print(f"wrote {out} ({out.stat().st_size} bytes) from JP {entry['token']}, hash {entry['hash']}")
+        return 0
 
     if args.command == "check":
         entry = master_entry(args.version)

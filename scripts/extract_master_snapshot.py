@@ -11,7 +11,9 @@ Two regions, one reader. `--region global` (the default) reads the global
 client into scripts/data/master_snapshot/. `--region jp` reads a JP mdb into
 scripts/data/jp_snapshot/: the same files, in Japanese, for the skills, outfits
 and cards global doesn't have yet. Nobody here runs the JP client, so its mdb
-is rebuilt from a teammate's CSV export first (scripts/jp_export_to_mdb.py).
+comes from a teammate: since 2026-12-01 the master.mdb itself (read as it is,
+with `--skill-icons` for the icons the game leaves blank), before that a CSV
+export rebuilt into one first (scripts/jp_export_to_mdb.py).
 The two share ids: every global skill exists in JP under the same id (checked
 2026-10-23), which is what lets the import match them.
 
@@ -102,6 +104,10 @@ Run from backend/:
     python scripts/extract_master_snapshot.py --mdb /path/to/master.mdb
     python scripts/extract_master_snapshot.py --cdn-version 10008795   # no install needed
     python scripts/extract_master_snapshot.py --region jp --mdb /tmp/jp/master.mdb
+    python scripts/extract_master_snapshot.py --region jp --mdb /tmp/jp/master.mdb \\
+        --skill-icons /tmp/jp/skill_data_processed.csv   # a raw JP mdb: fill its blank icons
+    python scripts/extract_master_snapshot.py --region jp --cdn-token 10021500:TRxCkLAWpLLM \\
+        --keep-icons                                     # JP from its CDN (the daily check)
 """
 
 # One reader per concern in one file, so the run order and the meta counts live
@@ -109,6 +115,7 @@ Run from backend/:
 # pylint: disable=too-many-lines
 
 import argparse
+import csv
 import datetime
 import json
 import re
@@ -227,7 +234,110 @@ def text_map(conn, category):
     return dict(rows.fetchall())
 
 
-def extract_skills(conn):
+# How many (precondition, condition) slots effect_slots reads. Global's
+# skill_data has two; JP's grew a third (the columns on 2026-10-26, the first
+# skill to fill them on 2026-12-01).
+SKILL_SLOTS = (1, 2, 3)
+
+
+def slot_condition(row, n):
+    """Slot n's condition; "" when this client's skill_data has no such slot."""
+    return row[f"condition_{n}"] if f"condition_{n}" in row.keys() else ""
+
+
+def check_slot_shape(row):
+    """
+    Stop on a skill whose slots don't look like the ones effect_slots reads,
+    rather than drop or misread part of it.
+
+    The import pairs `effects[n - 1]` with `condition_n` by position, so a slot
+    may only exist when every slot before it does, and a slot is known by its
+    condition (no row has abilities in a later slot without one). A fourth
+    slot would be new columns nobody has looked at yet.
+    """
+    keys = row.keys()
+    after_last = SKILL_SLOTS[-1] + 1
+    if f"condition_{after_last}" in keys and (
+            row[f"condition_{after_last}"] or row[f"ability_type_{after_last}_1"]):
+        raise SystemExit(
+            f"skill {row['id']} uses skill_data's slot {after_last}; extend SKILL_SLOTS before extracting"
+        )
+    for n in SKILL_SLOTS[2:]:
+        if f"condition_{n}" not in keys:
+            continue
+        if row[f"ability_type_{n}_1"] and not row[f"condition_{n}"]:
+            raise SystemExit(f"skill {row['id']} has slot {n} abilities with no condition_{n}")
+        if row[f"condition_{n}"] and not row[f"condition_{n - 1}"]:
+            raise SystemExit(f"skill {row['id']} fills slot {n} but not slot {n - 1}")
+
+
+def load_skill_icons(conn, csv_path):
+    """
+    {skill id: icon_id} for the skills whose icon the mdb leaves at 0, read
+    from a teammate's `skill_data_processed.csv`.
+
+    JP's skill_data has icon_id 0 on some released skills (227 on 2026-12-01),
+    which the game draws some other way; Daptrius's processed CSV is the same
+    table with those filled in. scripts/jp_export_to_mdb.py loads it AS
+    skill_data when the mdb is rebuilt from a CSV export. A raw mdb has no
+    such step, so the icons come in here.
+
+    The CSV is someone else's file and may be from another day than the mdb,
+    so it is only trusted when it is provably the same table: the same ids,
+    the same columns, and every value equal apart from icon_id. Anything else
+    stops the extract. Only an icon the mdb leaves at 0 is ever filled.
+    """
+    with open(csv_path, newline="", encoding="utf-8-sig") as handle:
+        processed = {int(row["id"]): row for row in csv.DictReader(handle)}
+    rows = {row["id"]: row for row in conn.execute("SELECT * FROM skill_data")}
+    if set(processed) != set(rows):
+        raise SystemExit(
+            f"{csv_path} is not this mdb's skill_data: "
+            f"{len(set(rows) - set(processed))} skill(s) missing from it, "
+            f"{len(set(processed) - set(rows))} the mdb doesn't have"
+        )
+    icons = {}
+    for skill_id, row in rows.items():
+        theirs = processed[skill_id]
+        if set(theirs) != set(row.keys()):
+            raise SystemExit(f"{csv_path} has different columns from this mdb's skill_data")
+        for column in row.keys():
+            # A CSV holds text only; NULL is written as nothing.
+            ours = "" if row[column] is None else str(row[column])
+            if column == "icon_id":
+                if row[column] and ours != theirs[column]:
+                    raise SystemExit(f"{csv_path} changes skill {skill_id}'s icon, which the mdb already sets")
+            elif ours != theirs[column]:
+                raise SystemExit(
+                    f"{csv_path} is not this mdb's skill_data: skill {skill_id}'s {column} differs"
+                )
+        if not row["icon_id"] and int(theirs["icon_id"] or 0):
+            icons[skill_id] = int(theirs["icon_id"])
+    print(f"Filled {len(icons)} blank skill icon(s) from {csv_path}")
+    return icons
+
+
+def kept_icons(conn, skills_path):
+    """
+    {skill id: icon_id} for the skills whose icon the mdb leaves at 0, from the
+    COMMITTED skills.json: the icons an earlier refresh filled from the
+    teammate's CSV (load_skill_icons), carried forward. The daily check can't
+    reach that CSV (it lives in someone's Drive), so it keeps what was filled
+    before; a skill new since then stays at 0, and the check's PR says which.
+    Only a blank is ever filled, so the game's own icon always wins.
+    """
+    path = Path(skills_path)
+    if not path.is_file():
+        return {}
+    before = {skill["id"]: skill["icon_id"] for skill in json.loads(path.read_text(encoding="utf-8"))}
+    blank = [row["id"] for row in conn.execute("SELECT id FROM skill_data WHERE icon_id = 0")]
+    icons = {skill_id: before[skill_id] for skill_id in blank if before.get(skill_id)}
+    print(f"Kept {len(icons)} skill icon(s) from {path}; {len(blank) - len(icons)} still blank")
+    return icons
+
+
+def extract_skills(conn, icons=None):
+    icons = icons or {}
     names = text_map(conn, TEXT_SKILL_NAME)
     descriptions = text_map(conn, TEXT_SKILL_DESC)
     costs = dict(conn.execute(
@@ -236,21 +346,16 @@ def extract_skills(conn):
 
     skills = []
     for row in conn.execute("SELECT * FROM skill_data ORDER BY id"):
-        # JP's skill_data grew a third slot (condition_3 and its abilities,
-        # first seen in the 2026-10-26 export) that no skill fills yet. Stop
-        # the day one does, rather than drop it: effect_slots reads two.
-        if "condition_3" in row.keys() and (row["condition_3"] or row["ability_type_3_1"]):
-            raise SystemExit(
-                f"skill {row['id']} uses skill_data's third slot; extend effect_slots before extracting"
-            )
-        skills.append({
+        check_slot_shape(row)
+        skill = {
             "id": row["id"],
             "name": names.get(row["id"], ""),
             "description": descriptions.get(row["id"], ""),
             "rarity": row["rarity"],
             "group_id": row["group_id"],
             "group_rate": row["group_rate"],
-            "icon_id": row["icon_id"],
+            # 0 on some JP skills; `--skill-icons` fills those (load_skill_icons).
+            "icon_id": row["icon_id"] or icons.get(row["id"], 0),
             "skill_category": row["skill_category"],
             # Uniques and a handful of white/gold skills have no cost row.
             "cost": costs.get(row["id"]),
@@ -258,11 +363,19 @@ def extract_skills(conn):
             "condition_1": row["condition_1"],
             "precondition_2": row["precondition_2"],
             "condition_2": row["condition_2"],
-            # 1: the skill rolls against wit before it fires; 0: it always
-            # fires once its condition holds (zephyr's horse notes, tentative).
-            "activate_lot": row["activate_lot"],
-            "effects": effect_slots(row),
-        })
+        }
+        # A later slot's pair is written only on a skill that fills it, so a
+        # two-slot skill's entry is what it always was (and global's file
+        # doesn't change). The import reads a missing pair as "".
+        for n in SKILL_SLOTS[2:]:
+            if slot_condition(row, n):
+                skill[f"precondition_{n}"] = row[f"precondition_{n}"]
+                skill[f"condition_{n}"] = row[f"condition_{n}"]
+        # 1: the skill rolls against wit before it fires; 0: it always
+        # fires once its condition holds (zephyr's horse notes, tentative).
+        skill["activate_lot"] = row["activate_lot"]
+        skill["effects"] = effect_slots(row)
+        skills.append(skill)
     return skills
 
 
@@ -270,9 +383,13 @@ def effect_slots(row):
     """
     What a skill does, in the game's raw numbers, one entry per condition slot.
 
-    skill_data has two slots, each a (precondition, condition) pair with its own
-    duration, cooldown and up to three abilities. Slot 2 exists only when
-    condition_2 does (no row has slot-2 abilities without it, 2026-10-23).
+    skill_data has up to three slots (SKILL_SLOTS; global has two), each a
+    (precondition, condition) pair with its own duration, cooldown and up to
+    three abilities. Slot 2 exists only when condition_2 does, and slot 3 only
+    when condition_3 does (no row has a later slot's abilities without its
+    condition, 2026-12-01; check_slot_shape stops on one that does). The
+    first skill with three is JP's 100751 (2026-12-01): each part waits for
+    the one before it.
 
     Kept VERBATIM, like the condition strings: the site's readable effect text
     is built from these in code (calculatorapi/skill_text.py), so a better
@@ -282,8 +399,8 @@ def effect_slots(row):
     says how the game scales the number (1 = as is).
     """
     slots = []
-    for n in (1, 2):
-        if n == 2 and not row["condition_2"]:
+    for n in SKILL_SLOTS:
+        if n > 1 and not slot_condition(row, n):
             break
         abilities = []
         for m in (1, 2, 3):
@@ -1156,11 +1273,17 @@ def merged_character_colours(snapshot_dirs):
     return dict(sorted(merged.items(), key=lambda item: int(item[0])))
 
 
-def extract(mdb_path, region="global"):
+# One local per snapshot file, plus the options.
+def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None):  # pylint: disable=too-many-locals
     conn = sqlite3.connect(f"file:{mdb_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row  # columns by name, so no positional unpacking
     try:
-        skills = extract_skills(conn)
+        # The teammate's CSV first (checked against this mdb); the committed
+        # icons fill whatever it didn't.
+        icons = load_skill_icons(conn, skill_icons) if skill_icons else {}
+        if keep_icons_from:
+            icons = {**kept_icons(conn, keep_icons_from), **icons}
+        skills = extract_skills(conn, icons)
         cards, card_skills = extract_cards(conn)
         support_cards, support_hints = extract_support_cards(conn, region)
         evolutions = extract_evolutions(conn)
@@ -1259,6 +1382,15 @@ def main():
     parser.add_argument("--cdn-version", type=int, metavar="N",
                         help="global only: download version N's master.mdb from the game's CDN "
                              "instead of reading a local file (scripts/cdn_masterdata.py)")
+    parser.add_argument("--skill-icons", type=Path, metavar="CSV",
+                        help="a skill_data_processed.csv for this same mdb: fills the skill icons "
+                             "the mdb leaves at 0 (a raw JP mdb); refused unless the rest matches")
+    parser.add_argument("--cdn-token", metavar="TOKEN",
+                        help="jp only: download this build's master.mdb from the JP CDN, a token "
+                             "like 10021500:TRxCkLAWpLLM (scripts/cdn_masterdata.py)")
+    parser.add_argument("--keep-icons", action="store_true",
+                        help="fill the skill icons the mdb leaves at 0 from the committed "
+                             "skills.json (what an earlier --skill-icons filled)")
     parser.add_argument("--out", type=Path, help="output directory (default: per region)")
     parser.add_argument("--dry-run", action="store_true", help="print counts, write nothing")
     parser.add_argument("--only", action="append", metavar="FILE",
@@ -1272,6 +1404,12 @@ def main():
         # is never kept, only the JSON (the point of the snapshot).
         with tempfile.TemporaryDirectory() as tmp:
             run(args, cdn_download(args.cdn_version, Path(tmp)))
+        return
+    if args.cdn_token is not None:
+        if args.region != "jp" or args.mdb is not None:
+            raise SystemExit("--cdn-token is jp only, and replaces --mdb")
+        with tempfile.TemporaryDirectory() as tmp:
+            run(args, cdn_download_jp(args.cdn_token, Path(tmp)))
         return
     run(args, None)
 
@@ -1292,19 +1430,38 @@ def cdn_download(version, folder):
     }
 
 
+def cdn_download_jp(token, folder):
+    """cdn_download() for a JP build token. The token is kept in meta.json: the
+    build number alone can't fetch the build again."""
+    import cdn_masterdata  # pylint: disable=import-outside-toplevel,import-error
+    path = folder / "master.mdb"
+    entry = cdn_masterdata.jp_download_mdb(token, path)
+    print(f"Downloaded JP {token}'s master.mdb from the CDN ({path.stat().st_size} bytes)")
+    return path, {
+        "cdn_version": entry["version"],
+        "cdn_token": entry["token"],
+        "cdn_master_size": entry["size"],
+        "cdn_master_hash": entry["hash"],
+    }
+
+
 def run(args, cdn):
     """Extract and write. `cdn` is (mdb path, meta fields) for a CDN download."""
     if cdn is not None:
         args.mdb = cdn[0]
     if args.mdb is None:
         if args.region != "global":
-            raise SystemExit("--region jp needs --mdb (rebuild one with scripts/jp_export_to_mdb.py)")
+            raise SystemExit("--region jp needs --mdb (the JP master.mdb, or one rebuilt "
+                             "from a CSV export with scripts/jp_export_to_mdb.py)")
         args.mdb = DEFAULT_MDB
     args.out = args.out or DEFAULT_OUT[args.region]
     if not args.mdb.is_file():
         raise SystemExit(f"master.mdb not found at {args.mdb}")
 
-    files = extract(args.mdb, args.region)
+    if args.skill_icons is not None and not args.skill_icons.is_file():
+        raise SystemExit(f"skill icons CSV not found at {args.skill_icons}")
+    keep_from = args.out / "skills.json" if args.keep_icons else None
+    files = extract(args.mdb, args.region, args.skill_icons, keep_from)
     if cdn is not None:
         # A downloaded file's mtime is the moment of the download, which says
         # nothing about the game data; the version and hash say everything.

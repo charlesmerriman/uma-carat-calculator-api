@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils import timezone
 
+from .source_notes import SourceNotes
+
 
 class BannerCategory(models.TextChoices):
     """What kind of banner window this is.
@@ -31,7 +33,7 @@ class BannerCategory(models.TextChoices):
     RERUN = "rerun", "Rerun"
 
 
-class BannerTimeline(models.Model):
+class BannerTimeline(SourceNotes):
     name = models.CharField(max_length=255)
     # Presentation and filtering only — nothing in the projection math reads
     # this. The timeline card keys its chrome (accent, label, column layout) off

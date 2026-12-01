@@ -1382,8 +1382,16 @@ always their own).
   scalar so it can sit in the check constraint), `plan_range` (the `Scenario` the plan runs
   up to, worked out at posting, SET_NULL) and `source_plan` (SET_NULL, never serialized;
   a plan may have several posts since `0145`, 2026-11-24). `caption` is a plan's title and `strategy`
-  its "About this plan". The rules are `plan_gallery.py`: posting (`publish_plan`, at most
-  `PLAN_POST_CAP` = 5 plan posts per person), the income whitelist (`POSTED_INCOME_FIELDS`,
+  its "About this plan". **`visibility`** (`0159`, `GalleryPostVisibility`): `public`
+  (listed, the default and the only level a team or guide post may have, by the
+  `gallery_post_levels_are_plans` check), `link` (anyone with the address, listed nowhere) or
+  `private` (the author's draft); Share and Post became one action on 2026-12-01
+  (notes/pull-plan-database-plan-3.md). `gallery.visible_posts()` is the LIST filter (public
+  only), `gallery.readable_posts()` what a holder of the address may read, and
+  `gallery.get_post()` hides a private post from all but its author like a missing id. The
+  rules are `plan_gallery.py`: posting (`publish_plan`, at most `PLAN_POST_CAP` = 5 plan
+  posts per person in the Library and `PLAN_POST_TOTAL_CAP` = 10 at every level),
+  `set_visibility` (joining the Library restarts `published_at` once: `listed_at`, filled for the posts before it by `0160`), the income whitelist (`POSTED_INCOME_FIELDS`,
   what the Average Monthly Income tiles read, never a balance), the range (`range_for`: the
   newest scenario started by the plan's last banner's end), and the feed. **Two copy counts,
   never mixed**: `Plan.copy_count` is copies through a share link, `GalleryPost.copy_count`
@@ -1620,7 +1628,7 @@ The calculator view builds one effective-date map per content type (keyed by row
 The prediction factor assumes global keeps a steady pace. When it doesn't — a delayed banner, an inserted break week — *every* prediction after the slip is wrong by the same number of days. `schedule_offset_days` (an `IntegerField(default=0)` on all three models) is the manual correction, applied by `apply_schedule_offsets()` as a **second layer on top of** the anchor math, which it leaves untouched.
 
 - The offset pushes **its own row and every dated row after it** forward by that many days. Both ends move, so the run length is preserved.
-- Offsets **stack**: a row's applied offset is the sum of `schedule_offset_days` from every offset-carrying row whose base start date is at or before its own.
+- Offsets **stack**: a row's applied offset is the sum of `schedule_offset_days` from every offset-carrying row whose base start date is at or before its own. "At or before" is counted in **days**: every predicted banner, CM and LoH starts at 22:00:00, so for them it is the same as comparing instants, and an event that opens at 15:00:00 on the day a banner slips is delayed with it (see "An event's own dates").
 - The cascade **spans all three content types at once** — one shared calendar. This is the one place rows *are* mixed across models; anchors remain strictly per-model. `build_effective_date_maps()` is the composed entry point (per-model base maps, then one shared offset pass) and is what `/calculator-data` calls; don't call `build_effective_date_map()` per model there or offsets will be resolved against an incomplete calendar.
 - **Only predicted rows take part, as source or target.** A confirmed date is a fact and is never shifted — and because a confirmed row stops *contributing* too, an offset goes inert by itself once its row is confirmed. That second half matters: the newly confirmed row becomes the anchor, so its real date already carries the slip, and a still-live offset would count the same delay twice. Nothing has to be cleaned up by hand.
 - **An offset at or before the target's own anchor is skipped.** Same reasoning, one step further out. A prediction is measured forward from its model's anchor, whose global date already embodies every slip up to itself; re-applying those slips double-counts them. `compute_effective_dates()` stamps `anchor_start` on every entry so the (model-blind) offset pass can tell where each row was measured from. The rule above can't cover this on its own — it only sees a slip and the row that absorbed it being *the same row*, never a different model's anchor sitting after the offset.
@@ -1642,6 +1650,25 @@ Worked example — a confirmed banner on Aug 10, then predicted rows on Aug 24 (
 Serializers expose both `schedule_offset_days` (the row's own value) and `applied_offset_days` (the cumulative total already baked into `start_date`/`end_date`). The latter is diagnostic only — the dates are complete without it — but a cascading rule is hard to debug from outside without it.
 
 **Known limitation:** the self-healing is per-model. When a banner confirms, its offset also stops reaching later Champions Meeting / League of Heroes rows, whose own anchors have not moved, so those can snap back. Set an offset on the CM/LoH row itself if that matters in practice.
+
+**Seeing an offset before saving it (Admin mode).** `POST /site-admin/<resource>/<id>/impact`
+(`site_admin/impact.py`) reads the three tables' date rows once, lays the editor's unsaved
+values over one row of that copy, and runs `compute_effective_dates` and
+`apply_schedule_offsets` before and after: neither reads the database, so nothing is saved,
+rolled back or dropped from a cache. The answer is every row whose dates or
+Confirmed/Predicted state differ, and the bot's posts that move with them. A worked example,
+with the table above's calendar: an editor types +7 on the Sep 7 banner (it has none yet).
+
+| Row | Start now | After +7 on the Sep 7 banner | Listed? |
+|---|---|---|---|
+| Banner, Aug 30 | Aug 30 | Aug 30 | no: before the offset |
+| Banner, Sep 7 | Sep 7 | Sep 14 | yes, +7 (an offset applies to its own row) |
+| League of Heroes, Sep 12 (own +3) | Sep 15 | Sep 22 | yes, +7 |
+| Banner, Sep 21 | Sep 24 | Oct 1 | yes, +7 |
+| Any confirmed row | its date | its date | no: a confirmed date never moves |
+
+`test_site_admin_impact.test_the_preview_agrees_with_a_real_save` runs one change both ways
+and asserts the dates match.
 
 ### `GameEvent` dates are derived from its linked `BannerTimeline`, not owned
 
@@ -1717,6 +1744,52 @@ anniversary's card off `AnniversaryEvent` (that is the paid campaign, drawn abov
   transparent 2:1 PNG like the story event logos; a batch is named by kind and id
   (`main-story-7.png`, `anniversary-138.png`, `special-1001.png`).
 
+### `EventKind`, the event row's newer columns, and `LegendRaceEntry` (stored, not read yet)
+
+`StoryEvent` is becoming the row for every in-game event, so the planner's event income can
+come from the events themselves (plan: `notes/carat-data-sheet-plan.md`). Its first PR added
+the schema below and **nothing reads it yet**: the table is still display only, every row
+still shows on the Timeline, and `/calculator-data` sends the same event row as before (a test
+pins the row's keys).
+
+**A kind is text, checked against two lists.** `StoryEvent.kind` has no `choices`. It holds
+one of the four built-in kinds (`StoryEventKind`: story, main_story, anniversary, special) or
+the `slug` of an `EventKind` row, and `StoryEvent.clean()` refuses anything else.
+`event_kind_choices()` is the one list of both, which the admin form offers. Editors add a
+kind as a row; it is never a deploy. Three rules stop a kind's events being stranded, since
+no foreign key protects them: a slug is never a built-in kind, it can't change once events
+use it, and a kind in use can't be deleted (`EventKind.delete()` raises `ProtectedError`).
+
+| `EventKind` column | Holds |
+|---|---|
+| `slug`, `name`, `order` | The value stored on an event, the label a player reads, the sort order |
+| `image` | One picture for every event of the kind that has none of its own (`event_kinds/`) |
+| `date_source` | `banner` (the event runs with its banner) or `own` (its own JP dates) |
+| `prediction_anchor` | `banners` (the banner calendar) or `own_kind` (the last confirmed event of the kind) |
+| `schedule` | `standard`, or `legend_race` (the event holds races, three days apart) |
+
+| `StoryEvent` column | Holds |
+|---|---|
+| `carat_amount` (unchanged) | The event's WHOLE carat total, as the import, the Timeline and every row already mean it |
+| `payout_days` | How many days the carats are paid over. Default 1: everything at the start |
+| `first_day_carats` | The part of the total paid in one go at the start. A check constraint keeps it within `carat_amount` |
+| `later_days_at` | `start_time` or `reset` (15:00 UTC): when day 2 onward arrives |
+| `start_hour` | 22 or 15: the hour a predicted start snaps to |
+| `other_rewards` | JSON, `[{"label", "amount"}]`: what the planner never counts. Kept for the record |
+| `in_income` | Whether the planner will count the row. Off on every row today |
+| `sheet_key` | Which Carat Data Sheet row made it; unique when set, blank on a row typed by hand |
+| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind or has a picture, its own or its kind's. Yes and no are an editor's choice |
+| `jp_link`, `global_link`, `extra_links`, `editor_notes` | `SourceNotes`, as on banner windows: for the team, never public |
+
+A login gift of 3,300 carats then 300 a day for nine more days is `carat_amount` 6,000,
+`first_day_carats` 3,000, `payout_days` 10: day 1 pays the 3,000 and its own 300.
+
+**`LegendRaceEntry`** is one race of a Legend Race event (an event whose kind's `schedule` is
+`legend_race`): the `uma`, an `order`, carats and shards, `other_rewards` and a picture
+(`legend_races/`). It has no dates: race 1 starts with the event and each later race three
+days on, so dates come from the event's start and the row's order. No uniqueness on the uma
+(one has run in two events).
+
 ### `Scenario` borrows a start and never has an end — the fourth date shape
 
 A **training scenario** is a new, optional way to play the game (URA Finals, Aoharu, Grand Live, Hashire! Mecha Umamusume). It grants nothing: it exists to mark *when the game changed* on the timeline and in the calculator's section bands.
@@ -1737,6 +1810,39 @@ Otherwise it follows `GameEvent`'s precedent exactly: a nullable `banner_timelin
 `scenario_effective_dates()` is deliberately its **own** function rather than a generalisation shared with `anniversary_event_effective_dates()`. `predictions.py`'s convention is one function per derivation shape: the mechanisms are shared (`_ResolvedDateMixin`, `effective_sort_key`), the policies are not. An anniversary's range is a *sales window* whose start is the instant purchases are credited; a scenario's start is just when a new way to play appeared. Merging them would put a scenario-only concern inside anniversary date maths the first time the two diverge.
 
 `image` is nullable by workflow, not by accident: scenarios get entered while a feature is being built and the art arrives later. Every consumer must render without it.
+
+### An event's own dates (resolved, not read by the site yet)
+
+A story event runs with its banner and borrows the banner's window. A login gift, a race
+mission or a Trainer Skill Test does not: it has JP dates of its own. `predictions.py`
+resolves an event in this order (`story_event_dates`, plan: `notes/carat-data-sheet-plan.md`):
+
+1. **Global's own start is set** (`global_start_at`): a fact, never predicted.
+2. **The kind's `date_source`.** `banner` (the four built-in kinds, and a kind that says so):
+   the linked banner's resolved window. `own`: the event's JP dates, predicted with **the
+   banner calendar's anchor and factor** through the same `compute_effective_dates` the
+   banners use, so an event that shares a banner's JP day lands on that banner's day.
+3. **Whichever is missing falls back to the other.** Neither: no date.
+
+| Rule | Why |
+|---|---|
+| An event kind has no anchor of its own | Most kinds have no confirmed event to be one (Masters Challenge has none). The banner calendar's anchor is the last thing Global confirmed |
+| Except `prediction_anchor = own_kind` | Race missions are measured from the last confirmed race mission, so none is predicted before it; the banner anchor stands in until one has run |
+| Events are TARGETS of schedule offsets, never a source | A slip on the calendar delays a predicted event. An offset on an event would push every later banner, so events carry none |
+| The offset pass compares DAYS | An event can open at 15:00 (`start_hour`), seven hours before the banner that slips the same day, and is delayed with it. Every banner, CM and LoH starts at 22:00, so nothing changed for them |
+| `jp_day_instant` first | The game files give a real JP instant (12:00 JST); a banner stores the JP calendar day at 22:00 UTC. Both are put on the banner's convention before a gap is measured, or an event would come out 19 hours short of its own banner |
+
+`build_effective_date_maps(events=..., event_kinds=...)` adds the events' own dates under
+the key `StoryEvent`, resolved inside the same offset pass; `resolve_event_dates(events)` is
+the one call that does everything (five queries whatever the number of events). Without
+`events` the maps are exactly what they were, and `/calculator-data` does not pass it yet:
+the four built-in kinds still take their banner's dates, and events of the newer kinds are
+not sent at all.
+
+**A Legend Race event's races follow a fixed step** (`legend_race_dates`): race 1 opens
+with the event, each later race three days on at 15:00:00, and each closes at 14:59:59
+three days after its own day. The dates come from the event's resolved start and the race's
+place in the order; none is stored.
 
 ### `DailyLegendRaceRelease`: shape 4 with a day offset
 
@@ -2034,6 +2140,49 @@ below it, to `old`, and releases (or, going back, holds) the skills that version
 defined (`Skill.global_since_version`, below). Ops state, not content: PRIVATE in `content_snapshot`, ignored by the
 payload cache.
 
+### `AdminChange`: the admins' change trail
+
+One row per write an admin makes, whichever admin made it (`models/admin_change.py`,
+migration `0156`; `notes/admin-mode-plan.md`, Design 5). Who (`actor`, SET_NULL, shown by
+handle at read time), when, where from (`source`: `site`, `django`, `import`), which record
+(`content_type` + `object_id`, and `object_label`, what it was called then), what (`action`:
+`add`, `change`, `delete`, `revert`, or an admin action's name), and the values: `before` /
+`after` for the record's changed fields (the whole record on an add or a delete) and `rows`
+for the inline rows the same save added, changed or removed, each kept whole on its side.
+`batch` groups one batch's rows; `reverts` points an Undo at the row it put back;
+`undo_blocked` says why Undo is not offered (always on a delete).
+
+Every Django admin save writes one through `site_admin/django_admin.ChangeTrailMixin`, which
+`CalculatorAdminSite.register` mixes into every app model's admin; Django's `LogEntry` is
+still written beside it. Only this app's tables are recorded. **For a record that is not
+content** (tier B or C, `site_admin/tiers.py`), a row keeps field names and on/off values
+only, and its label is neutral ("User #93"): no email, handle or name is ever copied in.
+`gallery.erase_users` (account deletion and `purge_user_pii`) blanks the rows about an
+account down to its id. PRIVATE in `content_snapshot`, ignored by the payload cache.
+
+
+### `SourceNotes`: where a record's facts came from
+
+An abstract model (`models/source_notes.py`, migration `0157`) under `BannerTimeline`,
+`ChampionsMeeting` and `LeagueOfHeroes`, so the three carry the same four fields: `jp_link` and
+`global_link` (where each server announced it), `extra_links` (a list of `{label, url}`,
+http(s) only, at most 20: `validate_extra_links`) and `editor_notes`. Editors' data: edited in
+the Django admin's "Sources and notes" section and its "Sources" list column, and on the site;
+**never on a public route** (each public serializer lists its fields, and
+`test_site_admin_engine.SourceNotesTests` pins `/calculator-data`). Not on `GameEvent`: the
+Carat Data Sheet rework replaces it with typed events, which inherit this class.
+
+
+### `AttentionDismissal`: "Mark as fine"
+
+One row per record an editor marked fine on one needs-attention check (`models/attention_dismissal.py`,
+migration `0158`; the checks are `site_admin/attention.py`): `check_key` (never `check`, which
+would shadow `Model.check()`), `object_id` (the record's id, or a game id for the "missing from
+the game files" checks), `label` (the record's name then, content only), `dismissed_by`
+(SET_NULL, shown by handle at read time) and `dismissed_at`. One per check and record
+(`attentiondismissal_once`). The row leaves that check's count; deleting it is the Undo.
+PRIVATE in `content_snapshot`, ignored by the payload cache.
+
 ## The game's master database (`master.mdb`) and the committed snapshot
 
 The skills work imports from the global game client's own database rather than a fan
@@ -2137,7 +2286,37 @@ python scripts/fetch_umatl.py                                           # after 
 python scripts/fetch_gametora_skill_names.py                            # any time
 ```
 
-- `jp_export_to_mdb.py` recreates every table with its declared column types (from the
+**From the JP CDN (2026-12-01):** the daily masterdata check does this itself
+(`backend/docs/development.md`); by hand, `--cdn-token <build:token> --keep-icons` in place of
+`--mdb` (the current token: `python scripts/cdn_masterdata.py jp-check`). `meta.json` then
+records `cdn_version`, `cdn_token` and the master entry's size and hash.
+
+**Since 2026-12-01 the teammate shares the `master.mdb` itself** (Drive, `Output/Masterdata/JP/`),
+so the rebuild step is skipped and the extractor reads the file as it is:
+
+```bash
+python scripts/extract_master_snapshot.py --region jp --mdb <folder>/master.mdb \
+    --skill-icons <folder>/skill_data_processed.csv
+python scripts/fetch_umatl.py                                           # as before
+```
+
+On 2026-12-01 the new folder held no `skill_data_processed.csv`: the one used was the copy
+in the teammate's old `masterdata` folder, updated that same day. Download both files
+yourself; wherever the CSV comes from, the extractor's check below decides if it fits.
+
+- `--skill-icons` is what the rebuild used to do for icons. JP's `skill_data` leaves
+  `icon_id` at 0 on some released skills (227 on 2026-12-01); the teammate's
+  `skill_data_processed.csv` is the same table with those filled in. The extractor fills
+  only an icon the mdb leaves at 0, and refuses the CSV unless it has the same skills and
+  every other value matches, so a CSV from another day's data can't slip in. Without the
+  option those skills come out with icon 0: check `skills.json` before committing.
+- **A JP skill can have three effect slots** (global's table has two). The first is 100751
+  (2026-12-01), whose three parts fire one after another. Its entry in `skills.json`
+  carries `precondition_3` / `condition_3`, written only on a skill that fills the slot,
+  and the import pairs each slot with the condition at its own position. The extractor
+  stops on a shape it hasn't been taught (a slot 4, or a slot with no slot before it).
+- `jp_export_to_mdb.py` (the CSV route, still there for an export that comes as CSVs)
+  recreates every table with its declared column types (from the
   export's `masterdata_schema_and_previews.json`), so ids come back as integers, and
   checks each table's row count against the export's catalogue.
 - `--region jp` writes the same files as global to `scripts/data/jp_snapshot/`, in

@@ -1,7 +1,9 @@
 from django.db import models
 
+from .source_notes import SourceNotes
 
-class LeagueOfHeroes(models.Model):
+
+class LeagueOfHeroes(SourceNotes):
     name = models.CharField(max_length=255)
     loh_number = models.IntegerField(
         default=0,

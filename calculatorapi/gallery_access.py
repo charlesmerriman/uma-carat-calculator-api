@@ -4,8 +4,8 @@ a post asks (the detail, votes, comments, reports, views, copies, profile
 cards). A new route that reaches a post asks it too.
 
     team   anyone
-    plan   plan_gallery.can_use   (the Pull Plan Library: early access first)
-    guide  guide_gallery.can_use  (community guides: early access first)
+    plan   plan_gallery.can_use   (the Pull Plan Library: everyone since 2026-11-30)
+    guide  guide_gallery.can_use  (community guides: everyone since 2026-12-01)
 
 and a post's own author always reaches it, so a lapsed supporter can still
 read and take down what they posted.

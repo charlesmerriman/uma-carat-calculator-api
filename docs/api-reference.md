@@ -112,6 +112,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "ad_free": true,
   "early_access": true,
   "guide_editor": false,
+  "site_admin": { "on": false, "sections": [], "unlock": "none" },
   "linked_providers": [
     { "provider": "google", "linked_at": "2026-07-02" },
     { "provider": "patreon", "linked_at": "2026-09-08" }
@@ -165,10 +166,16 @@ meaning anything instead of rendering a signed-in shell around nothing.
   editor: `true` for a staff account and nobody else (`pvp_guide_editing.can_edit`;
   the content-editor permission alone does not count). The client draws the Edit
   tab on it; every write under "PvP guide editor" is checked again server side.
-- **`community_guides`** is whether the PvP page offers this account community guides
-  (players' own guides, `guide_gallery.can_use`: early access for now). The client draws
-  the "Site guide / Community guides" switch on it; every route under "Community guides"
-  checks again.
+- **`site_admin`** is Admin mode (staff editing the site from the site,
+  `notes/admin-mode-plan.md`), the same shape for every account. **`on`** is whether
+  to offer the "Admin mode" switch: an active staff account, while
+  `SITE_ADMIN_ENABLED` is on (`site_admin/access.is_site_admin`). **`sections`** are
+  the keys of the Admin panel pages this account may open, in order (`today`,
+  `content`, `site`, `people`, `history`; `site_admin/registry.py`): a page opens when
+  the account's own Django admin permissions let it view one table on it. `people` is
+  tier B and opens for nobody until the authenticator unlock exists. **`unlock`** is
+  that unlock's state, `"none"` until then. Every Admin mode route checks again server
+  side through `site_admin/access.can`.
 - **`avatar_url`** (top level) is the picture to show in the navbar: the first
   oshi's `image` **while `oshi_slots >= 1`** (skipping any whose picture was
   cleared), else **`null`** — null rather than `""`, so a client draws its
@@ -535,7 +542,8 @@ identical to one that does not exist.
 ### `GET /plans`
 
 The caller's plans, oldest first. Never empty: an account with none is given its "Main plan".
-Each plan carries `post_public_id`: its newest Community plans post (a plan may have several), or null.
+Each plan carries `post_public_id`: its newest Community plans post (a plan may have several), or null,
+and `post_visibility`: that post's level (`private`, `link`, `public`), or null.
 
 **Response `200`** `[ Plan ]`
 
@@ -940,16 +948,18 @@ Players' own PvP guides (`views/guide_gallery.py`, `guide_gallery.py`, 2026-11-2
 site editor's document shape (below, "PvP guide editor"), content keys only, plus `title`,
 `kind`, `post` (the post's `public_id` or null) and `changed_since_posted`. Posting freezes
 it onto a gallery post of kind `pvp_guide`, read, voted on, commented on, reported and taken
-down through the shared `/gallery/posts/<public_id>` routes. Early access first: every route
-asks `guide_gallery.can_use` (writes also `can_write`); a reader without it gets
-`403 {"error": "Community guides are open to supporters first."}`. Someone else's working
+down through the shared `/gallery/posts/<public_id>` routes. Open to everyone since
+2026-12-01 (early access before): reading needs nothing, writing an account, and every
+route still asks `guide_gallery.can_use` (writes also `can_write`, which refuses a
+`publishing_blocked` account with `403 {"error": "Your account can't post in the gallery."}`).
+Someone else's working
 copy answers the same `404` as one that does not exist. Refusals answer the editor's shape,
 `{error, errors: [{path, message}]}`.
 
 | Route | Body | Answer |
 |---|---|---|
 | `GET /community-guides?kind=cm&event=<id>` | | `{guides: [{id, kind, event, title, version, updated_at, post, changed_since_posted}], cap: 5, can_write}` (all events when `kind` is left out) |
-| `POST /community-guides` | `{kind, event, title?, start: "empty" \| "official" \| <one of my guide ids for this event>}` | `201` the document; `400` at 5 for the event (`"You can have 5 guides for one event. Delete one to write another."`), or `"official"` with no site guide this reader can read |
+| `POST /community-guides` | `{kind, event, title?, start: "empty" \| "official" \| <one of my guide ids for this event>}` | `201` the document; `400` at 5 for the event (`"You can have 5 guides for one event. Delete one to write another."`), or `"official"` when the event's site guide is not Public (a posted copy would be public) |
 | `GET /community-guides/<id>/document` | | `{document, guide}` (`guide`: the reader's shape, for the preview) |
 | `PUT /community-guides/<id>/document` | `{version, title?, ...content}` | `{document, guide}`; `400` with every problem's path (the site editor's checks plus the caps: 60 umas, 250 skills, 30 decks of up to 24 rows, 15 team comps, 15 stat rows, 6,000 / 500 / 4,000 characters of meta analysis / short description / an advice box, 100 KB in all); `409 {error, current}` on a stale `version` |
 | `POST /community-guides/<id>/start-over` | `{version, start: "official" \| <another of my guides>}` | `{document, guide}` |
@@ -1512,6 +1522,56 @@ row keeps the game's whole object (`game_data`, not on the wire; other players' 
 for veterans). **`400 {"error": ...}`** for an
 unknown uma or card, one twice in a request, a value out of range, a `game_data` over 64 KB.
 
+## Admin mode (`/site-admin/`)
+
+Staff editing the site from the site (`views/site_admin.py`, `calculatorapi/site_admin/`,
+`notes/admin-mode-plan.md`). Every table with a Django admin page is a **resource**, named
+by its model name in lower case (`uma`, `bannertimeline`, `clubrank`), and is read and
+written **through that page's own form classes** (`site_admin/engine.py`): its fields,
+validation, read-only fields, inline rows, permissions and save hooks. All
+`IsAuthenticated`, then `site_admin.access`: Admin mode switched on (`SITE_ADMIN_ENABLED`)
+and an active staff account. Anyone else, a resource the caller may not open (including
+every tier B and C table until the authenticator unlock), and a missing id all get the same
+`404 {"error": "Not found."}`. Refusals otherwise use the guide editor's shape:
+`{error, errors: [{path, message}]}`, a `path` like `fields.name` or
+`inlines.uma_banners.12.free_pulls` (`new.0` for an added row). Every write leaves an
+`AdminChange` row with `source: "site"`. Throttles: `site_admin` (600/hour) on saves,
+deletes and batches; `site_admin_action` (120/hour) on list actions and uploads.
+
+**Values** use the change trail's format both ways (`site_admin/codec.py`): a foreign key
+is its id, a many-to-many a sorted list of ids, a picture its storage key, a date
+`"2026-12-01"`, a date and time ISO 8601 in UTC (`"2026-12-01T15:00:00Z"`), a decimal a
+string, a JSON field its JSON. A save sends only what changed; every field it does not send
+is kept exactly as stored.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /site-admin/schema` | | `{sections, resources: [{name, label, label_plural, section, tier, can: {view, add, change, delete}, actions: [{name, label}], bulk: [{name, label, type, choices?}]}]}`: what this account may open; `bulk` the fields set-field may set on many rows |
+| `GET /site-admin/<resource>` | `?q=&o=&p=` and each filter's own parameter | the Django admin list's own result: `{columns: [{name, label, sortable, order_index}], rows: [{id, label, cells}], count, total, page, pages, search, query, filters: [{title, choices: [{label, query, selected}]}], editable}`. A cell is a value, `{image: url}` or `null`; `o` takes a column's `order_index` (`-` for descending); a filter choice's `query` is the query string to send. `400` for a filter or sort the page does not have. A table with source links (windows, CMs, LoHs) also gives each row `sources: [{label, url}]`. `?attention=<check>` lists that needs-attention check's rows (`attention` in the answer names it, and every filter choice's `query` keeps it); `400` for a check of another table |
+| `GET /site-admin/<resource>/new` | | the add form: as a record below, with no `id`, `version` or `changes` |
+| `POST /site-admin/<resource>` | `{fields, inlines?}` | `201` the new record, with `saved_change` as below |
+| `GET /site-admin/<resource>/<id>` | | `{resource, id, label, layout: [{title, description, fields}], fields: {name: {name, type, label, help, required, locked, ...}}, values, display, inlines: [{prefix, label, model, resource, fields, can_add, can_change, can_delete, min_num, max_num}], rows: {prefix: [{id, label, values, display}]}, refs: {"app.model": {id: {label, image}}}, can: {change, delete}, version, changes}`. A field's `type` is one of `text`, `textarea`, `slug`, `url`, `email`, `integer`, `number`, `boolean`, `date`, `datetime`, `time`, `choice` (with `choices`), `one` / `many` (with `resource` to search through the picker, or `choices`), `image` / `file` (with `folder` and `pickable`), `json`, `links` (a JSON list of `{label, url}`, drawn as rows), or `display` (read-only, its value in `display`). `refs` names every record a foreign key points at; `changes` are the last five trail rows; a window, CM or LoH also carries `sources: [{label, url}]`, its saved links, JP and Global first |
+| `PATCH /site-admin/<resource>/<id>` | `{version, fields?, inlines?: {prefix: {change: [{id, fields}], add: [{fields}], delete: [id]}}, confirm_removals?}` | the saved record, with `saved_change`: the id of the trail row this save wrote, or `null` when it changed nothing (the site's Ctrl+Z undoes exactly that row). `409 {error, current}` when `version` is behind (someone saved since). Removing a row other records hang off (a banner in its window takes players' planned rows with it) is `409 {error, code: "confirm_removals", preview}` until `confirm_removals` equals `preview.others`; its trail row then offers no Undo |
+| `GET /site-admin/<resource>/<id>/delete` | | `{counts: [{label, count}], total, others, players, protected, blocked}`: what a delete takes with it (the Django admin's collector). `blocked` names tables this account may not delete from; `protected`, records that refuse it |
+| `POST /site-admin/<resource>/<id>/impact` | `{fields, inlines?}` (a save's body, unsaved) | `{dates: [{resource, id, label, before: {start, end, predicted}, after}], bot: [{key, kind, milestone, name, before, after, claimed}], removes: preview \| null, notes: [text]}`: what saving these values would change, worked out in memory and writing NOTHING (`site_admin/impact.py`). `dates` for a window, CM or LoH whose dates or offset change: every row of the three calendars that moves. `bot`: each Discord post that moves, `claimed` when the bot already took its key (it won't post again). `removes`: the delete preview of the rows the edit removes. Not throttled as a write |
+| `DELETE /site-admin/<resource>/<id>` | `{confirm}` | `{deleted: true}` once `confirm` equals the preview's `total`, else `409 {code: "confirm_delete", preview}` |
+| `POST /site-admin/<resource>/actions/<name>` | `{ids}` | `{messages}`: one of the page's list actions (not `delete_selected`), what it told the editor |
+| `GET /site-admin/pick/<resource>` | `?q=` or `?ids=1,2` | `{results: [{id, label, image}]}`, searched as the page's own autocomplete does (20 at most) |
+| `GET /site-admin/images` | `?prefix=umas/&refresh=1` | `{prefix, images, available}`: one picture folder (the Django admin picker's allow-list) |
+| `POST /site-admin/images` | multipart `{prefix, file}` | `201 {key, url}`: an upload (8 MB at most, an image Pillow reads), to pick by its key. Layered uma art is stored as lossless WebP |
+| `POST /site-admin/batch` | `{writes: [{op: "create" \| "update" \| "delete" \| "action", resource, id?, body?, confirm?, name?, ids?}]}` | `{batch, results}`: all in ONE transaction, all or nothing (`400` with the failing write's `index`). A later write names an earlier create's new id as `{"$ref": index}`. The trail rows share the batch id |
+| `GET /site-admin/changes` | `?resource=&id=&batch=&p=` | `{results: [{id, at, by, is_you, source, action, resource, object_id, label, note, before, after, rows, batch, reverts, undo_blocked}], page, pages, count}`: the trail for the content this account may view, newest first; `by` is a handle |
+| `GET /site-admin/attention` | `?dismissed=1` for the rows marked fine | `{checks: [{key, kind, resource, title, issue, count, items, can_dismiss}], built_at}`: what needs an editor (`site_admin/attention.py`), only the checks whose table this account may view. `kind` `records`: `items` are `[{id, label}]`, and the Library shows them as `GET /site-admin/<resource>?attention=<key>`. `kind` `missing`: `items` are `[{game_id, name, existing}]`, cards in the game snapshot no row holds, `existing` an unlinked row whose name fits. Built at most every five minutes and dropped on every admin write. With `?dismissed=1`: `{dismissed: [{check, title, resource, object_id, label, by, at}]}` |
+| `POST /site-admin/attention/<check>/<id>` | | `201`: Mark as fine (one row out of one check). `404` for an unknown check or one this account may not change. Throttled as a write |
+| `DELETE /site-admin/attention/<check>/<id>` | | `204`: its Undo |
+| `GET /site-admin/bot-preview` | | `{moments: [{key, kind, milestone, name, at, predicted, claimed}]}`: the Discord bot's moments for the next 14 days (`announcements.upcoming`, the function `GET /bot/upcoming` serves), `claimed` when the bot already took the post's key |
+| `GET /site-admin/search` | `?q=` (two letters at least) | `{groups: [{resource, label, section, results: [{id, label}]}]}`: the command bar's search, each table by its own Django admin search (`get_search_results`), five rows a table, only tables this account may view (`site_admin/search.py`) |
+| `POST /site-admin/<resource>/actions/set-field` | `{ids, field, value, preview?}` | one field on up to 200 rows (`site_admin/bulk.py`): only the fields the schema's `bulk` lists for that table. With `preview`: `{rows, changing}`, nothing written. Else `{batch, changed}`: each changing row saved through the engine in one batch and one transaction (rows already holding the value are skipped) |
+| `POST /site-admin/changes/batch/<uuid>/revert` | | `{batch, undone}`: Undo every change of one batch as one, newest first, in one transaction. Any change that can't be undone refuses the lot (its reason, prefixed with the record's name) |
+| `GET /site-admin/game-files/gachas` | | `{gachas: [{gacha, jp_start, jp_end, global_start, global_end, ssrs: [{game_id, name, id}], case, windows}]}`: support gachas in the committed snapshots that the site has no banner for (the deploy import's own unmatched list, `site_admin/game_files.py`), leaving out any gacha that starts before the site's first window (the 2021 launch gacha). JP dates in the site's convention (the Japan-time day at 22:00 UTC, the last day at 21:59:59 UTC); `case` `new-window` (no window starts that JP day) or `window-lacks-ssrs` (`windows` start that day but lack the SSRs); an SSR's `id` is null when the site has no card for it. Accounts that may add a window only; reads files, writes nothing |
+| `GET /site-admin/game-files/race/<resource>/<number>` | `championsmeeting` or `leagueofheroes` | `{values: {track_condition, season, weather, course?, track?, surface_type?, distance?, length?, direction?}}`: what the JP race links state for that event number (the course's details only when the site has imported the course). `404` when the file has no such event |
+| `POST /site-admin/changes/<id>/revert` | `{confirm_removals?}` | `{record, skipped}`: Undo. Only a change (`action` `change` or `revert`) with no `undo_blocked`, and only if nothing it set has moved since (`409 {moved, current}` otherwise). `skipped` names fields the page's form does not edit (left to its save hooks) |
+
 ## Gallery
 
 Posting a PvP team and everything about a post (`views/pvp_gallery.py`, `views/gallery.py`,
@@ -1536,7 +1596,8 @@ for a plan post.
 |---|---|---|
 | `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, eighteen cards, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error` |
 | `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas: [{uma, count}]}`: the top `limit` rows (20 by default, at most 200) |
-| `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30 |
+| `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30. A PRIVATE plan post answers every route but its author's exactly as a missing id (`404`, same body); a link-only one answers anyone holding its address |
+| `PATCH /gallery/posts/<public_id>` `{visibility: "private" \| "link" \| "public", confirm_public_identity?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team or guide post (only a plan has levels); `404` for anyone but the author |
 | `DELETE /gallery/posts/<public_id>` | author | `204`, the post with its votes, comments and reports |
 | `PUT` / `DELETE /gallery/posts/<public_id>/vote` | signed in | PUT takes `{value: "up" \| "down"}` (no body = up; a second PUT switches); answers `{score, my_vote}`, plus `split` for staff; `400` on another value, `403` on your own post |
 | `POST /gallery/posts/<public_id>/view` | anyone | always `204`; counted once per viewer per day |
@@ -1549,7 +1610,7 @@ for a plan post.
 | `GET /pvp-guides/<kind>/<event_id>/comments?section=<style>&page=N` | anyone who can read the guide | a guide section's thread, the same shape as a post's; no `section` = the whole guide |
 | `POST /pvp-guides/<kind>/<event_id>/comments` `{body, parent?, section}` | signed in, display name | `201` the comment; `400` for a section that isn't `""` or a running style |
 | `POST /gallery/reports` `{post: public_id}` or `{comment: id}`, `reason`, `note?` | signed in | `201`, no body; `409` on a repeat |
-| `POST /plans/<id>/publish` `{caption, strategy?, spending?, sweat?, strategies?: [style], include_notes?, include_income?, confirm_public_identity: true, as_new?}` | the plan's owner, with a display name | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `caption` is the title and required; `strategy` is "About this plan"; the two include flags and the agree flag count only when literally `true`. Refusals name a `field` (`caption`, `strategy`, `spending`, `sweat`, `strategies`, `notes`); a note refusal names its banner. At most 5 plan posts per person |
+| `POST /plans/<id>/publish` `{caption, strategy?, spending?, sweat?, strategies?: [style], include_notes?, include_income?, confirm_public_identity, as_new?, visibility?}` | the plan's owner, with a display name | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `visibility` is the level (`private`, `link` or `public`, notes/pull-plan-database-plan-3.md); left out, a new post is `public` and an update keeps its level. `caption` is the title, required for `public` only (an untitled post is sent to readers as "Pull plan, N banners" with `untitled: true`); `strategy` is "About this plan"; the two include flags and the agree flag count only when literally `true`, and the agree flag is needed for `link` and `public`. Refusals name a `field` (`caption`, `strategy`, `spending`, `sweat`, `strategies`, `notes`, `visibility`); a note refusal names its banner. At most 5 plan posts per person in the Library and 10 at every level together |
 | `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spending=<v>&sweat=<v>&limit=N` | anyone | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one. Unknown values are ignored. `filters` lists every choice with its `label` (a spending level also its `meaning`) and the scenarios some visible plan reaches |
 | `POST /plan-gallery/posts/<public_id>/copy` `{name}` | anyone | signed in: `201` `PlanWithRows` of a new, inactive plan with the posted rows (and notes, if posted), never an income profile; `400` at the plan cap. A guest (once open): `{user_planned_banner_data, user_stats_data: null, user_planned_purchase_data: null}`. Counts a copy unless it is the author's own; `404` for a team post |
 | `GET /post/<public_id>` | anyone | HTML: link-preview tags, then on to the post in the app. **Not under `/api`** |

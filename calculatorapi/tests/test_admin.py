@@ -334,6 +334,7 @@ class ImageLibraryTests(CalculatorTestCase):
                 'skills/', 'umas_borderless/', 'umas_layered/base/', 'umas_layered/foreground/',
                 'daily_legend_races/',
                 'support_cards_borderless/', 'story_events/',
+                'event_kinds/', 'legend_races/',
             }),
         )
 

@@ -16,7 +16,7 @@ only, and a reader that wants umas asks for them by name.
 from django.db.models import Prefetch
 from rest_framework import serializers
 
-from calculatorapi.models import StoryEvent, StoryEventCard
+from calculatorapi.models import StoryEvent, StoryEventCard, StoryEventKind
 from calculatorapi.views.mixins import StoryEventDateMixin
 
 
@@ -121,8 +121,19 @@ class StoryEventSerializer(StoryEventDateMixin, serializers.ModelSerializer):
 
 def story_event_queryset():
     """Every event the Timeline can place (it has a banner), with its rewards in
-    their order, the card or uma joined: two queries in all."""
-    return StoryEvent.objects.filter(banner_timeline__isnull=False).prefetch_related(
+    their order, the card or uma joined: two queries in all.
+
+    THE FOUR BUILT-IN KINDS ONLY, FOR NOW. Since the Carat Data Sheet rework's
+    first PR an event can be of a kind from the EventKind table (a login gift,
+    a Legend Race event). The live Timeline reads a kind it doesn't know as a
+    story event, so such a row would be drawn under the wrong label. They stay
+    off the payload until the PR that sends `kind_label` and reads
+    `show_on_timeline` (notes/carat-data-sheet-plan.md, PR 6), which replaces
+    this filter.
+    """
+    return StoryEvent.objects.filter(
+        banner_timeline__isnull=False, kind__in=StoryEventKind.values,
+    ).prefetch_related(
         Prefetch(
             "cards",
             queryset=StoryEventCard.objects.select_related("support_card", "uma").order_by(

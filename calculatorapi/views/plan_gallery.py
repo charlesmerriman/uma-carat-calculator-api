@@ -83,6 +83,8 @@ def plan_publish(request, plan_id):
             # True: a new post even when this plan has one (several per plan
             # since 2026-11-24). Left out: update the plan's newest post.
             as_new=body.get("as_new", False) is True,
+            # private, link or public; left out (an older client) is public.
+            visibility=body.get("visibility"),
         )
     except gallery.GalleryRefused as refusal:
         return refused(refusal)

@@ -6,7 +6,7 @@ evolution conditions, outfit and support card titles, support card unique
 effects and race names.
 
 - Source: https://github.com/UmaTL/hachimi-tl-en (`localized_data/text_data_dict.json`)
-- Commit: `97b61b6cd05ba3fad232b079f9764e0785e02df8` (2026-10-31T08:49:36Z)
+- Commit: `6f11819960bdecebade5d55938780a55e49924fa` (2026-11-23T12:30:44Z)
 - Credits: https://github.com/UmaTL/hachimi-tl-en/wiki/Translation-Progress
 
 UmaTL is a fan community project. It is **not** released under an open licence:

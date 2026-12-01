@@ -239,6 +239,17 @@ def _payload():
     return APIClient().get("/calculator-data").json()["story_event_data"]
 
 
+# The event form's newer fields, as the admin page posts them when nobody
+# touched them (notes/carat-data-sheet-plan.md, PR 1). A test that posts the
+# form by hand spreads these in, as a browser would send them.
+EVENT_FORM_UNTOUCHED = {
+    "show_on_timeline": "unknown",
+    "payout_days": 1, "first_day_carats": 0, "later_days_at": "start_time", "start_hour": 22,
+    "other_rewards": "[]",
+    "jp_link": "", "global_link": "", "extra_links": "[]", "editor_notes": "",
+}
+
+
 class StoryEventDateTests(CalculatorTestCase):
     """The game's own instants once Global has run the event, the banner's before."""
 
@@ -427,6 +438,7 @@ class StoryEventAdminTests(CalculatorTestCase):
             "working_name": "", "banner_timeline": self.event.banner_timeline_id,
             "carat_amount": 1800, "uma_ticket_amount": 0, "support_ticket_amount": 0,
             "ssr_shard_amount": 0, "sr_shard_amount": 0,
+            **EVENT_FORM_UNTOUCHED,
             "cards-TOTAL_FORMS": 0, "cards-INITIAL_FORMS": 0,
             "cards-MIN_NUM_FORMS": 0, "cards-MAX_NUM_FORMS": 1000,
             **changes,

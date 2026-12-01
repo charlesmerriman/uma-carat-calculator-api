@@ -57,6 +57,7 @@ class GameDataVersionAdmin(ModelAdmin):
             self.message_user(request, "Select exactly one version to mark live.", messages.ERROR)
             return
         released, held = game_data_versions.mark_live(rows[0], by=_who(request))
+        self.log_change(request, rows[0], "Marked live.")
         skills = f" {released} skill(s) now on Global." if released else ""
         skills += f" {held} skill(s) from newer versions held back." if held else ""
         self.message_user(request, f"{rows[0]} is now the live version.{skills}", messages.SUCCESS)
@@ -65,4 +66,5 @@ class GameDataVersionAdmin(ModelAdmin):
     def mark_ignored(self, request, queryset):
         for row in queryset:
             row.mark_ignored(by=_who(request))
+            self.log_change(request, row, "Ignored.")
         self.message_user(request, f"Ignored {queryset.count()} version(s).", messages.SUCCESS)

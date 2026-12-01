@@ -534,13 +534,13 @@ class WordsTests(CalculatorTestCase):
         ])
 
     def test_a_joined_alternative_keeps_one_capital(self):
-        # Red Ace: in the lead with a runner close behind, or 2nd and trying to pass.
+        # Red Ace: in the lead with a runner close behind, or 2nd and pressured from behind.
         needs = needs_for(parse_condition(
             "distance_rate>=50&order==1&bashin_diff_behind<=1@distance_rate>=50&order==2&overtake_target_time>=1"
         ), TextContext())
         self.assertEqual(needs, [
             "In the lead and the runner behind within 1 length, "
-            "or in 2nd place and trying to pass a runner for 1 s or more",
+            "or in 2nd place and pressured from behind for 1 s or more",
         ])
 
     def test_a_clause_without_verified_words_is_a_plain_note(self):

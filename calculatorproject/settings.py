@@ -196,6 +196,11 @@ UNFOLD = {
                         "link": reverse_lazy("admin:calculatorapi_storyevent_changelist"),
                     },
                     {
+                        "title": _("Event kinds"),
+                        "icon": "category",
+                        "link": reverse_lazy("admin:calculatorapi_eventkind_changelist"),
+                    },
+                    {
                         "title": _("Champions Meetings"),
                         "icon": "emoji_events",
                         "link": reverse_lazy("admin:calculatorapi_championsmeeting_changelist"),
@@ -538,6 +543,11 @@ REST_FRAMEWORK = {
         # Copy from a guide, load from the sheet, fill track greens: a
         # preview-then-apply loop, a handful per guide.
         "guide_editor_action": "60/hour",
+        # Admin mode (views/site_admin.py): saves, deletes and batches, each
+        # one a click with a Save button (nothing autosaves), so a person
+        # never nears it; and list actions and picture uploads, rarer still.
+        "site_admin": "600/hour",
+        "site_admin_action": "120/hour",
         # A player's own guide (views/guide_gallery.py): the editor's autosave
         # rate, and starting a guide or starting over, a handful an hour.
         "community_guide_save": "1200/hour",
@@ -698,6 +708,16 @@ OAUTH_STATE_MAX_AGE_SECONDS = 600
 # sign in, delete the lost authenticator on the user page, set it back to
 # True, enrol again. -> docs/admin.md ("Signing in and two-factor")
 ADMIN_REQUIRE_OTP = os.getenv("ADMIN_REQUIRE_OTP", "True") == "True"
+
+# Admin mode: staff editing the site from the site (calculatorapi/site_admin/,
+# notes/admin-mode-plan.md). ON unless the env var says "False". Off, GET
+# /account tells every account `site_admin.on: false` and every /site-admin/
+# route answers 404; the Django admin is untouched. The recovery path if a
+# release of Admin mode breaks something, the way ADMIN_REQUIRE_OTP is for the
+# admin login: flip it in the DigitalOcean dashboard, no deploy of code needed.
+# Only the word False turns it off, so a blank line copied from .env.example
+# cannot.
+SITE_ADMIN_ENABLED = os.getenv("SITE_ADMIN_ENABLED", "True") != "False"
 # The label an authenticator app shows beside the code.
 OTP_TOTP_ISSUER = "Uma Carat Calculator"
 
@@ -938,6 +958,15 @@ CACHES = {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "LOCATION": "site-news",
         "OPTIONS": {"MAX_ENTRIES": 4},
+    },
+    # Admin mode's needs-attention answer (calculatorapi/site_admin/attention.py):
+    # ONE key, tens of KB, rebuilt at most every five minutes and dropped on
+    # every admin write. Its own alias so it never crowds "default". Same
+    # single-process caveat.
+    "site-admin": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "site-admin",
+        "OPTIONS": {"MAX_ENTRIES": 8},
     },
     "gallery-previews": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",

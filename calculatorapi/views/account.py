@@ -123,8 +123,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from calculatorapi import (
-    benefits, gallery, gallery_moderation, guide_gallery, notifications, public_identity, pvp_guide_editing,
+    benefits, gallery, gallery_moderation, notifications, public_identity, pvp_guide_editing,
 )
+from calculatorapi.site_admin import access as site_admin_access
 from calculatorapi.views import notifications as notification_views
 from calculatorapi.models import (
     OSHI_SLOT_CAP,
@@ -394,13 +395,16 @@ def _delete_account(user):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-def _account_summary(user):
+def _account_summary(request):
     """The GET /account body. PATCH returns the same thing after writing.
+    Takes the request, not the user: `site_admin` asks the Django admin's own
+    permission checks, which take a request.
 
     Staff are not a special case. They sign in with a password and so hold no
     SocialAccount rows at all, which simply makes `linked_providers` empty —
     a correct answer, not an error, and worth a test so it stays that way.
     """
+    user = request.user
     linked = SocialAccount.objects.filter(user=user).order_by("created_at")
     # One entitlement lookup feeds the supporter block, the slot count and the
     # picture, so the three can never disagree within one response.
@@ -456,10 +460,12 @@ def _account_summary(user):
         # every write is checked again server side, so a spoofed flag opens
         # nothing.
         "guide_editor": pvp_guide_editing.can_edit(user),
-        # Whether the PvP page offers community guides (players' own guides:
-        # guide_gallery.can_use, early access for now). The client draws the
-        # switch on it; every route checks again server side.
-        "community_guides": guide_gallery.can_use(user),
+        # Admin mode (site_admin/access.py): {on, sections, unlock}. `on` offers
+        # the switch in the profile menu (active staff, while the kill switch
+        # is on); `sections` are the Admin panel pages this account's Django
+        # permissions open. Same shape for everyone, so the client never
+        # checks for a missing key. Every write is checked again server side.
+        "site_admin": site_admin_access.account_block(request),
         # The bell's badge on page load, before its first poll
         # (notes/comment-notifications-plan.md).
         "unread_notifications": notification_views.unread_total(user),
@@ -492,7 +498,7 @@ def _update_preferences(request):
         return Response(
             {"display_name": [DISPLAY_NAME_TAKEN]}, status=status.HTTP_400_BAD_REQUEST
         )
-    return Response(_account_summary(request.user))
+    return Response(_account_summary(request))
 
 
 @api_view(["GET", "PATCH", "DELETE"])
@@ -509,4 +515,4 @@ def account_detail(request):
         return _delete_account(request.user)
     if request.method == "PATCH":
         return _update_preferences(request)
-    return Response(_account_summary(request.user))
+    return Response(_account_summary(request))

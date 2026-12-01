@@ -5909,6 +5909,106 @@
   ]
  },
  {
+  "chara_id": 1075,
+  "goals": [
+   {
+    "turn": 12,
+    "kind": 1,
+    "race": "ジュニア級メイクデビュー",
+    "grade": 900,
+    "top": 0,
+    "race_instance_id": 904182
+   },
+   {
+    "turn": 27,
+    "kind": 1,
+    "race": "エルフィンステークス",
+    "grade": 400,
+    "top": 1,
+    "race_instance_id": 401401
+   },
+   {
+    "turn": 31,
+    "kind": 1,
+    "race": "桜花賞",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 100401
+   },
+   {
+    "turn": 34,
+    "kind": 1,
+    "race": "オークス",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 100901
+   },
+   {
+    "turn": 44,
+    "kind": 1,
+    "race": "秋華賞",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 101401
+   },
+   {
+    "turn": 46,
+    "kind": 1,
+    "race": "ジャパンカップ",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 101901
+   },
+   {
+    "turn": 53,
+    "kind": 1,
+    "race": "金鯱賞",
+    "grade": 200,
+    "top": 3,
+    "race_instance_id": 200701
+   },
+   {
+    "turn": 57,
+    "kind": 12,
+    "condition_id": 0,
+    "value_1": 0,
+    "value_2": 0
+   },
+   {
+    "turn": 57,
+    "kind": 1,
+    "race": "ヴィクトリアマイル",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 100801
+   },
+   {
+    "turn": 60,
+    "kind": 1,
+    "race": "宝塚記念",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 101201
+   },
+   {
+    "turn": 69,
+    "kind": 1,
+    "race": "エリザベス女王杯",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 103401
+   },
+   {
+    "turn": 70,
+    "kind": 1,
+    "race": "ジャパンカップ",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 101901
+   }
+  ]
+ },
+ {
   "chara_id": 1076,
   "goals": [
    {

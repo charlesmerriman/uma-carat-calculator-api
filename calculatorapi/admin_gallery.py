@@ -39,6 +39,9 @@ def _apply(modeladmin, request, items, decision, done):
             continue
         seen.add(key)
         decision(item, request.user)
+        # A history row each (Django's and the change trail's). The trail
+        # keeps no text or name from a player's post: it is not content.
+        modeladmin.log_change(request, item, f"{done}.")
     modeladmin.message_user(request, f"{done}: {len(seen)}.", messages.SUCCESS)
 
 
@@ -79,10 +82,12 @@ class GalleryVoteInline(TabularInline):
 @admin.register(GalleryPost)
 class GalleryPostAdmin(_ModerationActions, ModelAdmin):  # pylint: disable=too-many-ancestors
     list_display = (
-        "public_id", "author_name", "kind", "event", "caption", "view_count", "copy_count",
+        "public_id", "author_name", "kind", "visibility", "event", "caption", "view_count", "copy_count",
         "is_hidden", "content_updated_at",
     )
-    list_filter = ("is_hidden", "hidden_reason", "kind")
+    # A plan's level: a link-only or private plan is in no list on the site,
+    # so a moderator needs to see it here when one is reported.
+    list_filter = ("is_hidden", "hidden_reason", "kind", "visibility")
     list_select_related = ("author", "champions_meeting", "league_of_heroes")
     search_fields = ("public_id", "caption", "strategy", "author__display_name", "author__username")
     ordering = ("-content_updated_at",)
@@ -91,7 +96,8 @@ class GalleryPostAdmin(_ModerationActions, ModelAdmin):  # pylint: disable=too-m
     # fields are just empty. `event` is a property that is None for a plan
     # post, which the list shows as "-".
     readonly_fields = (
-        "public_id", "author", "kind", "caption", "strategy", "published_at", "content_updated_at",
+        "public_id", "author", "kind", "visibility", "listed_at", "caption", "strategy", "published_at",
+        "content_updated_at",
         "champions_meeting", "league_of_heroes", "team_snapshot", "preview_version", "source_team",
         "plan_snapshot", "plan_spending", "plan_sweat", "plan_strategies", "plan_range", "source_plan",
         "guide_snapshot", "source_guide",

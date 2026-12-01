@@ -102,9 +102,21 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
 
 - `GameEvent`'s reward amounts are plain fields on its own edit page (a "Rewards"
   fieldset), **not** an inline — a `GameEvent` carries at most one reward package.
+- `EventKind` ("Event kinds") is the list of kinds beyond the four built in. Its `slug` is
+  read-only once saved, a kind that events still use offers no delete, and the page has no
+  "delete selected" action (a queryset delete would skip the model's guard). The Events
+  column is a subquery count, since an event names its kind by text.
 - `StoryEvent` ("Free card events") edits its rewards through `StoryEventCardInline`
-  (a support card OR an uma per row, autocomplete, `must_get`, `note`, `order`), and filters by
-  `kind`. The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
+  (a support card OR an uma per row, autocomplete, `must_get`, `note`, `order`), or, on an
+  event of a Legend Race kind, its races through `LegendRaceEntryInline`
+  (`get_inlines`). `kind` is text on the model and a list on the form
+  (`formfield_for_dbfield` builds it from `event_kind_choices()` each time), the list filters by
+  kind through `EventKindFilter`, the **Starts** column is each event's resolved start
+  (`resolve_event_dates` once for the page's rows, in `get_changelist_instance`), and the Kind
+  column reads an annotation, so the list asks
+  nothing per row. **On the Timeline** is `show_on_timeline` as Automatic / Show / Hide.
+  **How it pays**, **Other rewards** and **Sources and notes** hold the columns the Carat
+  Data Sheet rework added; nothing reads them yet (`data-model.md`). The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
   read-only on an event the import made (one with a `game_id`), so an edit can't be undone by
   the next deploy; an event made by hand has no `game_id` and stays editable throughout. `save_model` ticks `rewards_edited` whenever a reward field changes, which is what
   stops the import writing rewards (the team's figures win). Display only: nothing here feeds
@@ -603,6 +615,38 @@ version: from then on the check makes a snapshot PR from it whenever it changes,
 never from a staged version, and the skills it first defined turn from "Coming to global" to
 on Global (the message says how many). **Ignore** sets a version aside. The check posts new
 versions and revisions to #calc-ops with a link here.
+
+## The change trail (for Admin mode on the site)
+
+Every save and delete made here also writes an `AdminChange` row (`data-model.md`,
+"`AdminChange`"), beside Django's own history entry. Admin mode on the site
+(`notes/admin-mode-plan.md`) reads it for its History page and Undo, so the history is one
+list whichever admin made the change. Nothing to do per page: `CalculatorAdminSite.register`
+(`admin_site.py`) mixes `site_admin/django_admin.ChangeTrailMixin` into every page of this
+app, and `test_site_admin_gate` fails if one is missing. A list action that saves rows itself
+should call `self.log_change(request, obj, "<what it did>")` per row, as the early access
+grant, the moderation actions, the guide visibility actions and Mark live do; its row names
+the action, and Undo is not offered for it because no form said which fields changed. Not
+recorded yet: the import tools (Patreon sync and CSV, Import courses, Link courses), which
+write through their own functions and get rows of their own when they move to the site.
+
+## The site's admin runs this admin's own classes
+
+Admin mode's API (`/site-admin/`, `api-reference.md` "Admin mode") has no serializers of its
+own: for each table it asks this admin's page for its form, its inline formsets and its
+permissions, and runs them as the change view does (`site_admin/engine.py`). So a page here
+IS the site's editor for that table, and three habits keep the two the same:
+
+- **A rule a save must keep lives in the form or the model**, never only in a template or in
+  unfold's JavaScript. The site never draws the template.
+- **A field the page shows read-only cannot be changed on the site either**, by name. An
+  import-owned field locked through `get_readonly_fields` is locked in both places.
+- **A list action that writes calls `log_change` per row** (above), and returns nothing:
+  an action that answers with a page of its own only runs here.
+
+The site keeps two things this admin does not: a save changes only the fields the editor
+sent (this admin also rewrites a NULL text as "" or drops a trailing newline on every save),
+and removing an inline row that other records hang off asks for the count first.
 
 ## Local gotcha
 

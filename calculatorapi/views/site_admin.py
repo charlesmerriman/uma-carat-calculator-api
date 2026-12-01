@@ -1,0 +1,385 @@
+"""
+Admin mode's API: staff reading and writing the site's content from the site
+(notes/admin-mode-plan.md, Design 4). The work is in calculatorapi/site_admin/;
+these views only gate, parse and answer.
+
+GET    /site-admin/schema                        what this account can open
+GET    /site-admin/<resource>                    the list (q, o, p, filters)
+GET    /site-admin/<resource>/new                the add form
+POST   /site-admin/<resource>                    create          400 {error, errors}
+GET    /site-admin/<resource>/<id>               one record, its rows, version, changes
+PATCH  /site-admin/<resource>/<id>               save            409 {error, current}
+GET    /site-admin/<resource>/<id>/delete        what a delete takes with it
+POST   /site-admin/<resource>/<id>/impact        {fields, inlines?} what a save would change
+DELETE /site-admin/<resource>/<id>               {confirm: total}  409 {code, preview}
+POST   /site-admin/<resource>/actions/<name>     {ids} a list action
+GET    /site-admin/pick/<resource>?q=&ids=       picker search, with pictures
+GET    /site-admin/images?prefix=                the picture library
+POST   /site-admin/images                        multipart {prefix, file}
+POST   /site-admin/batch                         {writes: [...]} all or nothing
+GET    /site-admin/changes?resource=&id=&p=      the change trail
+POST   /site-admin/changes/<id>/revert           Undo one change
+POST   /site-admin/changes/batch/<uuid>/revert   Undo a whole batch, as one
+GET    /site-admin/search?q=                     the command bar's record search
+GET    /site-admin/game-files/gachas             support gachas the site has no banner for
+GET    /site-admin/game-files/race/<resource>/<n> a CM's or LoH's course and conditions
+POST   /site-admin/<resource>/actions/set-field  {ids, field, value, preview} one field on many rows
+GET    /site-admin/attention[?dismissed=1]       what needs attention (or what was marked fine)
+POST   /site-admin/attention/<check>/<id>        Mark as fine
+DELETE /site-admin/attention/<check>/<id>        its Undo
+GET    /site-admin/bot-preview                   the Discord bot's posts, the next 14 days
+GET    /site-admin/<resource>?attention=<check>  a check's rows, as the list
+
+All IsAuthenticated, then the gate: Admin mode switched on and an active
+staff account (site_admin.access). Anyone else, and any resource the caller
+may not open, gets the same 404 as a path that does not exist, so nobody
+learns which tables or ids are there. Tier A resources only until the
+authenticator unlock (release 3).
+"""
+
+from functools import wraps
+
+from django.contrib.contenttypes.models import ContentType
+from django.core.paginator import Paginator
+from rest_framework import permissions, status
+from rest_framework.decorators import api_view, parser_classes, permission_classes, throttle_classes
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
+
+from calculatorapi import announcements, discord_messages
+from calculatorapi.models import AdminChange, BannerTimeline
+from calculatorapi.site_admin import (
+    access, attention, bulk, engine, game_files, images, impact, lists, pickers, registry, search, tiers, undo,
+)
+
+NOT_FOUND = {"error": "Not found."}
+CHANGES_PER_PAGE = 50
+
+
+class _WritesOnlyThrottle(UserRateThrottle):
+    """DRF throttles every method a view takes, and the list, record and
+    picture routes answer reads too. The budget is for writes: browsing the
+    tables and opening records never spends it, or an editor clicking through
+    the library would be refused at Save."""
+
+    def allow_request(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return super().allow_request(request, view)
+
+
+class SiteAdminWriteThrottle(_WritesOnlyThrottle):
+    """Saves, deletes and batches. Each save drops the public payload, so a
+    runaway client is capped well above what a person can click."""
+    scope = "site_admin"
+
+
+class SiteAdminActionThrottle(_WritesOnlyThrottle):
+    """List actions and uploads: heavier, rarer."""
+    scope = "site_admin_action"
+
+
+def _gate(view):
+    """Admin mode on, and an active staff account; else the 404 every other
+    refusal looks like. Engine refusals come back as their own answers."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not access.is_site_admin(request.user):
+            return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+        try:
+            return view(request, *args, **kwargs)
+        except engine.EngineError as exc:
+            return Response(exc.payload, status=exc.status)
+
+    return wrapped
+
+
+# ── What this account can open ───────────────────────────────────────────────
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_schema(request):
+    resources = []
+    for model in admin_models():
+        if not access.can(request, model, access.VIEW):
+            continue
+        meta = model._meta  # pylint: disable=protected-access
+        resources.append({
+            "name": registry.resource_name(model),
+            "label": str(meta.verbose_name),
+            "label_plural": str(meta.verbose_name_plural),
+            "section": registry.section_of(model),
+            "tier": tiers.tier_for(model),
+            "can": {action: access.can(request, model, action)
+                    for action in (access.VIEW, access.ADD, access.CHANGE, access.DELETE)},
+            "actions": engine.actions_for(request, model) if access.can(request, model, access.CHANGE) else [],
+            "bulk": bulk.fields_for(model) if access.can(request, model, access.CHANGE) else [],
+        })
+    return Response({"sections": access.sections_for(request), "resources": resources})
+
+
+def admin_models():
+    """Every resource, in the panel's section order."""
+    models = []
+    for section in registry.SECTIONS:
+        models.extend(section.models())
+    return [model for model in models if registry.is_resource(model)]
+
+
+# ── One resource ─────────────────────────────────────────────────────────────
+
+@api_view(["GET", "POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+def site_admin_list(request, resource):
+    if request.method == "POST":
+        model = engine.resource(request, resource, access.ADD)
+        return Response(engine.save(request, model, None, request.data), status=status.HTTP_201_CREATED)
+    model = engine.resource(request, resource, access.VIEW)
+    key = request.query_params.get("attention")
+    if key:
+        ids = attention.ids_for(key, model)
+        if ids is None:
+            raise engine.EngineError(400, "That check isn't one of this table's.")
+        return Response(lists.list_rows(request, model, attention=(key, ids)))
+    return Response(lists.list_rows(request, model))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_new(request, resource):
+    model = engine.resource(request, resource, access.ADD)
+    return Response(engine.read(request, model))
+
+
+@api_view(["GET", "PATCH", "DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+def site_admin_record(request, resource, object_id):
+    if request.method == "PATCH":
+        model = engine.resource(request, resource, access.CHANGE)
+        obj = engine.get_object(request, model, object_id)
+        return Response(engine.save(request, model, obj, request.data))
+    if request.method == "DELETE":
+        model = engine.resource(request, resource, access.DELETE)
+        obj = engine.get_object(request, model, object_id)
+        return Response(engine.delete(request, model, obj, request.data.get("confirm")))
+    model = engine.resource(request, resource, access.VIEW)
+    return Response(engine.read(request, model, engine.get_object(request, model, object_id)))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_delete_preview(request, resource, object_id):
+    model = engine.resource(request, resource, access.DELETE)
+    obj = engine.get_object(request, model, object_id)
+    return Response(engine.delete_preview(request, [obj]))
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_impact(request, resource, object_id):
+    """What saving these values would change, worked out in memory: writes
+    nothing (site_admin/impact.py). Not throttled as a write, since it is
+    not one; the editor asks it as the editor types."""
+    model = engine.resource(request, resource, access.CHANGE)
+    obj = engine.get_object(request, model, object_id)
+    return Response(impact.preview(request, model, obj, request.data or {}))
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminActionThrottle])
+@_gate
+def site_admin_action(request, resource, name):
+    model = engine.resource(request, resource, access.CHANGE)
+    if name == "set-field":
+        return Response(bulk.set_field(request, model, request.data or {}))
+    ids = request.data.get("ids") or []
+    if not isinstance(ids, list) or not ids:
+        raise engine.EngineError(400, "Pick at least one row.")
+    return Response(engine.run_action(request, model, name, ids))
+
+
+# ── Needs attention ──────────────────────────────────────────────────────────
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_attention(request):
+    """Every check this account may see (site_admin/attention.py), each with
+    whether it may mark rows fine; `?dismissed=1`, the rows marked fine."""
+    if request.query_params.get("dismissed"):
+        visible = {check.key for check in attention.CHECKS if access.can(request, check.model, access.VIEW)}
+        return Response({"dismissed": [row for row in attention.dismissed() if row["check"] in visible]})
+    answer = attention.answer()
+    checks = []
+    for entry in answer["checks"]:
+        model = attention.BY_KEY[entry["key"]].model
+        if access.can(request, model, access.VIEW):
+            checks.append({**entry, "can_dismiss": access.can(request, model, access.CHANGE)})
+    return Response({"checks": checks, "built_at": answer["built_at"]})
+
+
+@api_view(["POST", "DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+def site_admin_attention_dismiss(request, check_key, object_id):
+    """Mark one row of one check as fine, or (DELETE) take that back."""
+    check = attention.BY_KEY.get(check_key)
+    if check is None or not access.can(request, check.model, access.CHANGE):
+        return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    object_id = str(object_id)
+    if request.method == "DELETE":
+        attention.undismiss(check, object_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    entry = next(entry for entry in attention.answer()["checks"] if entry["key"] == check.key)
+    item = next((item for item in entry["items"] if attention.item_key(check, item) == object_id), None)
+    label = (item.get("label") or item.get("name") or "") if item else ""
+    attention.dismiss(request, check, object_id, label)
+    return Response({"dismissed": True}, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_bot_preview(request):
+    """The Discord bot's moments for the next 14 days, from the function its
+    own route serves (announcements.upcoming), each with whether its post is
+    already claimed. Read for Today; the bot's own keys stay the bot's."""
+    moments = announcements.upcoming(request, attention.SOON.days)
+    claimed = discord_messages.recorded_keys(f"announce:{moment['key']}" for moment in moments)
+    return Response({"moments": [
+        {
+            "key": moment["key"],
+            "kind": moment["kind"],
+            "milestone": moment["milestone"],
+            "name": moment.get("name", ""),
+            "at": moment["at"].isoformat(),
+            "predicted": moment["predicted"],
+            "claimed": f"announce:{moment['key']}" in claimed,
+        }
+        for moment in moments
+    ]})
+
+
+# ── Pickers and pictures ─────────────────────────────────────────────────────
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_pick(request, resource):
+    model = engine.resource(request, resource, access.VIEW)
+    ids = [item for item in (request.query_params.get("ids") or "").split(",") if item]
+    return Response({"results": pickers.pick(request, model, request.query_params.get("q", ""), ids)})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([permissions.IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser, JSONParser])
+@throttle_classes([SiteAdminActionThrottle])
+@_gate
+def site_admin_images(request):
+    if request.method == "POST":
+        return Response(
+            images.upload(request, request.data.get("prefix"), request.data.get("file")),
+            status=status.HTTP_201_CREATED,
+        )
+    return Response(images.listing(
+        request, request.query_params.get("prefix"), refresh=request.query_params.get("refresh") == "1"))
+
+
+# ── Batches and the trail ────────────────────────────────────────────────────
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+def site_admin_batch(request):
+    return Response(engine.run_batch(request, request.data.get("writes")))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_changes(request):
+    """The change trail, newest first, for the records this account may view
+    (tier A only until the unlock: a row about an account, a supporter or a
+    plan is not listed)."""
+    visible = [
+        ContentType.objects.get_for_model(model)
+        for model in admin_models()
+        if tiers.tier_for(model) == tiers.CONTENT and access.can(request, model, access.VIEW)
+    ]
+    rows = AdminChange.objects.filter(content_type__in=visible).select_related("actor", "content_type")
+    resource = request.query_params.get("resource")
+    if resource:
+        model = engine.resource(request, resource, access.VIEW)
+        rows = rows.filter(content_type=ContentType.objects.get_for_model(model))
+        if request.query_params.get("id"):
+            rows = rows.filter(object_id=request.query_params["id"])
+    if request.query_params.get("batch"):
+        rows = rows.filter(batch=request.query_params["batch"])
+    page = Paginator(rows, CHANGES_PER_PAGE).get_page(request.query_params.get("p"))
+    return Response({
+        "results": [engine.serialize_change(row, request.user) for row in page],
+        "page": page.number,
+        "pages": page.paginator.num_pages,
+        "count": page.paginator.count,
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+def site_admin_revert(request, change_id):
+    return Response(undo.revert(request, change_id, request.data.get("confirm_removals")))
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+def site_admin_revert_batch(request, batch_id):
+    return Response(undo.revert_batch(request, batch_id))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_game_gachas(request):
+    """Support gachas in the game's files the site has no banner for, each a
+    draft for an editor to review (site_admin/game_files.py). Reads the
+    committed snapshots; writes nothing."""
+    if not access.can(request, BannerTimeline, access.ADD):
+        return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    return Response({"gachas": game_files.support_gachas_not_on_site()})
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_game_race(request, resource, number):
+    """A CM's or LoH's course and conditions by its number, from the race links."""
+    model = engine.resource(request, resource, access.VIEW)
+    values = game_files.race_draft(registry.resource_name(model), number)
+    if values is None:
+        return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    return Response({"values": values})
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_search(request):
+    return Response({"groups": search.search(request, request.query_params.get("q", ""))})

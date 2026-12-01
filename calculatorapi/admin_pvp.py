@@ -1070,6 +1070,9 @@ class PvpGuideAdmin(ModelAdmin):
             # two clear it (it only exists on a Public guide).
             tools = guide.tools_public and visibility == PvpGuideVisibility.PUBLIC
             pvp_guide_editing.set_visibility(guide, request.user, visibility, tools)
+            # A history row each (Django's and the change trail's): the
+            # action writes with update(), which no form or signal reports.
+            self.log_change(request, guide, f"Set to {label}.")
             count += 1
         self.message_user(request, f"{count} guide(s) set to {label}.", messages.SUCCESS)
 
@@ -1120,6 +1123,7 @@ class PvpGuideAdmin(ModelAdmin):
         pvp_guide_revisions.record(target, request.user, PvpGuideRevisionSource.COPY)
         public_payload_cache.invalidate()
         total = sum(copied.values())
+        self.log_change(request, target, f"Copied {total} row(s) from {source}.")
         self.message_user(
             request,
             f"Copied {total} row(s) from {source}. Check each tab, then save.",
@@ -1158,6 +1162,7 @@ class PvpGuideAdmin(ModelAdmin):
                     if not was_preview:
                         pvp_guide_revisions.record(guide, request.user, PvpGuideRevisionSource.SHEET)
                         public_payload_cache.invalidate()
+                        self.log_change(request, guide, "Loaded from the sheet.")
                         self.message_user(
                             request,
                             f"Loaded the sheet's \"{summary['source']}\" into {guide}. "
@@ -1202,6 +1207,7 @@ class PvpGuideAdmin(ModelAdmin):
                 pvp_guide_revisions.record(guide, request.user, PvpGuideRevisionSource.TRACK_GREENS)
                 # bulk_create raises no signals.
                 public_payload_cache.invalidate()
+                self.log_change(request, guide, f"Added {len(added)} track green skill(s).")
                 self.message_user(
                     request,
                     f"Added {len(added)} track green skill(s) to Everyone: "

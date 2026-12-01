@@ -135,6 +135,20 @@ def skill_row(**overrides):
     return row
 
 
+def slot_three():
+    """The third slot's columns as JP's skill_data has them on every row: empty."""
+    row = {"precondition_3": "", "condition_3": "", "float_ability_time_3": 0,
+           "ability_time_usage_3": 1, "float_cooldown_time_3": 0}
+    for m in (1, 2, 3):
+        row.update({
+            f"ability_type_3_{m}": 0, f"float_ability_value_3_{m}": 0,
+            f"ability_value_usage_3_{m}": 1, f"ability_value_level_usage_3_{m}": 1,
+            f"additional_activate_type_3_{m}": 0, f"target_type_3_{m}": 1,
+            f"target_value_3_{m}": 0,
+        })
+    return row
+
+
 class EffectSlotTests(CalculatorTestCase):
     def test_a_one_slot_skill_keeps_its_raw_numbers(self):
         # Xceleration-like: one speed boost, 2.4 s, 500 s cooldown, verbatim.
@@ -154,6 +168,92 @@ class EffectSlotTests(CalculatorTestCase):
             ability_type_1_1=27, condition_2="order==1", ability_type_2_1=31, ability_type_2_3=9,
         ))
         self.assertEqual([[a["type"] for a in slot["abilities"]] for slot in two], [[27], [31, 9]])
+
+    def test_slot_three_only_with_a_third_condition(self):
+        # JP's skill_data has a third slot's columns on every row; only a
+        # skill with a condition_3 has a third slot (100751, 2026-12-01).
+        blank = slot_three()
+        self.assertEqual(len(extractor.effect_slots(skill_row(
+            ability_type_1_1=27, condition_2="order==1", ability_type_2_1=27, **blank,
+        ))), 2)
+        three = extractor.effect_slots(skill_row(
+            ability_type_1_1=27, condition_2="order==1", ability_type_2_1=27,
+            **{**blank, "condition_3": "phase==3", "ability_type_3_1": 27,
+               "float_ability_value_3_1": 2500, "float_ability_time_3": 30000},
+        ))
+        self.assertEqual([slot["duration"] for slot in three], [0, 0, 30000])
+        self.assertEqual(three[2]["abilities"][0]["value"], 2500)
+
+    def test_a_slot_shape_nobody_has_read_stops_the_extract(self):
+        # Slot 3 without slot 2 would be paired with the wrong condition by
+        # the import, which matches effects to conditions by position.
+        gap = skill_row(id=1, **{**slot_three(), "condition_3": "phase==3", "ability_type_3_1": 27})
+        with self.assertRaisesRegex(SystemExit, "fills slot 3 but not slot 2"):
+            extractor.check_slot_shape(gap)
+        unconditional = skill_row(id=1, condition_2="order==1", **{**slot_three(), "ability_type_3_1": 27})
+        with self.assertRaisesRegex(SystemExit, "slot 3 abilities with no condition_3"):
+            extractor.check_slot_shape(unconditional)
+        fourth = skill_row(id=1, condition_4="phase==3", ability_type_4_1=0)
+        with self.assertRaisesRegex(SystemExit, "uses skill_data's slot 4"):
+            extractor.check_slot_shape(fourth)
+        # Global's table has no third slot at all: nothing to check.
+        extractor.check_slot_shape(skill_row(id=1, ability_type_1_1=27))
+
+
+def skill_db(rows):
+    """An in-memory mdb whose skill_data holds `rows` of (id, icon_id, condition_1)."""
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE skill_data (id INTEGER, icon_id INTEGER, condition_1 TEXT)")
+    conn.executemany("INSERT INTO skill_data VALUES (?, ?, ?)", rows)
+    return conn
+
+
+class SkillIconFillTests(CalculatorTestCase):
+    """`--skill-icons`: a teammate's skill_data_processed.csv beside a raw JP mdb."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(tmp.cleanup)
+        self.csv_path = Path(tmp.name) / "skill_data_processed.csv"
+        self.conn = skill_db([(100011, 20013, "order==1"), (100751, 0, "phase==3")])
+        self.addCleanup(self.conn.close)
+
+    def write(self, rows):
+        with self.csv_path.open("w", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["id", "icon_id", "condition_1"])
+            writer.writerows(rows)
+
+    def test_only_a_blank_icon_is_filled(self):
+        self.write([(100011, 20013, "order==1"), (100751, 20011, "phase==3")])
+        self.assertEqual(extractor.load_skill_icons(self.conn, self.csv_path), {100751: 20011})
+
+    def test_a_csv_from_another_days_table_is_refused(self):
+        # A changed condition: the CSV is not this mdb's skill_data.
+        self.write([(100011, 20013, "order==1"), (100751, 20011, "phase==2")])
+        with self.assertRaisesRegex(SystemExit, "skill 100751's condition_1 differs"):
+            extractor.load_skill_icons(self.conn, self.csv_path)
+        # A skill the mdb has and the CSV doesn't.
+        self.write([(100011, 20013, "order==1")])
+        with self.assertRaisesRegex(SystemExit, "1 skill\\(s\\) missing from it"):
+            extractor.load_skill_icons(self.conn, self.csv_path)
+
+    def test_kept_icons_fill_only_blanks_from_the_committed_snapshot(self):
+        # The daily check can't reach the CSV: it keeps what an earlier
+        # refresh filled. A skill new since then stays blank.
+        conn = skill_db([(100011, 20013, "order==1"), (100751, 0, "phase==3"), (100761, 0, "phase==2")])
+        self.addCleanup(conn.close)
+        committed = self.csv_path.parent / "skills.json"
+        committed.write_text(json.dumps([{"id": 100011, "icon_id": 20099}, {"id": 100751, "icon_id": 20011}]),
+                             encoding="utf-8")
+        self.assertEqual(extractor.kept_icons(conn, committed), {100751: 20011})
+        self.assertEqual(extractor.kept_icons(conn, committed.parent / "missing.json"), {})
+
+    def test_an_icon_the_mdb_sets_is_never_replaced(self):
+        self.write([(100011, 20099, "order==1"), (100751, 20011, "phase==3")])
+        with self.assertRaisesRegex(SystemExit, "changes skill 100011's icon"):
+            extractor.load_skill_icons(self.conn, self.csv_path)
 
 
 def evolution_db(with_side_tables=True):
