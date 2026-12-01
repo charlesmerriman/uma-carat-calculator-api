@@ -79,6 +79,7 @@ class SpikeTests(EngineTestCase):
         self.assertEqual(record["values"]["image"], "umas/Kitasan.png")
         self.assertEqual(record["fields"]["image"]["type"], "image")
         self.assertTrue(record["fields"]["image"]["pickable"])
+        self.assertTrue(record["display"]["image"]["image"].endswith("umas/Kitasan.png"))
         self.assertEqual([inline["prefix"] for inline in record["inlines"]], ["skills"])
         # A save that changes nothing leaves the record as it was, and no row.
         response = self.patch("uma", uma.pk, {"version": record["version"]})

@@ -405,7 +405,9 @@ def read(request, model, obj=None):  # pylint: disable=too-many-locals
     display = {}
     if not add:
         for name, spec in fields.items():
-            if spec["type"] == "display":
+            # Read-only fields, and each picture's URL beside its storage key
+            # (the site draws the picture; the key alone names no address).
+            if spec["type"] == "display" or (spec["type"] in ("image", "file") and values.get(name)):
                 display[name] = _cell(name, obj, model_admin_)
     collected = {}
     _collect_refs(collected, form, values)
