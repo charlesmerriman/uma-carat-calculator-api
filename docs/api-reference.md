@@ -112,7 +112,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "ad_free": true,
   "early_access": true,
   "guide_editor": false,
-  "site_admin": { "on": false, "sections": [], "unlock": "none" },
+  "site_admin": { "on": false, "sections": [], "pages": [], "unlock": "none" },
   "linked_providers": [
     { "provider": "google", "linked_at": "2026-07-02" },
     { "provider": "patreon", "linked_at": "2026-09-08" }
@@ -1538,6 +1538,31 @@ every tier B and C table until the authenticator unlock), and a missing id all g
 `AdminChange` row with `source: "site"`. Throttles: `site_admin` (600/hour) on saves,
 deletes and batches; `site_admin_action` (120/hour) on list actions and uploads.
 
+**The overhaul's keys sit beside the old ones (2026-12-01, `notes/admin-overhaul-plan.md`).**
+Admin mode is live and the api deploys before the web, so nothing the live web reads
+changed shape:
+
+- `sections` (on `GET /account` and the schema) and each resource's `section` are as they
+  were. **`pages`** is the panel's new page list (`today`, `schedule`, `library`, `people`,
+  `history`; `registry.PAGES`), a resource's **`page`** is the one it is listed on, its
+  **`group`** is its place in the Library (`registry.GROUPS`: Banners, Events, Characters,
+  PvP, Income, Site; `groups` carries them in order, each with its tables' names in order),
+  and **`count`** is the table's row count by the Django admin's own queryset. The old keys
+  come out a release after the web that reads the new ones.
+- The banner window, Champions Meeting and League of Heroes lists gained three columns,
+  **appended** (`starts`, `ends`, `image_preview`): the dates the site shows, predicted
+  when global is empty, sortable through `o=` like any column, and a `when` filter
+  (`around`, `running`, `upcoming`, `past`). Appended because the site's Confirm dates tool
+  sorts the list by position (`o=3` is the JP start). The list opens newest first by `starts`.
+- A layout section's **`tab`** is true when the Django admin's fieldset carries the class
+  `site-tab` (`registry.SITE_TAB_CLASS`; today only "Sources and notes").
+- A change carries **`labels`**: `{field key: the Django admin's label for it}`, so History
+  reads like the form. `by` is a handle, `source` is `site`, `django` or `import`, `since`
+  is a date (one that is not a date matches nothing), `q` is a word in the record's name.
+- An attention check's **`urgency`** is `soon` or `backlog` (`attention.Check.urgency`).
+- "Planned by" has no route of its own: `GET /site-admin/banneruma?id__in=1,2,3` (and
+  `bannersupport`) answers for a page's banners with the Django admin's `planned_by` cell.
+
 **Values** use the change trail's format both ways (`site_admin/codec.py`): a foreign key
 is its id, a many-to-many a sorted list of ids, a picture its storage key, a date
 `"2026-12-01"`, a date and time ISO 8601 in UTC (`"2026-12-01T15:00:00Z"`), a decimal a
@@ -1546,11 +1571,11 @@ is kept exactly as stored.
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /site-admin/schema` | | `{sections, resources: [{name, label, label_plural, section, tier, can: {view, add, change, delete}, actions: [{name, label}], bulk: [{name, label, type, choices?}]}]}`: what this account may open; `bulk` the fields set-field may set on many rows |
+| `GET /site-admin/schema` | | `{sections, pages, groups: [{key, label, resources: [name]}], resources: [{name, label, label_plural, section, page, group, count, tier, can: {view, add, change, delete}, actions: [{name, label}], bulk: [{name, label, type, choices?}]}]}`: what this account may open; `bulk` the fields set-field may set on many rows |
 | `GET /site-admin/<resource>` | `?q=&o=&p=` and each filter's own parameter | the Django admin list's own result: `{columns: [{name, label, sortable, order_index}], rows: [{id, label, cells}], count, total, page, pages, search, query, filters: [{title, choices: [{label, query, selected}]}], editable}`. A cell is a value, `{image: url}` or `null`; `o` takes a column's `order_index` (`-` for descending); a filter choice's `query` is the query string to send. `400` for a filter or sort the page does not have. A table with source links (windows, CMs, LoHs) also gives each row `sources: [{label, url}]`. `?attention=<check>` lists that needs-attention check's rows (`attention` in the answer names it, and every filter choice's `query` keeps it); `400` for a check of another table |
 | `GET /site-admin/<resource>/new` | | the add form: as a record below, with no `id`, `version` or `changes` |
 | `POST /site-admin/<resource>` | `{fields, inlines?}` | `201` the new record, with `saved_change` as below |
-| `GET /site-admin/<resource>/<id>` | | `{resource, id, label, layout: [{title, description, fields}], fields: {name: {name, type, label, help, required, locked, ...}}, values, display, inlines: [{prefix, label, model, resource, fields, can_add, can_change, can_delete, min_num, max_num}], rows: {prefix: [{id, label, values, display}]}, refs: {"app.model": {id: {label, image}}}, can: {change, delete}, version, changes}`. A field's `type` is one of `text`, `textarea`, `slug`, `url`, `email`, `integer`, `number`, `boolean`, `date`, `datetime`, `time`, `choice` (with `choices`), `one` / `many` (with `resource` to search through the picker, or `choices`), `image` / `file` (with `folder` and `pickable`), `json`, `links` (a JSON list of `{label, url}`, drawn as rows), or `display` (read-only, its value in `display`). `refs` names every record a foreign key points at; `changes` are the last five trail rows; a window, CM or LoH also carries `sources: [{label, url}]`, its saved links, JP and Global first |
+| `GET /site-admin/<resource>/<id>` | | `{resource, id, label, layout: [{title, description, fields, tab}], fields: {name: {name, type, label, help, required, locked, ...}}, values, display, inlines: [{prefix, label, model, resource, fields, can_add, can_change, can_delete, min_num, max_num}], rows: {prefix: [{id, label, values, display}]}, refs: {"app.model": {id: {label, image}}}, can: {change, delete}, version, changes}`. A field's `type` is one of `text`, `textarea`, `slug`, `url`, `email`, `integer`, `number`, `boolean`, `date`, `datetime`, `time`, `choice` (with `choices`), `one` / `many` (with `resource` to search through the picker, or `choices`), `image` / `file` (with `folder` and `pickable`), `json`, `links` (a JSON list of `{label, url}`, drawn as rows), or `display` (read-only, its value in `display`). `refs` names every record a foreign key points at; `changes` are the last five trail rows; a window, CM or LoH also carries `sources: [{label, url}]`, its saved links, JP and Global first |
 | `PATCH /site-admin/<resource>/<id>` | `{version, fields?, inlines?: {prefix: {change: [{id, fields}], add: [{fields}], delete: [id]}}, confirm_removals?}` | the saved record, with `saved_change`: the id of the trail row this save wrote, or `null` when it changed nothing (the site's Ctrl+Z undoes exactly that row). `409 {error, current}` when `version` is behind (someone saved since). Removing a row other records hang off (a banner in its window takes players' planned rows with it) is `409 {error, code: "confirm_removals", preview}` until `confirm_removals` equals `preview.others`; its trail row then offers no Undo |
 | `GET /site-admin/<resource>/<id>/delete` | | `{counts: [{label, count}], total, others, players, protected, blocked}`: what a delete takes with it (the Django admin's collector). `blocked` names tables this account may not delete from; `protected`, records that refuse it |
 | `POST /site-admin/<resource>/<id>/impact` | `{fields, inlines?}` (a save's body, unsaved) | `{dates: [{resource, id, label, before: {start, end, predicted}, after}], bot: [{key, kind, milestone, name, before, after, claimed}], removes: preview \| null, notes: [text]}`: what saving these values would change, worked out in memory and writing NOTHING (`site_admin/impact.py`). `dates` for a window, CM or LoH whose dates or offset change: every row of the three calendars that moves. `bot`: each Discord post that moves, `claimed` when the bot already took its key (it won't post again). `removes`: the delete preview of the rows the edit removes. Not throttled as a write |
@@ -1560,8 +1585,8 @@ is kept exactly as stored.
 | `GET /site-admin/images` | `?prefix=umas/&refresh=1` | `{prefix, images, available}`: one picture folder (the Django admin picker's allow-list) |
 | `POST /site-admin/images` | multipart `{prefix, file}` | `201 {key, url}`: an upload (8 MB at most, an image Pillow reads), to pick by its key. Layered uma art is stored as lossless WebP |
 | `POST /site-admin/batch` | `{writes: [{op: "create" \| "update" \| "delete" \| "action", resource, id?, body?, confirm?, name?, ids?}]}` | `{batch, results}`: all in ONE transaction, all or nothing (`400` with the failing write's `index`). A later write names an earlier create's new id as `{"$ref": index}`. The trail rows share the batch id |
-| `GET /site-admin/changes` | `?resource=&id=&batch=&p=` | `{results: [{id, at, by, is_you, source, action, resource, object_id, label, note, before, after, rows, batch, reverts, undo_blocked}], page, pages, count}`: the trail for the content this account may view, newest first; `by` is a handle |
-| `GET /site-admin/attention` | `?dismissed=1` for the rows marked fine | `{checks: [{key, kind, resource, title, issue, count, items, can_dismiss}], built_at}`: what needs an editor (`site_admin/attention.py`), only the checks whose table this account may view. `kind` `records`: `items` are `[{id, label}]`, and the Library shows them as `GET /site-admin/<resource>?attention=<key>`. `kind` `missing`: `items` are `[{game_id, name, existing}]`, cards in the game snapshot no row holds, `existing` an unlinked row whose name fits. Built at most every five minutes and dropped on every admin write. With `?dismissed=1`: `{dismissed: [{check, title, resource, object_id, label, by, at}]}` |
+| `GET /site-admin/changes` | `?resource=&id=&batch=&by=&source=&since=&q=&p=` | `{results: [{id, at, by, is_you, source, action, resource, object_id, label, note, before, after, rows, batch, reverts, undo_blocked}], page, pages, count}`: the trail for the content this account may view, newest first; `by` is a handle |
+| `GET /site-admin/attention` | `?dismissed=1` for the rows marked fine | `{checks: [{key, kind, urgency, resource, title, issue, count, items, can_dismiss}], built_at}`: what needs an editor (`site_admin/attention.py`), only the checks whose table this account may view. `kind` `records`: `items` are `[{id, label}]`, and the Library shows them as `GET /site-admin/<resource>?attention=<key>`. `kind` `missing`: `items` are `[{game_id, name, existing}]`, cards in the game snapshot no row holds, `existing` an unlinked row whose name fits. Built at most every five minutes and dropped on every admin write. With `?dismissed=1`: `{dismissed: [{check, title, resource, object_id, label, by, at}]}` |
 | `POST /site-admin/attention/<check>/<id>` | | `201`: Mark as fine (one row out of one check). `404` for an unknown check or one this account may not change. Throttled as a write |
 | `DELETE /site-admin/attention/<check>/<id>` | | `204`: its Undo |
 | `GET /site-admin/bot-preview` | | `{moments: [{key, kind, milestone, name, at, predicted, claimed}]}`: the Discord bot's moments for the next 14 days (`announcements.upcoming`, the function `GET /bot/upcoming` serves), `claimed` when the bot already took the post's key |

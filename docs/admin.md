@@ -178,6 +178,26 @@ Two deliberate behaviours:
 
 ## Changelist extras
 
+### Starts and Ends: the dates the site shows, as sortable columns
+
+The banner window, Champions Meeting and League of Heroes lists carry `starts` and `ends`
+(`EffectiveDatesMixin`): a confirmed row's global dates, a predicted row's dates as the
+site works them out. They are not columns of the table, so the whole calendar is resolved
+once per list (`build_effective_date_maps`, about 7 ms) and handed to the database as one
+`CASE` annotation keyed by primary key. That makes them sortable and backs the `when`
+filter (`EffectiveWhenFilter`) with no query per row.
+
+Two things that are easy to get wrong:
+
+- **The default sort lives on the list class, not on the admin.** `ordering` is checked
+  against the model's own fields, and `get_ordering` is also read by every other admin page
+  with a picker onto the table, on a plain queryset that has no annotation (the every-page
+  render test fails on it). `_effective_dates_changelist` wraps unfold's list class and
+  answers the default there.
+- **New list columns on these three pages are appended.** The site's Confirm dates tool
+  sorts by position (`o=3`), so a column inserted ahead of the JP start re-sorts it.
+
+
 - Banner lists carry a sortable **SQL-annotated "Planned by" column** (count of users
   planning each banner).
 - The four rank tables use `list_editable` grids for fast bulk editing.
@@ -285,7 +305,7 @@ change to what a sync *means* belongs in `admin_patreon_import.py`, never in a c
   which is how existing rows get their id with no data migration (`Patreon id filled` in
   the summary). The one thing the reconcile refuses to guess at is an id-less row whose
   name matches **two** stored rows — nothing is written and the summary says so.
-- New tiers are created at the bottom of the order; reorder them on the Patreon Tiers
+- New tiers are created at the bottom of the order; reorder them on the Supporter tiers
   page or with `set_patreon_tier_order`.
 - `patron_since` is **filled, never overwritten**. Only the API supplies it (the CSV has
   no such column), and a date an editor corrected by hand survives the next sync. The
