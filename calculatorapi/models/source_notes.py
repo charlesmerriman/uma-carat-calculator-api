@@ -60,6 +60,21 @@ class SourceNotes(models.Model):
     class Meta:
         abstract = True
 
+    def source_list(self):
+        """Every link the record names, JP and Global first, each as
+        {"label", "url"}: the site editor's link buttons and its "Open all
+        sources" list. Defensive about extra_links' shape, since only the
+        form's validator enforces it (a shell write could skip it)."""
+        links = []
+        if self.jp_link:
+            links.append({"label": "JP source", "url": self.jp_link})
+        if self.global_link:
+            links.append({"label": "Global source", "url": self.global_link})
+        for link in self.extra_links or []:
+            if isinstance(link, dict) and isinstance(link.get("url"), str) and link["url"]:
+                links.append({"label": link.get("label") or "Link", "url": link["url"]})
+        return links
+
     def source_count(self):
         """How many sources the record names: the list column's figure."""
-        return int(bool(self.jp_link)) + int(bool(self.global_link)) + len(self.extra_links or [])
+        return len(self.source_list())
