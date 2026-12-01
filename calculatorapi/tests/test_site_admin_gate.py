@@ -3,6 +3,7 @@ the one permission function, GET /account's `site_admin` block, the kill
 switch, and the change trail every Django admin save now writes."""
 
 from io import StringIO
+from unittest import mock
 
 from django.apps import apps
 from django.contrib import admin
@@ -13,6 +14,7 @@ from django.urls import reverse
 from rest_framework.authtoken.models import Token
 
 from calculatorapi import gallery, public_payload_cache
+from calculatorapi.admin import ClubRankAdmin
 from calculatorapi.content_snapshot import CONTENT_MODELS, PRIVATE_MODELS
 from calculatorapi.models import (
     AdminChange,
@@ -23,13 +25,16 @@ from calculatorapi.models import (
     CustomUser,
     FaqCategory,
     FaqItem,
+    GameDataVersion,
+    PvpGuide,
     SitePage,
     Uma,
 )
 from calculatorapi.site_admin import access, registry, tiers, trail
 from calculatorapi.site_admin.django_admin import ChangeTrailMixin
+from . import test_admin
 from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
-from .factories import auth_client, make_user
+from .factories import auth_client, make_champions_meeting, make_user
 
 
 def _request(user):
@@ -285,6 +290,57 @@ class DjangoAdminTrailTests(CalculatorTestCase):
         row = AdminChange.objects.get()
         self.assertEqual((row.action, row.note), ("grant_early_access", "Granted early access."))
         self.assertEqual(row.object_label, f"User #{tester.pk}")
+        self.assertNotEqual(row.undo_blocked, "")
+
+    def test_a_library_picture_pick_is_recorded(self):
+        # The pick arrives through a hidden input, so the form's own list of
+        # changed fields never names `image`.
+        uma = Uma.objects.create(name="Keeper", image="umas/Keeper.png")
+        response = self.client.post(reverse("admin:calculatorapi_uma_change", args=[uma.pk]), {
+            **test_admin.SpacesImagePickerFormTests.INLINE_FORMS,
+            "name": "Keeper", "image": "", "image-library-key": "umas/Other.png",
+        })
+        self.assertEqual(response.status_code, 302)
+        row = AdminChange.objects.get()
+        self.assertEqual(row.before["image"], "umas/Keeper.png")
+        self.assertEqual(row.after["image"], "umas/Other.png")
+
+    def test_a_field_a_save_hook_sets_is_recorded(self):
+        # As StoryEventAdmin sets rewards_edited: a value no form field shows.
+        def hooked_save(_admin, _request, obj, _form, _change):
+            obj.name = "Silver (edited)"
+            obj.save()
+
+        rank = ClubRank.objects.create(name="Silver", income_amount=100)
+        with mock.patch.object(ClubRankAdmin, "save_model", hooked_save):
+            self.client.post(
+                reverse("admin:calculatorapi_clubrank_change", args=[rank.pk]),
+                {"name": "Silver", "income_amount": 150},
+            )
+        row = AdminChange.objects.get()
+        self.assertEqual(row.after, {"name": "Silver (edited)", "income_amount": 150})
+
+    def test_actions_that_write_without_a_form_leave_a_row_each(self):
+        # Mark live, Ignore, the moderation and guide visibility actions all
+        # log for themselves; one stands for the rest.
+        versions = [
+            GameDataVersion.objects.create(version=f"1000{n}", master_size=1, master_hash=f"h{n}")
+            for n in range(2)
+        ]
+        self.client.post(reverse("admin:calculatorapi_gamedataversion_changelist"), {
+            "action": "mark_ignored", "_selected_action": [v.pk for v in versions],
+        })
+        rows = AdminChange.objects.all()
+        self.assertEqual(rows.count(), 2)
+        self.assertEqual({(row.action, row.note) for row in rows}, {("mark_ignored", "Ignored.")})
+
+    def test_the_guide_visibility_action_leaves_a_row(self):
+        guide = PvpGuide.objects.create(champions_meeting=make_champions_meeting(), visibility="private")
+        self.client.post(reverse("admin:calculatorapi_pvpguide_changelist"), {
+            "action": "make_public_selected", "_selected_action": [guide.pk],
+        })
+        row = AdminChange.objects.get()
+        self.assertEqual((row.action, row.note), ("make_public_selected", "Set to Public."))
         self.assertNotEqual(row.undo_blocked, "")
 
 

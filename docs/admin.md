@@ -613,8 +613,10 @@ list whichever admin made the change. Nothing to do per page: `CalculatorAdminSi
 (`admin_site.py`) mixes `site_admin/django_admin.ChangeTrailMixin` into every page of this
 app, and `test_site_admin_gate` fails if one is missing. A list action that saves rows itself
 should call `self.log_change(request, obj, "<what it did>")` per row, as the early access
-grant does; its row names the action, and Undo is not offered for it because no form said
-which fields changed.
+grant, the moderation actions, the guide visibility actions and Mark live do; its row names
+the action, and Undo is not offered for it because no form said which fields changed. Not
+recorded yet: the import tools (Patreon sync and CSV, Import courses, Link courses), which
+write through their own functions and get rows of their own when they move to the site.
 
 ## Local gotcha
 

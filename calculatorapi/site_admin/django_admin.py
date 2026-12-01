@@ -19,26 +19,32 @@ Django calls these hooks in this order on a save, inside one transaction:
     construct_change_message   Django's own summary of the save
     log_addition / log_change  Django's LogEntry, and here, the trail row
 
-The record's old values are on the form (`form.initial`, built from the record
-before the post changed it), and so are each inline row's, but a removed
-row is gone once `save_related` has run. So `save_related` notes the inline
-rows before and after it saves them, `construct_change_message` notes the
-record's fields, and the log hook writes the row from both notes. The notes
+`save_model` reads the record from the database just before it is saved: the
+honest "before". The form's own list of changed fields is not enough, since
+some writes never show up in it: a picture picked from the library arrives
+through a hidden input, and a hook can set a field no form shows (a story
+event's `rewards_edited`). So after the save the whole record is read again
+and every field that differs is kept. Inline rows are compared the same way,
+from each row form's starting values, and a removed row is noted in
+`save_related` before it is deleted, while it still has its id. The notes
 live on the request for the length of one save.
 
-A bulk list action that calls `log_change` itself (grant_early_access) never
-builds a form, so there are no field values to note: its row names the action
-and the action's own message, and Undo is not offered for it.
+A list action that saves rows itself calls `log_change` with a short message
+(grant_early_access, the moderation actions, the guide visibility actions,
+Mark live). No form, so no field values: its row names the action and the
+message, and Undo is not offered for it.
 
 Deletes go through `log_deletions`, which Django calls BEFORE deleting, so
 each record is read whole while it still exists.
 
-Known gap: unfold's nested inlines (rows inside an inline row, the PvP
-guide's decks) are not noted. Guides keep their own history
-(pvp_guide_revisions.py), which the admin page writes too.
+NOT RECORDED YET: the import tools (the Patreon sync and CSV, Import courses,
+Link courses) write through their own functions; they get rows of their own
+(source "import") when they move to the site (notes/admin-mode-plan.md,
+release 4). Unfold's nested inlines (the PvP guide's deck slots) are not
+compared either; guides keep their own history (pvp_guide_revisions.py).
 """
 
-from django.forms.models import BaseModelForm
+from django.forms.models import BaseInlineFormSet, BaseModelForm
 
 from ..models import AdminChangeSource
 from . import trail
@@ -69,10 +75,24 @@ def _notes(request):
     return notes
 
 
+def _differences(before, after):
+    """(before, after), cut down to the fields whose values differ."""
+    names = [name for name in after if before.get(name) != after[name]]
+    return {name: before.get(name) for name in names}, {name: after[name] for name in names}
+
+
+def _row_field_names(formset, form):
+    """The model fields a row form shows, bar the link to the parent record
+    (the row's place, which the trail row already says)."""
+    names = trail.field_names(formset.model, list(form.fields))
+    if isinstance(formset, BaseInlineFormSet):
+        names = [name for name in names if name != formset.fk.name]
+    return names
+
+
 def _watch_formset(formset):
     """Read one inline formset before it saves, and return a function that
-    lists its trail rows after it has. A removed row's entry is built here,
-    while the row still has its id; an added row's id exists only after."""
+    lists its trail rows after it has."""
     model = formset.model
     deleting = {id(form) for form in formset.deleted_forms} if formset.can_delete else set()
     entries, changed, added = [], [], []
@@ -80,10 +100,10 @@ def _watch_formset(formset):
         if id(form) in deleting:
             entries.append(trail.row(
                 trail.DELETE, form.instance,
-                before=trail.from_initial(model, form.initial, list(form.fields)),
+                before=trail.from_initial(model, form.initial, _row_field_names(formset, form)),
             ))
         elif form.has_changed():
-            names = trail.field_names(model, form.changed_data)
+            names = _row_field_names(formset, form)
             changed.append((form, names, trail.from_initial(model, form.initial, names)))
     for form in formset.extra_forms:
         if id(form) not in deleting and form.has_changed():
@@ -91,13 +111,14 @@ def _watch_formset(formset):
 
     def finish():
         for form, names, before in changed:
-            entries.append(trail.row(
-                trail.CHANGE, form.instance, before=before, after=trail.snapshot(form.instance, names),
-            ))
+            before, after = _differences(before, trail.snapshot(form.instance, names))
+            if after:
+                entries.append(trail.row(trail.CHANGE, form.instance, before=before, after=after))
         for form in added:
             if form.instance.pk is not None:
                 entries.append(trail.row(
-                    trail.ADD, form.instance, after=trail.snapshot(form.instance, list(form.fields)),
+                    trail.ADD, form.instance,
+                    after=trail.snapshot(form.instance, _row_field_names(formset, form)),
                 ))
         return entries
 
@@ -108,6 +129,13 @@ class ChangeTrailMixin:
     """Writes an AdminChange row beside each LogEntry the Django admin writes.
     Mixed in by `with_change_trail`; see the module docstring."""
 
+    def save_model(self, request, obj, form, change):
+        if change and obj.pk is not None:
+            saved = type(obj)._base_manager.filter(pk=obj.pk).first()  # pylint: disable=protected-access
+            if saved is not None:
+                _notes(request)["before"] = trail.snapshot(saved)
+        super().save_model(request, obj, form, change)
+
     def save_related(self, request, form, formsets, change):
         finishes = [_watch_formset(formset) for formset in formsets or ()]
         super().save_related(request, form, formsets, change)
@@ -115,16 +143,15 @@ class ChangeTrailMixin:
 
     def construct_change_message(self, request, form, formsets, add=False):
         message = super().construct_change_message(request, form, formsets, add)
-        # Not every form here is a model form: the password page's is not, and
-        # it names no model field anyway.
-        if isinstance(form, BaseModelForm):
-            obj = form.instance
-            if add:
-                fields = ({}, trail.snapshot(obj, list(form.fields)))
-            else:
-                names = trail.field_names(type(obj), form.changed_data)
-                fields = (trail.from_initial(type(obj), form.initial, names), trail.snapshot(obj, names))
-            _notes(request)["fields"] = fields
+        notes = _notes(request)
+        if not isinstance(form, BaseModelForm):
+            # The password page: not a model form, and a gate field anyway
+            # (tier C). Django's own history has it; the trail leaves it out.
+            notes["fields"] = ({}, {})
+        elif add:
+            notes["fields"] = ({}, trail.snapshot(form.instance))
+        else:
+            notes["fields"] = _differences(notes.pop("before", {}), trail.snapshot(form.instance))
         return message
 
     def log_addition(self, request, obj, message):
@@ -152,7 +179,7 @@ class ChangeTrailMixin:
             delattr(request, _NOTES)
         if "fields" not in notes:
             # A list action logging for itself: no form, so no values. The
-            # admin's POST names the action.
+            # list's POST names the action; a page button's does not.
             name = request.POST.get("action", "") if request.method == "POST" else ""
             trail.record(
                 actor=request.user, source=AdminChangeSource.DJANGO, obj=obj,

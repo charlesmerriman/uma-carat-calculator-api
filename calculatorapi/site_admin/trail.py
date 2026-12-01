@@ -78,9 +78,15 @@ def field_names(model, names):
 
 def editable_field_names(model):
     """Every field an admin form could set: the whole record on an add or a
-    delete. Not the primary key, not auto timestamps."""
+    delete. Not the primary key, not auto timestamps, and not a many-to-many
+    with a table of its own between (an uma's skills): those rows are edited
+    as inline rows, and the trail records them there."""
     meta = model._meta  # pylint: disable=protected-access
-    fields = [*meta.concrete_fields, *meta.many_to_many]
+    plain_m2m = [
+        field for field in meta.many_to_many
+        if field.remote_field.through._meta.auto_created  # pylint: disable=protected-access
+    ]
+    fields = [*meta.concrete_fields, *plain_m2m]
     return [field.name for field in fields if field.editable and not field.primary_key]
 
 
