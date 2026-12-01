@@ -588,3 +588,48 @@ class ThrottleTests(EngineTestCase):
             version = self.read("clubrank", rank.pk)["version"]
             response = self.patch("clubrank", rank.pk, {"version": version, "fields": {"income_amount": 430}})
             self.assertEqual(response.status_code, 429)
+
+
+class SourceNotesTests(EngineTestCase):
+    """Links and notes on windows, CMs and LoHs (models/source_notes.py):
+    edited in both admins, never on a public route."""
+
+    SOURCE_FIELDS = {"jp_link", "global_link", "extra_links", "editor_notes"}
+
+    def test_a_window_saves_its_sources_and_notes(self):
+        window = make_timeline()
+        record = self.read("bannertimeline", window.pk)
+        self.assertIn("Sources and notes", [section["title"] for section in record["layout"]])
+        response = self.patch("bannertimeline", window.pk, {"version": record["version"], "fields": {
+            "jp_link": "https://umamusume.jp/news/1",
+            "extra_links": [{"label": "Sheet", "url": "https://docs.google.com/spreadsheets/d/x"}],
+            "editor_notes": "Dates from the JP stream.",
+        }})
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        window.refresh_from_db()
+        self.assertEqual(window.extra_links, [{"label": "Sheet", "url": "https://docs.google.com/spreadsheets/d/x"}])
+        self.assertEqual(window.source_count(), 2)
+
+    def test_a_link_that_is_not_a_web_address_is_refused_at_its_field(self):
+        cm = ChampionsMeeting.objects.create(name="Taurus Cup", cm_number=7)
+        record = self.read("championsmeeting", cm.pk)
+        response = self.patch("championsmeeting", cm.pk, {"version": record["version"], "fields": {
+            "extra_links": [{"label": "Oops", "url": "javascript:alert(1)"}],
+        }})
+        self.assertEqual(response.status_code, 400)
+        # (A bare CM also lacks its required track details; those are refused too.)
+        self.assertIn("fields.extra_links", [error["path"] for error in response.json()["errors"]])
+
+    def test_the_public_payload_never_carries_them(self):
+        window = make_timeline()
+        window.editor_notes = "Private."
+        window.jp_link = "https://example.com/jp"
+        window.save()
+        from calculatorapi.tests.factories import make_champions_meeting, make_league_of_heroes  # pylint: disable=import-outside-toplevel
+        make_champions_meeting()
+        make_league_of_heroes()
+        payload = self.client.get("/calculator-data").json()
+        for key in ("banner_timeline_data", "champions_meeting_data", "league_of_heroes_event_data"):
+            for row in payload[key]:
+                self.assertFalse(self.SOURCE_FIELDS & set(row), key)
+        self.assertNotIn("Private.", self.client.get("/calculator-data").content.decode())

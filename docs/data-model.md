@@ -2054,6 +2054,18 @@ only, and its label is neutral ("User #93"): no email, handle or name is ever co
 `gallery.erase_users` (account deletion and `purge_user_pii`) blanks the rows about an
 account down to its id. PRIVATE in `content_snapshot`, ignored by the payload cache.
 
+
+### `SourceNotes`: where a record's facts came from
+
+An abstract model (`models/source_notes.py`, migration `0157`) under `BannerTimeline`,
+`ChampionsMeeting` and `LeagueOfHeroes`, so the three carry the same four fields: `jp_link` and
+`global_link` (where each server announced it), `extra_links` (a list of `{label, url}`,
+http(s) only, at most 20: `validate_extra_links`) and `editor_notes`. Editors' data: edited in
+the Django admin's "Sources and notes" section and its "Sources" list column, and on the site;
+**never on a public route** (each public serializer lists its fields, and
+`test_site_admin_engine.SourceNotesTests` pins `/calculator-data`). Not on `GameEvent`: the
+Carat Data Sheet rework replaces it with typed events, which inherit this class.
+
 ## The game's master database (`master.mdb`) and the committed snapshot
 
 The skills work imports from the global game client's own database rather than a fan
