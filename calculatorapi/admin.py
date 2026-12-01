@@ -419,7 +419,7 @@ def _effective_dates_changelist(base):
 
     Cached per base class: the class is made once, not once per request."""
 
-    class EffectiveDatesChangeList(base):
+    class EffectiveDatesChangeList(base):  # pylint: disable=too-few-public-methods
         def _get_default_ordering(self):
             return ["-effective_start"]
 

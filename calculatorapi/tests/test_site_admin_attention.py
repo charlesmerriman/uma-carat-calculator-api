@@ -133,6 +133,15 @@ class AttentionTests(CalculatorTestCase):
         items = _check(self.checks(), "uma-no-purpose")["items"]
         self.assertEqual([item["label"] for item in items], ["Kitasan Black"])
 
+    def test_each_check_says_whether_it_is_about_something_soon(self):
+        # Today lists the checks in two groups; the group is the check's own word.
+        urgency = {check["key"]: check["urgency"] for check in self.checks()["checks"]}
+        self.assertEqual(set(urgency.values()), {"soon", "backlog"})
+        self.assertEqual(urgency["window-predicted-running"], "soon")
+        self.assertEqual(urgency["uma-no-purpose"], "soon")
+        self.assertEqual(urgency["card-no-borderless"], "backlog")
+        self.assertEqual(urgency["window-no-picture"], "backlog")
+
     def test_missing_from_the_game_files(self):
         folder = Path(tempfile.mkdtemp())
         (folder / "cards.json").write_text(json.dumps([
