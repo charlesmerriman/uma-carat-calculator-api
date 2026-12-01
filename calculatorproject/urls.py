@@ -38,6 +38,8 @@ from calculatorapi.views.site_admin import (
     site_admin_revert,
     site_admin_revert_batch,
     site_admin_search,
+    site_admin_game_gachas,
+    site_admin_game_race,
     site_admin_schema,
 )
 from calculatorapi.views.plan_routes import plan_detail, plan_list
@@ -270,6 +272,11 @@ urlpatterns = [
     path("site-admin/changes/<int:change_id>/revert", site_admin_revert, name="site-admin-revert"),
     path("site-admin/changes/batch/<uuid:batch_id>/revert", site_admin_revert_batch, name="site-admin-revert-batch"),
     path("site-admin/search", site_admin_search, name="site-admin-search"),
+    path("site-admin/game-files/gachas", site_admin_game_gachas, name="site-admin-game-gachas"),
+    path(
+        "site-admin/game-files/race/<str:resource>/<int:number>",
+        site_admin_game_race, name="site-admin-game-race",
+    ),
     path("site-admin/pick/<str:resource>", site_admin_pick, name="site-admin-pick"),
     path("site-admin/attention", site_admin_attention, name="site-admin-attention"),
     path(

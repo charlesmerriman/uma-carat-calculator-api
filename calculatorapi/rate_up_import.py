@@ -115,7 +115,7 @@ class _Banners:  # pylint: disable=too-few-public-methods
 def plan_rate_ups(global_gachas, jp_gachas):
     """What a run would add, without writing anything. See the module docstring."""
     plan = {"label": "rate-ups", "rate_ups": True, "changed": [], "created": [],
-            "unmatched": [], "missing": [], "unchanged": 0}
+            "unmatched": [], "unmatched_ids": [], "missing": [], "unchanged": 0}
     gachas = merge_gachas(global_gachas, jp_gachas)
     if not gachas:
         return plan
@@ -127,6 +127,8 @@ def plan_rate_ups(global_gachas, jp_gachas):
         if banner_id is None:
             start = gacha["jp_start"] or gacha["global_start"]
             plan["unmatched"].append(f"{gacha_id} ({start.astimezone(JST).date() if start else 'no date'})")
+            # The same answer as data, for Admin mode's "from the game files" (site_admin/game_files.py).
+            plan["unmatched_ids"].append(gacha_id)
             continue
         for card in gacha["rate_ups"]:
             if card["rarity"] == SSR:

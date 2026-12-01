@@ -105,7 +105,8 @@ class AttentionTests(CalculatorTestCase):
         client, _ = auth_client(editor)
         bare = make_timeline(name="Bare window")
         keys = {entry["key"]: entry["can_dismiss"] for entry in self.checks(client)["checks"]}
-        self.assertEqual(keys, {"window-no-picture": False, "window-predicted-running": False})
+        self.assertEqual(keys, {"window-no-picture": False, "window-predicted-running": False,
+                                "window-global-dates-known": False})
         self.assertEqual(client.post(f"/site-admin/attention/window-no-picture/{bare.pk}").status_code, 404)
         player, _ = auth_client(make_user("player"))
         self.assertEqual(player.get("/site-admin/attention").status_code, 404)

@@ -21,6 +21,8 @@ GET    /site-admin/changes?resource=&id=&p=      the change trail
 POST   /site-admin/changes/<id>/revert           Undo one change
 POST   /site-admin/changes/batch/<uuid>/revert   Undo a whole batch, as one
 GET    /site-admin/search?q=                     the command bar's record search
+GET    /site-admin/game-files/gachas             support gachas the site has no banner for
+GET    /site-admin/game-files/race/<resource>/<n> a CM's or LoH's course and conditions
 POST   /site-admin/<resource>/actions/set-field  {ids, field, value, preview} one field on many rows
 GET    /site-admin/attention[?dismissed=1]       what needs attention (or what was marked fine)
 POST   /site-admin/attention/<check>/<id>        Mark as fine
@@ -45,10 +47,10 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
-from calculatorapi.models import AdminChange
 from calculatorapi import announcements, discord_messages
+from calculatorapi.models import AdminChange, BannerTimeline
 from calculatorapi.site_admin import (
-    access, attention, bulk, engine, images, impact, lists, pickers, registry, search, tiers, undo,
+    access, attention, bulk, engine, game_files, images, impact, lists, pickers, registry, search, tiers, undo,
 )
 
 NOT_FOUND = {"error": "Not found."}
@@ -350,6 +352,30 @@ def site_admin_revert(request, change_id):
 @_gate
 def site_admin_revert_batch(request, batch_id):
     return Response(undo.revert_batch(request, batch_id))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_game_gachas(request):
+    """Support gachas in the game's files the site has no banner for, each a
+    draft for an editor to review (site_admin/game_files.py). Reads the
+    committed snapshots; writes nothing."""
+    if not access.can(request, BannerTimeline, access.ADD):
+        return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    return Response({"gachas": game_files.support_gachas_not_on_site()})
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_game_race(request, resource, number):
+    """A CM's or LoH's course and conditions by its number, from the race links."""
+    model = engine.resource(request, resource, access.VIEW)
+    values = game_files.race_draft(registry.resource_name(model), number)
+    if values is None:
+        return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    return Response({"values": values})
 
 
 @api_view(["GET"])
