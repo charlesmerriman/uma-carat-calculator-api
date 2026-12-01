@@ -37,6 +37,11 @@ class IncomeLedgerRowSerializer(serializers.Serializer):
     # `payouts` (race_payouts.ITEM_PAYOUT_DAYS). Null on event rows.
     tickets_at = serializers.DateTimeField(allow_null=True)
     shards_at = serializers.DateTimeField(allow_null=True)
+    # Rows from the event rows themselves (CalculationConstants.event_income_source
+    # "events"): the event's kind, and on a multi-day event the carats each of
+    # `payouts` brings (reward_schedule.py). Null and [] everywhere else.
+    event_kind = serializers.CharField(allow_null=True)
+    day_carats = serializers.ListField(child=serializers.IntegerField())
 
     carats = serializers.IntegerField()
     carats_throughout = serializers.IntegerField()

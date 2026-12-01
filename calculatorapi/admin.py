@@ -2030,7 +2030,7 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "How unconfirmed Global dates are predicted from the JP schedule. "
                 "These move BANNER DATES, not just income."
             ),
-            "fields": ("prediction_factor", "game_event_end_buffer_days"),
+            "fields": ("prediction_factor", "game_event_end_buffer_days", "event_income_source"),
         }),
         ("PvP milestones", {
             "description": (

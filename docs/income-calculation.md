@@ -342,6 +342,18 @@ counts the days already paid. Worked example, LoH #2-5 at Platinum 4 (390, 300, 
 
 ## Event Rewards
 
+**Two sources, one at a time** (`CalculationConstants.event_income_source`, the owner flips
+it): `game_events` (the default, described below: one bucket per banner) or `events` (each
+event row, paid on the days the game pays it: `reward_schedule.py`, plan
+`notes/carat-data-sheet-plan.md`). On `events` an event counts when it is `in_income` and has
+a resolved start (`predictions.resolve_event_dates`); its carats arrive as `payout_days`
+equal shares, the first day also carrying `first_day_carats`, the later days at the start's
+time of day or at the 15:00 reset (`later_days_at`); tickets and shards arrive at the start;
+a Legend Race event pays each race at its own start. The client counts a payout when
+`now < instant <= the banner's end`, so a banner ending two days into a four-day event gets
+two days' carats. `manage.py compare_event_income` lists, banner by banner, what each
+source pays, before the switch is flipped.
+
 Each `GameEvent` carries its own reward amounts directly (no separate reward model): `carat_amount`, `carats_throughout`, `uma_ticket_amount`, `support_ticket_amount`, `sr_shard_amount` / `sr_crystal_amount`, `ssr_shard_amount` / `ssr_crystal_amount`. These fall into two categories:
 
 - **Immediate (`carat_amount` + all ticket/shard/crystal amounts)**: earned in full as soon as the event's own resolved `start_date` passes. The projection adds these if `start_date` falls strictly after the previous banner's end date and on or before the current banner's end date, same rule as the other date-gated income sources.

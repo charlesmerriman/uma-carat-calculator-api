@@ -390,6 +390,22 @@ class CalculationConstants(models.Model):
             "unconfirmed banner LATER. Retune if the observed cadence shifts."
         ),
     )
+    # Where the planner's event income comes from (notes/carat-data-sheet-plan.md,
+    # "The ledger, the switch and the wire"). The owner flips it once the sheet is
+    # imported and compare_event_income has been read; flipping it back is the
+    # rollback. The ledger is built from one source or the other, never both.
+    event_income_source = models.CharField(
+        max_length=12,
+        choices=(
+            ("game_events", "Game events: one bucket per banner (the old way)"),
+            ("events", "Events: each event, paid on the days the game pays it"),
+        ),
+        default="game_events",
+        help_text=(
+            "Where the planner's event carats, tickets and shards come from. Read "
+            "`manage.py compare_event_income` before switching to Events."
+        ),
+    )
     game_event_end_buffer_days = models.IntegerField(
         default=4, validators=[MinValueValidator(0)],
         help_text=(

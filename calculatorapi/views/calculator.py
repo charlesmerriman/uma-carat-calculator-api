@@ -24,6 +24,7 @@ from calculatorapi.predictions import (
     build_game_event_date_map,
     build_scenario_date_map,
     build_story_event_date_map,
+    resolve_event_dates,
     effective_sort_key,
     planned_effective_start,
 )
@@ -32,7 +33,7 @@ from calculatorapi.models import (
     ClubRank, TeamTrialsRank, ChampionsMeetingRank, LeagueOfHeroesRank,
     UserPlannedBanner, UserPlannedPurchase, UserStepUpSelection,
     BannerUma, BannerSupport, BannerStepUp,
-    ChampionsMeeting, LeagueOfHeroes, GameEvent, BannerTimeline,
+    ChampionsMeeting, LeagueOfHeroes, GameEvent, BannerTimeline, StoryEvent, EventKind, EventKindSchedule,
     AnniversaryEvent, Scenario,
     DailyLegendRaceRelease, DailyLegendRaceUma,
     UmasOnUmaBanner, SupportsOnSupportBanner,
@@ -623,9 +624,15 @@ class CalculatorViewSet(ViewSet):
         # timeline, which the projection queries for cumulative totals instead of
         # accruing income window by window. Built from the querysets and date maps
         # already in hand above — no extra queries, and no prediction of its own.
+        #
+        # Event income comes from ONE source (CalculationConstants
+        # .event_income_source): the old per-banner game events, or the events
+        # themselves, each paid on the days the game pays it. Never both.
+        income_events = {"game_events": events_data, "game_event_emap": game_event_emap}
+        if CalculationConstants.load().event_income_source == "events":
+            income_events = _income_from_events()
         income_ledger = build_income_ledger(
-            game_events=events_data,
-            game_event_emap=game_event_emap,
+            **income_events,
             race_sources=(
                 (KIND_CHAMPIONS_MEETING, champions_meeting_data, cm_emap),
                 (KIND_LEAGUE_OF_HEROES, league_of_heroes_event_data, loh_emap),
@@ -801,3 +808,21 @@ class CalculatorViewSet(ViewSet):
             plan.save(update_fields=["updated_at"])
 
         return None
+
+
+def _income_from_events():
+    """build_income_ledger's event arguments when the planner reads the event
+    rows: the events in income, their resolved dates (predictions.
+    resolve_event_dates, the same rule the Timeline uses), and the Legend Race
+    kinds. A fixed handful of queries whatever the number of events."""
+    events = list(
+        StoryEvent.objects.filter(in_income=True).prefetch_related("legend_races__uma")
+    )
+    legend_kinds = EventKind.objects.filter(schedule=EventKindSchedule.LEGEND_RACE).values_list("slug", flat=True)
+    return {
+        "game_events": [],
+        "game_event_emap": {},
+        "events": events,
+        "event_dates": resolve_event_dates(events),
+        "legend_kinds": list(legend_kinds),
+    }
