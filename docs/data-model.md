@@ -1439,7 +1439,8 @@ always their own).
   normalised (NFKC, invisible characters removed, casefolded), matched as a whole word or
   anywhere. Staff edit it in the admin; PRIVATE, so a local database starts empty.
 - **`CustomUser`** gains `show_shared_plans_on_card` (`0125`, default off: the person's switch for
-  listing their shared plans on their profile card), `show_supporter_badge` (their switch for their
+  listing their shared plans on their profile card; read by nothing since 2026-12-01, a later release
+  drops it), `show_supporter_badge` (their switch for their
   tier name and look on posts and comments) and `publishing_blocked` (admin only: no posting, commenting,
   voting or reporting, everything they posted hidden through the read filter
   `gallery.visible_posts()` without being deleted, and their votes stop counting).

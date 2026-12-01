@@ -571,12 +571,11 @@ so a switch never re-downloads the catalogue half of `/calculator-data`.
 
 ### `PATCH /plans/<id>`
 
-Renames the plan, makes it the active one, gives it its own stats, sets its sharing, and/or
-resets its share link. All keys optional.
+Renames the plan, makes it the active one, gives it its own stats, and/or turns its OLD share
+link off. All keys optional.
 
 ```json
-{ "name": "F2P", "is_active": true, "separate_income": true,
-  "is_shared": true, "share_stats": false, "share_notes": true, "regenerate_public_id": true }
+{ "name": "F2P", "is_active": true, "separate_income": true, "is_shared": false }
 ```
 
 Only `is_active: true` means anything. There is no deactivate: an account always has exactly
@@ -589,10 +588,12 @@ included, unless another plan still uses it. Anything but a boolean is `400`, ch
 before anything is written. The response does not carry the stats or purchases: the
 client follows up with `GET /plans/<id>`, the same path a switch uses.
 
-`is_shared`, `share_stats` and `share_notes` are plain flags (see "Share links" below).
-`regenerate_public_id: true` gives the plan a new `public_id`, so the old link stops working;
-sharing and the copy count are left as they were. Like `separate_income`, anything but a
-boolean is `400` before anything is written. `public_id` and `copy_count` themselves are
+`is_shared`, `share_stats` and `share_notes` are plain flags (see "Share links" below), but
+**no new link is made since 2026-12-01** (sharing is a Library post's level,
+notes/pull-plan-database-plan-3.md): `is_shared: true` on a plan whose link is off, and
+`regenerate_public_id: true` (which handed out a fresh link), are `400` before anything is
+written. An old link keeps working until its owner sends `is_shared: false`. Like
+`separate_income`, anything but a boolean is `400` before anything is written. `public_id` and `copy_count` themselves are
 read-only, and a body that sends them is ignored.
 
 **Response `200`** `Plan`
@@ -1677,12 +1678,12 @@ through what they posted because an account has no public id.
 { "favorites": [{"uma": 41, "label": "Oguri Cap", "image": "url"}],
   "posts": [{"public_id": "aB3dE5gH", "caption": "Pace core", "score": 12,
              "event": {"kind": "cm", "id": 21, "label": "Capricorn Cup"}}],
-  "plans": [{"public_id": "cD4eF6hI", "row_count": 5, "pull_count": 1600, "step_count": 0}] }
+  "plans": [] }
 ```
 
 `favorites` is every favorite the account's slots cover, in order. `posts` is their visible posts,
-newest 10. `plans` is empty until they turn `show_shared_plans_on_card` on, and then lists shared
-plans' totals, never a plan's name or id. The name, picture and tier aren't sent: the client
+newest 10. `plans` is always empty since 2026-12-01: the old share links are listed nowhere, and
+a plan in the Library is already in `posts` (the key goes when no client reads it). The name, picture and tier aren't sent: the client
 already has them from the post or comment. A hidden post, a blocked author, a deleted or hidden
 comment, a comment on a hidden post or unpublished guide, and an unknown id all answer one `404`
 body. Throttled by `profile_card`.
