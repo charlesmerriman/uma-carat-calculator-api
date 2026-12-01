@@ -783,6 +783,21 @@ class EffectiveDateListTests(EngineTestCase):
         _, past = self.rows("?when=past")
         self.assertNotIn(far.name, [row["label"] for row in past])
 
+    def test_a_records_version_ignores_the_dates_the_list_works_out(self):
+        # The annotation rides on every queryset of this admin, the record's
+        # included. If the version hashed it, an offset saved on an EARLIER
+        # window would move this one's predicted dates and hand its editor a
+        # false "someone else changed this".
+        before = self.read("bannertimeline", self.predicted.pk)["version"]
+        earlier = make_timeline(
+            "Earlier", jp_start_date=_dt(2023, 2, 1, 22), jp_end_date=_dt(2023, 2, 10, 21, 59, 59),
+            schedule_offset_days=7)
+        _, rows = self.rows()
+        moved = next(row for row in rows if row["label"] == "Predicted")["starts"]
+        self.assertEqual(moved, _iso(_predicted(self.anchor_global, 40, offset_days=7)))
+        self.assertEqual(self.read("bannertimeline", self.predicted.pk)["version"], before)
+        self.assertNotEqual(earlier.pk, self.predicted.pk)
+
     def test_champions_meetings_carry_them_too(self):
         from calculatorapi.tests.factories import make_champions_meeting  # pylint: disable=import-outside-toplevel
         make_champions_meeting("Taurus Cup", cm_number=7)

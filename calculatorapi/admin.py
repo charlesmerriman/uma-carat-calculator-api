@@ -54,6 +54,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
 from django.db import models
 from django.db.models import Case, Count, DateTimeField, F, Min, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Cast
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
@@ -385,7 +386,8 @@ class EffectiveDatesMixin:
         ends = [When(pk=pk, then=Value(entry["end_date"])) for pk, entry in entries.items()
                 if entry["end_date"] is not None]
         # An empty table has no WHEN to write, and CASE needs at least one.
-        nothing = Value(None, output_field=DateTimeField())
+        # Cast, so the column has a type on PostgreSQL too (a bare NULL has none there).
+        nothing = Cast(Value(None), DateTimeField())
         return super().get_queryset(request).annotate(
             effective_start=Case(*starts, output_field=DateTimeField()) if starts else nothing,
             effective_end=Case(*ends, output_field=DateTimeField()) if ends else nothing,
