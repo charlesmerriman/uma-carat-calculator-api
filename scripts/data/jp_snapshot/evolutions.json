@@ -5009,6 +5009,30 @@
    ]
   },
   {
+   "skill_id": 102601311,
+   "card_id": 102601,
+   "rank": 7,
+   "start_date": 1796007600,
+   "conditions": [
+    {
+     "id": 10260107,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[パワー]が800以上になる"
+    },
+    {
+     "id": 10260108,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜逃げ＞のスキルを2個以上所持する"
+    }
+   ]
+  },
+  {
    "skill_id": 102602111,
    "card_id": 102602,
    "rank": 3,
@@ -5589,6 +5613,70 @@
      "timing_type": 1,
      "count_type": 1,
      "text": "基礎能力[スピード]が800以上になる"
+    }
+   ]
+  },
+  {
+   "skill_id": 102903111,
+   "card_id": 102903,
+   "rank": 3,
+   "start_date": 1794279600,
+   "conditions": [
+    {
+     "id": 10290301,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "作戦「先行」でGⅠを3勝以上する"
+    },
+    {
+     "id": 10290302,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[根性]が600以上になる"
+    },
+    {
+     "id": 10290303,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "速度が上がるスキルを3個以上所持する"
+    }
+   ]
+  },
+  {
+   "skill_id": 102903211,
+   "card_id": 102903,
+   "rank": 5,
+   "start_date": 1794279600,
+   "conditions": [
+    {
+     "id": 10290304,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[スピード]が800以上になる"
+    },
+    {
+     "id": 10290305,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜マイル＞のスキルを2個以上所持する"
+    },
+    {
+     "id": 10290306,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜中距離＞のスキルを2個以上所持する"
     }
    ]
   },
@@ -13105,6 +13193,86 @@
    ]
   },
   {
+   "skill_id": 107501111,
+   "card_id": 107501,
+   "rank": 3,
+   "start_date": 1794798000,
+   "conditions": [
+    {
+     "id": 10750101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "「切れ者」を持つ状態で育成を完了する"
+    },
+    {
+     "id": 10750102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "速度が上がるスキルを3個以上所持する"
+    },
+    {
+     "id": 10750103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[賢さ]が800以上になる"
+    }
+   ]
+  },
+  {
+   "skill_id": 107501211,
+   "card_id": 107501,
+   "rank": 5,
+   "start_date": 1794798000,
+   "conditions": [
+    {
+     "id": 10750104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[パワー]が800以上になる"
+    },
+    {
+     "id": 10750105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜中距離＞のスキルを2個以上所持する"
+    }
+   ]
+  },
+  {
+   "skill_id": 107501221,
+   "card_id": 107501,
+   "rank": 5,
+   "start_date": 1794798000,
+   "conditions": [
+    {
+     "id": 10750106,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[根性]が600以上になる"
+    },
+    {
+     "id": 10750107,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜マイル＞のスキルを2個以上所持する"
+    }
+   ]
+  },
+  {
    "skill_id": 107601111,
    "card_id": 107601,
    "rank": 3,
@@ -17385,6 +17553,62 @@
    ]
   },
   {
+   "skill_id": 111102111,
+   "card_id": 111102,
+   "rank": 3,
+   "start_date": 1796007600,
+   "conditions": [
+    {
+     "id": 11110201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[賢さ]が800以上になる"
+    },
+    {
+     "id": 11110202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜差し＞のスキルを2個以上所持する"
+    }
+   ]
+  },
+  {
+   "skill_id": 111102211,
+   "card_id": 111102,
+   "rank": 5,
+   "start_date": 1796007600,
+   "conditions": [
+    {
+     "id": 11110203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "中距離のGⅠを3勝以上する"
+    },
+    {
+     "id": 11110204,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "加速力が上がるスキルを2個以上所持する"
+    },
+    {
+     "id": 11110205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[根性]が600以上になる"
+    }
+   ]
+  },
+  {
    "skill_id": 111201111,
    "card_id": 111201,
    "rank": 3,
@@ -18057,6 +18281,30 @@
    ]
   },
   {
+   "skill_id": 111901121,
+   "card_id": 111901,
+   "rank": 3,
+   "start_date": 1796094000,
+   "conditions": [
+    {
+     "id": 11190106,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[スタミナ]が600以上になる"
+    },
+    {
+     "id": 11190107,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜追込＞のスキルを2個以上所持する"
+    }
+   ]
+  },
+  {
    "skill_id": 111901211,
    "card_id": 111901,
    "rank": 5,
@@ -18285,6 +18533,70 @@
      "timing_type": 1,
      "count_type": 1,
      "text": "基礎能力[パワー]が800以上になる"
+    }
+   ]
+  },
+  {
+   "skill_id": 112102111,
+   "card_id": 112102,
+   "rank": 3,
+   "start_date": 1796007600,
+   "conditions": [
+    {
+     "id": 11210201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "GⅠを4勝以上する"
+    },
+    {
+     "id": 11210202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "加速力が上がるスキルを2個以上所持する"
+    },
+    {
+     "id": 11210203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[スピード]が800以上になる"
+    }
+   ]
+  },
+  {
+   "skill_id": 112102211,
+   "card_id": 112102,
+   "rank": 5,
+   "start_date": 1796007600,
+   "conditions": [
+    {
+     "id": 11210204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[根性]が600以上になる"
+    },
+    {
+     "id": 11210205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜短距離＞のスキルを2個以上所持する"
+    },
+    {
+     "id": 11210206,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜マイル＞のスキルを2個以上所持する"
     }
    ]
   },

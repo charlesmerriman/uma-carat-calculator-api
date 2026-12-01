@@ -1617,6 +1617,17 @@
   "start_date": 1792983600
  },
  {
+  "id": 10150,
+  "chara_id": 1095,
+  "chara_name": "ビリーヴ",
+  "name": "[トレセン学園]ビリーヴ",
+  "title": "[トレセン学園]",
+  "rarity": 1,
+  "card_type": "speed",
+  "skill_set_id": 9081095,
+  "start_date": 1796007600
+ },
+ {
   "id": 20001,
   "chara_id": 1005,
   "chara_name": "フジキセキ",
@@ -2726,6 +2737,17 @@
   "card_type": "guts",
   "skill_set_id": 9081047,
   "start_date": 1789095600
+ },
+ {
+  "id": 20102,
+  "chara_id": 1135,
+  "chara_name": "ステイゴールド",
+  "name": "[黄昏に馳せる追憶]ステイゴールド",
+  "title": "[黄昏に馳せる追憶]",
+  "rarity": 2,
+  "card_type": "power",
+  "skill_set_id": 9081135,
+  "start_date": 1794279600
  },
  {
   "id": 30001,
@@ -6252,5 +6274,49 @@
   "card_type": "friend",
   "skill_set_id": 9089052,
   "start_date": 1792983600
+ },
+ {
+  "id": 30324,
+  "chara_id": 1096,
+  "chara_name": "ノーリーズン",
+  "name": "[馳せて奪うは映山紅]ノーリーズン",
+  "title": "[馳せて奪うは映山紅]",
+  "rarity": 3,
+  "card_type": "stamina",
+  "skill_set_id": 9081096,
+  "start_date": 1794279600
+ },
+ {
+  "id": 30325,
+  "chara_id": 1092,
+  "chara_name": "ダンツフレーム",
+  "name": "[繋がる笑顔、ノエルの記憶]ダンツフレーム",
+  "title": "[繋がる笑顔、ノエルの記憶]",
+  "rarity": 3,
+  "card_type": "guts",
+  "skill_set_id": 9081092,
+  "start_date": 1796007600
+ },
+ {
+  "id": 30326,
+  "chara_id": 1036,
+  "chara_name": "エアシャカール",
+  "name": "[silent_night.log]エアシャカール",
+  "title": "[silent_night.log]",
+  "rarity": 3,
+  "card_type": "speed",
+  "skill_set_id": 9081036,
+  "start_date": 1796007600
+ },
+ {
+  "id": 30327,
+  "chara_id": 1095,
+  "chara_name": "ビリーヴ",
+  "name": "[あたたかな影を並べて]ビリーヴ",
+  "title": "[あたたかな影を並べて]",
+  "rarity": 3,
+  "card_type": "speed",
+  "skill_set_id": 9081095,
+  "start_date": 1796007600
  }
 ]

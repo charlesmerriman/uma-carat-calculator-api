@@ -2199,7 +2199,27 @@ python scripts/fetch_umatl.py                                           # after 
 python scripts/fetch_gametora_skill_names.py                            # any time
 ```
 
-- `jp_export_to_mdb.py` recreates every table with its declared column types (from the
+**Since 2026-12-01 the teammate shares the `master.mdb` itself** (Drive, `Output/Masterdata/JP/`),
+so the rebuild step is skipped and the extractor reads the file as it is:
+
+```bash
+python scripts/extract_master_snapshot.py --region jp --mdb <folder>/master.mdb \
+    --skill-icons <folder>/skill_data_processed.csv
+```
+
+- `--skill-icons` is what the rebuild used to do for icons. JP's `skill_data` leaves
+  `icon_id` at 0 on some released skills (227 on 2026-12-01); the teammate's
+  `skill_data_processed.csv` is the same table with those filled in. The extractor fills
+  only an icon the mdb leaves at 0, and refuses the CSV unless it has the same skills and
+  every other value matches, so a CSV from another day's data can't slip in. Without the
+  option those skills come out with icon 0: check `skills.json` before committing.
+- **A JP skill can have three effect slots** (global's table has two). The first is 100751
+  (2026-12-01), whose three parts fire one after another. Its entry in `skills.json`
+  carries `precondition_3` / `condition_3`, written only on a skill that fills the slot,
+  and the import pairs each slot with the condition at its own position. The extractor
+  stops on a shape it hasn't been taught (a slot 4, or a slot with no slot before it).
+- `jp_export_to_mdb.py` (the CSV route, still there for an export that comes as CSVs)
+  recreates every table with its declared column types (from the
   export's `masterdata_schema_and_previews.json`), so ids come back as integers, and
   checks each table's row count against the export's catalogue.
 - `--region jp` writes the same files as global to `scripts/data/jp_snapshot/`, in
