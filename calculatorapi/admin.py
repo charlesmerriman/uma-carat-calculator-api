@@ -401,11 +401,30 @@ SCHEDULE_OFFSET_FIELDSET = (
     },
 )
 
+# Where a record's facts came from, and the team's notes (models/source_notes.py).
+# Shared by the three admins that carry SourceNotes, so they can't drift.
+SOURCES_FIELDSET = (
+    "Sources and notes", {
+        "fields": ("jp_link", "global_link", "extra_links", "editor_notes"),
+        "description": "For the team: never shown on the site.",
+    },
+)
+
+
+class SourcesColumnMixin:  # pylint: disable=too-few-public-methods
+    """A "Sources" list column: how many links the record names."""
+
+    @admin.display(description="Sources")
+    def source_links(self, obj):
+        count = obj.source_count()
+        return count or "—"
+
+
 @admin.register(BannerTimeline)
-class BannerTimelineAdmin(GlobalDatesStatusMixin, ScheduleOffsetMixin, ImagePreviewMixin,
+class BannerTimelineAdmin(SourcesColumnMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin, ImagePreviewMixin,
                           SpacesImagePickerMixin, ModelAdmin):
     list_display = ("name", "banner_category", "jp_start_date", "global_start_date",
-                    "global_end_date", "global_dates_status", "schedule_offset_display")
+                    "global_end_date", "global_dates_status", "schedule_offset_display", "source_links")
     list_filter = ("banner_category", GlobalDatesFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
@@ -419,6 +438,7 @@ class BannerTimelineAdmin(GlobalDatesStatusMixin, ScheduleOffsetMixin, ImagePrev
         ("JP server dates (always known)", {"fields": ("jp_start_date", "jp_end_date")}),
         ("Global server dates (fill when confirmed)", {"fields": ("global_start_date", "global_end_date")}),
         SCHEDULE_OFFSET_FIELDSET,
+        SOURCES_FIELDSET,
     )
 
 
@@ -1186,10 +1206,11 @@ class AnniversaryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmi
 
 
 @admin.register(ChampionsMeeting)
-class ChampionsMeetingAdmin(PvpGuideLinkMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin, ImagePreviewMixin,
+class ChampionsMeetingAdmin(SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin,
+                            ImagePreviewMixin,
                             SpacesImagePickerMixin, ModelAdmin):
     list_display = ("name", "cm_number", "jp_start_date", "global_start_date",
-                    "global_end_date", "global_dates_status", "schedule_offset_display")
+                    "global_end_date", "global_dates_status", "schedule_offset_display", "source_links")
     list_filter = (GlobalDatesFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
@@ -1217,6 +1238,7 @@ class ChampionsMeetingAdmin(PvpGuideLinkMixin, GlobalDatesStatusMixin, ScheduleO
                        "track_condition", "season", "weather", "direction"),
         }),
         PVP_GUIDE_FIELDSET,
+        SOURCES_FIELDSET,
     )
 
 
@@ -1251,10 +1273,11 @@ class ChangelogEntryAdmin(ModelAdmin):
 
 
 @admin.register(LeagueOfHeroes)
-class LeagueOfHeroesAdmin(PvpGuideLinkMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin, ImagePreviewMixin,
+class LeagueOfHeroesAdmin(SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin,
+                          ImagePreviewMixin,
                           SpacesImagePickerMixin, ModelAdmin):
     list_display = ("name", "loh_number", "jp_start_date", "global_start_date",
-                    "global_end_date", "global_dates_status", "schedule_offset_display")
+                    "global_end_date", "global_dates_status", "schedule_offset_display", "source_links")
     list_filter = (GlobalDatesFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
@@ -1288,6 +1311,7 @@ class LeagueOfHeroesAdmin(PvpGuideLinkMixin, GlobalDatesStatusMixin, ScheduleOff
                        "track_condition", "season", "weather", "direction"),
         }),
         PVP_GUIDE_FIELDSET,
+        SOURCES_FIELDSET,
     )
 
 

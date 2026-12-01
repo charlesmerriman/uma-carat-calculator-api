@@ -28,11 +28,14 @@ import datetime
 import decimal
 
 from django import forms
+from django.core.exceptions import FieldDoesNotExist
 from django.db.models.fields.files import FieldFile
 from django.db import models
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.html import strip_tags
+
+from ..models.source_notes import validate_extra_links
 
 # A foreign key's choices are listed in the schema when the other table is this
 # small and has no search; past it, the site searches through a picker.
@@ -168,6 +171,18 @@ def field_type(field, original_widget):
     return "text"
 
 
+def _is_link_list(model, name):
+    """A JSON field whose model validator holds it to a list of {label, url}
+    (SourceNotes.extra_links): the site draws label and address rows for it
+    instead of a JSON box. Keyed on the validator, so the input's shape is
+    the shape the save enforces."""
+    try:
+        model_field = model._meta.get_field(name)  # pylint: disable=protected-access
+    except FieldDoesNotExist:
+        return False
+    return validate_extra_links in getattr(model_field, "validators", ())
+
+
 def field_schema(name, field, original_widget, *, resource_for=None, picker_fields=(), model=None):  # pylint: disable=too-many-arguments
     """What the site needs to draw an input for one form field.
 
@@ -175,6 +190,8 @@ def field_schema(name, field, original_widget, *, resource_for=None, picker_fiel
     when that table can be searched (so the site opens a picker), or None.
     """
     kind = field_type(field, original_widget)
+    if kind == "json" and model is not None and _is_link_list(model, name):
+        kind = "links"
     schema = {
         "name": name,
         "type": kind,

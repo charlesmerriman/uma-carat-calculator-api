@@ -63,6 +63,7 @@ from django.utils.html import strip_tags
 from django.utils.text import capfirst
 
 from ..models import AdminChange
+from ..models.source_notes import SourceNotes
 from . import access, codec, registry
 from .django_admin import clear_site_context, set_site_context
 from .trail import model_field as trail_model_field
@@ -436,6 +437,10 @@ def read(request, model, obj=None):  # pylint: disable=too-many-locals
             prefix: [[row["id"], row["values"]] for row in rows] for prefix, rows in inline_rows.items()
         })
         answer["changes"] = recent_changes(model, obj)
+        if isinstance(obj, SourceNotes):
+            # The saved links, as buttons above the form (not part of the
+            # version: they are read from the same values).
+            answer["sources"] = obj.source_list()
     return answer
 
 
@@ -825,10 +830,7 @@ def list_rows(request, model):
             "sortable": bool(attr_order) and (sortable is None or name in sortable),
             "order_index": changelist.list_display.index(name),
         })
-    rows = [
-        {"id": obj.pk, "label": str(obj), "cells": [_cell(name, obj, model_admin_) for name in columns]}
-        for obj in changelist.result_list
-    ]
+    rows = _list_rows(changelist.result_list, columns, model, model_admin_)
     filters = []
     for spec in changelist.filter_specs:
         filters.append({
@@ -853,6 +855,18 @@ def list_rows(request, model):
         # saves each such cell as an update of its row.
         "editable": list(changelist.list_editable),
     }
+
+
+def _list_rows(objects, columns, model, model_admin_):
+    rows = []
+    for obj in objects:
+        row = {"id": obj.pk, "label": str(obj), "cells": [_cell(name, obj, model_admin_) for name in columns]}
+        if issubclass(model, SourceNotes):
+            # Each row's links, so "Open all sources" lists the rows in view
+            # without a read per row.
+            row["sources"] = obj.source_list()
+        rows.append(row)
+    return rows
 
 
 def _orderable(name, model, model_admin_):

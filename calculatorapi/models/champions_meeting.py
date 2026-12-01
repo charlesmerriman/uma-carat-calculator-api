@@ -1,6 +1,8 @@
 from django.db import models
 
-class ChampionsMeeting(models.Model):
+from .source_notes import SourceNotes
+
+class ChampionsMeeting(SourceNotes):
     name = models.CharField(max_length=255, null=False)
     cm_number = models.IntegerField(verbose_name="meeting number")
     # JP server dates: always known well in advance (JP runs content first).
