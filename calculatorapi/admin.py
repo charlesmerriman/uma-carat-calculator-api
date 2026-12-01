@@ -1059,6 +1059,25 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         SOURCES_FIELDSET,
     )
 
+    # What "start from this one" copies from an event into a new one: the
+    # kind, the rewards and how they pay, never its dates, names, ids, links,
+    # picture or place on the calendar (Admin mode's extra c, built with the
+    # Carat Data Sheet rework: notes/carat-data-sheet-plan.md, PR 8).
+    START_FROM_FIELDS = (
+        "kind", *STORY_EVENT_REWARD_FIELDS, "payout_days", "first_day_carats", "later_days_at",
+        "start_hour", "other_rewards", "in_income", "show_on_timeline",
+    )
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        source_id = request.GET.get("from")
+        source = StoryEvent.objects.filter(pk=source_id).first() if source_id and source_id.isdigit() else None
+        if source is not None:
+            for name in self.START_FROM_FIELDS:
+                initial[name] = getattr(source, name)
+            initial.pop("from", None)
+        return initial
+
     def get_queryset(self, request):
         # The kind's label for a kind that lives in the Event kinds table, read
         # with the rows: the list's Kind column asks nothing per row.
