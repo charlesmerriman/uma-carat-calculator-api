@@ -3,6 +3,7 @@ an event with its races, each dated by the fixed step, sorted by start, and
 never on the Timeline."""
 
 from django.db import connection
+from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
@@ -10,7 +11,7 @@ from calculatorapi.event_art import is_name_logo
 from calculatorapi.models import EventKind, EventKindSchedule, LegendRaceEntry, Uma
 from calculatorapi.public_payload_cache import invalidate
 
-from .base import CalculatorTestCase
+from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
 from .factories import _dt
 from .test_story_events import _event, _payload
 
@@ -45,6 +46,8 @@ class LegendRaceEventPayloadTests(CalculatorTestCase):
         self.assertEqual((second["carat_amount"], second["sr_shard_amount"], second["game_id"]), (250, 1, 100901))
         self.assertIn("portrait_layers", second)
 
+    # The picture's URL comes from the storage, and CI has no bucket.
+    @override_settings(STORAGES=PLAIN_TEST_STORAGES)
     def test_a_name_logo_is_marked_so_the_site_adds_her_portrait(self):
         event = self._event("16th Legend Race", _dt(2026, 10, 19, 22), [self.palmer, self.scarlet])
         # Names only (no file written): the logo, and the banner with her in it.
