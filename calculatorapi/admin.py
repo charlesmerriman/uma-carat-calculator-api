@@ -87,6 +87,7 @@ from .admin_patreon_import import (
 )
 from .global_release import card_is_released, uma_is_released
 from .predictions import GAME_EVENT_END_DATE_BUFFER, build_effective_date_maps, resolve_event_dates
+from .site_admin.registry import SITE_TAB_CLASS
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
     CustomUser, Uma, UmaKind, Skill, SkillAlias, SkillEvolutionCondition, UmaSkill, SupportCardSkill,
@@ -531,6 +532,8 @@ SCHEDULE_OFFSET_FIELDSET = (
 # Shared by the three admins that carry SourceNotes, so they can't drift.
 SOURCES_FIELDSET = (
     "Sources and notes", {
+        # Its own tab in the site's editor (site_admin/registry.py).
+        "classes": (SITE_TAB_CLASS,),
         "fields": ("jp_link", "global_link", "extra_links", "editor_notes"),
         "description": "For the team: never shown on the site.",
     },
@@ -565,8 +568,10 @@ class BannerTimelineAdmin(EffectiveDatesMixin, SourcesColumnMixin, GlobalDatesSt
     # confirmed (they're left blank until then, and the app predicts them).
     fieldsets = (
         (None, {"fields": ("name", "banner_category", "image", "image_preview")}),
-        ("JP server dates (always known)", {"fields": ("jp_start_date", "jp_end_date")}),
+        # Global first: it is the pair an editor comes here to fill in. The JP
+        # dates are set once, when the row is made.
         ("Global server dates (fill when confirmed)", {"fields": ("global_start_date", "global_end_date")}),
+        ("JP server dates (always known)", {"fields": ("jp_start_date", "jp_end_date")}),
         SCHEDULE_OFFSET_FIELDSET,
         SOURCES_FIELDSET,
     )
@@ -1566,11 +1571,11 @@ class ChampionsMeetingAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLin
         (None, {
             "fields": ("name", "cm_number", "image", "image_preview"),
         }),
-        ("JP server dates (always known)", {
-            "fields": ("jp_start_date", "jp_end_date"),
-        }),
         ("Global server dates (fill when confirmed)", {
             "fields": ("global_start_date", "global_end_date"),
+        }),
+        ("JP server dates (always known)", {
+            "fields": ("jp_start_date", "jp_end_date"),
         }),
         SCHEDULE_OFFSET_FIELDSET,
         ("Track details", {
@@ -1641,11 +1646,11 @@ class LeagueOfHeroesAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLinkM
         (None, {
             "fields": ("name", "loh_number", "image", "image_preview"),
         }),
-        ("JP server dates (always known)", {
-            "fields": ("jp_start_date", "jp_end_date"),
-        }),
         ("Global server dates (fill when confirmed)", {
             "fields": ("global_start_date", "global_end_date"),
+        }),
+        ("JP server dates (always known)", {
+            "fields": ("jp_start_date", "jp_end_date"),
         }),
         SCHEDULE_OFFSET_FIELDSET,
         ("Track details", {

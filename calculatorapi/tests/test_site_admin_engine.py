@@ -762,3 +762,20 @@ class EffectiveDateListTests(EngineTestCase):
     def test_an_empty_table_still_lists(self):
         self.assertEqual(LeagueOfHeroes.objects.count(), 0)
         self.assertEqual(self.api.get("/site-admin/leagueofheroes").json()["rows"], [])
+
+
+class LayoutTests(EngineTestCase):
+    """A record's layout is the Django admin's fieldsets, in its order, and a
+    fieldset says itself when it is a tab on the site (registry.SITE_TAB_CLASS)."""
+
+    def test_global_dates_come_before_jp_dates_and_only_sources_is_a_tab(self):
+        window = make_timeline()
+        layout = self.read("bannertimeline", window.pk)["layout"]
+        titles = [section["title"] for section in layout]
+        self.assertLess(
+            titles.index("Global server dates (fill when confirmed)"), titles.index("JP server dates (always known)"))
+        self.assertEqual([section["title"] for section in layout if section["tab"]], ["Sources and notes"])
+
+    def test_a_table_with_no_marked_fieldset_has_no_tab(self):
+        uma = Uma.objects.create(name="Kitasan Black", game_id=106801)
+        self.assertFalse(any(section["tab"] for section in self.read("uma", uma.pk)["layout"]))

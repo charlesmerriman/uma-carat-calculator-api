@@ -281,6 +281,9 @@ def _form_schema(form, model, model_admin_, fieldsets):
             "title": str(title) if title else "",
             "description": unescape(strip_tags(str(options.get("description") or ""))).strip(),
             "fields": flatten_fieldsets([(title, options)]),
+            # Its own tab in the site's editor: the Django admin's fieldset says
+            # so with a class (registry.SITE_TAB_CLASS).
+            "tab": registry.SITE_TAB_CLASS in (options.get("classes") or ()),
         }
         for title, options in fieldsets
     ]

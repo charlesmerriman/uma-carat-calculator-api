@@ -33,6 +33,15 @@ from django.apps import apps
 from django.contrib import admin
 
 
+# A Django admin fieldset with this class is its own tab in the site's editor:
+# the engine sends it as the layout section's `tab` (engine._form_schema).
+# The class does nothing in the Django admin, which keeps drawing the
+# fieldset in place. A marker on the fieldset, and not a guess on the site
+# from the fields' types: a page's text is a fieldset of text boxes too, and
+# it is not "Sources".
+SITE_TAB_CLASS = "site-tab"
+
+
 class Section(NamedTuple):
     key: str
     # Model class names in this app. Empty for a page built from no one table.
