@@ -39,6 +39,9 @@ def _apply(modeladmin, request, items, decision, done):
             continue
         seen.add(key)
         decision(item, request.user)
+        # A history row each (Django's and the change trail's). The trail
+        # keeps no text or name from a player's post: it is not content.
+        modeladmin.log_change(request, item, f"{done}.")
     modeladmin.message_user(request, f"{done}: {len(seen)}.", messages.SUCCESS)
 
 

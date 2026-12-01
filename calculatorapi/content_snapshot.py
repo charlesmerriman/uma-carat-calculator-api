@@ -141,6 +141,8 @@ PRIVATE_MODELS = (
     "TeamQueueEntry",
     # Which game data version production has marked live: ops state, not content.
     "GameDataVersion",
+    # The admins' change trail (site_admin/trail.py): who changed what, when.
+    "AdminChange",
 )
 
 

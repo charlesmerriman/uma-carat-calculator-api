@@ -698,6 +698,16 @@ OAUTH_STATE_MAX_AGE_SECONDS = 600
 # sign in, delete the lost authenticator on the user page, set it back to
 # True, enrol again. -> docs/admin.md ("Signing in and two-factor")
 ADMIN_REQUIRE_OTP = os.getenv("ADMIN_REQUIRE_OTP", "True") == "True"
+
+# Admin mode: staff editing the site from the site (calculatorapi/site_admin/,
+# notes/admin-mode-plan.md). ON unless the env var says "False". Off, GET
+# /account tells every account `site_admin.on: false` and every /site-admin/
+# route answers 404; the Django admin is untouched. The recovery path if a
+# release of Admin mode breaks something, the way ADMIN_REQUIRE_OTP is for the
+# admin login: flip it in the DigitalOcean dashboard, no deploy of code needed.
+# Only the word False turns it off, so a blank line copied from .env.example
+# cannot.
+SITE_ADMIN_ENABLED = os.getenv("SITE_ADMIN_ENABLED", "True") != "False"
 # The label an authenticator app shows beside the code.
 OTP_TOTP_ISSUER = "Uma Carat Calculator"
 

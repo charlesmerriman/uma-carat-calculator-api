@@ -45,7 +45,9 @@ import qrcode.image.svg
 from django import forms
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.admin import ModelAdmin as DjangoModelAdmin
 from django.contrib.auth import REDIRECT_FIELD_NAME, get_user_model
+from django.db.models.base import ModelBase
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.views import LoginView
 from django.http import HttpResponseRedirect
@@ -62,6 +64,8 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from unfold.forms import AuthenticationForm as UnfoldAuthenticationForm
 from unfold.sites import UnfoldAdminSite
 from unfold.widgets import BASE_INPUT_CLASSES
+
+from .site_admin.django_admin import with_change_trail
 
 # Session keys. ENROL_KEY is written by the login view for an account that
 # passed the password check but owns no authenticator yet, and read ONLY by the
@@ -261,6 +265,17 @@ class CalculatorAdminSite(OTPAdminSite, UnfoldAdminSite):  # pylint: disable=too
 
     def __init__(self, name="admin"):
         super().__init__(name)
+
+    def register(self, model_or_iterable, admin_class=None, **options):
+        """AdminSite.register, with the change trail mixed into every admin
+        page of this app (site_admin/django_admin.py). Here rather than on each
+        class so a new page cannot forget it: every save and delete made in
+        this admin leaves an AdminChange row, which Admin mode's History reads.
+        `admin_class=None` means Django's plain ModelAdmin, as in Django."""
+        if isinstance(model_or_iterable, ModelBase):
+            model_or_iterable = [model_or_iterable]
+        for model in model_or_iterable:
+            super().register(model, with_change_trail(model, admin_class or DjangoModelAdmin), **options)
 
     def has_permission(self, request):
         # Staff and active first (AdminSite, through unfold), then verified by
