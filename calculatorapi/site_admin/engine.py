@@ -51,7 +51,6 @@ from html import unescape
 
 from django import forms
 from django.contrib import admin
-from django.contrib.admin.options import IncorrectLookupParameters
 from django.contrib.admin.utils import NestedObjects, flatten_fieldsets, label_for_field, lookup_field
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import NON_FIELD_ERRORS, FieldDoesNotExist, ObjectDoesNotExist
@@ -811,77 +810,6 @@ def delete(request, model, obj, confirm, *, batch=None):
     finally:
         clear_site_context(request)
     return {"deleted": True}
-
-
-# ── Lists ────────────────────────────────────────────────────────────────────
-
-def list_rows(request, model):
-    """The resource's list as its Django admin page builds it (ChangeList):
-    its columns, search, filters, sort and pages, read from the same query
-    parameters (q, o, p and each filter's own)."""
-    model_admin_ = model_admin(model)
-    try:
-        changelist = model_admin_.get_changelist_instance(request)
-    except IncorrectLookupParameters as exc:
-        raise EngineError(400, "That filter or sort isn't valid here.") from exc
-    columns = [name for name in changelist.list_display if name != "action_checkbox"]
-    sortable = set(changelist.sortable_by) if changelist.sortable_by is not None else None
-    headers = []
-    for name in columns:
-        label = label_for_field(name, model, model_admin_)
-        attr_order = _orderable(name, model, model_admin_)
-        headers.append({
-            "name": name,
-            "label": capfirst(str(label)),
-            "sortable": bool(attr_order) and (sortable is None or name in sortable),
-            "order_index": changelist.list_display.index(name),
-        })
-    rows = _list_rows(changelist.result_list, columns, model, model_admin_)
-    filters = []
-    for spec in changelist.filter_specs:
-        filters.append({
-            "title": str(spec.title),
-            "choices": [
-                {"label": str(choice["display"]), "query": choice["query_string"], "selected": choice["selected"]}
-                for choice in spec.choices(changelist)
-            ],
-        })
-    return {
-        "resource": registry.resource_name(model),
-        "columns": headers,
-        "rows": rows,
-        "count": changelist.result_count,
-        "total": changelist.full_result_count,
-        "page": changelist.page_num,
-        "pages": changelist.paginator.num_pages,
-        "search": bool(changelist.search_fields),
-        "query": changelist.query,
-        "filters": filters,
-        # Columns the Django admin's list lets you edit in place; the site
-        # saves each such cell as an update of its row.
-        "editable": list(changelist.list_editable),
-    }
-
-
-def _list_rows(objects, columns, model, model_admin_):
-    rows = []
-    for obj in objects:
-        row = {"id": obj.pk, "label": str(obj), "cells": [_cell(name, obj, model_admin_) for name in columns]}
-        if issubclass(model, SourceNotes):
-            # Each row's links, so "Open all sources" lists the rows in view
-            # without a read per row.
-            row["sources"] = obj.source_list()
-        rows.append(row)
-    return rows
-
-
-def _orderable(name, model, model_admin_):
-    try:
-        model._meta.get_field(name)  # pylint: disable=protected-access
-        return True
-    except FieldDoesNotExist:
-        attr = getattr(model_admin_, name, None) or getattr(model, name, None)
-        return bool(getattr(attr, "admin_order_field", None) or getattr(attr, "ordering", None))
 
 
 # ── Actions ──────────────────────────────────────────────────────────────────

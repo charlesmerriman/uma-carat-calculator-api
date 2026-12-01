@@ -17,6 +17,44 @@ from .models import SkillAlias, SupportCard, SupportCardSkill, Uma, UmaSkill, Um
 from .models.skill import SkillRarity
 
 
+# The global snapshot the import reads by default, in the repo beside the code
+# (scripts/extract_master_snapshot.py writes it). ONE copy of the path: the
+# import and Admin mode's "missing from the game files" check both read it.
+SNAPSHOT_DIR = Path(__file__).resolve().parents[1] / "scripts" / "data" / "master_snapshot"
+
+
+def missing_cards(cards, known_ids):
+    """The snapshot's cards (an outfit or a support card) whose game id no row
+    holds: what the import reports as "not in database; add through the
+    admin", and what Admin mode's check lists. The import never creates an
+    uma or a support card itself, so these wait for an editor."""
+    return [card for card in cards if card["id"] not in known_ids]
+
+
+_snapshot_reads = {}
+
+
+def snapshot_cards(name, directory=None):
+    """One of the snapshot's card files ("cards" for outfits, "support_cards")
+    as parsed JSON, read once per process for each version of the file (its
+    modification time), or [] when the snapshot is absent or unreadable: a
+    page that asks must never fail because a file is missing."""
+    path = Path(directory or SNAPSHOT_DIR) / f"{name}.json"
+    try:
+        stamp = path.stat().st_mtime_ns
+    except OSError:
+        return []
+    cached = _snapshot_reads.get(path)
+    if cached and cached[0] == stamp:
+        return cached[1]
+    try:
+        cards = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    _snapshot_reads[path] = (stamp, cards)
+    return cards
+
+
 def _letters(text):
     """Lowercase letters and digits only, so "TM Opera O" and "T.M. Opera O" agree."""
     return "".join(ch for ch in text.lower() if ch.isalnum())

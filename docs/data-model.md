@@ -2085,6 +2085,17 @@ the Django admin's "Sources and notes" section and its "Sources" list column, an
 `test_site_admin_engine.SourceNotesTests` pins `/calculator-data`). Not on `GameEvent`: the
 Carat Data Sheet rework replaces it with typed events, which inherit this class.
 
+
+### `AttentionDismissal`: "Mark as fine"
+
+One row per record an editor marked fine on one needs-attention check (`models/attention_dismissal.py`,
+migration `0158`; the checks are `site_admin/attention.py`): `check_key` (never `check`, which
+would shadow `Model.check()`), `object_id` (the record's id, or a game id for the "missing from
+the game files" checks), `label` (the record's name then, content only), `dismissed_by`
+(SET_NULL, shown by handle at read time) and `dismissed_at`. One per check and record
+(`attentiondismissal_once`). The row leaves that check's count; deleting it is the Undo.
+PRIVATE in `content_snapshot`, ignored by the payload cache.
+
 ## The game's master database (`master.mdb`) and the committed snapshot
 
 The skills work imports from the global game client's own database rather than a fan

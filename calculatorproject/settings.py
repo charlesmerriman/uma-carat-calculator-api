@@ -954,6 +954,15 @@ CACHES = {
         "LOCATION": "site-news",
         "OPTIONS": {"MAX_ENTRIES": 4},
     },
+    # Admin mode's needs-attention answer (calculatorapi/site_admin/attention.py):
+    # ONE key, tens of KB, rebuilt at most every five minutes and dropped on
+    # every admin write. Its own alias so it never crowds "default". Same
+    # single-process caveat.
+    "site-admin": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "site-admin",
+        "OPTIONS": {"MAX_ENTRIES": 8},
+    },
     "gallery-previews": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "LOCATION": "gallery-previews",

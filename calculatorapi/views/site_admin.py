@@ -19,6 +19,11 @@ POST   /site-admin/images                        multipart {prefix, file}
 POST   /site-admin/batch                         {writes: [...]} all or nothing
 GET    /site-admin/changes?resource=&id=&p=      the change trail
 POST   /site-admin/changes/<id>/revert           Undo one change
+GET    /site-admin/attention[?dismissed=1]       what needs attention (or what was marked fine)
+POST   /site-admin/attention/<check>/<id>        Mark as fine
+DELETE /site-admin/attention/<check>/<id>        its Undo
+GET    /site-admin/bot-preview                   the Discord bot's posts, the next 14 days
+GET    /site-admin/<resource>?attention=<check>  a check's rows, as the list
 
 All IsAuthenticated, then the gate: Admin mode switched on and an active
 staff account (site_admin.access). Anyone else, and any resource the caller
@@ -38,7 +43,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi.models import AdminChange
-from calculatorapi.site_admin import access, engine, images, impact, pickers, registry, tiers, undo
+from calculatorapi import announcements, discord_messages
+from calculatorapi.site_admin import access, attention, engine, images, impact, lists, pickers, registry, tiers, undo
 
 NOT_FOUND = {"error": "Not found."}
 CHANGES_PER_PAGE = 50
@@ -126,7 +132,13 @@ def site_admin_list(request, resource):
         model = engine.resource(request, resource, access.ADD)
         return Response(engine.save(request, model, None, request.data), status=status.HTTP_201_CREATED)
     model = engine.resource(request, resource, access.VIEW)
-    return Response(engine.list_rows(request, model))
+    key = request.query_params.get("attention")
+    if key:
+        ids = attention.ids_for(key, model)
+        if ids is None:
+            raise engine.EngineError(400, "That check isn't one of this table's.")
+        return Response(lists.list_rows(request, model, attention=(key, ids)))
+    return Response(lists.list_rows(request, model))
 
 
 @api_view(["GET"])
@@ -185,6 +197,69 @@ def site_admin_action(request, resource, name):
     if not isinstance(ids, list) or not ids:
         raise engine.EngineError(400, "Pick at least one row.")
     return Response(engine.run_action(request, model, name, ids))
+
+
+# ── Needs attention ──────────────────────────────────────────────────────────
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_attention(request):
+    """Every check this account may see (site_admin/attention.py), each with
+    whether it may mark rows fine; `?dismissed=1`, the rows marked fine."""
+    if request.query_params.get("dismissed"):
+        visible = {check.key for check in attention.CHECKS if access.can(request, check.model, access.VIEW)}
+        return Response({"dismissed": [row for row in attention.dismissed() if row["check"] in visible]})
+    answer = attention.answer()
+    checks = []
+    for entry in answer["checks"]:
+        model = attention.BY_KEY[entry["key"]].model
+        if access.can(request, model, access.VIEW):
+            checks.append({**entry, "can_dismiss": access.can(request, model, access.CHANGE)})
+    return Response({"checks": checks, "built_at": answer["built_at"]})
+
+
+@api_view(["POST", "DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+def site_admin_attention_dismiss(request, check_key, object_id):
+    """Mark one row of one check as fine, or (DELETE) take that back."""
+    check = attention.BY_KEY.get(check_key)
+    if check is None or not access.can(request, check.model, access.CHANGE):
+        return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    object_id = str(object_id)
+    if request.method == "DELETE":
+        attention.undismiss(check, object_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    entry = next(entry for entry in attention.answer()["checks"] if entry["key"] == check.key)
+    item = next((item for item in entry["items"] if attention.item_key(check, item) == object_id), None)
+    label = (item.get("label") or item.get("name") or "") if item else ""
+    attention.dismiss(request, check, object_id, label)
+    return Response({"dismissed": True}, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_bot_preview(request):
+    """The Discord bot's moments for the next 14 days, from the function its
+    own route serves (announcements.upcoming), each with whether its post is
+    already claimed. Read for Today; the bot's own keys stay the bot's."""
+    moments = announcements.upcoming(request, attention.SOON.days)
+    claimed = discord_messages.recorded_keys(f"announce:{moment['key']}" for moment in moments)
+    return Response({"moments": [
+        {
+            "key": moment["key"],
+            "kind": moment["kind"],
+            "milestone": moment["milestone"],
+            "name": moment.get("name", ""),
+            "at": moment["at"].isoformat(),
+            "predicted": moment["predicted"],
+            "claimed": f"announce:{moment['key']}" in claimed,
+        }
+        for moment in moments
+    ]})
 
 
 # ── Pickers and pictures ─────────────────────────────────────────────────────

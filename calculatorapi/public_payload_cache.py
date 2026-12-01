@@ -213,6 +213,9 @@ _IRRELEVANT_MODELS = frozenset({
     "spark",
     "changelogentry",
     "changelogchange",
+    # Admin mode's "Mark as fine" (site_admin/attention.py): written by an
+    # editor's click, read only by the admin's needs-attention list.
+    "attentiondismissal",
     "patreontier",
     "patreonsupporter",
     "patreoncredentials",
