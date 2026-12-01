@@ -7,8 +7,13 @@ before the owner flips CalculationConstants.event_income_source
 
 For every banner still ahead: the carats, tickets and shards the old game
 events pay by its end, and what the events pay by its end, counted the way the
-client counts them (every payout after now and at or before the banner's end;
-a game event's throughout pool counted whole, which is its most it can pay).
+client counts them: every payout after now and at or before the banner's end,
+and a game event's throughout pool as frontend/src/utils/incomeLedger.ts
+counts it (cumulativeThroughoutCarats): what is left of it on the decay curve
+now, for every banner ending at or after the pool's own banner end less the
+grace days. A pool is NOT dropped because its banner started before now: one
+that began hours earlier was, and the old column read thousands short
+(Daptrius, 2026-12-01).
 Then the events that could pay but are not in income, and the events in
 income with no date.
 
@@ -16,26 +21,62 @@ income with no date.
 there so the command reads like every other one run on production.
 """
 
+import math
+from datetime import timedelta
+
 from django.core.management.base import BaseCommand
 from django.db.models import Q
 from django.utils import timezone
 
 from calculatorapi.ledger import build_income_ledger
-from calculatorapi.models import BannerTimeline, EventKind, EventKindSchedule, GameEvent, StoryEvent
+from calculatorapi.models import (
+    BannerTimeline, CalculationConstants, EventKind, EventKindSchedule, GameEvent, StoryEvent,
+)
 from calculatorapi.predictions import build_effective_date_maps, build_game_event_date_map, resolve_event_dates
 
 ITEMS = ("carats", "uma_tickets", "support_tickets", "ssr_shards", "sr_shards")
 
 
-def _paid_by(rows, now, end):
-    """Each item's total over the rows' payouts after `now` and by `end`."""
+def _days(start, end):
+    """Whole UTC days between two instants' days (utcDaysBetween)."""
+    return (end.date() - start.date()).days
+
+
+def _throughout_left(row, now, k):
+    """What a throughout pool still pays now, on the client's decay curve
+    (remainingThroughoutForRow), rounded up to ten as it rounds."""
+    curve_end = row["throughout_end"] - timedelta(days=k.throughout_end_offset_days)
+    span = _days(row["date"], curve_end)
+    if span <= 0:
+        return 0
+    fraction = min(max(_days(row["date"], now) / span, 0), 1)
+    decay, slope = float(k.throughout_decay_k), float(k.throughout_decay_linear_slope)
+    e_neg_k = math.exp(-decay)
+    exponential = (math.exp(-decay * fraction) - e_neg_k) / (1 - e_neg_k)
+    share = max(0, min(1, exponential), min(1, (1 - fraction) * slope))
+    return math.ceil(round(share * row["carats_throughout"], 6) / 10) * 10
+
+
+def _throughout_counts(row, now, end, k):
+    """Whether a banner ending at `end` reaches this pool (throughoutCountsBy)."""
+    pool_end = row["throughout_end"]
+    if not row["carats_throughout"] or pool_end is None or pool_end < now:
+        return False
+    return pool_end - timedelta(days=k.throughout_filter_grace_days) <= end
+
+
+def _paid_by(rows, now, end, k):
+    """Each item's total over the rows' payouts after `now` and by `end`, and
+    what is left of each throughout pool the banner reaches."""
     totals = dict.fromkeys(ITEMS, 0)
     for row in rows:
         if row["day_carats"]:
             totals["carats"] += sum(carats for instant, carats in zip(row["payouts"], row["day_carats"])
                                     if now < instant <= end)
         elif now < row["date"] <= end:
-            totals["carats"] += row["carats"] + row["carats_throughout"]
+            totals["carats"] += row["carats"]
+        if _throughout_counts(row, now, end, k):
+            totals["carats"] += _throughout_left(row, now, k)
         if now < row["date"] <= end:
             for item in ITEMS[1:]:
                 totals[item] += row[item]
@@ -51,6 +92,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):  # pylint: disable=too-many-locals
         now = timezone.now()
+        k = CalculationConstants.load()
         maps = build_effective_date_maps()
         banners = maps[BannerTimeline]
         game_events = list(GameEvent.objects.all())
@@ -70,7 +112,7 @@ class Command(BaseCommand):
         self.stdout.write(f"{'Banner ends':<12} {'carats: old':>12} {'events':>8} {'diff':>7}   "
                           f"tickets old/events   shards old/events   banner")
         for end, banner_id in ahead:
-            old, new = _paid_by(old_rows, now, end), _paid_by(new_rows, now, end)
+            old, new = _paid_by(old_rows, now, end, k), _paid_by(new_rows, now, end, k)
             self.stdout.write(
                 f"{end.date().isoformat():<12} {old['carats']:>12} {new['carats']:>8} "
                 f"{new['carats'] - old['carats']:>+7}   "

@@ -149,6 +149,23 @@ class SwitchTests(CalculatorTestCase):
 
 class CompareCommandTests(CalculatorTestCase):
 
+    def test_a_pool_whose_banner_already_started_still_counts_what_is_left(self):
+        # Daptrius, 2026-12-01: a pool that began hours before the run was
+        # dropped whole, and the old column read 6,020 short.
+        from django.utils import timezone  # pylint: disable=import-outside-toplevel
+        start = timezone.now() - DAY
+        banner = make_timeline(name="Started banner", global_start_date=start,
+                               global_end_date=start + 21 * DAY)
+        GameEvent.objects.create(name="Pool", banner_timeline=banner, carats_throughout=6000)
+        out = StringIO()
+        call_command("compare_event_income", "--dry-run", stdout=out)
+        (line,) = [line for line in out.getvalue().splitlines() if "Started banner" in line]
+        left = int(line.split()[1])
+        # A day into a three-week banner most of the pool is still to come.
+        self.assertGreater(left, 4000)
+        self.assertLess(left, 6000)
+
+
     def test_it_lists_banners_and_what_is_left_out(self):
         future = _dt(2030, 1, 1, 22)
         banner = make_timeline(name="Far banner", global_start_date=future,
