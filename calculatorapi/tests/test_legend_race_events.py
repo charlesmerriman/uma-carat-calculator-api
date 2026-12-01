@@ -6,6 +6,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
+from calculatorapi.event_art import is_name_logo
 from calculatorapi.models import EventKind, EventKindSchedule, LegendRaceEntry, Uma
 from calculatorapi.public_payload_cache import invalidate
 
@@ -43,6 +44,17 @@ class LegendRaceEventPayloadTests(CalculatorTestCase):
         self.assertEqual((second["start_date"], second["end_date"]), ("2026-10-22T15:00:00Z", "2026-10-25T14:59:59Z"))
         self.assertEqual((second["carat_amount"], second["sr_shard_amount"], second["game_id"]), (250, 1, 100901))
         self.assertIn("portrait_layers", second)
+
+    def test_a_name_logo_is_marked_so_the_site_adds_her_portrait(self):
+        event = self._event("16th Legend Race", _dt(2026, 10, 19, 22), [self.palmer, self.scarlet])
+        # Names only (no file written): the logo, and the banner with her in it.
+        event.legend_races.filter(uma=self.palmer).update(image="legend_races/106401-logo.webp")
+        event.legend_races.filter(uma=self.scarlet).update(image="legend_races/100901-banner.webp")
+        logo, banner = _legend_events()[0]["races"]
+        self.assertEqual((logo["image_is_logo"], banner["image_is_logo"]), (True, False))
+        # A hand-picked file of any other name, or none, is not a logo.
+        self.assertFalse(is_name_logo("legend_races/my-upload.webp"))
+        self.assertFalse(is_name_logo(None))
 
     def test_it_sits_under_the_banner_running_at_its_start_unless_hidden(self):
         from .factories import make_timeline  # pylint: disable=import-outside-toplevel

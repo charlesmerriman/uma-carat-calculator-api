@@ -28,6 +28,15 @@ from .models import EventKind, LegendRaceEntry, StoryEvent, StoryEventKind
 LEGEND = "legend_races"
 STORY = "story_events"
 KINDS = "event_kinds"
+LEGEND_FILE = re.compile(r"(\d+)-(banner|logo)\.webp")
+
+
+def is_name_logo(image_name):
+    """Whether a race's picture is her name logo alone (no portrait in it), by
+    the file name this module gives it. A hand-picked file of any other name
+    counts as full art."""
+    match = LEGEND_FILE.fullmatch((image_name or "").rsplit("/", 1)[-1])
+    return bool(match) and match.group(2) == "logo"
 
 
 def _listing(folder):
@@ -43,7 +52,7 @@ def plan():
     own logo) whose file is in the Space."""
     legend = {}
     for name in _listing(LEGEND):
-        match = re.fullmatch(r"(\d+)-(banner|logo)\.webp", name)
+        match = LEGEND_FILE.fullmatch(name)
         if match:
             legend.setdefault(int(match.group(1)), {})[match.group(2)] = f"{LEGEND}/{name}"
     stories = {}
