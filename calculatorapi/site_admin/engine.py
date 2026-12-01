@@ -325,6 +325,23 @@ def recent_changes(model, obj, limit=5):
     return [serialize_change(row) for row in rows[:limit]]
 
 
+def _change_labels(content_type, changed):
+    """{field key: its label} for a trail row's fields. A key the table no
+    longer has (a column dropped since) is left out, and the site falls back
+    to the key."""
+    model = content_type.model_class() if content_type else None
+    if model is None or not changed:
+        return {}
+    model_admin_ = admin.site._registry.get(model)  # pylint: disable=protected-access
+    labels = {}
+    for name in changed:
+        try:
+            labels[name] = capfirst(str(label_for_field(name, model, model_admin_)))
+        except AttributeError:
+            continue
+    return labels
+
+
 def serialize_change(row, viewer=None):
     content_type = row.content_type
     return {
@@ -340,6 +357,10 @@ def serialize_change(row, viewer=None):
         "note": row.note,
         "before": row.before,
         "after": row.after,
+        # Each changed field's name as the Django admin words it ("Global
+        # start"), so History reads like the form and a rename there reaches
+        # here. The trail stores the field's own key, which never changes.
+        "labels": _change_labels(content_type, {**(row.before or {}), **(row.after or {})}),
         "rows": row.rows,
         "batch": str(row.batch) if row.batch else None,
         "reverts": row.reverts_id,

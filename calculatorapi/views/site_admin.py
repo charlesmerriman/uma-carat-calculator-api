@@ -41,6 +41,7 @@ from functools import wraps
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.paginator import Paginator
+from django.utils.dateparse import parse_date
 from rest_framework import permissions, status
 from rest_framework.decorators import api_view, parser_classes, permission_classes, throttle_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -361,6 +362,29 @@ def site_admin_batch(request):
     return Response(engine.run_batch(request, request.data.get("writes")))
 
 
+def _filter_changes(rows, params):
+    """History's own filters (notes/admin-overhaul-plan.md): who (`by`, a
+    handle), where it was made (`source`), how far back (`since`, a date) and
+    a word in the record's name (`q`). Each narrows the rows the caller may
+    already see; none can widen them, and a value that means nothing matches
+    nothing instead of being ignored."""
+    by = (params.get("by") or "").strip()
+    if by:
+        rows = rows.filter(actor__username=by)
+    source = (params.get("source") or "").strip()
+    if source:
+        rows = rows.filter(source=source)
+    since = parse_date((params.get("since") or "").strip())
+    if since:
+        rows = rows.filter(created_at__date__gte=since)
+    elif params.get("since"):
+        rows = rows.none()
+    query = (params.get("q") or "").strip()
+    if query:
+        rows = rows.filter(object_label__icontains=query)
+    return rows
+
+
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 @_gate
@@ -382,6 +406,7 @@ def site_admin_changes(request):
             rows = rows.filter(object_id=request.query_params["id"])
     if request.query_params.get("batch"):
         rows = rows.filter(batch=request.query_params["batch"])
+    rows = _filter_changes(rows, request.query_params)
     page = Paginator(rows, CHANGES_PER_PAGE).get_page(request.query_params.get("p"))
     return Response({
         "results": [engine.serialize_change(row, request.user) for row in page],

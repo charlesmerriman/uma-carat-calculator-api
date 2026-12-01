@@ -500,6 +500,36 @@ class UndoTests(EngineTestCase):
         self.assertEqual(listing["results"][0]["by"], self.root.username)
         self.assertTrue(listing["results"][0]["is_you"])
 
+    def test_a_change_names_its_fields_as_the_admin_words_them(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        self.change_rank(rank, income_amount=450)
+        change = self.api.get("/site-admin/changes").json()["results"][0]
+        # The key is the column's; the label is the form's, so a rename in the
+        # Django admin reaches History with nothing to change on the site.
+        expected = str(ClubRank._meta.get_field("income_amount").verbose_name)  # pylint: disable=protected-access
+        self.assertEqual(change["labels"], {"income_amount": expected[:1].upper() + expected[1:]})
+
+    def test_history_filters_narrow_and_never_widen(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        self.change_rank(rank, income_amount=450)
+        uma = Uma.objects.create(name="Kitasan Black", game_id=106801)
+        record = self.read("uma", uma.pk)
+        self.patch("uma", uma.pk, {"version": record["version"], "fields": {"purpose": "Front runner"}})
+
+        def count(query):
+            return self.api.get(f"/site-admin/changes{query}").json()["count"]
+
+        self.assertEqual(count(""), 2)
+        self.assertEqual(count("?q=kitasan"), 1)
+        self.assertEqual(count(f"?by={self.root.username}"), 2)
+        self.assertEqual(count("?by=nobody"), 0)
+        self.assertEqual(count("?source=site"), 2)
+        self.assertEqual(count("?source=django"), 0)
+        self.assertEqual(count("?since=2000-01-01"), 2)
+        self.assertEqual(count("?since=2999-01-01"), 0)
+        # A date that is not a date matches nothing, it is not ignored.
+        self.assertEqual(count("?since=yesterday"), 0)
+
 
 class ListTests(EngineTestCase):
     def test_a_list_asks_the_same_number_of_queries_for_5_rows_or_25(self):
