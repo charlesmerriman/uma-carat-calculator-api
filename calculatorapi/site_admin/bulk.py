@@ -86,6 +86,10 @@ def set_field(request, model, body):
     batch = uuid.uuid4()
     saved = []
     with transaction.atomic():
-        for obj in changing.select_for_update():
+        # The admin's queryset picks the rows (it may scope them); the lock is
+        # taken through the plain manager, since Postgres refuses FOR UPDATE on
+        # a query with joins on a nullable side, a DISTINCT or an aggregate.
+        ids = list(changing.values_list("pk", flat=True))
+        for obj in model._default_manager.select_for_update().filter(pk__in=ids).order_by("pk"):  # pylint: disable=protected-access
             saved.append(engine.save(request, model, obj, {"fields": {name: value}}, batch=batch, bulk=True))
     return {"batch": str(batch) if saved else None, "changed": len(saved)}
