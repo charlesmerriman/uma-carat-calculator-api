@@ -70,6 +70,13 @@ result depends on which tests ran before it.
 
 ## Management commands
 
+**`import_event_sheet`** (the Carat Data Sheet's event tabs into event rows, `event_sheet.py`;
+`notes/carat-data-sheet-plan.md` PR 3). On production Claude runs it by hand, one tab at a
+time, never on a deploy: `--tab "Login Gifts" --dry-run`, the owner's go, then `--apply
+--expect <fingerprint>`. It adds events, fills only blanks on rows already there (the site is
+the source after an import), never adds a story event and never deletes. `--all --csv-dir
+<dir>` runs every tab on SQLite only; `--csv <file>` reads a saved tab instead of fetching it.
+
 | Command | What it does |
 |---|---|
 | `sync_changelog` | Writes `calculatorapi/data/changelog.yaml` into the changelog table. Runs on every deploy; use `--dry-run --strict` locally to validate the file |
