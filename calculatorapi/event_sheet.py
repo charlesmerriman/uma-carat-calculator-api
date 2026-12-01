@@ -55,7 +55,7 @@ from datetime import datetime, time, timezone
 import requests
 from django.db import transaction
 
-from . import public_payload_cache
+from . import event_art, public_payload_cache
 from .models import (
     EventKind, EventKindAnchor, EventKindDateSource, EventKindSchedule, LaterDaysAt, LegendRaceEntry,
     StartHour, StoryEvent, StoryEventKind, Uma,
@@ -327,7 +327,7 @@ class Plan:  # pylint: disable=too-many-instance-attributes
     problems: list = field(default_factory=list)      # text
 
 
-def _fill(event, row, tab):
+def _fill(event, row, tab):  # pylint: disable=too-many-branches
     """{field: value} for the blanks the sheet can fill on an existing event,
     and the differences it leaves alone (text)."""
     changes, differences = {}, []
@@ -489,5 +489,11 @@ def apply_plan(plan, *, batch=None):
         trail.record(actor=None, source=AdminChangeSource.IMPORT, obj=event, action=trail.CHANGE,
                      before=before, after=trail.snapshot(event, names),
                      note=f"Blanks filled from the Carat Data Sheet ({tab.name}).", batch=batch)
+    # Rows just made may have pictures waiting in the Space (PR 9's upload):
+    # link them now rather than at the next deploy. Never fails the import.
+    try:
+        event_art.link(event_art.plan())
+    except Exception:  # pylint: disable=broad-except
+        pass
     public_payload_cache.invalidate()
     return len(plan.created), len(plan.filled)

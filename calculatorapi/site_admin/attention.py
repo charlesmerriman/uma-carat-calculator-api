@@ -186,7 +186,9 @@ def _free_card_events_without_picture(_context):
     return _items(shown.order_by("jp_start_at"), "name", "working_name")
 
 
-EVENT_REWARD_FIELDS = ("carat_amount", "uma_ticket_amount", "support_ticket_amount", "ssr_shard_amount", "sr_shard_amount")
+EVENT_REWARD_FIELDS = (
+    "carat_amount", "uma_ticket_amount", "support_ticket_amount", "ssr_shard_amount", "sr_shard_amount",
+)
 
 
 def _events_undated(_context):

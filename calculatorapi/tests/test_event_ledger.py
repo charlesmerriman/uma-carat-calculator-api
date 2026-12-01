@@ -18,6 +18,8 @@ from .factories import _dt, make_timeline
 from .test_story_events import _event
 
 DAY = timedelta(days=1)
+# The ledger is a list built at run time; pylint reads one empty literal in it.
+# pylint: disable=unbalanced-tuple-unpacking
 
 
 def _paid_by(row, end, now=_dt(2020, 1, 1)):
@@ -59,7 +61,8 @@ class WorkedTableTests(CalculatorTestCase):
 
     def setUp(self):
         self.monday = _dt(2026, 11, 9, 22)
-        banner = make_timeline(global_start_date=self.monday, global_end_date=self.monday + 10 * DAY - timedelta(seconds=1))
+        banner = make_timeline(global_start_date=self.monday,
+                               global_end_date=self.monday + 10 * DAY - timedelta(seconds=1))
         self.event = _event(banner=banner, carat_amount=2160, payout_days=4, in_income=True,
                             uma_ticket_amount=2, support_ticket_amount=2)
         rows = build_income_ledger(game_events=[], game_event_emap={}, race_sources=(), events=[self.event],

@@ -17,7 +17,7 @@ from django.db.models import Prefetch
 from rest_framework import serializers
 
 from calculatorapi import timeline_visibility
-from calculatorapi.models import StoryEvent, StoryEventCard, StoryEventKind
+from calculatorapi.models import StoryEvent, StoryEventCard
 from calculatorapi.views.mixins import StoryEventDateMixin
 
 

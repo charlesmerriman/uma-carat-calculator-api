@@ -38,7 +38,6 @@ already-resolved rows and date maps, so it unit-tests directly without fixtures.
 from datetime import timedelta
 
 from . import race_payouts, reward_schedule
-from .models import EventKindSchedule
 from .predictions import GAME_EVENT_END_DATE_BUFFER, legend_race_dates
 
 # Row kinds. `event` rows carry amounts; the two race kinds are indicator rows
@@ -278,8 +277,8 @@ def _race_rows(events, emap, kind):
     return rows
 
 
-def build_income_ledger(*, game_events, game_event_emap, race_sources, events=None, event_dates=None,
-                        legend_kinds=()):
+def build_income_ledger(*, game_events, game_event_emap, race_sources, events=None,  # pylint: disable=too-many-arguments
+                        event_dates=None, legend_kinds=()):
     """
     Assemble the full ledger, sorted by date.
 
