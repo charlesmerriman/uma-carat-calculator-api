@@ -1643,6 +1643,25 @@ Serializers expose both `schedule_offset_days` (the row's own value) and `applie
 
 **Known limitation:** the self-healing is per-model. When a banner confirms, its offset also stops reaching later Champions Meeting / League of Heroes rows, whose own anchors have not moved, so those can snap back. Set an offset on the CM/LoH row itself if that matters in practice.
 
+**Seeing an offset before saving it (Admin mode).** `POST /site-admin/<resource>/<id>/impact`
+(`site_admin/impact.py`) reads the three tables' date rows once, lays the editor's unsaved
+values over one row of that copy, and runs `compute_effective_dates` and
+`apply_schedule_offsets` before and after: neither reads the database, so nothing is saved,
+rolled back or dropped from a cache. The answer is every row whose dates or
+Confirmed/Predicted state differ, and the bot's posts that move with them. A worked example,
+with the table above's calendar: an editor types +7 on the Sep 7 banner (it has none yet).
+
+| Row | Start now | After +7 on the Sep 7 banner | Listed? |
+|---|---|---|---|
+| Banner, Aug 30 | Aug 30 | Aug 30 | no: before the offset |
+| Banner, Sep 7 | Sep 7 | Sep 14 | yes, +7 (an offset applies to its own row) |
+| League of Heroes, Sep 12 (own +3) | Sep 15 | Sep 22 | yes, +7 |
+| Banner, Sep 21 | Sep 24 | Oct 1 | yes, +7 |
+| Any confirmed row | its date | its date | no: a confirmed date never moves |
+
+`test_site_admin_impact.test_the_preview_agrees_with_a_real_save` runs one change both ways
+and asserts the dates match.
+
 ### `GameEvent` dates are derived from its linked `BannerTimeline`, not owned
 
 Unlike `BannerTimeline`/`ChampionsMeeting`/`LeagueOfHeroes`, `GameEvent` has no `jp_*`/`global_*` columns of its own — it never runs its own anchor/prediction math. Instead it holds a nullable `banner_timeline` FK, and its `start_date`/`end_date`/`is_predicted` are resolved by looking that FK up in the *existing* `BannerTimeline` effective-date map (`game_event_effective_dates()` in `calculatorapi/predictions.py`, mirroring the same cross-model-lookup pattern `planned_effective_start()` uses for `UserPlannedBanner`): `start_date` is the linked banner's own resolved start, `end_date` is the banner's resolved end **plus 4 days**, and `is_predicted` propagates from the banner's entry.
