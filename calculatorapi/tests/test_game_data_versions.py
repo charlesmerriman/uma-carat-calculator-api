@@ -93,6 +93,13 @@ class GameDataReportTests(CalculatorTestCase):
         self.assertIn("/admin/calculatorapi/gamedataversion/", sent[0])
         self.assertEqual(self.post([finding(10008800)]), [])
 
+    def test_jp_is_reported_without_a_mark_live_step(self):
+        sent = self.post([finding(10021500, region="jp")])
+        self.assertIn("New JP masterdata on the CDN: **10021500**. The daily check opens a JP snapshot PR.",
+                      sent[0])
+        sent = self.post([finding(10021500, region="jp", digest="cc" * 16)])
+        self.assertIn("Revised JP masterdata on the CDN: **10021500**.", sent[0])
+
     def test_each_revision_is_reported_once_and_says_whether_it_is_live(self):
         self.post([finding(10008795)])
         GameDataVersion.objects.get(version=10008795).mark_live()

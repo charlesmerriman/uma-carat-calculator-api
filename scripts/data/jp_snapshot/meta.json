@@ -1,8 +1,7 @@
 {
  "region": "jp",
- "extracted_at": "2026-12-01T16:54:54+00:00",
+ "extracted_at": "2026-12-01T18:28:42+00:00",
  "mdb_size_bytes": 46325760,
- "mdb_modified_at": "2026-12-01T16:50:22+00:00",
  "counts": {
   "skills": 2255,
   "cards": 276,
@@ -20,5 +19,9 @@
   "story_events": 58,
   "free_card_events": 21,
   "support_gachas": 102
- }
+ },
+ "cdn_version": 10021500,
+ "cdn_token": "10021500:TRxCkLAWpLLM",
+ "cdn_master_size": 15579002,
+ "cdn_master_hash": "9fc4c41b968989f40000000000000000"
 }

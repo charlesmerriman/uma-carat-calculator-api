@@ -2207,6 +2207,11 @@ python scripts/fetch_umatl.py                                           # after 
 python scripts/fetch_gametora_skill_names.py                            # any time
 ```
 
+**From the JP CDN (2026-12-01):** the daily masterdata check does this itself
+(`backend/docs/development.md`); by hand, `--cdn-token <build:token> --keep-icons` in place of
+`--mdb` (the current token: `python scripts/cdn_masterdata.py jp-check`). `meta.json` then
+records `cdn_version`, `cdn_token` and the master entry's size and hash.
+
 **Since 2026-12-01 the teammate shares the `master.mdb` itself** (Drive, `Output/Masterdata/JP/`),
 so the rebuild step is skipped and the extractor reads the file as it is:
 

@@ -8,6 +8,9 @@ live CDN serves (checked byte by byte against version 10008795 on 2026-11-28),
 and a fake session answers each URL. Cygames' own files are not committed.
 """
 
+import base64
+import json
+import os
 import sqlite3
 import tempfile
 from pathlib import Path
@@ -51,10 +54,13 @@ def category_manifest(entries):
     return body
 
 
-class FakeResponse:  # pylint: disable=too-few-public-methods
+class FakeResponse:
     def __init__(self, status, content=b""):
         self.status_code = status
         self.content = content
+
+    def json(self):
+        return json.loads(self.content)
 
     def raise_for_status(self):
         if self.status_code >= 400:
@@ -110,6 +116,22 @@ def fake_cdn(version=10008795, mdb=None, digest=bytes(range(1, 9)) + bytes(8)):
     return routes, len(packed_mdb), digest
 
 
+def jp_token(build, root, checksum=b"\x1c\x42\x90\xb0\x16\xa4\xb2\xcc"):
+    """A JP build token for a root manifest's bytes: base64(length, checksum)."""
+    return f"{build}:" + base64.b64encode(bytes([len(root)]) + checksum).decode().rstrip("=")
+
+
+def fake_jp_cdn(build=10021500, mdb=None, digest=bytes(range(9, 17)) + bytes(8)):
+    """Routes for one JP build: the Global tree, moved to the JP host, with its
+    root found by the token instead of a version URL."""
+    routes, size, digest = fake_cdn(build, mdb, digest)
+    root = routes.pop(cdn.root_manifest_url(build))[1]
+    token = jp_token(build, root)
+    jp_routes = {url.replace(cdn.CDN_BASE, cdn.JP_CDN_BASE): answer for url, answer in routes.items()}
+    jp_routes[cdn.jp_root_url(token)] = (200, root)
+    return jp_routes, token, size, digest
+
+
 class ManifestFormatTests(CalculatorTestCase):
     def test_varint_reads_the_live_master_size(self):
         # The bytes 10008795's master entry carries: 5,738,552 bytes.
@@ -132,6 +154,54 @@ class ManifestFormatTests(CalculatorTestCase):
                          "P4ASKRM4DXYT2DTTJXFRC6MXJW72J2QX")
         self.assertEqual(cdn.object_url("Generic", "P2IKSR"),
                          f"{cdn.CDN_BASE}/resources/Generic/P2/P2IKSR")
+
+
+class JpTokenTests(CalculatorTestCase):
+    def test_the_real_token_gives_the_real_root(self):
+        # Daptrius's recipe, checked against the live JP CDN on 2026-12-01.
+        build, checksum, length = cdn.parse_jp_token("10021500:TRxCkLAWpLLM")
+        self.assertEqual((build, checksum.hex().upper(), length), (10021500, "1C4290B016A4B2CC", 77))
+        self.assertEqual(
+            cdn.jp_root_url("10021500:TRxCkLAWpLLM"),
+            "https://prd-storage-app-umamusume.akamaized.net/dl/resources/Manifest/IN/INPMAMP7Y5AD3MLPPBHTDNWCEUEDJYUA",
+        )
+
+    def test_anything_else_is_refused(self):
+        # The token comes from a third-party site: nothing odd gets near a URL.
+        for token in ("10021500", "10021500:", "abc:TRxCkLAWpLLM", "10021500:TRx/../x",
+                      "10021500:TRxCk", None, "10021500:AAAA"):
+            with self.subTest(token=token), self.assertRaises(cdn.CdnError):
+                cdn.parse_jp_token(token)
+
+    def test_the_jp_walk_reaches_master_mdb(self):
+        routes, token, size, digest = fake_jp_cdn()
+        session = FakeSession(routes)
+        self.assertEqual(cdn.jp_master_entry(token, session),
+                         {"version": 10021500, "size": size, "hash": digest.hex(), "token": token})
+        self.assertTrue(all(url.startswith(cdn.JP_CDN_BASE) for url in session.asked))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "master.mdb"
+            cdn.jp_download_mdb(token, out, FakeSession(routes))
+            self.assertTrue(out.read_bytes().startswith(cdn.SQLITE_MAGIC))
+
+    def test_a_token_that_names_nothing_or_the_wrong_length_is_an_error(self):
+        routes, token, _, _ = fake_jp_cdn()
+        with self.assertRaisesRegex(cdn.CdnError, "names no root manifest"):
+            cdn.jp_master_entry(token, FakeSession({}))
+        root = routes[cdn.jp_root_url(token)][1]
+        short = jp_token(10021500, root[:-1])
+        routes[cdn.jp_root_url(short)] = (200, root)
+        with self.assertRaisesRegex(cdn.CdnError, "the token says"):
+            cdn.jp_master_entry(short, FakeSession(routes))
+
+    def test_the_current_token_comes_from_uma_moe(self):
+        answer = json.dumps({"resource_version": "10021500:TRxCkLAWpLLM"}).encode()
+        self.assertEqual(cdn.fetch_jp_token(FakeSession({cdn.JP_TOKEN_URL: (200, answer)})),
+                         "10021500:TRxCkLAWpLLM")
+        for routes in ({}, {cdn.JP_TOKEN_URL: (200, b"<html>")},
+                       {cdn.JP_TOKEN_URL: (200, b'{"resource_version": "10021500"}')}):
+            with self.subTest(routes=routes), self.assertRaises(cdn.CdnError):
+                cdn.fetch_jp_token(FakeSession(routes))
 
 
 class CdnWalkTests(CalculatorTestCase):
@@ -264,6 +334,46 @@ class DailyCheckTests(CalculatorTestCase):
             self.assertIsNone(check.open_snapshot_pr(known(10008800, "live", "bb" * 16), self.META))
         self.assertEqual(run.call_count, 1)
         self.assertEqual(run.call_args.args[:3], ("git", "ls-remote", "--exit-code"))
+
+    def test_jp_is_its_current_build_and_needs_a_pr_only_when_it_moved(self):
+        fake = mock.Mock()
+        fake.fetch_jp_token.return_value = "10021500:TRxCkLAWpLLM"
+        fake.jp_master_entry.return_value = {"version": 10021500, "size": 7, "hash": "9f" * 16}
+        finding, token = check.collect_jp(fake)
+        self.assertEqual(finding, {"region": "jp", "version": 10021500, "master_size": 7,
+                                   "master_hash": "9f" * 16})
+        self.assertEqual(token, "10021500:TRxCkLAWpLLM")
+        self.assertFalse(check.jp_snapshot_needed(finding, {"cdn_version": 10021500,
+                                                            "cdn_master_hash": "9f" * 16}))
+        self.assertTrue(check.jp_snapshot_needed(finding, {"counts": {}}))
+        self.assertEqual(check.branch_name(finding, "jp"), "data/jp-masterdata-10021500-9f9f9f9f")
+
+    def test_the_jp_pr_says_which_skills_have_no_icon(self):
+        self.assertIn("Every skill has an icon", check.icon_note([]))
+        note = check.icon_note([100751, 900751])
+        self.assertIn("2 skill(s) have no icon", note)
+        self.assertIn("100751, 900751", note)
+
+    def test_a_jp_failure_never_stops_global_but_still_fails_the_run(self):
+        env = {"GAME_DATA_URL": "https://example.test/api/game-data/versions",
+               "GAME_DATA_SYNC_SECRET": "k"}
+        posted = []
+
+        def api(method, url, secret, body=None):  # pylint: disable=unused-argument
+            if method == "POST":
+                posted.append(body)
+                return {"changes": [], "versions": []}
+            return {"versions": []}
+
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(check, "api", side_effect=api), \
+                mock.patch.object(check, "load_meta", return_value=self.META), \
+                mock.patch.object(check, "collect", return_value=[{"region": "global"}]), \
+                mock.patch.object(check, "collect_jp", side_effect=check.cdn_masterdata.CdnError("uma.moe is down")), \
+                mock.patch("builtins.print") as printed:
+            self.assertEqual(check.main([]), 1)
+        self.assertEqual(posted, [{"findings": [{"region": "global"}]}])
+        self.assertIn("::error::JP skipped: uma.moe is down", [c.args[0] for c in printed.call_args_list])
 
     def test_the_pr_body_lists_the_counts_that_moved(self):
         table = check.count_changes(self.META, {"counts": {"skills": 1009, "cards": 118}})

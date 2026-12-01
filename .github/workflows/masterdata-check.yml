@@ -3,7 +3,9 @@ name: Masterdata check
 # Once a day: which Global game data versions are on the game's CDN, reported
 # to #calc-ops through the API, and a snapshot PR into develop when the version
 # marked LIVE in the admin differs from the committed snapshot. A staged version
-# is only ever reported. All of it in scripts/masterdata_check.py; the plan is
+# is only ever reported. JP rides along: its current build (token from uma.moe)
+# is reported too, and a JP snapshot PR opens when it differs from
+# jp_snapshot. All of it in scripts/masterdata_check.py; the plan is
 # notes/masterdata-cdn-plan.md in the notes repo.
 #
 # Runs here, not on App Platform: the download and extract need memory the web

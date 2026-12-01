@@ -46,7 +46,13 @@ def _admin_link(row):
 def _report(row, kind):
     """Tell #calc-ops. `kind` is "new" or "revised". Team-facing, plain."""
     region = row.get_region_display()
-    if kind == "new":
+    if row.region == GameDataRegion.JP:
+        # JP is only ever its current build (scripts/masterdata_check.py): no
+        # staged versions and no "mark live".
+        verb = "New" if kind == "new" else "Revised"
+        text = (f"{verb} JP masterdata on the CDN: **{row.version}**. "
+                "The daily check opens a JP snapshot PR.")
+    elif kind == "new":
         text = f"New {region} masterdata on the CDN: **{row.version}**. Not marked live."
     elif row.status == GameDataStatus.LIVE:
         text = (f"{region} masterdata **{row.version}** (live) was revised on the CDN. "
