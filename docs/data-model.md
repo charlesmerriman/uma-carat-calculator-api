@@ -2205,7 +2205,12 @@ so the rebuild step is skipped and the extractor reads the file as it is:
 ```bash
 python scripts/extract_master_snapshot.py --region jp --mdb <folder>/master.mdb \
     --skill-icons <folder>/skill_data_processed.csv
+python scripts/fetch_umatl.py                                           # as before
 ```
+
+On 2026-12-01 the new folder held no `skill_data_processed.csv`: the one used was the copy
+in the teammate's old `masterdata` folder, updated that same day. Download both files
+yourself; wherever the CSV comes from, the extractor's check below decides if it fits.
 
 - `--skill-icons` is what the rebuild used to do for icons. JP's `skill_data` leaves
   `icon_id` at 0 on some released skills (227 on 2026-12-01); the teammate's

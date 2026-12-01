@@ -1,16 +1,16 @@
 {
  "repo": "UmaTL/hachimi-tl-en",
  "path": "localized_data/text_data_dict.json",
- "commit": "97b61b6cd05ba3fad232b079f9764e0785e02df8",
- "committed_at": "2026-10-31T08:49:36Z",
- "fetched_at": "2026-11-14T07:39:44+00:00",
+ "commit": "6f11819960bdecebade5d55938780a55e49924fa",
+ "committed_at": "2026-11-23T12:30:44Z",
+ "fetched_at": "2026-12-01T16:59:56+00:00",
  "counts": {
   "skill_names": 1755,
   "skill_descriptions": 1856,
   "evolution_conditions": 1848,
-  "outfit_titles": 185,
-  "card_titles": 496,
-  "unique_effects": 408,
-  "race_names": 151
+  "outfit_titles": 186,
+  "card_titles": 500,
+  "unique_effects": 421,
+  "race_names": 152
  }
 }
