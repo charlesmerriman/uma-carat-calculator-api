@@ -60,6 +60,7 @@ from django.db import models, router, transaction
 from django.forms.formsets import all_valid
 from django.forms.models import BaseInlineFormSet
 from django.utils.html import strip_tags
+from django.utils.text import capfirst
 
 from ..models import AdminChange
 from . import access, codec, registry
@@ -250,7 +251,7 @@ def _display_schema(name, model, model_admin_):
     return {
         "name": name,
         "type": "display",
-        "label": str(label_for_field(name, model, model_admin_)),
+        "label": capfirst(str(label_for_field(name, model, model_admin_))),
         "help": "",
         "required": False,
         "locked": True,
@@ -361,7 +362,7 @@ def _read_inlines(request, model_admin_, obj, instance, collected):  # pylint: d
         meta = child._meta  # pylint: disable=protected-access
         schemas.append({
             "prefix": prefix,
-            "label": str(inline.verbose_name_plural or meta.verbose_name_plural),
+            "label": capfirst(str(inline.verbose_name_plural or meta.verbose_name_plural)),
             "model": meta.label_lower,
             "resource": registry.resource_name(child) if registry.is_resource(child) else None,
             "fields": [_row_field_schema(name, empty.fields[name], child) for name in names]
@@ -818,7 +819,7 @@ def list_rows(request, model):
         attr_order = _orderable(name, model, model_admin_)
         headers.append({
             "name": name,
-            "label": str(label),
+            "label": capfirst(str(label)),
             "sortable": bool(attr_order) and (sortable is None or name in sortable),
             "order_index": changelist.list_display.index(name),
         })
