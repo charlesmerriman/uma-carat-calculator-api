@@ -747,17 +747,20 @@ class EffectiveDateListTests(EngineTestCase):
     def test_a_predicted_row_has_the_date_the_site_shows(self):
         _, rows = self.rows()
         by_name = {row["label"]: row for row in rows}
-        self.assertIsNone(by_name["Predicted"]["global_start_date"])
+        self.assertEqual(by_name["Predicted"]["global_dates_status"], "Predicted")
         self.assertEqual(by_name["Predicted"]["starts"], _iso(_predicted(self.anchor_global, 40)))
         self.assertEqual(by_name["Confirmed"]["starts"], _iso(self.anchor_global))
         self.assertEqual(by_name["Confirmed"]["ends"], _iso(_dt(2026, 11, 14, 21, 59, 59)))
 
-    def test_the_new_columns_are_appended_so_the_live_webs_sort_by_position_holds(self):
+    def test_the_first_three_columns_hold_so_the_live_webs_sort_by_position_holds(self):
         # The site's Confirm dates tool sends o=3 and means the JP start.
         answer, _ = self.rows()
         index = {column["name"]: column["order_index"] for column in answer["columns"]}
         self.assertEqual(index["jp_start_date"], 3)
-        self.assertEqual([column["name"] for column in answer["columns"]][-3:], ["starts", "ends", "image_preview"])
+        self.assertEqual(
+            [column["name"] for column in answer["columns"]],
+            ["name", "banner_category", "jp_start_date", "starts", "ends",
+             "global_dates_status", "schedule_offset_display", "source_links", "image_preview"])
         self.assertTrue(next(column for column in answer["columns"] if column["name"] == "starts")["sortable"])
 
     def test_the_list_opens_newest_first_by_that_date(self):
@@ -802,7 +805,8 @@ class EffectiveDateListTests(EngineTestCase):
         from calculatorapi.tests.factories import make_champions_meeting  # pylint: disable=import-outside-toplevel
         make_champions_meeting("Taurus Cup", cm_number=7)
         answer = self.api.get("/site-admin/championsmeeting").json()
-        self.assertEqual([column["name"] for column in answer["columns"]][-3:], ["starts", "ends", "image_preview"])
+        names = [column["name"] for column in answer["columns"]]
+        self.assertEqual(names[:5], ["name", "cm_number", "jp_start_date", "starts", "ends"])
 
     def test_the_list_asks_nothing_per_row(self):
         url = "/site-admin/bannertimeline"

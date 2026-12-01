@@ -554,12 +554,15 @@ class SourcesColumnMixin:  # pylint: disable=too-few-public-methods
 @admin.register(BannerTimeline)
 class BannerTimelineAdmin(EffectiveDatesMixin, SourcesColumnMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin,
                           ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
-    # `starts`, `ends` and the picture are APPENDED, never inserted: the site's
-    # Confirm dates tool sorts this list by position (o=3 is jp_start_date), so
-    # a column put in front of it would re-sort that tool without a word.
-    list_display = ("name", "banner_category", "jp_start_date", "global_start_date",
-                    "global_end_date", "global_dates_status", "schedule_offset_display", "source_links",
-                    "starts", "ends", "image_preview")
+    # THE FIRST THREE COLUMNS STAY WHERE THEY ARE: the site's Confirm dates tool
+    # sorts this list by position (o=3 is jp_start_date), so a column put in
+    # front of it would re-sort that tool without a word. After them the order
+    # is free. `starts` and `ends` took the place of the two global date
+    # columns: they say the same for a confirmed row, say when a predicted one
+    # is expected, and Status says which it is. Eleven columns wrapped every
+    # row to five lines.
+    list_display = ("name", "banner_category", "jp_start_date", "starts", "ends",
+                    "global_dates_status", "schedule_offset_display", "source_links", "image_preview")
     list_filter = ("banner_category", GlobalDatesFilter, EffectiveWhenFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
@@ -1557,10 +1560,9 @@ class AnniversaryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmi
 class ChampionsMeetingAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin,
                             ScheduleOffsetMixin, ImagePreviewMixin,
                             SpacesImagePickerMixin, ModelAdmin):
-    # Appended, never inserted (see BannerTimelineAdmin).
-    list_display = ("name", "cm_number", "jp_start_date", "global_start_date",
-                    "global_end_date", "global_dates_status", "schedule_offset_display", "source_links",
-                    "starts", "ends", "image_preview")
+    # The first three columns stay where they are (see BannerTimelineAdmin).
+    list_display = ("name", "cm_number", "jp_start_date", "starts", "ends",
+                    "global_dates_status", "schedule_offset_display", "source_links", "image_preview")
     list_filter = (GlobalDatesFilter, EffectiveWhenFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
@@ -1626,10 +1628,9 @@ class ChangelogEntryAdmin(ModelAdmin):
 class LeagueOfHeroesAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin,
                           ScheduleOffsetMixin, ImagePreviewMixin,
                           SpacesImagePickerMixin, ModelAdmin):
-    # Appended, never inserted (see BannerTimelineAdmin).
-    list_display = ("name", "loh_number", "jp_start_date", "global_start_date",
-                    "global_end_date", "global_dates_status", "schedule_offset_display", "source_links",
-                    "starts", "ends", "image_preview")
+    # The first three columns stay where they are (see BannerTimelineAdmin).
+    list_display = ("name", "loh_number", "jp_start_date", "starts", "ends",
+                    "global_dates_status", "schedule_offset_display", "source_links", "image_preview")
     list_filter = (GlobalDatesFilter, EffectiveWhenFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)

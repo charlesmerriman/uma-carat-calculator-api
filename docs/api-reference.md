@@ -1549,11 +1549,12 @@ changed shape:
   PvP, Income, Site; `groups` carries them in order, each with its tables' names in order),
   and **`count`** is the table's row count by the Django admin's own queryset. The old keys
   come out a release after the web that reads the new ones.
-- The banner window, Champions Meeting and League of Heroes lists gained three columns,
-  **appended** (`starts`, `ends`, `image_preview`): the dates the site shows, predicted
-  when global is empty, sortable through `o=` like any column, and a `when` filter
-  (`around`, `running`, `upcoming`, `past`). Appended because the site's Confirm dates tool
-  sorts the list by position (`o=3` is the JP start). The list opens newest first by `starts`.
+- The banner window, Champions Meeting and League of Heroes lists carry **`starts`** and
+  **`ends`** in place of `global_start_date` and `global_end_date`, and `image_preview` at
+  the end: the dates the site shows, predicted when global is empty, sortable through `o=`
+  like any column, with a `when` filter (`around`, `running`, `upcoming`, `past`). The
+  first three columns keep their places, because the site's Confirm dates tool sorts the
+  list by position (`o=3` is the JP start). The list opens newest first by `starts`.
 - A layout section's **`tab`** is true when the Django admin's fieldset carries the class
   `site-tab` (`registry.SITE_TAB_CLASS`; today only "Sources and notes").
 - A change carries **`labels`**: `{field key: the Django admin's label for it}`, so History

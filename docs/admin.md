@@ -194,8 +194,10 @@ Two things that are easy to get wrong:
   with a picker onto the table, on a plain queryset that has no annotation (the every-page
   render test fails on it). `_effective_dates_changelist` wraps unfold's list class and
   answers the default there.
-- **New list columns on these three pages are appended.** The site's Confirm dates tool
-  sorts by position (`o=3`), so a column inserted ahead of the JP start re-sorts it.
+- **The first three list columns on these three pages keep their places.** The site's
+  Confirm dates tool sorts by position (`o=3`), so a column inserted ahead of the JP start
+  re-sorts it. `starts` and `ends` took the place of the two global date columns (eleven
+  columns wrapped every row to five lines); the global dates are still on the form.
 
 
 - Banner lists carry a sortable **SQL-annotated "Planned by" column** (count of users
