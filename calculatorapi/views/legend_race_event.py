@@ -4,8 +4,11 @@ Legend Races page (notes/carat-data-sheet-plan.md, PR 7).
 A Legend Race event is a StoryEvent whose kind's `schedule` is `legend_race`,
 holding two to four races (LegendRaceEntry). Its dates are the event's
 (predictions.resolve_event_dates); each race's come from the fixed step
-(predictions.legend_race_dates), never stored. It is not on the Timeline:
-the Legend Races page is its place.
+(predictions.legend_race_dates), never stored. It shows on the Legend Races
+page, and on the Timeline as ONE row under the banner running when it starts
+(`banner_timeline`, worked out from its date: the sheet links no banner), so an
+event is never split across banners (the owner, 2026-12-01; Daptrius,
+2026-11-30: "grouped together, so one banner has all of them listed").
 
 Not DailyLegendRaceRelease: those are the permanent daily races, a different
 thing on the same page.
@@ -60,11 +63,23 @@ class LegendRaceEventSerializer(serializers.ModelSerializer):
     end_date = serializers.SerializerMethodField()
     is_predicted = serializers.SerializerMethodField()
     races = serializers.SerializerMethodField()
+    # The banner card it sits under on the Timeline (timeline_visibility.
+    # banner_placements), null when none is running at its start; and whether
+    # it shows there (an editor's Hide is the one thing that takes it off).
+    banner_timeline = serializers.SerializerMethodField()
+    on_timeline = serializers.SerializerMethodField()
 
     class Meta:
         model = StoryEvent
         fields = ("id", "name", "image", "start_date", "end_date", "is_predicted",
-                  "carat_amount", "ssr_shard_amount", "sr_shard_amount", "races")
+                  "carat_amount", "ssr_shard_amount", "sr_shard_amount", "races",
+                  "banner_timeline", "on_timeline")
+
+    def get_banner_timeline(self, obj):
+        return (self.context.get("placements") or {}).get(obj.id)
+
+    def get_on_timeline(self, obj):
+        return obj.show_on_timeline is not False
 
     def _entry(self, obj):
         return self.context["effective_dates"].get(obj.id) or {}
@@ -93,7 +108,7 @@ def legend_race_event_queryset():
     )
 
 
-def legend_race_event_payload(events, event_dates, request=None):
+def legend_race_event_payload(events, event_dates, request=None, placements=None):
     """The `legend_race_event_data` list: events sorted by start (undated
     last), each with its races dated by the fixed step."""
     race_dates = {}
@@ -103,5 +118,6 @@ def legend_race_event_payload(events, event_dates, request=None):
         for race, dates in zip(races, legend_race_dates(entry.get("start_date"), len(races))):
             race_dates[race.id] = dates
     ordered = sorted(events, key=lambda event: effective_sort_key(event_dates.get(event.id)))
-    context = {"effective_dates": event_dates, "race_dates": race_dates, "request": request}
+    context = {"effective_dates": event_dates, "race_dates": race_dates, "request": request,
+               "placements": placements or {}}
     return LegendRaceEventSerializer(ordered, many=True, context=context).data
