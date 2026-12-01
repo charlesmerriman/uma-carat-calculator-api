@@ -645,6 +645,12 @@ users for the same reason.
 
 #### Share links: a shared plan is copied, not opened
 
+**No new share link since 2026-12-01.** Sharing is a Library post at a level now
+(`GalleryPost.visibility`, "The gallery" below; notes/pull-plan-database-plan-3.md). The
+links already out (1,014 on 2026-12-01) keep working exactly as described here until their
+owners turn them off: `PATCH /plans/<id>` refuses turning one on and `regenerate_public_id`.
+The five columns stay until those links retire.
+
 A plan is editable only by its owner. Anyone else sees it by taking a **copy** through its
 link, `/app/<public_id>`, and the copy is then theirs to change. The link's card lists each
 banner with its pulls, and the owner's notes under `share_notes` (owner's call, 2026-10-30:
