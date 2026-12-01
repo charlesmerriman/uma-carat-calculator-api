@@ -65,7 +65,7 @@ from django.utils.text import capfirst
 from ..models import AdminChange
 from ..models.source_notes import SourceNotes
 from . import access, codec, registry
-from .django_admin import clear_site_context, set_site_context
+from .django_admin import clear_site_context, recorded_change, set_site_context
 from .trail import model_field as trail_model_field
 
 ROW_REMOVAL_IS_FINAL = (
@@ -646,6 +646,7 @@ class _Save:  # pylint: disable=too-many-instance-attributes
         self.removing = []
         self.originals = {}
         self.edited = {}
+        self.recorded = None
 
     def edits_for(self, prefix):
         return (self.body.get("inlines") or {}).get(prefix) or {}
@@ -761,6 +762,7 @@ class _Save:  # pylint: disable=too-many-instance-attributes
                     self.model_admin.log_addition(self.request, new_object, message)
                 else:
                     self.model_admin.log_change(self.request, new_object, message)
+            self.recorded = recorded_change(self.request)
         finally:
             clear_site_context(self.request)
 
@@ -773,8 +775,10 @@ def save(request, model, obj, body, *, batch=None, action=None, reverts=None):  
                               "delete": [id]}},
          "confirm_removals": n}
 
-    Returns the saved record, read again. Runs inside the caller's
-    transaction when there is one (a batch), else its own."""
+    Returns the saved record, read again, with `saved_change`: the trail row
+    this save wrote (None when it changed nothing), which the site's Ctrl+Z
+    undoes. Runs inside the caller's transaction when there is one (a batch),
+    else its own."""
     job = _Save(request, model, obj, body)
     job.check()
     job.build_form()
@@ -783,7 +787,9 @@ def save(request, model, obj, body, *, batch=None, action=None, reverts=None):  
     job.note_originals()
     new_object = job.validate()
     job.persist(new_object, batch=batch, action=action, reverts=reverts, undo_blocked=undo_blocked)
-    return read(request, model, get_object(request, model, new_object.pk))
+    answer = read(request, model, get_object(request, model, new_object.pk))
+    answer["saved_change"] = job.recorded
+    return answer
 
 
 def delete(request, model, obj, confirm, *, batch=None):

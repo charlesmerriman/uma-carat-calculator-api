@@ -438,6 +438,15 @@ class UndoTests(EngineTestCase):
         again = self.api.post(f"/site-admin/changes/{change.pk}/revert")
         self.assertEqual(again.status_code, 409)
 
+    def test_a_save_names_the_trail_row_it_wrote_and_a_no_op_names_none(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        version = self.read("clubrank", rank.pk)["version"]
+        saved = self.patch("clubrank", rank.pk, {"version": version, "fields": {"income_amount": 450}}).json()
+        self.assertEqual(saved["saved_change"], AdminChange.objects.latest("id").pk)
+        # Saving the same value again changes nothing, so writes no row to undo.
+        again = self.patch("clubrank", rank.pk, {"version": saved["version"], "fields": {"income_amount": 450}}).json()
+        self.assertIsNone(again["saved_change"])
+
     def test_undo_refuses_to_overwrite_a_later_edit(self):
         rank = ClubRank.objects.create(name="SS", income_amount=400)
         change = self.change_rank(rank, income_amount=450)
