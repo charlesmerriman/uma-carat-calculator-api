@@ -96,6 +96,19 @@ class GameFilesTests(CalculatorTestCase):
         self.files(jp_gachas=[_gacha(30500, "2027-03-02T03:00:00+00:00", "2027-03-12T02:59:59+00:00", [30028])])
         self.assertEqual(self.api.get("/site-admin/game-files/gachas").json()["gachas"], [])
 
+    def test_a_gacha_older_than_the_sites_first_window_is_not_listed(self):
+        # The site starts at its first window on purpose; the 2021 launch gacha
+        # before it is no banner the site is missing.
+        make_timeline(name="First", jp_start_date=datetime.datetime(2021, 2, 24, 22, tzinfo=UTC),
+                      jp_end_date=datetime.datetime(2021, 3, 8, 21, 59, 59, tzinfo=UTC))
+        SupportCard.objects.create(name="Kitasan Black", game_id=30028)
+        self.files(jp_gachas=[
+            _gacha(30001, "2021-01-01T03:00:00+00:00", "2023-03-30T02:59:59+00:00", [30028]),
+            _gacha(30500, "2027-03-02T03:00:00+00:00", "2027-03-12T02:59:59+00:00", [30028]),
+        ])
+        listed = [draft["gacha"] for draft in self.api.get("/site-admin/game-files/gachas").json()["gachas"]]
+        self.assertEqual(listed, [30500])
+
     def test_global_dates_the_global_file_already_has(self):
         predicted = make_timeline(name="Predicted", jp_start_date=datetime.datetime(2025, 3, 2, 22, tzinfo=UTC),
                                   jp_end_date=datetime.datetime(2025, 3, 12, 21, 59, 59, tzinfo=UTC))

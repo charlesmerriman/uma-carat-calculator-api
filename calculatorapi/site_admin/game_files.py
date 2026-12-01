@@ -80,15 +80,28 @@ def _windows_on_jp_day(day):
     ]
 
 
+def _first_window_day():
+    """The JP day of the site's earliest window, or None with no windows yet."""
+    first = BannerTimeline.objects.exclude(jp_start_date=None).order_by("jp_start_date") \
+        .values_list("jp_start_date", flat=True).first()
+    return first.astimezone(datetime.timezone.utc).date() if first else None
+
+
 def support_gachas_not_on_site():
     global_gachas, jp_gachas = _gacha_files()
     unmatched = plan_rate_ups(global_gachas, jp_gachas)["unmatched_ids"]
     global_raw, jp_raw = _raw_by_id(global_gachas), _raw_by_id(jp_gachas)
     merged = merge_gachas(global_gachas, jp_gachas)
+    first_day = _first_window_day()
     out = []
     for gacha_id in unmatched:
         jp, glob = jp_raw.get(gacha_id), global_raw.get(gacha_id)
         start = merged[gacha_id]["jp_start"]
+        # Older than the site's first window: before what the site tracks, on
+        # purpose (the 2021 launch gacha), so never a banner it is missing.
+        # The owner's call, 2026-12-01.
+        if start and first_day and start.astimezone(JST).date() < first_day:
+            continue
         ssrs = _ssr_cards(merged[gacha_id]["rate_ups"])
         if not ssrs:
             continue  # A gacha with no SSR rate-up is no banner the site draws.
