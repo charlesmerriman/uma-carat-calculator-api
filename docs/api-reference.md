@@ -1218,12 +1218,24 @@ picture has a frame of its own. The guide's deck cards (`GET /pvp-guides/<id>`) 
 skill's `version` label (`○ white`, `◎ white`, `◎ gold`, `evolved`: `Skill.version_label`)
 are for the guide editor's pickers and its paste-from-the-sheet matching (2026-10-21).
 
+### Who gets what on `/rankings/*`
+
+Since 2026-12-02 (notes/rankings-public-plan.md) every route below answers **anyone**,
+guests included (`AllowAny`, `RankingsThrottle`: 600/hour per guest IP, 1200 per account).
+Early access gets the payload described under each route. Anyone else gets the same route
+cut where the page's "Show all" sits, tagged `"limited": true` (`rankings_public.py`): each
+list's top 10 (Pull plans and the favourites wall: 20) after the rows the page can't draw,
+`previous` holding only the sent rows at their old index (null elsewhere), and a `lookup` of
+the rows an opened row reads. Each limited answer is an allow-list (`rankings_public.SENT` /
+`LEFT_OUT`, tested). One URL, two answers, so every route sends `Cache-Control: private`
+and `Vary: Authorization`.
+
 ### `GET /rankings/guides`
 
 The Rankings page's Guide rankings tab (`/app/rankings`, `views/rankings.py`): every pick in
 the published guides, which the client counts (`utils/guideRankings.ts`). **Early access
-only** (`benefits.early_access`), like every `/rankings/*` route: 401 for a guest, 403 for
-anyone else without it. **Built at most once every half day** and never invalidated
+only** (`benefits.early_access`): 401 for a guest, 403 for anyone else without it, until the
+server counts a free reader's cut (notes/rankings-public-plan.md PR 2). **Built at most once every half day** and never invalidated
 (`rankings_cache.py`, the `rankings` cache alias); `generated_at` says when. Four queries on
 a miss, gzipped.
 
@@ -1261,9 +1273,11 @@ and drafts are never sent; past events are, and the client picks the window.
 
 ### `GET /rankings/gallery/<kind>/<event_id>`
 
-The PvP page's Rankings tab: one event's visible gallery posts (`gallery.visible_posts()`),
-counted on the server. Same gate and half-day cache as `/rankings/guides`; 404 for an unknown
-event or kind (`cm` / `loh`). Two queries on a miss.
+The Rankings page's PvP tab reads its post count and each uma's share of the posts: one
+event's visible gallery posts (`gallery.visible_posts()`), counted on the server. Same
+half-day cache as `/rankings/guides`; 404 for an unknown event or kind (`cm` / `loh`). Two
+queries on a miss. A limited answer carries `posts`, `decks` and the `umas` rows of the umas
+the PvP tab's limited answer shows, nothing else.
 
 ```json
 { "generated_at": "2026-10-27T20:15:03.120000+00:00", "posts": 143, "decks": 429,
@@ -1285,9 +1299,13 @@ any styles). `copied` is the event's three most copied visible posts (`copy_coun
 ### `GET /rankings/pull-plans`
 
 The Rankings page's Pull plans tab: the admin analytics' Popular banners tables and demand
-by month (`analytics/banners.py`), half-daily like every `/rankings/*` route. **Behind the
-Raptive gate**: early access AND a guide editor (`views/rankings.sees_pull_plans`, twin of
-the client's `useRankingsPullPlans`) until the owner says Raptive approved; 403 otherwise.
+by month (`analytics/banners.py`), half-daily like every `/rankings/*` route. Open to
+everyone since 2026-12-02 (guide editors only before, the Raptive gate). A limited answer
+follows `?type=uma|support|step_up` (else every type), `?sort=date|planners` (default
+`date`) and `?ended=1`: `banners` is the first 20 under them (`pull_plan_rows`, the port of
+the client's `pullPlanRows`, kept in step by `tests/fixtures/pull_plan_rows_parity.json`),
+`band` the figures the page reads from every banner (`ahead`, `most_planned`, and `leader`,
+the largest share under the filters), and `demand` whole.
 
 ```json
 { "generated_at": "...",
@@ -1317,8 +1335,11 @@ by the month a banner ends: this month and the next seventeen one by one, then `
 
 ### `GET /rankings/pvp/<kind>/<event_id>`
 
-The Rankings page's PvP tab for one event, same gate and half-day cache as every
-`/rankings/*` route; 404 for an unknown event. `built` is **every saved team**
+The Rankings page's PvP tab for one event, same half-day cache as every `/rankings/*`
+route; 404 for an unknown event. A limited answer cuts built umas and cards, What wins
+(ranked rows first, then thin ones, ten in all) and What beats players to ten, trios to
+five, with `lookup.runs` (a shown built uma's other CM Runs rows) and `lookup.umas` (a What
+wins uma's build shares). `built` is **every saved team**
 (`PvpTeam`, posted or not, staff out) by the gallery route's rule and shares (`count_teams`,
 `team_shares`), without the gallery's `posts` and `decks`. `runs` is CM Runs per uma and
 strategy: a runner ran every race of her ticket that has a result and won those whose
@@ -1348,7 +1369,8 @@ reads a missing `beaten_by` as empty.
 
 ### `GET /rankings/players`
 
-The Rankings page's Players tab, same gate and cache: the admin analytics among engaged
+The Rankings page's Players tab, same cache (a limited answer: the favourites cut to 20,
+the rest whole): the admin analytics among engaged
 accounts, staff out, as shares of them (that total is never sent). `favourites` (uma id,
 `people`: a COUNT, the one list that sends one, by the owner's call of 2026-11-13), `ranks` (Team Trials and club rank: the share who set one, and each rank's share of
 them, no "Not set" row), `income` (the share with each income option on, and `default_on`:

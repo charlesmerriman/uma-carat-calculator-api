@@ -1,0 +1,18 @@
+{
+  "about": "Pull plans' rows under its filters, worked by hand. The SAME file is the web repo's src/__tests__/fixtures/pullPlanRowsParity.json: utils/pullPlanRankings.ts pullPlanRows and calculatorapi/rankings_public.py pull_plan_rows must both give `expected` (notes/rankings-public-plan.md). Change a rule on both sides and both copies together.",
+  "banners": [
+    {"type": "uma", "id": 1, "status": "upcoming", "share": 0.3, "start_date": "2027-01-10T00:00:00Z"},
+    {"type": "support", "id": 2, "status": "upcoming", "share": 0.45, "start_date": "2027-01-05T00:00:00Z"},
+    {"type": "step_up", "id": 3, "status": "upcoming", "share": 0.3, "start_date": null},
+    {"type": "uma", "id": 4, "status": "ended", "share": 0.6, "start_date": "2026-11-01T00:00:00Z"},
+    {"type": "uma", "id": 5, "status": "running", "share": 0.45, "start_date": "2026-12-01T12:00:00Z"},
+    {"type": "support", "id": 6, "status": "upcoming", "share": 0.1, "start_date": "2027-02-01"}
+  ],
+  "cases": [
+    {"type": null, "sort": "date", "showEnded": false, "expected": ["uma-5", "support-2", "uma-1", "support-6", "step_up-3"]},
+    {"type": null, "sort": "planners", "showEnded": false, "expected": ["support-2", "uma-5", "uma-1", "step_up-3", "support-6"]},
+    {"type": "uma", "sort": "planners", "showEnded": true, "expected": ["uma-4", "uma-5", "uma-1"]},
+    {"type": "support", "sort": "date", "showEnded": false, "expected": ["support-2", "support-6"]},
+    {"type": "step_up", "sort": "date", "showEnded": true, "expected": ["step_up-3"]}
+  ]
+}
