@@ -645,6 +645,12 @@ users for the same reason.
 
 #### Share links: a shared plan is copied, not opened
 
+**No new share link since 2026-12-01.** Sharing is a Library post at a level now
+(`GalleryPost.visibility`, "The gallery" below; notes/pull-plan-database-plan-3.md). The
+links already out (1,014 on 2026-12-01) keep working exactly as described here until their
+owners turn them off: `PATCH /plans/<id>` refuses turning one on and `regenerate_public_id`.
+The five columns stay until those links retire.
+
 A plan is editable only by its owner. Anyone else sees it by taking a **copy** through its
 link, `/app/<public_id>`, and the copy is then theirs to change. The link's card lists each
 banner with its pulls, and the owner's notes under `share_notes` (owner's call, 2026-10-30:
@@ -1439,7 +1445,8 @@ always their own).
   normalised (NFKC, invisible characters removed, casefolded), matched as a whole word or
   anywhere. Staff edit it in the admin; PRIVATE, so a local database starts empty.
 - **`CustomUser`** gains `show_shared_plans_on_card` (`0125`, default off: the person's switch for
-  listing their shared plans on their profile card), `show_supporter_badge` (their switch for their
+  listing their shared plans on their profile card; read by nothing since 2026-12-01, a later release
+  drops it), `show_supporter_badge` (their switch for their
   tier name and look on posts and comments) and `publishing_blocked` (admin only: no posting, commenting,
   voting or reporting, everything they posted hidden through the read filter
   `gallery.visible_posts()` without being deleted, and their votes stop counting).
