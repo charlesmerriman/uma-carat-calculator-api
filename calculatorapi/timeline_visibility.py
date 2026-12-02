@@ -26,11 +26,17 @@ from .models import EventKind, EventKindSchedule, StoryEvent, StoryEventKind
 
 def _rule():
     """(shown, excluded) as Q objects over StoryEvent."""
-    pictured_kinds = EventKind.objects.exclude(image="").exclude(image__isnull=True).values("slug")
+    # A picture (the event's own or its kind's) shows an event only when its
+    # kind lets pictures do that (EventKind.pictures_show; off for the two
+    # mission kinds, PR 10). The four built-in kinds always show.
+    picture_kinds = EventKind.objects.filter(pictures_show=True)
+    pictured_kinds = picture_kinds.exclude(image="").exclude(image__isnull=True).values("slug")
     legend_kinds = EventKind.objects.filter(schedule=EventKindSchedule.LEGEND_RACE).values("slug")
     has_picture = ~Q(image="") & Q(image__isnull=False)
     automatic = Q(show_on_timeline__isnull=True) & (
-        Q(kind__in=StoryEventKind.values) | has_picture | Q(kind__in=pictured_kinds)
+        Q(kind__in=StoryEventKind.values)
+        | (has_picture & Q(kind__in=picture_kinds.values("slug")))
+        | Q(kind__in=pictured_kinds)
     )
     return Q(show_on_timeline=True) | automatic, Q(kind__in=legend_kinds)
 

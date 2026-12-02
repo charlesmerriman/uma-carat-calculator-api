@@ -92,6 +92,8 @@ class Tab:  # pylint: disable=too-many-instance-attributes
     prediction_anchor: str = EventKindAnchor.BANNERS
     schedule: str = EventKindSchedule.STANDARD
     later_days_at: str = LaterDaysAt.START_TIME
+    # EventKind.pictures_show when the import makes the kind (a fresh database).
+    pictures_show: bool = True
 
     @property
     def built_in(self):
@@ -101,8 +103,9 @@ class Tab:  # pylint: disable=too-many-instance-attributes
 TABS = {tab.name: tab for tab in (
     Tab("Login Gifts", "login_gift", "Login gift", 10, later_days_at=LaterDaysAt.RESET),
     Tab("Uma Stories", "uma_story", "Uma story", 20),
-    Tab("Missions", "missions", "Missions", 30),
-    Tab("Race Missions", "race_missions", "Race missions", 40, prediction_anchor=EventKindAnchor.OWN_KIND),
+    Tab("Missions", "missions", "Missions", 30, pictures_show=False),
+    Tab("Race Missions", "race_missions", "Race missions", 40, prediction_anchor=EventKindAnchor.OWN_KIND,
+        pictures_show=False),
     Tab("Story Events", StoryEventKind.STORY),
     Tab("Legend Races", "legend_race", "Legend Race", 50, schedule=EventKindSchedule.LEGEND_RACE),
     Tab("Agnes Tachyon", "agnes_tachyon", "Agnes Tachyon", 60),
@@ -446,6 +449,7 @@ def _ensure_kind(tab):
     EventKind.objects.get_or_create(slug=tab.kind, defaults={
         "name": tab.label, "order": tab.order, "date_source": tab.date_source,
         "prediction_anchor": tab.prediction_anchor, "schedule": tab.schedule,
+        "pictures_show": tab.pictures_show,
     })
 
 

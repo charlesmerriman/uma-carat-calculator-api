@@ -1113,7 +1113,9 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         readonly = ("image_preview", "sheet_key")
-        if obj is None or obj.game_id is None:
+        # Only the four built-in kinds come from the game import; a mission row
+        # holds a campaign id (PR 10) and stays an editor's to change.
+        if obj is None or obj.game_id is None or obj.kind not in StoryEventKind.values:
             return readonly
         return readonly + ("kind_label",) + STORY_EVENT_GAME_FIELDS
 
@@ -1193,7 +1195,7 @@ class EventKindAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     search_fields = ("name", "slug")
     ordering = ("order", "name")
     fieldsets = (
-        (None, {"fields": ("name", "slug", "order", "image", "image_preview")}),
+        (None, {"fields": ("name", "slug", "order", "image", "image_preview", "pictures_show")}),
         ("Rules", {
             "fields": ("date_source", "prediction_anchor", "schedule"),
             "description": "How this kind's events are dated. Nothing reads these yet.",

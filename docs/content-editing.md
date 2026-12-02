@@ -300,10 +300,14 @@ planner** if they should count.
 
 **The rest of the page.** **On the Timeline** decides whether an event shows on the Timeline:
 **Automatic** shows a story event, main story chapter, anniversary's missions or special
-event, and any other event once it has a picture (its own or its kind's); **Show** and
+event, and any other event once it has a picture (its own or its kind's) if its kind says
+pictures put it on the Timeline; **Show** and
 **Hide** are your choice and always win. A Legend Race event shows unless you pick **Hide**.
 Hiding an event never stops it counting in the planner. **Event kinds** in the sidebar holds the kinds beyond the built-in four (login gifts,
-race missions and so on). **Other rewards** keeps what else an event pays (gold and the
+race missions and so on). Each kind's **Pictures put these on the Timeline** box decides
+whether a picture shows its events by itself. It's off for Missions and Race missions: they
+have the game's mission logos, and Admin view shows them with their switch off until you
+turn the kind on or pick **Show** on an event. **Other rewards** keeps what else an event pays (gold and the
 like) for the record; the planner never counts it and the site doesn't show it. **Sources
 and notes** works as it does on a banner, and is only ever seen by the team.
 
