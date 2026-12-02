@@ -76,6 +76,12 @@ def validate_not_built_in(value):
         raise ValidationError(f'"{value}" is one of the built-in kinds. Pick another name.')
 
 
+# The sheet's Missions and Race Missions tabs' kinds (event_sheet.TABS): the
+# rows the game import gives a campaign id and the linker a mission logo
+# (PR 10). Here, not in event_sheet, so event_art can read it without a cycle.
+MISSION_KINDS = ("missions", "race_missions")
+
+
 def _events_of_kind(slug):
     # Through the app registry, not an import: story_event.py imports this
     # module, and the two must not import each other.
@@ -111,6 +117,18 @@ class EventKind(models.Model):
         help_text=(
             "One picture for every event of this kind that has none of its own, like the "
             "game's Trainer Skill Test logo. Optional. Twice as wide as tall (1024 x 512)."
+        ),
+    )
+    # Whether a picture (an event's own, or this one) puts an event of this kind
+    # on the Timeline by itself. Off for Missions and Race Missions: they have
+    # logos since PR 10 (notes/carat-data-sheet-plan.md) and would crowd the
+    # banners (the owner, 2026-12-02: add them, kept off for now). An event's
+    # own switch still wins either way; Admin view shows the hidden ones.
+    pictures_show = models.BooleanField(
+        default=True, verbose_name="Pictures put these on the Timeline",
+        help_text=(
+            "On: an event of this kind shows on the Timeline once it has a picture (its own, "
+            "or the kind's). Off: it stays hidden until its own switch is set to Show."
         ),
     )
     date_source = models.CharField(

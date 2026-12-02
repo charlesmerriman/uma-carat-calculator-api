@@ -14,6 +14,8 @@ What it names, and what reads each name (link_event_art):
   legend_races/<character id>-banner.webp  the race banner with the uma, where the game has one
   legend_races/<character id>-logo.webp    her name logo, for every character
   story_events/story-<game id>.webp        a story event's logo
+  story_events/campaign-<campaign id>.webp a Missions or Race Missions row's logo, by the
+                                           campaign the game import ties it to (PR 10)
   event_kinds/<slug>.webp                  one logo for a whole kind of event
 """
 
@@ -31,8 +33,7 @@ KIND_SETS = {
 
 
 def name_for(row):
-    """The Space name a Drive file becomes, or None for a set this list skips
-    (the campaign mission logos wait for the game ids they need)."""
+    """The Space name a Drive file becomes, or None for a set this list skips."""
     kind, game_id = row["set"], int(row["game_id"])
     if kind == "legend_banner":
         return f"legend_races/{game_id}-banner.webp"
@@ -40,6 +41,9 @@ def name_for(row):
         return f"legend_races/{game_id}-logo.webp"
     if kind == "story_logo":
         return f"story_events/story-{game_id}.webp"
+    # Campaign 0 is the game's placeholder logo, no campaign's own.
+    if kind == "campaign_mission_logo" and game_id:
+        return f"story_events/campaign-{game_id}.webp"
     if kind in KIND_SETS:
         return f"event_kinds/{KIND_SETS[kind]}.webp"
     return None
