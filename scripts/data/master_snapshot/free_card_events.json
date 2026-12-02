@@ -134,6 +134,19 @@
   ]
  },
  {
+  "kind": "anniversary",
+  "id": 302,
+  "name": "2nd Anniversary Celebration Missions, Part 2",
+  "start": "2026-12-01T22:00:00+00:00",
+  "end": "2027-01-06T14:59:59+00:00",
+  "rewards": [
+   {
+    "type": "card",
+    "id": 30136
+   }
+  ]
+ },
+ {
   "kind": "special",
   "id": 1001,
   "name": "Top Umadol Project",
