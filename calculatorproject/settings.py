@@ -1001,6 +1001,17 @@ CACHES = {
         "LOCATION": "course-zones",
         "OPTIONS": {"MAX_ENTRIES": 200},
     },
+    # One PvP guide's page (calculatorapi/pvp_guide_cache.py): JSON bytes, about
+    # 260 KB for a full guide, two per guide (with and without the skills
+    # preview). A saved guide leaves its old body behind under the old key
+    # until the bound pushes it out, so the bound is also the memory ceiling:
+    # 64 x 260 KB is about 17 MB. Its own alias so they never crowd "default".
+    # Same single-process caveat.
+    "pvp-guides": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "pvp-guides",
+        "OPTIONS": {"MAX_ENTRIES": 64},
+    },
     # The per-visitor request counters (calculatorapi/rate_limit.py), two or
     # three tiny keys per active visitor. Its own alias, like "gallery", so they
     # never push the /calculator-data payload out of "default".

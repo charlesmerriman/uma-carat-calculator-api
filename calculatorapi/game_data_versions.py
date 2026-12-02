@@ -17,7 +17,13 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from calculatorapi import discord_messages, public_payload_cache, pvp_catalogue_cache, skills_cache
+from calculatorapi import (
+    discord_messages,
+    public_payload_cache,
+    pvp_catalogue_cache,
+    pvp_guide_cache,
+    skills_cache,
+)
 from calculatorapi.models import GameDataRegion, GameDataStatus, GameDataVersion, Skill
 from calculatorapi.models.skill import SkillAvailability
 
@@ -128,6 +134,7 @@ def apply_live_version(region, version):
         # (CLAUDE.md invariant), as import_game_data does.
         public_payload_cache.invalidate()
         pvp_catalogue_cache.invalidate()
+        pvp_guide_cache.invalidate()
         skills_cache.invalidate()
     return released, held
 

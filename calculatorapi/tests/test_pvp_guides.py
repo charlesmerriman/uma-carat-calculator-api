@@ -23,7 +23,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import public_payload_cache, pvp_guides, pvp_sheet, pvp_track_skills
+from calculatorapi import public_payload_cache, pvp_guide_cache, pvp_guides, pvp_sheet, pvp_track_skills
 from calculatorapi.deck_limit_breaks import split_limit_break
 from calculatorapi.management.commands import load_sheet_pvp_guides as loader
 from calculatorapi.models.skill import skill_families
@@ -317,6 +317,10 @@ class GuideEndpointTests(CalculatorTestCase):
             self.client.get(url("cm", self.cm.id))
         for label in ("Two", "Three", "Four", "Five"):
             add_deck(label)
+        # Rows written straight to the tables, with no version bump as a real
+        # guide write makes (pvp_guide_revisions.record), so the cached body
+        # is dropped by hand: this test measures the BUILD, both times.
+        pvp_guide_cache.invalidate()
         with CaptureQueriesContext(connection) as five:
             res = self.client.get(url("cm", self.cm.id))
         self.assertEqual(len(res.json()["decks"]), 5)
