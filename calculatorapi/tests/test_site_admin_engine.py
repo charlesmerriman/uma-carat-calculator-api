@@ -234,7 +234,6 @@ class RoundTripTests(EngineTestCase):
         factories.make_step_up_banner(timeline=window)
         cm = factories.make_champions_meeting()
         factories.make_league_of_heroes()
-        factories.make_game_event(banner_timeline=window)
         factories.make_daily_legend_race(banner_timeline=window)
         from calculatorapi.models import PvpGuide  # pylint: disable=import-outside-toplevel
         PvpGuide.objects.create(champions_meeting=cm, visibility="private")
@@ -259,7 +258,7 @@ class RoundTripTests(EngineTestCase):
                 self.assertEqual(response.json()["values"], record["values"])
                 covered.append(item["name"])
         self.assertFalse(AdminChange.objects.exists(), list(AdminChange.objects.values("object_label", "after")))
-        self.assertGreaterEqual(len(covered), 20, covered)
+        self.assertGreaterEqual(len(covered), 19, covered)  # 20 until GameEvent went (2026-12-02)
 
     def test_every_content_add_form_reads(self):
         schema = self.api.get("/site-admin/schema").json()["resources"]

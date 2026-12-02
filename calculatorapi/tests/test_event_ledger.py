@@ -2,14 +2,12 @@
 day-by-day payouts, the ledger rows, the switch, and the comparison command."""
 
 from datetime import timedelta
-from io import StringIO
 from types import SimpleNamespace
 
-from django.core.management import call_command
 
 from calculatorapi import reward_schedule
 from calculatorapi.ledger import build_income_ledger
-from calculatorapi.models import CalculationConstants, EventKind, EventKindSchedule, GameEvent, LegendRaceEntry, Uma
+from calculatorapi.models import EventKind, EventKindSchedule, LegendRaceEntry, Uma
 from calculatorapi.predictions import resolve_event_dates
 from calculatorapi.public_payload_cache import invalidate
 
@@ -65,7 +63,7 @@ class WorkedTableTests(CalculatorTestCase):
                                global_end_date=self.monday + 10 * DAY - timedelta(seconds=1))
         self.event = _event(banner=banner, carat_amount=2160, payout_days=4, in_income=True,
                             uma_ticket_amount=2, support_ticket_amount=2)
-        rows = build_income_ledger(game_events=[], game_event_emap={}, race_sources=(), events=[self.event],
+        rows = build_income_ledger(race_sources=(), events=[self.event],
                                    event_dates=resolve_event_dates([self.event]))
         (self.row,) = rows
 
@@ -77,7 +75,7 @@ class WorkedTableTests(CalculatorTestCase):
         self.assertEqual(_paid_by(self.row, saturday), 2160)                   # ends five days in
 
     def test_the_row_carries_the_whole_event_for_older_clients(self):
-        self.assertEqual((self.row["kind"], self.row["carats"], self.row["carats_throughout"]), ("event", 2160, 0))
+        self.assertEqual((self.row["kind"], self.row["carats"]), ("event", 2160))
         self.assertEqual(self.row["day_carats"], [540] * 4)
         self.assertEqual(self.row["payouts"][0], self.monday)
         self.assertEqual((self.row["uma_tickets"], self.row["date"]), (2, self.monday))
@@ -87,7 +85,7 @@ class WorkedTableTests(CalculatorTestCase):
 class EventRowTests(CalculatorTestCase):
 
     def _rows(self, *events):
-        return build_income_ledger(game_events=[], game_event_emap={}, race_sources=(), events=list(events),
+        return build_income_ledger(race_sources=(), events=list(events),
                                    event_dates=resolve_event_dates(events),
                                    legend_kinds=list(EventKind.objects.filter(
                                        schedule=EventKindSchedule.LEGEND_RACE).values_list("slug", flat=True)))
@@ -119,48 +117,13 @@ class EventRowTests(CalculatorTestCase):
         self.assertEqual(rows[1]["name"], "16th Legend Race: Daiwa Scarlet")
 
 
-class SwitchTests(CalculatorTestCase):
-    """The payload's ledger reads ONE source, and the switch decides which."""
+class PayloadTests(CalculatorTestCase):
+    """The payload's ledger reads the events (GameEvent and the switch were
+    dropped in release 2, 2026-12-02)."""
 
-    def setUp(self):
-        banner = make_timeline()
-        GameEvent.objects.create(name="Bucket", banner_timeline=banner, carat_amount=900)
-        self.event = _event(banner=banner, carat_amount=2160, payout_days=4, in_income=True)
-
-    def _event_rows(self):
+    def test_the_payload_ledger_pays_an_event_day_by_day(self):
+        event = _event(banner=make_timeline(), carat_amount=2160, payout_days=4, in_income=True)
         invalidate()
         ledger = self.client.get("/calculator-data").json()["income_ledger"]
-        return [row for row in ledger if row["kind"] == "event"]
-
-    def test_game_events_until_the_owner_flips_it(self):
-        (row,) = self._event_rows()
-        self.assertEqual((row["name"], row["carats"], row["event_kind"], row["day_carats"]), ("Bucket", 900, None, []))
-
-    def test_events_once_flipped_and_back_again(self):
-        constants = CalculationConstants.load()
-        constants.event_income_source = "events"
-        constants.save()
-        (row,) = self._event_rows()
-        self.assertEqual((row["source_id"], row["carats"], row["day_carats"]), (self.event.pk, 2160, [540] * 4))
-        constants.event_income_source = "game_events"
-        constants.save()
-        self.assertEqual(self._event_rows()[0]["name"], "Bucket")
-
-
-class CompareCommandTests(CalculatorTestCase):
-
-    def test_it_lists_banners_and_what_is_left_out(self):
-        future = _dt(2030, 1, 1, 22)
-        banner = make_timeline(name="Far banner", global_start_date=future,
-                               global_end_date=future + 10 * DAY)
-        GameEvent.objects.create(name="Bucket", banner_timeline=banner, carat_amount=900)
-        _event(banner=banner, carat_amount=2160, payout_days=4, in_income=True)
-        _event(game_id=9, banner=banner, carat_amount=50, in_income=False, working_name="Forgotten")
-        out = StringIO()
-        call_command("compare_event_income", "--dry-run", stdout=out)
-        text = out.getvalue()
-        self.assertIn("Far banner", text)
-        self.assertIn("900", text)
-        self.assertIn("2160", text)
-        self.assertIn("not in income: 1", text)
-        self.assertIn("Forgotten", text)
+        (row,) = [row for row in ledger if row["kind"] == "event"]
+        self.assertEqual((row["source_id"], row["carats"], row["day_carats"]), (event.pk, 2160, [540] * 4))

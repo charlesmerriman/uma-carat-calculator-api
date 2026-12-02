@@ -1,6 +1,5 @@
 """The dated income ledger the projection reads, and the calculation constants behind it."""
 
-import datetime
 from io import StringIO
 
 from django.contrib.auth.models import Group
@@ -16,16 +15,14 @@ from calculatorapi.views.ledger import IncomeLedgerRowSerializer
 from calculatorapi.views.calculation_constants import CalculationConstantsSerializer
 from calculatorapi.predictions import (
     PREDICTION_FACTOR,
-    GAME_EVENT_END_DATE_BUFFER,
-    build_game_event_date_map,
     compute_effective_dates,
+    resolve_event_dates,
     build_effective_date_map,
     build_effective_date_maps,
 )
 from calculatorapi.models import (
     CustomUser,
-    BannerTimeline,
-    ChampionsMeeting, LeagueOfHeroes, GameEvent,
+    ChampionsMeeting, LeagueOfHeroes, StoryEvent,
     CalculationConstants,
 )
 from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
@@ -34,11 +31,18 @@ from calculatorapi.tests.factories import (
     make_timeline,
     make_champions_meeting,
     make_league_of_heroes,
-    make_game_event,
     _dt,
     _predicted,
     _iso,
 )
+
+
+def make_game_event(name='Test Event', banner_timeline=None, **rewards):
+    """An event in income, dated by its banner (no dates of its own): the row
+    the ledger reads since GameEvent was dropped (2026-12-02). Kept under the
+    old name so each test still reads as it did."""
+    return StoryEvent.objects.create(name=name, game_id=None, banner_timeline=banner_timeline,
+                                     in_income=True, **rewards)
 
 
 class CalculationConstantsTests(CalculatorTestCase):
@@ -74,9 +78,6 @@ class CalculationConstantsTests(CalculatorTestCase):
         # Paid tier only — the free tier earns no shards from the pass.
         self.assertEqual(constants.training_pass_paid_ssr_shards, 1)
         self.assertEqual(float(constants.prediction_factor), PREDICTION_FACTOR)
-        self.assertEqual(
-            constants.game_event_end_buffer_days, GAME_EVENT_END_DATE_BUFFER.days
-        )
 
     def test_endpoint_serves_the_constants_as_numbers(self):
         res = APIClient().get('/calculator-data')
@@ -86,7 +87,7 @@ class CalculationConstantsTests(CalculatorTestCase):
         # Decimals must arrive as numbers, not DRF's default strings: the client
         # multiplies by them, and "0.664" * 2 is a silent NaN in JavaScript.
         self.assertIsInstance(payload['prediction_factor'], float)
-        self.assertIsInstance(payload['throughout_decay_k'], float)
+        self.assertIsInstance(payload['step_up_target_rate'], float)
         self.assertNotIn('id', payload)
 
     def test_edited_value_reaches_the_endpoint(self):
@@ -117,21 +118,6 @@ class CalculationConstantsTests(CalculatorTestCase):
         # At a factor of 1.0 the 30-day JP gap maps to a 30-day global gap,
         # landing on that day's reset.
         self.assertEqual(predicted['start_date'], _dt(2025, 7, 1, 22, 0, 0))
-
-    def test_game_event_buffer_is_configurable(self):
-        timeline = make_timeline(
-            name='Confirmed',
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        make_game_event(banner_timeline=timeline, carat_amount=100)
-        constants = CalculationConstants.load()
-        constants.game_event_end_buffer_days = 9
-        constants.save()
-
-        events = GameEvent.objects.select_related('banner_timeline').all()
-        emap = build_game_event_date_map(events, build_effective_date_map())
-        entry = next(iter(emap.values()))
-        self.assertEqual(entry['end_date'], _dt(2025, 6, 8) + datetime.timedelta(days=9))
 
     def test_pure_functions_still_run_without_the_database_value(self):
         # compute_effective_dates keeps a module-constant default so it stays
@@ -248,11 +234,10 @@ class LedgerTests(CalculatorTestCase):
     def _ledger(self):
         """Build the ledger the same way /calculator-data does."""
         date_maps = build_effective_date_maps()
-        emap = date_maps[BannerTimeline]
-        events = GameEvent.objects.select_related('banner_timeline').all()
+        events = list(StoryEvent.objects.all())
         return build_income_ledger(
-            game_events=events,
-            game_event_emap=build_game_event_date_map(events, emap),
+            events=events,
+            event_dates=resolve_event_dates(events),
             race_sources=(
                 ('champions_meeting', ChampionsMeeting.objects.all(),
                  date_maps[ChampionsMeeting]),
@@ -276,19 +261,6 @@ class LedgerTests(CalculatorTestCase):
         self.assertEqual(row['ssr_shards'], 5)
         # Untouched amounts are present as zeros, never absent.
         self.assertEqual(row['sr_crystals'], 0)
-
-    def test_throughout_end_is_the_banner_end_not_the_event_end(self):
-        # The event's own resolved end trails its banner by the buffer, but the
-        # decay curve runs over the BANNER. Emitting it pre-stripped is what
-        # stops the client re-deriving it from its own copy of the constant.
-        timeline = make_timeline(
-            name='Confirmed',
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        make_game_event(banner_timeline=timeline, carats_throughout=900)
-        row = self._one_row()
-        self.assertEqual(row['carats_throughout'], 900)
-        self.assertEqual(row['throughout_end'], _dt(2025, 6, 8))
 
     def test_all_zero_event_is_omitted(self):
         timeline = make_timeline(
@@ -477,13 +449,13 @@ class LedgerSerializerTests(CalculatorTestCase):
             name='Confirmed',
             global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
         )
-        make_game_event(banner_timeline=timeline, carat_amount=1200,
-                        carats_throughout=900)
+        make_game_event(banner_timeline=timeline, carat_amount=1200)
         res = APIClient().get('/calculator-data')
         self.assertEqual(res.status_code, 200)
         row, = res.json()['income_ledger']
         self.assertEqual(row['date'], _iso(_dt(2025, 6, 1)))
-        self.assertEqual(row['throughout_end'], _iso(_dt(2025, 6, 8)))
+        self.assertNotIn('throughout_end', row)
+        self.assertNotIn('carats_throughout', row)
         self.assertEqual(row['carats'], 1200)
         self.assertEqual(row['kind'], 'event')
 

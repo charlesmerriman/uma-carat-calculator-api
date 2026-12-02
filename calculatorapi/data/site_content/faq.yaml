@@ -51,7 +51,7 @@
       answer: |
         From the income sources you set, game events, and an estimation for miscellaneous earnings. Daily login pays every day, Team Trials pays weekly on Mondays, club rank pays monthly on the 1st, Champions Meeting pays when finals open, and League of Heroes pays on the event's end date.
 
-        Game events include every known event, login bonus, and mission with their carat, ticket, and shard rewards. Tickets and shards are always awarded on the first day of the banner. Carats are either rewarded on the first day or throughout the banner. Most carats are awarded throughout, and the amount given is reduced each day to estimate progress through an event.
+        Game events include every known event, login bonus, and mission with their carat, ticket, and shard rewards. Each one pays on the days the game pays it. Tickets and shards come on the event's first day. Carats come all at once for a one-day event, or a share each day for an event that pays over several days. Legend Races pay each race's reward on the day that race opens.
 
         Miscellaneous Earnings gives 90 carats per day starting 30 days from now. It attempts to accurately capture carat earnings that could not be included in fixed data, such as gifts from Cygames, Team Trials rank-ups and win rewards, carats from career races, uma stories, main missions, and archive level-ups. This tool keeps the calculator accurate over long periods of time.
 

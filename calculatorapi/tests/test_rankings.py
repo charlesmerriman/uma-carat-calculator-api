@@ -76,14 +76,13 @@ class RankingsFixture(CalculatorTestCase):  # pylint: disable=too-many-instance-
 
 
 class AccessTests(RankingsFixture):
-    def test_a_guest_is_asked_to_sign_in(self):
-        self.assertEqual(APIClient().get(URL).status_code, 401)
-
-    def test_a_plain_account_is_refused(self):
-        client, _ = auth_client(make_user("plain"))
-        response = client.get(URL)
-        self.assertEqual(response.status_code, 403)
-        self.assertNotIn("guides", response.json())
+    def test_a_guest_and_a_plain_account_get_the_count_never_the_rows(self):
+        plain, _ = auth_client(make_user("plain"))
+        for client in (APIClient(), plain):
+            response = client.get(URL)
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json()["limited"])
+            self.assertNotIn("guides", response.json())
 
     def test_staff_and_a_granted_account_may_read(self):
         granted = make_user("tester")
@@ -258,17 +257,22 @@ class GalleryRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-inst
             "umas": [self.oguri.id, self.maru.id, self.haru.id],
         })
 
-    def test_early_access_only_and_a_real_event(self):
-        self.assertEqual(APIClient().get(self.url).status_code, 401)
+    def test_cut_for_anyone_without_early_access_and_a_real_event(self):
         plain, _ = auth_client(make_user("plain"))
-        self.assertEqual(plain.get(self.url).status_code, 403)
+        for client in (APIClient(), plain):
+            body = client.get(self.url).json()
+            self.assertTrue(body["limited"])
+            # No gallery list is drawn on the Rankings page; the copied posts never go out.
+            self.assertEqual((body["cards"], body["trios"]), ([], []))
+            self.assertNotIn("copied", body)
+        self.assertNotIn("limited", self.client.get(self.url).json())
         self.assertEqual(self.client.get("/rankings/gallery/cm/9999").status_code, 404)
         self.assertEqual(self.client.get(f"/rankings/gallery/xx/{self.cm.id}").status_code, 404)
 
 
 class PullPlansTests(CalculatorTestCase):
-    """GET /rankings/pull-plans: the admin's banner tables with a median, behind
-    the Raptive gate (guide editors only, views/rankings.sees_pull_plans)."""
+    """GET /rankings/pull-plans: the admin's banner tables with a median (guide
+    editors only until 2026-12-02, open to everyone since)."""
 
     URL = "/rankings/pull-plans"
 
@@ -352,14 +356,17 @@ class PullPlansTests(CalculatorTestCase):
         )
         self.assertNotIn(("uma", self.uma.id), [(row["type"], row["id"]) for row in uma["also"]])
 
-    def test_behind_the_raptive_gate(self):
+    def test_open_past_the_old_raptive_gate(self):
+        """Editors only until 2026-12-02; now early access gets it whole and
+        anyone else the cut."""
         tester = make_user("tester")
         tester.early_access = True
         tester.save(update_fields=["early_access"])
-        for user in (make_user("plain"), tester):
-            client, _ = auth_client(user)
-            self.assertEqual(client.get(self.URL).status_code, 403, user.username)
-        self.assertEqual(APIClient().get(self.URL).status_code, 401)
+        client, _ = auth_client(tester)
+        self.assertNotIn("limited", client.get(self.URL).json())
+        plain, _ = auth_client(make_user("plain"))
+        for reader in (APIClient(), plain):
+            self.assertTrue(reader.get(self.URL).json()["limited"])
 
 
 class PvpRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-instance-attributes
@@ -516,9 +523,13 @@ class PvpRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-instance
             self.log_placed(self.player, slot, [(None, None, None, kitasan)] * (5 if slot < 3 else 4))
         self.assertEqual(self.client.get(self.url).json()["beaten_by"], [])
 
-    def test_early_access_only_and_a_real_event(self):
+    def test_cut_for_anyone_without_early_access_and_a_real_event(self):
         plain, _ = auth_client(make_user("plain"))
-        self.assertEqual(plain.get(self.url).status_code, 403)
+        for client in (APIClient(), plain):
+            response = client.get(self.url)
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json()["limited"])
+        self.assertNotIn("limited", self.client.get(self.url).json())
         self.assertEqual(self.client.get("/rankings/pvp/cm/9999").status_code, 404)
 
 
@@ -594,9 +605,10 @@ class PlayersRankingsTests(CalculatorTestCase):
         )
         self.assertIsNotNone(selectors["on sale"]["end_date"])
 
-    def test_early_access_only(self):
+    def test_cut_for_anyone_without_early_access(self):
         plain, _ = auth_client(make_user("plain"))
-        self.assertEqual(plain.get(self.URL).status_code, 403)
+        for client in (APIClient(), plain):
+            self.assertTrue(client.get(self.URL).json()["limited"])
 
 
 class SharesNeverCountsTests(CalculatorTestCase):

@@ -11,7 +11,6 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from calculatorapi import public_payload_cache
-from calculatorapi.predictions import GAME_EVENT_END_DATE_BUFFER
 from calculatorapi.views.calculator import CalculatorViewSet
 from calculatorapi.models import (
     AnalyticsSnapshot,
@@ -31,7 +30,6 @@ from calculatorapi.tests.factories import (
     make_uma_banner,
     make_champions_meeting,
     make_league_of_heroes,
-    make_game_event,
     make_scenario,
     auth_client,
     _dt,
@@ -46,7 +44,7 @@ _EXPECTED_GET_KEYS = {
     'league_of_heroes_rank_data', 'banner_uma_data', 'banner_support_data',
     'banner_step_up_data',
     'user_planned_banner_data', 'champions_meeting_data', 'league_of_heroes_event_data',
-    'events_data', 'user_stats_data', 'banner_timeline_data',
+    'user_stats_data', 'banner_timeline_data',
     'anniversary_event_data', 'scenario_data', 'daily_legend_race_data',
     'story_event_data', 'legend_race_event_data',
     'user_planned_purchase_data',
@@ -267,30 +265,6 @@ class CalculatorGetTests(CalculatorTestCase):
         self.assertEqual(later['start_date'], _iso(_predicted(_dt(2025, 6, 1), 30)))
         self.assertEqual(later['applied_offset_days'], 0)
 
-    def test_game_event_inherits_its_banners_offset_plus_the_buffer(self):
-        make_timeline(
-            name='Anchor',
-            jp_start_date=_dt(2025, 1, 1), jp_end_date=_dt(2025, 1, 8),
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        offset_tl = make_timeline(
-            name='Slipped',
-            jp_start_date=_dt(2025, 1, 31), jp_end_date=_dt(2025, 2, 7),
-            schedule_offset_days=7,
-        )
-        event = make_game_event(name='Slipped Event', banner_timeline=offset_tl)
-
-        res = self.client.get('/calculator-data')
-        entry = next(e for e in res.json()['events_data'] if e['id'] == event.id)
-
-        # The banner's 7-day run shifts whole by the offset; the event's end
-        # still trails it by the usual 4-day buffer.
-        shifted_start = _predicted(_dt(2025, 6, 1), 30, offset_days=7)
-        self.assertEqual(entry['start_date'], _iso(shifted_start))
-        self.assertEqual(entry['end_date'], _iso(
-            _predicted_end(_dt(2025, 6, 1), 30, 7, offset_days=7) + GAME_EVENT_END_DATE_BUFFER))
-        self.assertEqual(entry['applied_offset_days'], 7)
-
     def test_champions_meeting_exposes_resolved_and_predicted_fields(self):
         make_champions_meeting(name='Confirmed CM')  # default: confirmed global
         res = self.client.get('/calculator-data')
@@ -361,57 +335,6 @@ class CalculatorGetTests(CalculatorTestCase):
         self.assertFalse(entry['is_predicted'])
         self.assertIsNone(entry['start_date'])
 
-    def test_game_event_exposes_resolved_and_predicted_fields(self):
-        timeline = make_timeline(
-            name='Confirmed Banner',
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        event = make_game_event(
-            name='Linked Event', banner_timeline=timeline,
-            carat_amount=80, carats_throughout=1050,
-        )
-        res = self.client.get('/calculator-data')
-        entry = next(e for e in res.json()['events_data'] if e['id'] == event.id)
-        for key in ('start_date', 'end_date', 'is_predicted', 'banner_timeline'):
-            self.assertIn(key, entry)
-        self.assertEqual(entry['start_date'], '2025-06-01T00:00:00Z')
-        # end_date trails the banner's own end_date by GAME_EVENT_END_DATE_BUFFER (4 days).
-        self.assertEqual(entry['end_date'], '2025-06-12T00:00:00Z')
-        self.assertFalse(entry['is_predicted'])
-        self.assertEqual(entry['banner_timeline'], timeline.id)
-        self.assertEqual(entry['carat_amount'], 80)
-        self.assertEqual(entry['carats_throughout'], 1050)
-
-    def test_game_event_predicts_via_linked_banner_timeline(self):
-        make_timeline(
-            name='Anchor',
-            jp_start_date=_dt(2025, 1, 1), jp_end_date=_dt(2025, 1, 8),
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        predicted_tl = make_timeline(
-            name='Predicted',
-            jp_start_date=_dt(2025, 1, 31), jp_end_date=_dt(2025, 2, 7),
-        )
-        event = make_game_event(name='Predicted Event', banner_timeline=predicted_tl)
-        res = self.client.get('/calculator-data')
-        entry = next(e for e in res.json()['events_data'] if e['id'] == event.id)
-        # Banner runs 7d from its predicted start, then the event's +4d buffer.
-        predicted_start = _predicted(_dt(2025, 6, 1), 30)
-        self.assertTrue(entry['is_predicted'])
-        self.assertEqual(entry['start_date'], _iso(predicted_start))
-        self.assertEqual(entry['end_date'], _iso(
-            _predicted_end(_dt(2025, 6, 1), 30, 7) + GAME_EVENT_END_DATE_BUFFER))
-
-    def test_game_event_with_no_banner_timeline_resolves_null_dates(self):
-        event = make_game_event(name='Unlinked Event', banner_timeline=None)
-        res = self.client.get('/calculator-data')
-        entry = next(e for e in res.json()['events_data'] if e['id'] == event.id)
-        self.assertIsNone(entry['start_date'])
-        self.assertIsNone(entry['end_date'])
-        self.assertFalse(entry['is_predicted'])
-        self.assertIsNone(entry['banner_timeline'])
-
-
 class ReferenceEndpointGuestAccessTests(CalculatorTestCase):
     """Read-only reference endpoints are open to guests."""
 
@@ -419,57 +342,24 @@ class ReferenceEndpointGuestAccessTests(CalculatorTestCase):
         client = APIClient()
         for url in (
             '/clubranks', '/teamtrialranks', '/championsmeetingranks',
-            '/leagueofheroesranks', '/leagueofheroes', '/events',
+            '/leagueofheroesranks', '/leagueofheroes',
         ):
             with self.subTest(url=url):
                 self.assertEqual(client.get(url).status_code, 200)
 
-    def test_events_route_is_read_only(self):
-        # Reference data is edited in the admin; the API has no write actions,
-        # for a guest or for a staff token (those went on 2026-10-15).
-        self.assertEqual(APIClient().post('/events', {'name': 'x'}).status_code, 405)
-
-    def test_events_endpoint_serves_confirmed_only_no_prediction(self):
-        # The standalone /events route must never predict -- a JP-only banner
-        # should show null dates here, even though the same event predicts
-        # through /calculator-data (test_game_event_predicts_via_linked_banner_timeline).
-        make_timeline(
-            name='Anchor',
-            jp_start_date=_dt(2025, 1, 1), jp_end_date=_dt(2025, 1, 8),
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        predicted_tl = make_timeline(
-            name='Predicted',
-            jp_start_date=_dt(2025, 1, 31), jp_end_date=_dt(2025, 2, 7),
-        )
-        event = make_game_event(name='Predicted Event', banner_timeline=predicted_tl)
-        res = APIClient().get('/events')
-        entry = next(e for e in res.data if e['id'] == event.id)
-        self.assertIsNone(entry['start_date'])
-        self.assertIsNone(entry['end_date'])
-        self.assertFalse(entry['is_predicted'])
+    def test_the_old_events_route_is_gone(self):
+        # GameEvent was dropped with release 2 of the Carat Data Sheet rework.
+        self.assertEqual(APIClient().get('/events').status_code, 404)
+        self.assertNotIn('events_data', APIClient().get('/calculator-data').json())
 
     def test_standalone_routes_are_unaffected_by_schedule_offsets(self):
         """Offsets ride on top of predictions, and the standalone routes serve
-        confirmed dates only — so they must not shift. Same two-tier split as
-        test_events_endpoint_serves_confirmed_only_no_prediction above."""
-        confirmed_tl = make_timeline(
-            name='Confirmed',
-            jp_start_date=_dt(2025, 1, 1), jp_end_date=_dt(2025, 1, 8),
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-            schedule_offset_days=7,
-        )
-        event = make_game_event(name='Confirmed Event', banner_timeline=confirmed_tl)
+        confirmed dates only — so they must not shift."""
         loh = make_league_of_heroes(
             name='Confirmed LoH',
             global_start_date=_dt(2025, 6, 10), global_end_date=_dt(2025, 6, 17),
             schedule_offset_days=7,
         )
-
-        events_res = APIClient().get('/events')
-        entry = next(e for e in events_res.data if e['id'] == event.id)
-        self.assertEqual(entry['start_date'], '2025-06-01T00:00:00Z')
-        self.assertEqual(entry['applied_offset_days'], 0)
 
         loh_res = APIClient().get('/leagueofheroes')
         loh_entry = next(e for e in loh_res.data if e['id'] == loh.id)

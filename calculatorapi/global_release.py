@@ -23,9 +23,9 @@ An outfit or card is out on Global once EITHER has happened:
 
 Both are compared with NOW, when the request is served, never stored as a
 boolean: a stored flag could only change at a deploy. The pages that read it
-are cached for at most the caches' TTLs (5 minutes for the skill pages and the
-PvP catalogue, 30 for a guide's public payload), which is the most the tag can
-lag a release.
+are cached for at most the caches' TTLs (5 minutes for the skill pages, the
+PvP catalogue and a PvP guide's page, 30 for the public payload), which is the
+most the tag can lag a release.
 
 Readers: a queryset of rows takes `annotate_umas()` / `annotate_cards()`
 (each row gets `.on_global`); a payload over many rows reached through other

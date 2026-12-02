@@ -388,27 +388,6 @@ Table calculatorapi_anniversaryeventproduct as AnniversaryEventProduct {
   Note: 'Django model: calculatorapi.AnniversaryEventProduct. Source: calculatorapi/models/anniversary_event_product.py.'
 }
 
-Table calculatorapi_gameevent as GameEvent {
-  id bigint [pk, increment, not null]
-  name varchar(255) [not null]
-  image varchar(100) [null, note: 'Stored file path, not binary image data.']
-  banner_timeline_id bigint [null, note: 'Django on_delete: SET_NULL.']
-  carat_amount integer [not null, note: 'Django default: 0.']
-  carats_throughout integer [not null, note: 'Django default: 0.']
-  support_ticket_amount integer [not null, note: 'Django default: 0.']
-  uma_ticket_amount integer [not null, note: 'Django default: 0.']
-  sr_shard_amount integer [not null, note: 'Django default: 0.']
-  sr_crystal_amount integer [not null, note: 'Django default: 0.']
-  ssr_shard_amount integer [not null, note: 'Django default: 0.']
-  ssr_crystal_amount integer [not null, note: 'Django default: 0.']
-
-  indexes {
-    banner_timeline_id
-  }
-
-  Note: 'Django model: calculatorapi.GameEvent. Source: calculatorapi/models/game_event.py. Dates are derived from the linked BannerTimeline; reward amounts are stored directly on this table.'
-}
-
 Table calculatorapi_scenario as Scenario {
   id bigint [pk, increment, not null]
   name varchar(255) [not null]
@@ -789,12 +768,7 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   rate_up_pool_2 numeric(7,6) [not null, note: 'Django default: "0.030000". The most the rarity-2 rate-ups can share between them. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   rate_up_rate_1 numeric(7,6) [not null, note: 'Django default: "0.037500". Per-pull chance of one rarity-1 rate-up card. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   rate_up_pool_1 numeric(7,6) [not null, note: 'Django default: "0.050000". The most the rarity-1 rate-ups can share between them. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
-  throughout_end_offset_days integer [not null, note: 'Django default: 4. Days trimmed off a banner\'s end before the decay curve is measured. Sheet: end_date - (\'Carat Calculator\'!G25 + 1). Application validator: MinValueValidator(0).']
-  throughout_filter_grace_days integer [not null, note: 'Django default: 4. Grace window deciding which banners can still reach an event\'s throughout carats. Sheet: AQ32, which reads 3 — ours was fitted to 4 against published per-banner figures, so one of the offsets above may be absorbing a day. Confirm with the parity harness before treating either as authoritative. Application validator: MinValueValidator(0).']
-  throughout_decay_k numeric(4,2) [not null, note: 'Django default: "2.00". Steepness of the curve\'s early exponential leg. Higher front-loads more of the pool into the first days of a banner. Application validator: MinValueValidator(0).']
-  throughout_decay_linear_slope numeric(4,2) [not null, note: 'Django default: "0.80". Slope of the curve\'s slower linear leg, which governs the tail. Application validator: MinValueValidator(0).']
   prediction_factor numeric(5,3) [not null, note: 'Django default: "0.664". Global covers JP\'s back catalogue faster than real time; each day of JP gap maps to this many days of Global gap. Raising it pushes every unconfirmed banner LATER. Retune if the observed cadence shifts. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(2).']
-  game_event_end_buffer_days integer [not null, note: 'Django default: 4. Days a game event\'s end trails its linked banner\'s end by. Used both to date events and to recover the banner window the decay curve runs over. Application validator: MinValueValidator(0).']
 
   Note: 'Django model: calculatorapi.CalculationConstants. Source: calculatorapi/models/calculation_constants.py. Singleton: model save() pins pk=1 and instance delete() does nothing. These are application rules, not database check constraints.'
 }
@@ -1046,7 +1020,6 @@ Ref: SupportsOnSupportBanner.support_card_id > SupportCard.id
 Ref: AnniversaryEventBanner.anniversary_event_id > AnniversaryEvent.id
 Ref: AnniversaryEventBanner.banner_timeline_id > BannerTimeline.id
 Ref: AnniversaryEventProduct.anniversary_event_id > AnniversaryEvent.id
-Ref: GameEvent.banner_timeline_id > BannerTimeline.id
 Ref: Scenario.banner_timeline_id > BannerTimeline.id
 Ref: PvpGuide.champions_meeting_id - ChampionsMeeting.id
 Ref: PvpGuide.league_of_heroes_id - LeagueOfHeroes.id
@@ -1137,7 +1110,6 @@ TableGroup Events_and_Campaigns {
   AnniversaryEvent
   AnniversaryEventBanner
   AnniversaryEventProduct
-  GameEvent
   Scenario
   ChampionsMeeting
   LeagueOfHeroes

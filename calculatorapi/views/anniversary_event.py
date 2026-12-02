@@ -53,7 +53,7 @@ class AnniversaryEventProductSerializer(serializers.ModelSerializer):
 class AnniversaryEventSerializer(AnniversaryEventDateMixin, serializers.ModelSerializer):
     """A campaign, with its dates resolved from the banner parts it spans.
 
-    A GameEventDateMixin subclass (not EffectiveDateMixin) because this model
+    A BorrowedDatesMixin subclass (not EffectiveDateMixin) because this model
     owns no global_start_date/global_end_date to fall back to — without a context
     map it fails safe to null dates. The map comes from
     predictions.build_anniversary_event_date_map.

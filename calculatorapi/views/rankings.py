@@ -6,17 +6,22 @@ one per tab:
   GET /rankings/gallery/<kind>/<event_id>  one event's gallery posts, counted
                                            (the PvP page's Rankings tab)
   GET /rankings/pull-plans                 the banners players plan to pull
-                                           on, and when (behind the Raptive
-                                           gate, below)
+                                           on, and when (?type= &sort= &ended=
+                                           for a free reader's cut)
   GET /rankings/pvp/<kind>/<event_id>      one event's saved teams, counted,
                                            and CM Runs win rates
   GET /rankings/players                    favourite umas, ranks, income
                                            options, selector picks
 
-EARLY ACCESS ONLY (owner, 2026-10-27: "Patreon only for now"). Every route
-checks benefits.early_access on the server; a guest gets 401, anyone else
-403. The page and its navbar item are drawn only for early access too, but
-that is presentation: this is the gate.
+EVERYONE, CUT FOR FREE READERS (owner, 2026-12-02, notes/rankings-public-plan.md;
+early access only before). Every route answers anyone, guests included:
+early access (benefits.early_access) gets the whole payload, anyone else a
+`"limited": true` answer with each list stopped where the page's "Show all"
+sits (rankings_public.py; Guides counted under the reader's filters by
+rankings_guides.py). That check is the gate, not the page. One URL has two
+answers, so each sends `Cache-Control: private` and `Vary: Authorization`: no
+cache between the browser and here may hand a supporter's answer to a guest.
+Throttled per reader (RankingsThrottle).
 
 SHARES, NEVER A COUNT OF PEOPLE (owner, 2026-10-28). The payloads below are
 built with counts, which the week's snapshot needs; what is sent is
@@ -28,11 +33,12 @@ is. Gzipped (`gzip_page`): the rows repeat their keys, so ~280 KB of JSON is
 ~12 KB on the wire. The site has no GZipMiddleware; /calculator-data gzips
 its own.
 
-GUIDES: ROWS, NOT COUNTS. The client does the counting, so the sheet's tick
-boxes (card type, scenario, strategy, CM / LoH, deck tier) and the event
-window are instant, and the rules for what counts live in one place,
-utils/guideRankings.ts. The server sends each guide's event, its scenario
-and its rows, nothing it would have to agree with the client about:
+GUIDES: ROWS, NOT COUNTS, FOR EARLY ACCESS. The client does the counting, so
+the sheet's tick boxes (card type, scenario, strategy, CM / LoH, deck tier)
+and the event window are instant (utils/guideRankings.ts). A free reader can't
+have the rows, so rankings_guides.py counts for them by the same rules, kept
+in step by a fixture both repos run. The rows are each guide's event, its
+scenario and:
 
   cards  one per deck slot that holds a card: the card, the deck's id (so
          the client can count decks, for a card's share), style and tier
@@ -55,12 +61,14 @@ client picks the window.
 from collections import Counter, defaultdict
 
 from django.db.models import F, Q
+from django.utils.cache import patch_vary_headers
 from django.views.decorators.gzip import gzip_page
 from rest_framework import permissions
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from calculatorapi import benefits, gallery, pvp_guide_editing, pvp_teams
+from calculatorapi import benefits, gallery, pvp_teams, rankings_public
+from calculatorapi import rankings_guides as rankings_guides_count
 from calculatorapi.analytics.banners import (
     BannerTally, DemandTally, banner_popularity, banner_timelines, demand_calendar, favourite_umas, fold,
     live_banner_keys, step_up_popularity,
@@ -73,6 +81,7 @@ from calculatorapi.models import (
     UserPlannedPurchase,
 )
 from calculatorapi.predictions import build_effective_date_maps
+from calculatorapi.views.gallery import GalleryThrottle, use_scope
 from calculatorapi.rankings_cache import cached_payload
 from calculatorapi.rankings_shares import gallery_shares, player_shares, pull_plan_shares, pvp_shares
 from calculatorapi.rankings_figures import PlanFigures, budget_by_class, selector_windows
@@ -88,7 +97,33 @@ BORROW_SLOT = 6
 # "Honorable mentions" and "Honorable mention deck".
 HONORABLE = "honorable mention"
 
-REFUSED = {"error": "Rankings are open to supporters first."}
+class RankingsThrottle(GalleryThrottle):
+    """Every /rankings/* read, counted in the gallery's cache (never the
+    payloads' own, views/gallery.py GalleryThrottle). A guest's budget is per
+    IP and shared behind it; a signed-in reader's is per account and larger.
+    A visit reads one tab at a time, and a Guides or Pull plans filter change
+    is one more read, so the guest rate is a long session with room to spare."""
+
+    scope = "rankings"
+
+    def allow_request(self, request, view):
+        use_scope(self, "rankings_account" if request.user.is_authenticated else "rankings")
+        return super().allow_request(request, view)
+
+
+def answered(request, payload, cut):
+    """`payload` for early access, else `cut(payload)`, never cached on the way
+    (one URL, two answers: module docstring)."""
+    response = Response(payload if benefits.early_access(request.user) else cut(payload))
+    response["Cache-Control"] = "private"
+    patch_vary_headers(response, ("Authorization",))
+    return response
+
+
+def pvp_rankings(kind, event_id, event):
+    """The PvP tab's cached payload for one event (shared by the gallery's cut,
+    which looks up the shown umas)."""
+    return cached_payload(f"pvp:{kind}:{event_id}", lambda: pvp_payload(event), pvp_shares)
 
 
 def deck_tier(label):
@@ -172,11 +207,13 @@ def _scenarios_in_use(guides):
 
 @gzip_page
 @api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([RankingsThrottle])
 def rankings_guides(request):
-    if not benefits.early_access(request.user):
-        return Response(REFUSED, status=403)
-    return Response(cached_payload("guides", guides_payload))
+    # A free reader gets the server's count under their filters, never the rows
+    # (rankings_guides.py); early access the rows to count in the browser.
+    payload = cached_payload("guides", guides_payload)
+    return answered(request, payload, lambda full: rankings_guides_count.limited(full, request.query_params))
 
 
 def count_teams(teams):
@@ -280,25 +317,21 @@ def _most_first(counter):
 
 @gzip_page
 @api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([RankingsThrottle])
 def rankings_gallery(request, kind, event_id):
-    if not benefits.early_access(request.user):
-        return Response(REFUSED, status=403)
     try:
         event = pvp_teams.resolve_event(kind, event_id)
     except pvp_teams.TeamRefused:
         return Response({"error": "Event not found"}, status=404)
-    return Response(cached_payload(f"gallery:{kind}:{event_id}", lambda: gallery_payload(event), gallery_shares))
+    payload = cached_payload(f"gallery:{kind}:{event_id}", lambda: gallery_payload(event), gallery_shares)
 
+    def cut(full):
+        # An opened row on the PvP tab reads her gallery share: the shown umas'.
+        shown = [row["uma"] for row in rankings_public.pvp(pvp_rankings(kind, event_id, event))["built"]["umas"]]
+        return rankings_public.limited(f"gallery:{kind}:{event_id}", full, related=shown)
 
-def sees_pull_plans(user):
-    """Whether `user` sees the Pull plans tab: the guide editors only, until
-    the owner says Raptive (the ad network) has approved the site. Henry,
-    2026-10-27: the pull-plan tables stay "hidden until we get raptive
-    approval (similar to skills tab)". The client's twin is
-    hooks/useRankingsPullPlans.ts; un-gating is both: return True here (the
-    early-access check still applies) and there."""
-    return pvp_guide_editing.can_edit(user)
+    return answered(request, payload, cut)
 
 
 def pull_plans_payload():
@@ -362,11 +395,13 @@ def pull_plans_payload():
 
 @gzip_page
 @api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([RankingsThrottle])
 def rankings_pull_plans(request):
-    if not (benefits.early_access(request.user) and sees_pull_plans(request.user)):
-        return Response(REFUSED, status=403)
-    return Response(cached_payload("pull-plans", pull_plans_payload, pull_plan_shares))
+    # Open to everyone since 2026-12-02 (the owner lifted the Raptive gate,
+    # editors only before). A free reader's cut follows ?type= &sort= &ended=.
+    payload = cached_payload("pull-plans", pull_plans_payload, pull_plan_shares)
+    return answered(request, payload, lambda full: rankings_public.limited("pull-plans", full, request.query_params))
 
 
 # A win rate under this many races is noise; the client says "not enough
@@ -497,15 +532,14 @@ def pvp_payload(event):
 
 @gzip_page
 @api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([RankingsThrottle])
 def rankings_pvp(request, kind, event_id):
-    if not benefits.early_access(request.user):
-        return Response(REFUSED, status=403)
     try:
         event = pvp_teams.resolve_event(kind, event_id)
     except pvp_teams.TeamRefused:
         return Response({"error": "Event not found"}, status=404)
-    return Response(cached_payload(f"pvp:{kind}:{event_id}", lambda: pvp_payload(event), pvp_shares))
+    return answered(request, pvp_rankings(kind, event_id, event), rankings_public.pvp)
 
 
 # The income ranks the Players tab shows, by the label rank_distributions gives them.
@@ -597,8 +631,7 @@ def players_payload():
 
 @gzip_page
 @api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([RankingsThrottle])
 def rankings_players(request):
-    if not benefits.early_access(request.user):
-        return Response(REFUSED, status=403)
-    return Response(cached_payload("players", players_payload, player_shares))
+    return answered(request, cached_payload("players", players_payload, player_shares), rankings_public.players)

@@ -21,7 +21,6 @@ from calculatorapi.predictions import (
     build_anniversary_event_date_map,
     build_daily_legend_race_date_map,
     build_effective_date_maps,
-    build_game_event_date_map,
     build_scenario_date_map,
 
     resolve_event_dates,
@@ -33,7 +32,7 @@ from calculatorapi.models import (
     ClubRank, TeamTrialsRank, ChampionsMeetingRank, LeagueOfHeroesRank,
     UserPlannedBanner, UserPlannedPurchase, UserStepUpSelection,
     BannerUma, BannerSupport, BannerStepUp,
-    ChampionsMeeting, LeagueOfHeroes, GameEvent, BannerTimeline, StoryEvent, EventKind, EventKindSchedule,
+    ChampionsMeeting, LeagueOfHeroes, BannerTimeline, StoryEvent, EventKind, EventKindSchedule,
     AnniversaryEvent, Scenario,
     DailyLegendRaceRelease, DailyLegendRaceUma,
     UmasOnUmaBanner, SupportsOnSupportBanner,
@@ -52,7 +51,6 @@ from calculatorapi.views.banner_step_up import BannerStepUpSerializer
 from calculatorapi.views.champions_meeting import ChampionsMeetingSerializer
 from calculatorapi.views.league_of_heroes import LeagueOfHeroesSerializer
 from calculatorapi.views.pvp_guide import annotate_has_guide
-from calculatorapi.views.game_event import GameEventSerializer
 from calculatorapi.views.banner_timeline import BannerTimelineForViewingSerializer
 from calculatorapi.views.anniversary_event import AnniversaryEventSerializer
 from calculatorapi.views.scenario import ScenarioSerializer
@@ -556,8 +554,8 @@ class CalculatorViewSet(ViewSet):
         )
 
         # Story events: the row under a banner on the Timeline, with the free
-        # card(s) the event gives. Display only, never income (the ledger reads
-        # GameEvent) and never eligibility (story_event.py says why). Only
+        # card(s) the event gives. Never eligibility (story_event.py says why;
+        # income comes from the same rows through the ledger). Only
         # events with a banner are sent, since the Timeline places them by it.
         # Any event an editor shows (notes/carat-data-sheet-plan.md, PR 6):
         # a built-in kind takes its banner's dates, a newer kind its own
@@ -576,8 +574,10 @@ class CalculatorViewSet(ViewSet):
         # Legend Race events: their place is the Legend Races page, never the
         # Timeline (notes/carat-data-sheet-plan.md, PR 7).
         legend_race_events = list(legend_race_event_queryset())
+        legend_race_dates_map = resolve_event_dates(legend_race_events)
         legend_race_event_data = legend_race_event_payload(
-            legend_race_events, resolve_event_dates(legend_race_events))
+            legend_race_events, legend_race_dates_map,
+            placements=banner_placements(legend_race_events, legend_race_dates_map, emap))
 
         # Selector eligibility keys off each card's earliest JP banner. Built
         # once here and handed to every serializer that nests a card, because
@@ -588,14 +588,6 @@ class CalculatorViewSet(ViewSet):
             "support_first_jp_dates": support_first_jp_dates,
         }
 
-        events_data = GameEvent.objects.select_related("banner_timeline").all()
-        # GameEvent has no dates of its own — resolved via the BannerTimeline
-        # emap already built above (reusing it, not a new anchor computation).
-        game_event_emap = build_game_event_date_map(events_data, emap)
-        events_data = sorted(
-            events_data,
-            key=lambda ge: effective_sort_key(game_event_emap.get(ge.id)),
-        )
         champions_meeting_data = sorted(
             # select_related: each event sends its course (views/race_course.py).
             annotate_has_guide(ChampionsMeeting.objects.select_related("course")),
@@ -639,15 +631,10 @@ class CalculatorViewSet(ViewSet):
         # timeline, which the projection queries for cumulative totals instead of
         # accruing income window by window. Built from the querysets and date maps
         # already in hand above — no extra queries, and no prediction of its own.
-        #
-        # Event income comes from ONE source (CalculationConstants
-        # .event_income_source): the old per-banner game events, or the events
-        # themselves, each paid on the days the game pays it. Never both.
-        income_events = {"game_events": events_data, "game_event_emap": game_event_emap}
-        if CalculationConstants.load().event_income_source == "events":
-            income_events = _income_from_events()
+        # Event income is the events themselves, each paid on the days the game
+        # pays it.
         income_ledger = build_income_ledger(
-            **income_events,
+            **_income_from_events(),
             race_sources=(
                 (KIND_CHAMPIONS_MEETING, champions_meeting_data, cm_emap),
                 (KIND_LEAGUE_OF_HEROES, league_of_heroes_event_data, loh_emap),
@@ -704,9 +691,6 @@ class CalculatorViewSet(ViewSet):
             ).data,
             "league_of_heroes_event_data": LeagueOfHeroesSerializer(
                 league_of_heroes_event_data, many=True, context={"effective_dates": loh_emap}
-            ).data,
-            "events_data": GameEventSerializer(
-                events_data, many=True, context={"effective_dates": game_event_emap}
             ).data,
             "income_ledger": IncomeLedgerRowSerializer(income_ledger, many=True).data,
             # Every tunable number the projection uses. Served on each request so
@@ -828,17 +812,14 @@ class CalculatorViewSet(ViewSet):
 
 
 def _income_from_events():
-    """build_income_ledger's event arguments when the planner reads the event
-    rows: the events in income, their resolved dates (predictions.
-    resolve_event_dates, the same rule the Timeline uses), and the Legend Race
+    """build_income_ledger's event arguments: the events in income, their
+    resolved dates (predictions.resolve_event_dates, the same rule the Timeline uses), and the Legend Race
     kinds. A fixed handful of queries whatever the number of events."""
     events = list(
         StoryEvent.objects.filter(in_income=True).prefetch_related("legend_races__uma")
     )
     legend_kinds = EventKind.objects.filter(schedule=EventKindSchedule.LEGEND_RACE).values_list("slug", flat=True)
     return {
-        "game_events": [],
-        "game_event_emap": {},
         "events": events,
         "event_dates": resolve_event_dates(events),
         "legend_kinds": list(legend_kinds),

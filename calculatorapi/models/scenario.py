@@ -17,7 +17,7 @@ class Scenario(models.Model):
     with no end at all:
 
       1. content on a banner   BannerUma / BannerSupport / BannerStepUp
-      2. borrow its window     GameEvent (start, and end + a 4-day buffer)
+      2. borrow its window     StoryEvent with no dates of its own (its banner's)
       3. span several Parts    AnniversaryEvent (earliest start, latest end)
       4. borrow its START only Scenario  <- this model
 
@@ -25,7 +25,7 @@ class Scenario(models.Model):
     BannerTimeline effective-date map, which is what keeps scenarios on the one
     prediction calendar and gives them schedule offsets for free.
 
-    banner_timeline is nullable + SET_NULL for the same reason GameEvent's is:
+    banner_timeline is nullable + SET_NULL for the same reason StoryEvent's is:
     a scenario's name and image stay real content even if the banner it launched
     alongside is later deleted. An unlinked scenario is undated and simply
     doesn't render.

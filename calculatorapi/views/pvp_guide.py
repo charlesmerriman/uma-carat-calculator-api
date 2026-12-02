@@ -4,11 +4,12 @@ GET /pvp-guides/<kind>/<event_id>: one event's PvP guide, every section.
 Public and read-only; editors write guides in the admin. `kind` is "cm" or
 "loh", the same short tags the frontend's ?event=cm-12 links use.
 
-NOT CACHED, on the /umas and /site-content reasoning: one guide row plus a
-fixed number of prefetches (a test pins the count), tens of kilobytes, and
-fetched when someone opens the PvP page or follows a Timeline link, never on
-/app load. If it ever runs hot, R2's catalogue cache module is the shape to
-copy. No throttle: editorial content, nothing about a person.
+CACHED since 2026-12-02 (pvp_guide_cache.py, which says why): the body is
+built once per guide version and kept as JSON bytes, two per guide (with and
+without the skills preview). Three things are NOT cached and run on every
+request, in this order: the guide row (one query), who may read it, and the
+comment counts. A miss still costs the fixed number of prefetches (a test
+pins the count). No throttle: editorial content, nothing about a person.
 
 WHO MAY READ IT is guide_access.can_read (PvpGuide.visibility, owner
 2026-11-02). A Private guide is a 404 with the same body as an unknown event,
@@ -25,12 +26,16 @@ client's banner data only knows cards that were on a banner, and skills are not
 on the client at all yet.
 """
 
+import json
+
 from django.db.models import Count, Exists, F, OuterRef, Q, Subquery
+from django.http import HttpResponse
 from rest_framework import permissions, serializers
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
-from calculatorapi import guide_access, pvp_guide_editing, skill_text
+from calculatorapi import guide_access, pvp_guide_cache, pvp_guide_editing, skill_text
 from calculatorapi.pvp_guides import guide_queryset
 from calculatorapi.global_release import released_cards, released_umas
 from calculatorapi.models import (
@@ -615,7 +620,15 @@ def pvp_guide_detail(request, kind, event_id):
     if field is None:
         return Response(NOT_FOUND, status=404)
 
-    guide = guide_queryset().filter(**{field: event_id}).first()
+    # The guide row alone, one query, read FRESH on every request: it decides
+    # who may read (never cached) and names the body that is current (its
+    # version and updated_at are in the cache key). only() leaves the long
+    # texts in the database; the full guide is read on a cache miss alone.
+    guide = (
+        PvpGuide.objects.filter(**{field: event_id})
+        .only("id", "visibility", "version", "updated_at")
+        .first()
+    )
     if guide is None:
         return Response(NOT_FOUND, status=404)
     if not guide_access.can_read(request.user, guide):
@@ -625,4 +638,42 @@ def pvp_guide_detail(request, kind, event_id):
             return Response(SUPPORTERS_ONLY, status=403)
         return Response(NOT_FOUND, status=404)
 
-    return Response(serialize_guide(guide, request))
+    # The key is taken ONCE, before any build, and the body is stored under
+    # that same key (pvp_guide_cache.body_key says why).
+    key = pvp_guide_cache.body_key(
+        guide,
+        pvp_guide_editing.sees_skills_preview(request.user),
+        request.build_absolute_uri("/"),
+    )
+    body = pvp_guide_cache.read(key)
+    if body is None:
+        # Re-read under the lock: a thread that waited finds the stored bytes.
+        with pvp_guide_cache.rebuild_lock:
+            body = pvp_guide_cache.read(key)
+            if body is None:
+                body = _cacheable_body(guide.pk, request)
+                if body is None:
+                    # Deleted between the row read and the build.
+                    return Response(NOT_FOUND, status=404)
+                pvp_guide_cache.store(key, body)
+
+    # The cached bytes are a JSON object with every key but the last one;
+    # the live comment counts close it. Bytes already rendered, so a Response
+    # (which serialises a dict) would undo the point of caching them.
+    counts = json.dumps(_comment_counts(guide), separators=(",", ":")).encode()
+    return HttpResponse(  # pylint: disable=http-response-with-content-type-json
+        body[:-1] + b',"comment_counts":' + counts + b"}",
+        content_type="application/json",
+    )
+
+
+def _cacheable_body(guide_id, request):
+    """One guide's body as JSON bytes without `comment_counts`, which the view
+    adds per request; None if the guide is gone. Rendered by DRF's own
+    JSONRenderer, so the bytes are what Response() sent before the cache."""
+    guide = guide_queryset().filter(pk=guide_id).first()
+    if guide is None:
+        return None
+    body = serialize_guide(guide, request, comment_counts=False)
+    del body["comment_counts"]
+    return JSONRenderer().render(body)

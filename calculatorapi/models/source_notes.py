@@ -5,9 +5,9 @@ Global announcement links, any other sources, and a notes box
 
 AN ABSTRACT CLASS, so the records that need it carry the same four fields
 and cannot drift: BannerTimeline, ChampionsMeeting and LeagueOfHeroes (a
-field on a CM belongs on a LoH too: .claude/rules/backend-models.md). Not
-GameEvent: the Carat Data Sheet rework replaces it with typed events, which
-will inherit this class and get links and notes with no other work.
+field on a CM belongs on a LoH too: .claude/rules/backend-models.md). The
+Carat Data Sheet's typed events (StoryEvent) can inherit it and get links and
+notes with no other work.
 
 EDITORS' DATA, NEVER PUBLIC. No public serializer lists these fields (each
 lists its fields by name), and a test pins that /calculator-data carries

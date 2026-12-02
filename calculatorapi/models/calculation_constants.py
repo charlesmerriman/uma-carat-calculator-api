@@ -348,38 +348,6 @@ class CalculationConstants(models.Model):
         help_text="The most the R support card rate-ups can share between them (0.05 = 5%: two Rs are 2.5% each).",
     )
 
-    # ── Throughout-carat decay curve ─────────────────────────────────────────
-    throughout_end_offset_days = models.IntegerField(
-        default=4, validators=[MinValueValidator(0)],
-        help_text=(
-            "Days trimmed off a banner's end before the decay curve is measured. "
-            "Sheet: end_date - ('Carat Calculator'!G25 + 1)."
-        ),
-    )
-    throughout_filter_grace_days = models.IntegerField(
-        default=4, validators=[MinValueValidator(0)],
-        help_text=(
-            "Grace window deciding which banners can still reach an event's "
-            "throughout carats. Sheet: AQ32, which reads 3 — ours was fitted to 4 "
-            "against published per-banner figures, so one of the offsets above "
-            "may be absorbing a day. Confirm with the parity harness before "
-            "treating either as authoritative."
-        ),
-    )
-    throughout_decay_k = models.DecimalField(
-        max_digits=4, decimal_places=2, default="2.00",
-        validators=[MinValueValidator(0)],
-        help_text=(
-            "Steepness of the curve's early exponential leg. Higher front-loads "
-            "more of the pool into the first days of a banner."
-        ),
-    )
-    throughout_decay_linear_slope = models.DecimalField(
-        max_digits=4, decimal_places=2, default="0.80",
-        validators=[MinValueValidator(0)],
-        help_text="Slope of the curve's slower linear leg, which governs the tail.",
-    )
-
     # ── Global date prediction ───────────────────────────────────────────────
     prediction_factor = models.DecimalField(
         max_digits=5, decimal_places=3, default="0.664",
@@ -388,30 +356,6 @@ class CalculationConstants(models.Model):
             "Global covers JP's back catalogue faster than real time; each day of "
             "JP gap maps to this many days of Global gap. Raising it pushes every "
             "unconfirmed banner LATER. Retune if the observed cadence shifts."
-        ),
-    )
-    # Where the planner's event income comes from (notes/carat-data-sheet-plan.md,
-    # "The ledger, the switch and the wire"). The owner flips it once the sheet is
-    # imported and compare_event_income has been read; flipping it back is the
-    # rollback. The ledger is built from one source or the other, never both.
-    event_income_source = models.CharField(
-        max_length=12,
-        choices=(
-            ("game_events", "Game events: one bucket per banner (the old way)"),
-            ("events", "Events: each event, paid on the days the game pays it"),
-        ),
-        default="game_events",
-        help_text=(
-            "Where the planner's event carats, tickets and shards come from. Read "
-            "`manage.py compare_event_income` before switching to Events."
-        ),
-    )
-    game_event_end_buffer_days = models.IntegerField(
-        default=4, validators=[MinValueValidator(0)],
-        help_text=(
-            "Days a game event's end trails its linked banner's end by. Used both "
-            "to date events and to recover the banner window the decay curve runs "
-            "over."
         ),
     )
 

@@ -237,26 +237,38 @@ purpose → Empty** filter shows every card that doesn't have one yet.
 
 ## Events
 
-**Game events** hold an event's name, dates, and image; its **reward amounts**
-(carats, tickets, shards, crystals) are edited directly on the same page, under
-a **Rewards** section. There are two carat fields:
+Story events, main story chapters, anniversary missions, special events and the kinds in
+**Event kinds** (login gifts, Legend Race events and so on) all live on one page, **Free card
+events**. Champions Meetings, League of Heroes and Daily legend races keep their own pages.
+There is no **Game events** page any more: players' event carats now come from the events on
+this page.
 
-- **Carat amount** — paid out in full as soon as the event starts (along with
-  every ticket/shard/crystal field on the page).
-- **Carats throughout** — spread evenly across the whole event's run instead of
-  paid all at once, for campaigns that trickle out carats day by day rather than
-  granting them in one lump.
+**An event's rewards are players' income.** When an event's **Counts in the planner** box is
+ticked, its **Rewards** (carats, tickets, shards) go into every player's carat projection,
+paid the way the **How it pays** section says:
 
-Both directly affect players' projections, so keep the amounts accurate to the
-in-game event.
+- **Days it pays over:** how many days the carats are spread across. 1 pays everything when
+  the event starts. A story event pays over 4.
+- **First-day carats:** the part of the carats paid in one go on the first day, on top of
+  that day's share. A login gift of 3,300 carats and then 300 a day for nine more days is
+  6,000 carats, 3,000 of them first-day, over 10 days.
+- **Later days arrive at:** the same time of day as the start, or the daily reset (15:00
+  UTC). Login gifts usually follow the reset.
+- **Predicted start hour:** the time of day an event lands on while its Global date is
+  still a guess.
+
+Tickets and shards always arrive on the first day. A Legend Race event pays each race's
+carats and shards when that race starts. Untick **Counts in the planner** and the event
+stops counting, though it still shows on the site. A change here reaches players' numbers
+the next time they load the page, so keep the amounts accurate to the in-game event.
 
 ### Story events
 
 **Story events** are the game's limited-time events that run with a banner and give
 away a free support card. Each one shows on the Timeline as a row under its banner, with
-its logo, name, the last day to claim rewards, what it pays, and its free cards. They are
-for show only: changing one never changes anyone's carat projection (that is Game events,
-above).
+its logo, name, the last day to claim rewards, what it pays, and its free cards. Like every
+event on this page, its rewards count toward players' carat projections while **Counts in
+the planner** is ticked (see above).
 
 You don't add them. Every deploy reads them from the game's files: the name, the dates,
 the rewards and the cards. What's left for you:
@@ -283,15 +295,17 @@ kind and number: `main-story-7.png`, `anniversary-138.png`, `special-1001.png`.
 Like story events, the deploy adds main story chapters, anniversary missions and the fan
 event by itself, with their free cards and characters, and leaves your picture, working name,
 marks and banner choice alone. Their reward amounts (carats, tickets) start at zero, because the
-game's files don't list them; fill them in if you want them shown.
+game's files don't list them; fill them in if you want them shown, and tick **Counts in the
+planner** if they should count.
 
-**New on this page, and not in use yet.** The page has gained **On the Timeline**, **How it
-pays**, **Other rewards** and **Sources and notes**, and the sidebar has gained **Event
-kinds**. They are being prepared for showing every in-game event and for counting event
-carats on the day the game pays them. Filling them in changes nothing on the site for now, so
-you can leave them alone. An event you give a kind from **Event kinds** is saved but does not
-appear on the site yet. **Sources and notes** is the exception: it works today, as it does
-on a banner, and is only ever seen by the team.
+**The rest of the page.** **On the Timeline** decides whether an event shows on the Timeline:
+**Automatic** shows a story event, main story chapter, anniversary's missions or special
+event, and any other event once it has a picture (its own or its kind's); **Show** and
+**Hide** are your choice and always win. A Legend Race event shows unless you pick **Hide**.
+Hiding an event never stops it counting in the planner. **Event kinds** in the sidebar holds the kinds beyond the built-in four (login gifts,
+race missions and so on). **Other rewards** keeps what else an event pays (gold and the
+like) for the record; the planner never counts it and the site doesn't show it. **Sources
+and notes** works as it does on a banner, and is only ever seen by the team.
 
 **Adding one by hand.** Some free cards come from gifts and collaborations the game's files
 don't describe. Click **Add**, pick the kind (usually **Special event**), leave **Game id**

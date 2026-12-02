@@ -8,7 +8,7 @@ from .mixins import StartInstantDateMixin
 class ScenarioSerializer(StartInstantDateMixin, serializers.ModelSerializer):
     """A training scenario — a new, optional way to play the game.
 
-    StartInstantDateMixin (not GameEventDateMixin) because a scenario is a
+    StartInstantDateMixin (not BorrowedDatesMixin) because a scenario is a
     single instant: it has a start and no end, so `end_date` is absent from the
     payload entirely rather than emitted as a permanent null. Listing it in
     `fields` below would raise — see the mixin.
