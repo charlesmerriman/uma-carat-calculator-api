@@ -516,6 +516,13 @@ REST_FRAMEWORK = {
         # fits (views/gallery.py read_scope).
         "gallery_read": "120/hour",
         "gallery_read_account": "600/hour",
+        # The Rankings page (views/rankings.py RankingsThrottle), open to
+        # guests since 2026-12-02. A tab is one read, a Guides or Pull plans
+        # filter change one more, and each read is a slice of a cached payload.
+        # A guest's budget is per IP (a household or a campus behind one NAT);
+        # an account's is its own.
+        "rankings": "600/hour",
+        "rankings_account": "1200/hour",
         # Every upvote and take-back. Generous: clicking around a feed is
         # honest use; a script running votes up is capped.
         "gallery_vote": "120/hour",
