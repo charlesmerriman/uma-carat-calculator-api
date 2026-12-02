@@ -81,6 +81,8 @@ class SearchTests(CalculatorTestCase):
         groups = root.get("/site-admin/search?q=kitasan").json()["groups"]
         uma = next(group for group in groups if group["resource"] == "uma")
         self.assertEqual([result["label"] for result in uma["results"]], ["Kitasan Black"])
+        # The row's own picture, or null: this uma has none.
+        self.assertIsNone(uma["results"][0]["image"])
         self.assertEqual(uma["section"], "content")
         self.assertEqual(root.get("/site-admin/search?q=k").json()["groups"], [])
         viewer = make_user("viewer", is_staff=True)
