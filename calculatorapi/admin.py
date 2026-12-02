@@ -1040,9 +1040,9 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         ("On the Timeline", {
             "fields": ("show_on_timeline",),
             "description": (
-                "Saved, and not in use yet. For now every story event, main story chapter, "
-                "anniversary's missions and special event shows as before whatever is picked "
-                "here, and an event of a kind from Event kinds does not show at all."
+                "Automatic shows story events, main story chapters, anniversary missions, "
+                "special events, Legend Race events and any event with a picture (its own or "
+                "its kind's). Show or Hide always wins."
             ),
         }),
         ("Dates from the game", {"fields": (
@@ -1052,7 +1052,11 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         ("Rewards", {"fields": (*STORY_EVENT_REWARD_FIELDS, "rewards_edited")}),
         ("How it pays", {
             "fields": ("payout_days", "first_day_carats", "later_days_at", "start_hour", "in_income"),
-            "description": "Kept for the planner's event income. The planner does not read these yet.",
+            "description": (
+                "How the planner pays this event. Day 1 pays the first-day carats plus the first "
+                "share of the rest, and every ticket and shard; each later day pays one share. "
+                "Untick the last box to leave the event out of the planner."
+            ),
         }),
         ("Other rewards", {"classes": ("collapse",), "fields": ("other_rewards", "sheet_key")}),
         SOURCES_FIELDSET,
