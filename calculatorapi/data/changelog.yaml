@@ -32,6 +32,20 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: rankings-for-everyone
+  date: 2026-12-02
+  title: "Rankings open to everyone, Legend Race events on the Timeline, and new event carat math"
+  version: "v2.30"
+  changes:
+    - added: "Rankings are open to everyone! Every list shows its top entries for free, and supporters can still open the full lists."
+    - changed: "Rankings now open on Pull plans. Guides moved to the end."
+    - changed: "Event carats are now counted event by event, paid on the days the game pays them. If your carat estimates went up, that's intended."
+    - changed: "The FAQ and the carat income guide explain how events pay now."
+    - added: "Limited-time Legend Race events now show on the Timeline, each under the banner that's running when it starts, with all its races together."
+    - added: "Each one links straight to its card on the Legend Races page."
+    - changed: "The Legend Races page lists the limited-time events first, apart from the daily races."
+    - changed: "A race whose picture only shows a name now has the uma's portrait beside it."
+
 - key: community-guides-for-everyone
   date: 2026-12-01
   title: "Community guides open to everyone, and Legend Race events"
