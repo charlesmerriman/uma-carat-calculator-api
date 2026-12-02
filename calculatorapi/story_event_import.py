@@ -143,10 +143,8 @@ class _Planner:  # pylint: disable=too-few-public-methods
         if row is None:
             self.plan["created"].append(
                 # A story event always pays (notes/carat-data-sheet-plan.md:
-                # `in_income`), so one that arrives after the planner moved to
-                # the event rows is never quietly left out of income. Display
-                # only while CalculationConstants.event_income_source is
-                # "game_events".
+                # `in_income`), so one that arrives is never quietly left out
+                # of income.
                 StoryEvent(kind=STORY, game_id=game_id, banner_timeline_id=banner_id, in_income=True,
                            payout_days=STORY_EVENT_PAYOUT_DAYS,
                            **values, **rewards))

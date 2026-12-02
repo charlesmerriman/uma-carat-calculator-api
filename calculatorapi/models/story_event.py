@@ -54,12 +54,11 @@ class StoryEvent(SourceNotes):
     class keeps its first name: renaming it would rename the table, the payload
     key and the snapshot entry for nothing a player sees.
 
-    NOT A GameEvent. A GameEvent row is one INCOME bucket per banner window (207
-    of them, named after the banner's umas), read by the income ledger. A story
-    event is the named thing the game runs with about one banner in four. This
-    table is display only: nothing in the income engine, the odds or selector
-    eligibility reads it, and its reward figures are the event's own (2,160
-    carats for a recent one), not the window's.
+    Its reward figures are the event's own (2,160 carats for a recent story
+    event). The income ledger reads them for every row `in_income`
+    (ledger._event_rows); the odds and selector eligibility never do. Until
+    2026-12-02 income came from GameEvent, one bucket per banner window, which
+    release 2 of the Carat Data Sheet rework dropped.
 
     WHO OWNS WHICH COLUMN. The deploy's import_game_data writes what the game
     states: `game_id`, `name` (Global's), `jp_name`, the five instants, and the

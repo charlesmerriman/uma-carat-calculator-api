@@ -19,9 +19,9 @@ from a master workbook.
 
 WHAT THIS MODULE DOES *NOT* DO
 ------------------------------
-It computes no income. It assembles and *dates* rows; the frontend multiplies,
-decays and totals them. That keeps rank selection, user toggles and the decay
-curve on the client where they already live.
+It computes no income. It assembles and *dates* rows; the frontend multiplies
+and totals them. That keeps rank selection and user toggles on the client where
+they already live.
 
 It also applies no "as of today" filter. Rows are plain dated facts, past ones
 included. The sheet bakes a today-gate into its `CM Check`/`LoH Check` columns
@@ -38,7 +38,7 @@ already-resolved rows and date maps, so it unit-tests directly without fixtures.
 from datetime import timedelta
 
 from . import race_payouts, reward_schedule
-from .predictions import GAME_EVENT_END_DATE_BUFFER, legend_race_dates
+from .predictions import legend_race_dates
 
 # Row kinds. `event` rows carry amounts; the two race kinds are indicator rows
 # that the client scales by the user's rank (the sheet's BL/BM columns), because
@@ -87,7 +87,6 @@ RACE_NUMBER_FIELD = {
 # one list to iterate rather than a hand-maintained copy each.
 AMOUNT_FIELDS = (
     "carats",
-    "carats_throughout",
     "uma_tickets",
     "support_tickets",
     "ssr_shards",
@@ -110,7 +109,6 @@ def _row(*, date, kind, source_id, name, is_predicted, **amounts):
         "source_id": source_id,
         "name": name,
         "is_predicted": is_predicted,
-        "throughout_end": None,
         "event_number": None,
         # Race rows fill these (race_payouts.py); empty / null everywhere else.
         "payouts": [],
@@ -127,64 +125,8 @@ def _row(*, date, kind, source_id, name, is_predicted, **amounts):
     return row
 
 
-def _game_event_rows(game_events, game_event_emap):
-    """One row per GameEvent, dated at its resolved start.
-
-    `carats` (and the ticket/shard/crystal amounts) land as a lump on that date.
-    `carats_throughout` is a *pool* spread across the event's life by a decay
-    curve the client owns — it is carried here undecayed, with the end the curve
-    runs to in `throughout_end`.
-
-    That end is the linked BANNER's end, not the event's: the event's resolved
-    end trails its banner by GAME_EVENT_END_DATE_BUFFER, and the curve runs over
-    the banner. Removing the buffer here means the client uses the value
-    directly. Previously it re-derived this by subtracting its own copy of the
-    buffer constant, which had to be kept in sync across two repos by hand.
-    """
-    rows = []
-    for event in game_events:
-        entry = game_event_emap.get(event.id)
-        if entry is None or entry["start_date"] is None:
-            # No linked banner, or a banner whose own dates are unresolved.
-            # There is no honest instant to place this on.
-            continue
-
-        # An all-zero event can never change a total; keeping it would only pad
-        # the payload (~200 events ship on every page load).
-        amounts = {
-            "carats": event.carat_amount,
-            "carats_throughout": event.carats_throughout,
-            "uma_tickets": event.uma_ticket_amount,
-            "support_tickets": event.support_ticket_amount,
-            "ssr_shards": event.ssr_shard_amount,
-            "ssr_crystals": event.ssr_crystal_amount,
-            "sr_shards": event.sr_shard_amount,
-            "sr_crystals": event.sr_crystal_amount,
-        }
-        if not any(amounts.values()):
-            continue
-
-        end_date = entry["end_date"]
-        throughout_end = (
-            end_date - GAME_EVENT_END_DATE_BUFFER if end_date is not None else None
-        )
-
-        row = _row(
-            date=entry["start_date"],
-            kind=KIND_EVENT,
-            source_id=event.id,
-            name=event.name,
-            is_predicted=entry["is_predicted"],
-            **amounts,
-        )
-        row["throughout_end"] = throughout_end
-        rows.append(row)
-    return rows
-
-
 def _event_rows(events, event_dates, legend_kinds):
-    """Rows from the event rows themselves, when the planner reads them
-    (CalculationConstants.event_income_source == "events").
+    """Rows from the event rows themselves (StoryEvent, every kind).
 
     One row per event that counts in income (`in_income`) and has a date. A
     multi-day event carries its payout instants in `payouts` and the carats of
@@ -277,8 +219,7 @@ def _race_rows(events, emap, kind):
     return rows
 
 
-def build_income_ledger(*, game_events, game_event_emap, race_sources, events=None,  # pylint: disable=too-many-arguments
-                        event_dates=None, legend_kinds=()):
+def build_income_ledger(*, race_sources, events=(), event_dates=None, legend_kinds=()):
     """
     Assemble the full ledger, sorted by date.
 
@@ -304,13 +245,11 @@ def build_income_ledger(*, game_events, game_event_emap, race_sources, events=No
     stable — two events sharing an instant must not reorder between requests, or
     a cached response and a fresh one disagree for no reason.
 
-    `events` (with `event_dates`, predictions.resolve_event_dates) takes the
-    place of `game_events` when the planner reads the event rows: the view
-    passes one or the other, never both (`event_income_source`).
+    `events` (with `event_dates`, predictions.resolve_event_dates) are every
+    event row in income; the old per-banner GameEvent buckets and their
+    throughout curve were dropped in release 2 of the Carat Data Sheet rework.
     """
-    rows = _game_event_rows(game_events, game_event_emap)
-    if events is not None:
-        rows += _event_rows(events, event_dates or {}, set(legend_kinds))
+    rows = _event_rows(events, event_dates or {}, set(legend_kinds))
     for kind, race_events, emap in race_sources:
         rows += _race_rows(race_events, emap, kind)
     rows.sort(key=lambda row: (row["date"], row["kind"], row["source_id"]))

@@ -51,7 +51,6 @@ from ..models import (
     DailyLegendRaceRelease,
     EventKind,
     EventKindSchedule,
-    GameEvent,
     StoryEvent,
     StoryEventKind,
     SupportCard,
@@ -65,11 +64,6 @@ KEY = "attention"
 TTL = 5 * 60
 # "Soon", for the purpose-line check and Today's bot preview.
 SOON = timedelta(days=14)
-
-REWARD_FIELDS = (
-    "carat_amount", "carats_throughout", "support_ticket_amount", "uma_ticket_amount",
-    "sr_shard_amount", "sr_crystal_amount", "ssr_shard_amount", "ssr_crystal_amount",
-)
 
 RECORDS = "records"
 MISSING = "missing"
@@ -164,17 +158,6 @@ def _cards_without_borderless(_context):
     return _card_items(SupportCard.objects.filter(_blank("image_borderless"), is_placeholder=False).order_by("name"))
 
 
-def _events_without_rewards(context):
-    events = list(GameEvent.objects.filter(banner_timeline__isnull=False, **{name: 0 for name in REWARD_FIELDS}))
-    dates = predictions.build_game_event_date_map(events, context.maps[BannerTimeline])
-    # Upcoming or running: an event with no date (no resolved banner) stays out.
-    return [
-        {"id": event.pk, "label": event.name}
-        for event in sorted(events, key=lambda event: dates[event.pk]["start_date"] or context.now)
-        if dates[event.pk]["end_date"] and dates[event.pk]["end_date"] >= context.now
-    ]
-
-
 def _batches_without_banner(_context):
     return _items(DailyLegendRaceRelease.objects.filter(banner_timeline__isnull=True).order_by("name"))
 
@@ -255,8 +238,6 @@ CHECKS = (
           _umas_without_borderless),
     Check("card-no-borderless", SupportCard, "Support cards with no borderless picture",
           "No borderless picture", _cards_without_borderless),
-    Check("event-no-rewards", GameEvent, "Upcoming game events with every reward at zero",
-          "Every reward at zero", _events_without_rewards),
     Check("legend-batch-no-banner", DailyLegendRaceRelease, "Legend race batches with no banner", "No banner",
           _batches_without_banner),
     Check("free-card-event-no-picture", StoryEvent, "Free card events with no picture", "No picture",

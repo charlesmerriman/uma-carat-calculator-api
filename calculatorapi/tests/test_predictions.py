@@ -6,19 +6,15 @@ from django.utils import timezone
 
 from calculatorapi.predictions import (
     snap_to_reset,
-    GAME_EVENT_END_DATE_BUFFER,
     apply_schedule_offsets,
     compute_effective_dates,
-    game_event_effective_dates,
-    game_event_confirmed_dates,
-    build_effective_date_map,
     build_effective_date_maps,
     build_anniversary_event_date_map,
     build_scenario_date_map,
 )
 from calculatorapi.models import (
     BannerTimeline,
-    ChampionsMeeting, LeagueOfHeroes, GameEvent,
+    ChampionsMeeting, LeagueOfHeroes,
     AnniversaryEventBanner,
 )
 from calculatorapi.tests.base import CalculatorTestCase
@@ -26,13 +22,11 @@ from calculatorapi.tests.factories import (
     make_timeline,
     make_champions_meeting,
     make_league_of_heroes,
-    make_game_event,
     make_scenario,
     make_anniversary_event,
     _UTC,
     _dt,
     _predicted,
-    _predicted_end,
 )
 
 
@@ -417,116 +411,6 @@ class ScheduleOffsetUnitTests(CalculatorTestCase):
         self.assertEqual(banner['applied_offset_days'], 7)
         self.assertEqual(meeting['start_date'], _predicted(_dt(2025, 6, 10), 30, offset_days=7))
         self.assertEqual(meeting['applied_offset_days'], 7)
-
-
-class GameEventPredictionTests(CalculatorTestCase):
-    """game_event_effective_dates/game_event_confirmed_dates: GameEvent has no
-    date fields of its own, so these resolve purely via the linked
-    BannerTimeline's own (already-built) effective-date map."""
-
-    def test_confirmed_banner_gives_end_date_plus_buffer(self):
-        timeline = make_timeline(
-            name='Confirmed',
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        event = make_game_event(banner_timeline=timeline)
-        emap = build_effective_date_map()
-        out = game_event_effective_dates(event, emap)
-        self.assertEqual(out['start_date'], _dt(2025, 6, 1))
-        self.assertEqual(out['end_date'], _dt(2025, 6, 8) + GAME_EVENT_END_DATE_BUFFER)
-        self.assertFalse(out['is_predicted'])
-
-    def test_predicted_banner_propagates_is_predicted(self):
-        make_timeline(
-            name='Anchor',
-            jp_start_date=_dt(2025, 1, 1), jp_end_date=_dt(2025, 1, 8),
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        predicted_tl = make_timeline(
-            name='Predicted',
-            jp_start_date=_dt(2025, 1, 31), jp_end_date=_dt(2025, 2, 7),
-        )
-        event = make_game_event(banner_timeline=predicted_tl)
-        emap = build_effective_date_map()
-        out = game_event_effective_dates(event, emap)
-        # Banner runs 7d from its predicted start; the event's end trails by the buffer.
-        predicted_start = _predicted(_dt(2025, 6, 1), 30)
-        self.assertTrue(out['is_predicted'])
-        self.assertEqual(out['start_date'], predicted_start)
-        self.assertEqual(out['end_date'],
-                         _predicted_end(_dt(2025, 6, 1), 30, 7) + GAME_EVENT_END_DATE_BUFFER)
-
-    def test_unlinked_event_resolves_to_null(self):
-        event = make_game_event(banner_timeline=None)
-        emap = build_effective_date_map()
-        out = game_event_effective_dates(event, emap)
-        self.assertIsNone(out['start_date'])
-        self.assertIsNone(out['end_date'])
-        self.assertFalse(out['is_predicted'])
-
-    def test_linked_but_unresolvable_banner_resolves_to_null(self):
-        # A banner with neither JP nor global dates has no resolvable entry.
-        timeline = make_timeline(name='No dates at all')
-        timeline.global_start_date = None
-        timeline.global_end_date = None
-        timeline.save()
-        event = make_game_event(banner_timeline=timeline)
-        emap = build_effective_date_map()
-        out = game_event_effective_dates(event, emap)
-        self.assertIsNone(out['start_date'])
-        self.assertFalse(out['is_predicted'])
-
-    def test_confirmed_dates_never_predicts(self):
-        # game_event_confirmed_dates (used by the standalone /events route)
-        # must show null rather than a prediction for a JP-only banner.
-        make_timeline(
-            name='Anchor',
-            jp_start_date=_dt(2025, 1, 1), jp_end_date=_dt(2025, 1, 8),
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        predicted_tl = make_timeline(
-            name='Predicted',
-            jp_start_date=_dt(2025, 1, 31), jp_end_date=_dt(2025, 2, 7),
-        )
-        event = make_game_event(banner_timeline=predicted_tl)
-        event = GameEvent.objects.select_related('banner_timeline').get(pk=event.pk)
-        out = game_event_confirmed_dates(event)
-        self.assertIsNone(out['start_date'])
-        self.assertFalse(out['is_predicted'])
-
-    def test_confirmed_dates_reads_raw_banner_dates(self):
-        timeline = make_timeline(
-            name='Confirmed',
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        event = make_game_event(banner_timeline=timeline)
-        event = GameEvent.objects.select_related('banner_timeline').get(pk=event.pk)
-        out = game_event_confirmed_dates(event)
-        self.assertEqual(out['start_date'], _dt(2025, 6, 1))
-        self.assertEqual(out['end_date'], _dt(2025, 6, 8) + GAME_EVENT_END_DATE_BUFFER)
-        self.assertFalse(out['is_predicted'])
-
-    def test_confirmed_dates_unlinked_is_null(self):
-        event = make_game_event(banner_timeline=None)
-        out = game_event_confirmed_dates(event)
-        self.assertIsNone(out['start_date'])
-        self.assertFalse(out['is_predicted'])
-
-
-class GameEventBannerTimelineDeletionTests(CalculatorTestCase):
-    """GameEvent.banner_timeline is SET_NULL, not CASCADE -- an event's own
-    content (image, reward amounts) outlives its linked banner."""
-
-    def test_deleting_banner_timeline_sets_game_event_banner_timeline_null(self):
-        timeline = make_timeline(name='Doomed Banner')
-        event = make_game_event(name='Survives', banner_timeline=timeline, carat_amount=100)
-
-        timeline.delete()
-
-        event.refresh_from_db()
-        self.assertIsNone(event.banner_timeline_id)
-        self.assertTrue(GameEvent.objects.filter(pk=event.pk).exists())
-        self.assertEqual(event.carat_amount, 100)
 
 
 class ScenarioDateTests(CalculatorTestCase):

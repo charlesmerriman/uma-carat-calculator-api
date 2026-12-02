@@ -103,22 +103,20 @@ Each of these events pays out once, **on the day it finishes**, based on the ran
 told the calculator you usually finish at. If the event ends after your banner does,
 you don't get to spend it on that banner.
 
-### Game events *(two different shapes)*
+### Game events *(on the days the game pays them)*
 
-Events (anniversaries, story campaigns, collabs) can pay two ways, and many pay both:
+Every known event is in the calculator with its own dates and rewards: story events,
+anniversary login bonuses and missions, collabs, Legend Races and the rest. Each one
+pays on the days the game pays it:
 
-1. **A lump sum on the day the event starts.** The whole amount drops in on that date.
-2. **A trickle spread across the event's run.** This one is front-loaded: you earn the
-   reward faster at the beginning than at the end, because most people clear the easy
-   event content early and grind the tail slowly.
+1. **A one-day event** pays everything on the day it starts.
+2. **An event that pays over several days** pays its first share, plus all of its
+   tickets and shards, on the day it starts, then one share each day after until it's
+   paid in full.
+3. **A Legend Race event** pays each race's reward on the day that race opens.
 
-   Roughly: about **20%** of the trickle is earned in the first tenth of the event,
-   **40%** by the quarter mark, **60%** by the halfway point, and the rest trickles in
-   to reach **100%** on the event's final day.
-
-   If an event is already running when you open the calculator, you only get credited
-   for the share still remaining. The part that has already been paid out is treated
-   as carats you've collected, so it's in the balance you typed in.
+If an event is already running when you open the calculator, only the days still to
+come are counted. The days already paid are in the balance you typed in.
 
 ### Misc Earnings *(your toggle, on by default)*
 

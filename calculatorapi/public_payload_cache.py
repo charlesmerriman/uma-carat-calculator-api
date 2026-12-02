@@ -118,7 +118,8 @@ from django.core.cache import cache
 # means a rolling restart can never serve a half-old shape to a new frontend.
 # v2 (2026-10): the value became gzip bytes instead of raw JSON.
 # v3 (2026-10-27): the value became a CachedPayload (guest gzip + signed-in head).
-CACHE_KEY = "calculator_data:public:v3"
+# v4 (2026-12-02): `events_data` and the throughout fields left the payload.
+CACHE_KEY = "calculator_data:public:v4"
 
 # Level 6 is gzip's default. Level 9 saves another 3KB for twice the time,
 # level 1 costs 30KB more for less than half; neither moves the needle when

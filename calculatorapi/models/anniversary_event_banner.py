@@ -15,7 +15,7 @@ class AnniversaryEventBanner(models.Model):
 
     The link lives here rather than as a column on BannerTimeline deliberately:
     BannerTimeline is shared, heavily-used content and stays untouched, exactly
-    as GameEvent already owns its own FK to it.
+    as StoryEvent owns its own FK to it.
     """
 
     anniversary_event = models.ForeignKey(
