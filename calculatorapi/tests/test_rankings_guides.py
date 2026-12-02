@@ -125,9 +125,20 @@ class RouteTests(RankingsFixture):
         with mock.patch.object(rankings_guides, "FREE_MIN_DECKS", 1):
             power = self.get(lens="power")
             front = self.get(styles="front", tiers="standard")
-        self.assertEqual([rank["card"] for rank in power["cards"]], [self.secret.id])
+        self.assertEqual([rank["card"] for rank in power["lens_cards"]], [self.secret.id])
+        # The overall ten rides along for the search's "#N overall".
+        self.assertIn(self.kitasan.id, [rank["card"] for rank in power["cards"]])
         self.assertEqual(power["lens_counts"]["power"], 1)
-        self.assertEqual([rank["card"] for rank in front["cards"]], [self.secret.id])
+        self.assertEqual([rank["card"] for rank in front["lens_cards"]], [self.secret.id])
+
+    def test_the_menus_count_every_guide(self):
+        body = self.get(styles="pace")
+        # Two CM guides with rows here (the draft is out), one LoH.
+        self.assertEqual(body["menu_counts"]["kinds"], {"cm": 2, "loh": 1})
+        self.assertEqual(body["menu_counts"]["scenarios"], {str(self.newer.id): 1, str(self.older.id): 1, "none": 1})
+        self.assertEqual(body["menu_counts"]["styles"]["front"], 2)
+        # Strategy picks decks, not guides: both named scenarios are counted.
+        self.assertEqual(body["scenario_count"], 2)
 
     def test_early_access_gets_the_rows(self):
         client, _ = auth_client(make_user("staff", is_staff=True))

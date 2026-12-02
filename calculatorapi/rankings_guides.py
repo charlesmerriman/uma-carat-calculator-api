@@ -234,23 +234,49 @@ def limited(payload, params):
         # page's event picker and its "no scenario" note.
         "guided": sorted({ref(guide["kind"], guide["event"]) for guide in guides}),
         "unset": sorted({ref(guide["kind"], guide["event"]) for guide in guides if guide["scenario"] is None}),
+        "menu_counts": menu_counts(guides),
         "counted_events": events,
         "decks": decks,
+        "scenario_count": len({guide["scenario"] for _, guide in counted} - {None}),
         "too_narrow": decks < FREE_MIN_DECKS,
     }
     if base["too_narrow"]:
-        return {**base, "lens_counts": {}, "cards": [], "umas": [], "previous": None}
+        return {**base, "lens_counts": {}, "cards": [], "lens_cards": [], "umas": [], "previous": None}
 
     cards = rank_cards(counted, filters, types)
     umas = rank_umas(counted, filters, known)
-    shown_cards = _of_lens(cards, filters["lens"], types)[:TOP] if filters["lens"] != UMAS else []
+    # The lens's ten is the list; the overall ten is what the search places "overall".
+    lens_cards = _of_lens(cards, filters["lens"], types)[:TOP] if filters["lens"] != UMAS else []
     shown_umas = umas[:TOP]
     return {
         **base,
         "lens_counts": _lens_counts(cards, umas, types),
-        "cards": [_sent(rank, events) for rank in shown_cards],
+        "cards": [_sent(rank, events) for rank in cards[:TOP]],
+        "lens_cards": [_sent(rank, events) for rank in lens_cards],
         "umas": [_sent(rank, events) for rank in shown_umas],
-        "previous": _previous(payload.get("previous"), filters, (types, known), shown_cards, shown_umas),
+        "previous": _previous(payload.get("previous"), filters, (types, known), lens_cards, shown_umas),
+    }
+
+
+def menu_counts(guides):
+    """The counts each filter menu shows beside its boxes, over every published
+    guide (GuideRankings.tsx countOptions): guides per kind and per scenario
+    ("none" for no scenario), decks per tier and per strategy. Totals over
+    everything, whatever the filters."""
+    kinds, scenarios = {}, {}
+    tiers, styles = {}, {}
+    for guide in guides:
+        kinds[guide["kind"]] = kinds.get(guide["kind"], 0) + 1
+        key = NO_SCENARIO if guide["scenario"] is None else str(guide["scenario"])
+        scenarios[key] = scenarios.get(key, 0) + 1
+        for row in guide["cards"]:
+            tiers.setdefault(row["tier"], set()).add(row["deck"])
+            styles.setdefault(row["style"], set()).add(row["deck"])
+    return {
+        "kinds": kinds,
+        "scenarios": scenarios,
+        "tiers": {tier: len(decks) for tier, decks in tiers.items()},
+        "styles": {style: len(decks) for style, decks in styles.items()},
     }
 
 
