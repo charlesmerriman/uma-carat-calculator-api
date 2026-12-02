@@ -382,12 +382,14 @@
   "end": "2026-12-15T21:59:59+00:00",
   "claim_end": "2026-12-18T21:59:59+00:00",
   "rewards": {
-   "carats": 0,
-   "uma_tickets": 0,
-   "support_tickets": 0,
-   "ssr_shards": 0,
-   "sr_shards": 0
+   "carats": 2220,
+   "uma_tickets": 2,
+   "support_tickets": 2,
+   "ssr_shards": 3,
+   "sr_shards": 3
   },
-  "cards": []
+  "cards": [
+   30135
+  ]
  }
 ]
