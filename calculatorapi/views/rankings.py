@@ -14,14 +14,14 @@ one per tab:
                                            options, selector picks
 
 EVERYONE, CUT FOR FREE READERS (owner, 2026-12-02, notes/rankings-public-plan.md;
-early access only before). Every route but Guides answers anyone, guests
-included: early access (benefits.early_access) gets the whole payload, anyone
-else rankings_public.py's `"limited": true` cut, each list stopped where the
-page's "Show all" sits. That check is the gate, not the page. One URL has two
+early access only before). Every route answers anyone, guests included:
+early access (benefits.early_access) gets the whole payload, anyone else a
+`"limited": true` answer with each list stopped where the page's "Show all"
+sits (rankings_public.py; Guides counted under the reader's filters by
+rankings_guides.py). That check is the gate, not the page. One URL has two
 answers, so each sends `Cache-Control: private` and `Vary: Authorization`: no
 cache between the browser and here may hand a supporter's answer to a guest.
-Guides stays early access only until the server counts it under a free
-reader's filters (the plan's PR 2). Throttled per reader (RankingsThrottle).
+Throttled per reader (RankingsThrottle).
 
 SHARES, NEVER A COUNT OF PEOPLE (owner, 2026-10-28). The payloads below are
 built with counts, which the week's snapshot needs; what is sent is
@@ -33,11 +33,12 @@ is. Gzipped (`gzip_page`): the rows repeat their keys, so ~280 KB of JSON is
 ~12 KB on the wire. The site has no GZipMiddleware; /calculator-data gzips
 its own.
 
-GUIDES: ROWS, NOT COUNTS. The client does the counting, so the sheet's tick
-boxes (card type, scenario, strategy, CM / LoH, deck tier) and the event
-window are instant, and the rules for what counts live in one place,
-utils/guideRankings.ts. The server sends each guide's event, its scenario
-and its rows, nothing it would have to agree with the client about:
+GUIDES: ROWS, NOT COUNTS, FOR EARLY ACCESS. The client does the counting, so
+the sheet's tick boxes (card type, scenario, strategy, CM / LoH, deck tier)
+and the event window are instant (utils/guideRankings.ts). A free reader can't
+have the rows, so rankings_guides.py counts for them by the same rules, kept
+in step by a fixture both repos run. The rows are each guide's event, its
+scenario and:
 
   cards  one per deck slot that holds a card: the card, the deck's id (so
          the client can count decks, for a card's share), style and tier
@@ -67,6 +68,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 
 from calculatorapi import benefits, gallery, pvp_teams, rankings_public
+from calculatorapi import rankings_guides as rankings_guides_count
 from calculatorapi.analytics.banners import (
     BannerTally, DemandTally, banner_popularity, banner_timelines, demand_calendar, favourite_umas, fold,
     live_banner_keys, step_up_popularity,
@@ -94,9 +96,6 @@ BORROW_SLOT = 6
 # Matched as the label's START, any case: prod has "Honorable mention",
 # "Honorable mentions" and "Honorable mention deck".
 HONORABLE = "honorable mention"
-
-REFUSED = {"error": "Rankings are open to supporters first."}
-
 
 class RankingsThrottle(GalleryThrottle):
     """Every /rankings/* read, counted in the gallery's cache (never the
@@ -208,11 +207,13 @@ def _scenarios_in_use(guides):
 
 @gzip_page
 @api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([RankingsThrottle])
 def rankings_guides(request):
-    if not benefits.early_access(request.user):
-        return Response(REFUSED, status=403)
-    return Response(cached_payload("guides", guides_payload))
+    # A free reader gets the server's count under their filters, never the rows
+    # (rankings_guides.py); early access the rows to count in the browser.
+    payload = cached_payload("guides", guides_payload)
+    return answered(request, payload, lambda full: rankings_guides_count.limited(full, request.query_params))
 
 
 def count_teams(teams):

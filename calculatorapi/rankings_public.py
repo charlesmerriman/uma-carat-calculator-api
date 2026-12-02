@@ -32,8 +32,8 @@ LOOKUPS. An opened row reads beyond its own list: a built uma's CM Runs rows,
 a What wins row's build share. `lookup` carries exactly those rows for the rows
 sent, and the client never draws them as list rows.
 
-Guides is not cut here yet: its route stays early access only until the
-server counts it under a free reader's filters (the plan's PR 2).
+Guides is counted, not cut: rankings_guides.py counts it under the reader's
+filters, because its payload is raw rows (most of them Supporters-only decks).
 """
 
 from datetime import UTC, date, datetime, time
@@ -64,8 +64,12 @@ SENT = {
     "gallery": {"generated_at", "posts", "decks", "umas", "cards", "trios", "previous"},
     "players": {"generated_at", "favourites", "ranks", "income", "budget", "selectors", "previous"},
     "pull-plans": {"generated_at", "banners", "demand", "previous"},
+    # Counted on the server (rankings_guides.py); `previous` is counted too.
+    "guides": {"generated_at", "scenarios", "previous"},
 }
 LEFT_OUT = {
+    # The raw rows: each guide's decks, most of them Supporters only.
+    "guides": {"guides"},
     "pvp": set(),
     # Most copied posts: no reader since web #446.
     "gallery": {"copied"},

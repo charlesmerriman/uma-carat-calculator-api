@@ -76,14 +76,13 @@ class RankingsFixture(CalculatorTestCase):  # pylint: disable=too-many-instance-
 
 
 class AccessTests(RankingsFixture):
-    def test_a_guest_is_asked_to_sign_in(self):
-        self.assertEqual(APIClient().get(URL).status_code, 401)
-
-    def test_a_plain_account_is_refused(self):
-        client, _ = auth_client(make_user("plain"))
-        response = client.get(URL)
-        self.assertEqual(response.status_code, 403)
-        self.assertNotIn("guides", response.json())
+    def test_a_guest_and_a_plain_account_get_the_count_never_the_rows(self):
+        plain, _ = auth_client(make_user("plain"))
+        for client in (APIClient(), plain):
+            response = client.get(URL)
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json()["limited"])
+            self.assertNotIn("guides", response.json())
 
     def test_staff_and_a_granted_account_may_read(self):
         granted = make_user("tester")

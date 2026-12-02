@@ -1233,9 +1233,18 @@ and `Vary: Authorization`.
 ### `GET /rankings/guides`
 
 The Rankings page's Guide rankings tab (`/app/rankings`, `views/rankings.py`): every pick in
-the published guides, which the client counts (`utils/guideRankings.ts`). **Early access
-only** (`benefits.early_access`): 401 for a guest, 403 for anyone else without it, until the
-server counts a free reader's cut (notes/rankings-public-plan.md PR 2). **Built at most once every half day** and never invalidated
+the published guides, which the client counts (`utils/guideRankings.ts`), for early access.
+**A free reader never gets the rows** (most are Supporters-only decks): the server counts by
+the same rules (`rankings_guides.py`, kept in step by `tests/fixtures/guide_rankings_parity.json`)
+under the reader's query string, `events` (the client's calendar order, refs like `cm-21`),
+`kinds`, `scenarios` (ids and `none`), `styles`, `tiers`, `types` (each absent = every box,
+present = exactly those), `window` (3, 5 or 10) with `from`, and `lens` (`overall`, a card
+type, `umas`). The answer: `scenarios`, `guided` and `unset` (event refs), `counted_events`,
+`decks`, `lens_counts`, the top 10 `cards` (under the lens) and `umas`, each with its totals by
+event, strategy and tier and its `usage` per counted event (never the deck rows), and
+`previous` (sparse). Under `FREE_MIN_DECKS` (30) counted decks it says `too_narrow` and sends
+no rows: one strategy, one tier and one guide is one deck. About 4 ms a request on prod's
+51 guides. **Built at most once every half day** and never invalidated
 (`rankings_cache.py`, the `rankings` cache alias); `generated_at` says when. Four queries on
 a miss, gzipped.
 
