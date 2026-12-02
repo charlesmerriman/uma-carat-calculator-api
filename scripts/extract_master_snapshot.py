@@ -56,6 +56,8 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   race_links.json     jp only: each CM's and LoH's course id and race
                       conditions, by number, which the admin's "Link courses"
                       reads (see extract_race_links)
+  campaigns.json      every campaign: id, start, end (extract_campaigns), which
+                      ties a mission logo to its event
   story_events.json   every story event: name, start, end, claim deadline,
                       rewards and the free cards it gives (see
                       extract_story_events). Global's are the events it has
@@ -1109,6 +1111,24 @@ def _fan_events(conn):
     return events
 
 
+def extract_campaigns(conn):
+    """
+    Every campaign the client knows (`campaign_data`): its id and its two
+    instants. A campaign's mission logo is named by this id
+    (`tex_campaign_mission_logo_<id>`), and the sheet's Missions and Race
+    Missions rows carry no id, so the import ties a row to the one logo
+    campaign that starts on its day (calculatorapi/campaign_import.py,
+    notes/carat-data-sheet-plan.md PR 10). The two regions share ids for the
+    same campaign (63 of 64 rows both date, checked 2026-12-02).
+    """
+    return [
+        {"id": campaign_id, "start": _iso(start), "end": _iso(end)}
+        for campaign_id, start, end in conn.execute(
+            "SELECT campaign_id, start_time, end_time FROM campaign_data ORDER BY campaign_id"
+        )
+    ]
+
+
 def extract_story_events(conn):
     """
     Every story event: its name, its three instants, what it pays and which
@@ -1326,6 +1346,9 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
         # import's rate-up half (global's are the gachas it has run, JP's the
         # rest).
         region_only["support_gachas.json"] = extract_support_gachas(conn)
+        # Both clients: the campaign table, for the mission logos (PR 10).
+        if has_table(conn, "campaign_data"):
+            region_only["campaigns.json"] = extract_campaigns(conn)
     finally:
         conn.close()
 
@@ -1359,6 +1382,8 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
             counts["story_events"] = len(region_only["story_events.json"])
         counts["free_card_events"] = len(region_only["free_card_events.json"])
         counts["support_gachas"] = len(region_only["support_gachas.json"])
+        if "campaigns.json" in region_only:
+            counts["campaigns"] = len(region_only["campaigns.json"])
     else:
         counts.update({name.removesuffix(".json"): len(payload) for name, payload in region_only.items()})
     files.update(region_only)

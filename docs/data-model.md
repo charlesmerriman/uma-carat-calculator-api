@@ -1745,6 +1745,7 @@ use it, and a kind in use can't be deleted (`EventKind.delete()` raises `Protect
 | `date_source` | `banner` (the event runs with its banner) or `own` (its own JP dates) |
 | `prediction_anchor` | `banners` (the banner calendar) or `own_kind` (the last confirmed event of the kind) |
 | `schedule` | `standard`, or `legend_race` (the event holds races, three days apart) |
+| `pictures_show` | Whether a picture (the event's own or the kind's) puts an event of the kind on the Timeline by itself. Default on; off for `missions` and `race_missions` (migration `0165`, PR 10), whose logos would crowd the banners |
 
 | `StoryEvent` column | Holds |
 |---|---|
@@ -1756,8 +1757,15 @@ use it, and a kind in use can't be deleted (`EventKind.delete()` raises `Protect
 | `other_rewards` | JSON, `[{"label", "amount"}]`: what the planner never counts. Kept for the record |
 | `in_income` | Whether the planner counts the row's rewards as income ("counts in the planner"). Default off |
 | `sheet_key` | Which Carat Data Sheet row made it; unique when set, blank on a row typed by hand |
-| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind or has a picture, its own or its kind's. Yes and no are an editor's choice |
+| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind, or has a picture (its own or its kind's) and its kind's `pictures_show` is on. Yes and no are an editor's choice |
 | `jp_link`, `global_link`, `extra_links`, `editor_notes` | `SourceNotes`, as on banner windows: for the team, never public |
+
+**A mission row's `game_id` is the game's campaign id** (PR 10, `calculatorapi/campaign_import.py`):
+the game import gives a `missions` or `race_missions` row with none the one campaign with a
+mission logo that starts on its day (Global's day once Global has dated it, else JP's), one to
+one per kind, and `link_event_art` gives it `story_events/campaign-<id>.webp`. Only the four
+built-in kinds come from the game import, so a mission row with a campaign id stays editable
+in the admin. The campaign table is `campaigns.json` in both snapshots.
 
 A login gift of 3,300 carats then 300 a day for nine more days is `carat_amount` 6,000,
 `first_day_carats` 3,000, `payout_days` 10: day 1 pays the 3,000 and its own 300.
