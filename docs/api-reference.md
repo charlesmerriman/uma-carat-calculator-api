@@ -744,9 +744,16 @@ All list responses return an array of the resource object, **except `/supporters
 
 ### `GET /pvp-guides/<kind>/<event_id>`
 
-One event's PvP guide (`views/pvp_guide.py`). Public, read-only, **not cached** (one row
-plus a fixed set of prefetches; `test_query_count_does_not_grow_with_decks` pins it), no
-throttle. `kind` is `cm` or `loh`; `event_id` is the event's database id, the `id` in
+One event's PvP guide (`views/pvp_guide.py`). Public, read-only, no throttle. **Cached**
+in `pvp_guide_cache.py` (its own `pvp-guides` cache alias, TTL 300): the body is built once
+per guide version and kept as JSON bytes, two per guide (with and without the skills
+preview). The key holds the guide's `version` and `updated_at`, so a saved guide is read
+fresh at once and never drops another guide's body; a write to the catalogue it embeds
+(umas, cards, skills and their sources, the scenario) moves a generation and drops them all.
+A guide writer must end in `pvp_guide_revisions.record()` (they all do) or call
+`pvp_guide_cache.invalidate()`. Never cached, and run on every request: the guide row
+(one query), who may read it, and `comment_counts`. A miss costs one row plus a fixed set
+of prefetches (`test_query_count_does_not_grow_with_decks` pins it). `kind` is `cm` or `loh`; `event_id` is the event's database id, the `id` in
 `champions_meeting_data` / `league_of_heroes_event_data`.
 
 **`404`** `{"error": "Guide not found"}` for an unknown kind, an unknown event, an event
