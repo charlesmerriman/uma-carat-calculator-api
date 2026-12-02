@@ -197,8 +197,11 @@ class RoutesTests(CalculatorTestCase):
             limited = set(APIClient().get(url).json())
             self.assertFalse(limited & rankings_public.LEFT_OUT[name], name)
 
-    def test_guides_stays_early_access_until_it_is_counted_here(self):
-        self.assertEqual(APIClient().get("/rankings/guides").status_code, 401)
+    def test_guides_allow_list(self):
+        full = set(self.staff.get("/rankings/guides").json())
+        named = rankings_public.SENT["guides"] | rankings_public.LEFT_OUT["guides"]
+        self.assertEqual(full - named, set(), "guides: name the new key in rankings_public.SENT or LEFT_OUT")
+        self.assertNotIn("guides", APIClient().get("/rankings/guides").json())
 
 
 class CutSizesTests(CalculatorTestCase):
