@@ -38,7 +38,7 @@ the site yet).
 from django.utils.dateparse import parse_datetime
 
 from .. import announcements, discord_messages, predictions
-from ..models import BannerTimeline, CalculationConstants, ChampionsMeeting, GameEvent, LeagueOfHeroes, StoryEvent
+from ..models import BannerTimeline, CalculationConstants, ChampionsMeeting, LeagueOfHeroes, StoryEvent
 from . import codec, engine
 
 DATED = {BannerTimeline: "bannertimeline", ChampionsMeeting: "championsmeeting", LeagueOfHeroes: "leagueofheroes"}
@@ -50,14 +50,8 @@ REWARD_HINTS = ("carat", "ticket", "shard", "payout", "in_income", "later_days_a
 
 def _counts_in_income(model):
     """Whether a reward edit to this record moves players' projections: the
-    planner reads game events OR the event rows, one at a time
-    (CalculationConstants.event_income_source)."""
-    source = CalculationConstants.load().event_income_source
-    if model is GameEvent:
-        return source == "game_events"
-    if model is StoryEvent:
-        return source == "events"
-    return False
+    planner's event income is the event rows."""
+    return model is StoryEvent
 
 
 def _parse(fields):

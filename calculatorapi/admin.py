@@ -84,7 +84,7 @@ from .admin_patreon_import import (
     parse_patreon_csv,
 )
 from .global_release import card_is_released, uma_is_released
-from .predictions import GAME_EVENT_END_DATE_BUFFER, resolve_event_dates
+from .predictions import resolve_event_dates
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
     CustomUser, Uma, UmaKind, Skill, SkillAlias, SkillEvolutionCondition, UmaSkill, SupportCardSkill,
@@ -95,7 +95,7 @@ from .models import (
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     ChampionsMeeting,
     SupportsOnSupportBanner, UmasOnUmaBanner,
-    GameEvent, LeagueOfHeroes, Scenario,
+    LeagueOfHeroes, Scenario,
     StoryEvent, StoryEventCard, StoryEventKind,
     EventKind, EventKindSchedule, LegendRaceEntry, event_kind_choices,
     DailyLegendRaceRelease, DailyLegendRaceUma,
@@ -1013,10 +1013,9 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     story chapter, an anniversary's missions, a special event, or one of the
     kinds in Event kinds (`kind`).
 
-    Display only for now, never income: the planner's numbers still come from
-    Game events. The "How it pays" block, the Timeline switch and the sources
-    were added by the first PR of notes/carat-data-sheet-plan.md and nothing
-    reads them yet. notes/story-events-plan.md and -plan-2.md have the rest.
+    The planner's event income comes from these rows (the "How it pays" block
+    and `in_income`); notes/carat-data-sheet-plan.md has the design, and
+    notes/story-events-plan.md and -plan-2.md the rest.
 
     The import's columns are read-only on an event it made (one with a game
     id), so an edit can't be quietly undone by the next deploy. An event an
@@ -1226,44 +1225,6 @@ class EventKindAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         return getattr(obj, "event_total", None) or 0
 
 
-@admin.register(GameEvent)
-class GameEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
-    list_display = (
-        "name", "banner_timeline", "confirmed_start_date", "confirmed_end_date",
-        "carat_amount", "carats_throughout",
-    )
-    date_hierarchy = "banner_timeline__global_start_date"
-    ordering = ("-banner_timeline__global_start_date",)
-    search_fields = ("name",)
-    autocomplete_fields = ("banner_timeline",)
-    list_select_related = ("banner_timeline",)
-    readonly_fields = ("image_preview",)
-    fieldsets = (
-        (None, {"fields": ("name", "banner_timeline", "image", "image_preview")}),
-        ("Rewards", {"fields": (
-            "carat_amount", "carats_throughout",
-            "uma_ticket_amount", "support_ticket_amount",
-            "ssr_shard_amount", "sr_shard_amount",
-            "ssr_crystal_amount", "sr_crystal_amount",
-        )}),
-    )
-
-    @admin.display(description="Start date")
-    def confirmed_start_date(self, obj):
-        # Admin-display only, no prediction math -- just the linked banner's
-        # own confirmed date, same rule GameEventSerializer's confirmed-only
-        # variant uses for the standalone /events route.
-        if obj.banner_timeline_id is None:
-            return "—"
-        return obj.banner_timeline.global_start_date or "—"
-
-    @admin.display(description="End date")
-    def confirmed_end_date(self, obj):
-        if obj.banner_timeline_id is None or obj.banner_timeline.global_end_date is None:
-            return "—"
-        return obj.banner_timeline.global_end_date + GAME_EVENT_END_DATE_BUFFER
-
-
 @admin.register(Scenario)
 class ScenarioAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     """A training scenario — a new, optional way to play the game.
@@ -1271,8 +1232,7 @@ class ScenarioAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     No date fields to edit, and no end date to edit anywhere: a scenario takes
     its start from its launch banner and never ends. It stays available forever
     once released, so there is nothing for an end date to mean. The list column
-    shows the banner's confirmed start with no prediction math — same rule
-    GameEventAdmin uses.
+    shows the banner's confirmed start with no prediction math.
 
     No inline: this is a single FK, not a parts table like a campaign's.
     """
@@ -1388,7 +1348,7 @@ class AnniversaryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmi
 
     No date fields to edit: a campaign's dates come from the banner parts on the
     inline below. The list columns show the confirmed span of those parts, with
-    no prediction math — same rule GameEventAdmin uses.
+    no prediction math.
     """
     list_display = (
         "name", "event_type", "part_count", "confirmed_start_date",
@@ -2031,25 +1991,12 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "support_rate_up_pool_1",
             ),
         }),
-        ("Event carat decay curve", {
-            "description": (
-                "Governs how an event's 'carats throughout' pool is front-loaded "
-                "across its run. Changing these moves every event's contribution "
-                "at once — retune against the parity harness, not by eye."
-            ),
-            "fields": (
-                "throughout_end_offset_days",
-                "throughout_filter_grace_days",
-                "throughout_decay_k",
-                "throughout_decay_linear_slope",
-            ),
-        }),
         ("Global date prediction", {
             "description": (
                 "How unconfirmed Global dates are predicted from the JP schedule. "
                 "These move BANNER DATES, not just income."
             ),
-            "fields": ("prediction_factor", "game_event_end_buffer_days", "event_income_source"),
+            "fields": ("prediction_factor",),
         }),
         ("PvP milestones", {
             "description": (

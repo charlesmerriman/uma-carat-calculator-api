@@ -79,18 +79,6 @@ from .models import (
     StoryEventKind,
 )
 
-# GameEvent's end date always trails its linked banner's end date by this much.
-# This is the DEFAULT only — the live value is admin-editable (see
-# CalculationConstants.game_event_end_buffer_days). It survives as the fallback
-# for the pure, DB-free functions below, which take it as a parameter so they
-# stay unit-testable without fixtures.
-GAME_EVENT_END_DATE_BUFFER = timedelta(days=4)
-
-
-def game_event_end_buffer():
-    """The configured game-event end buffer, as a timedelta."""
-    return timedelta(days=CalculationConstants.load().game_event_end_buffer_days)
-
 # Sentinel used only to order rows that have no resolved start date; it never
 # gets compared against a real datetime (the leading bool flag separates the
 # two groups), so a naive value is safe here.
@@ -432,89 +420,11 @@ def planned_effective_start(planned_banner, emap):
     return emap.get(timeline_id)
 
 
-def game_event_effective_dates(game_event, banner_timeline_emap, *,
-                               end_buffer=GAME_EVENT_END_DATE_BUFFER):
-    """
-    Resolve a GameEvent's dates by following its banner_timeline FK into an
-    already-built BannerTimeline effective-date map (from
-    build_effective_date_map(BannerTimeline)) — no new anchor/prediction math
-    of GameEvent's own, mirroring planned_effective_start's cross-model lookup.
-
-    end_date trails the banner's resolved end_date by GAME_EVENT_END_DATE_BUFFER;
-    is_predicted and applied_offset_days propagate from the banner's own entry.
-    That is also how a GameEvent picks up a schedule offset for free — the
-    banner's dates are already shifted by the time this reads them. Unlinked
-    events (or a linked banner with no resolved start_date) resolve to
-    (None, None, False) — some events (Champions Meeting tie-ins, campaign-wide
-    events spanning multiple banners) never have a banner to derive from, by design.
-    """
-    entry = banner_timeline_emap.get(game_event.banner_timeline_id)
-    if entry is None or entry["start_date"] is None:
-        return {"start_date": None, "end_date": None, "is_predicted": False,
-                "applied_offset_days": 0}
-    end_date = (
-        entry["end_date"] + end_buffer if entry["end_date"] is not None else None
-    )
-    return {
-        "start_date": entry["start_date"],
-        "end_date": end_date,
-        "is_predicted": entry["is_predicted"],
-        "applied_offset_days": entry["applied_offset_days"],
-    }
-
-
-def build_game_event_date_map(game_events, banner_timeline_emap):
-    """Wraps game_event_effective_dates over a queryset/iterable of GameEvent
-    rows, resolving each via the shared BannerTimeline map. Used by
-    /calculator-data, which needs prediction for unconfirmed banners."""
-    end_buffer = game_event_end_buffer()
-    return {
-        game_event.id: game_event_effective_dates(
-            game_event, banner_timeline_emap, end_buffer=end_buffer
-        )
-        for game_event in game_events
-    }
-
-
-def game_event_confirmed_dates(game_event, *, end_buffer=GAME_EVENT_END_DATE_BUFFER):
-    """
-    Non-predicting variant: reads the linked banner's raw (confirmed-only)
-    global_start_date/global_end_date directly — never predicts, always
-    is_predicted=False. Mirrors the convention that standalone reference
-    routes (e.g. /leagueofheroes) serve confirmed dates only, with prediction
-    reserved for /calculator-data. Caller must select_related("banner_timeline").
-    """
-    banner_timeline = game_event.banner_timeline
-    if banner_timeline is None or banner_timeline.global_start_date is None:
-        return {"start_date": None, "end_date": None, "is_predicted": False,
-                "applied_offset_days": 0}
-    global_end = banner_timeline.global_end_date
-    end_date = global_end + end_buffer if global_end is not None else None
-    return {
-        "start_date": banner_timeline.global_start_date,
-        "end_date": end_date,
-        "is_predicted": False,
-        # Confirmed dates are never offset, so this is always 0 here.
-        "applied_offset_days": 0,
-    }
-
-
-def build_game_event_confirmed_date_map(game_events):
-    """Wraps game_event_confirmed_dates over a queryset/iterable of GameEvent
-    rows. Used by the standalone /events route."""
-    end_buffer = game_event_end_buffer()
-    return {
-        game_event.id: game_event_confirmed_dates(game_event, end_buffer=end_buffer)
-        for game_event in game_events
-    }
-
-
 # A story event's rewards can be claimed for this long after it ends. Every one
 # of the 22 Global has run so far ends with its banner and closes its claims
 # exactly three days later (the game's story_event_data, checked 2026-11-17), so
-# a predicted event gets the same. A fixed constant, unlike the game-event
-# buffer above: it describes the game, not a modelling choice, and it is never
-# income (StoryEvent is display only).
+# a predicted event gets the same. A fixed constant: it describes the game, not
+# a modelling choice.
 STORY_EVENT_CLAIM_DAYS = timedelta(days=3)
 
 
@@ -671,8 +581,7 @@ def story_event_dates(story_event, banner_timeline_emap, own_entry=None,
                    banner's end. No claim deadline: the missions' rewards are
                    paid as they are earned.
 
-    An event with no source resolves to all-None and sorts last, the same as
-    an unlinked GameEvent.
+    An event with no source resolves to all-None and sorts last.
     """
     kind = story_event.kind
     claims = kind == "story"
@@ -773,7 +682,7 @@ def scenario_effective_dates(scenario, banner_timeline_emap):
     """
     Resolve a Scenario's START from its launch banner, by following its
     banner_timeline FK into an already-built BannerTimeline effective-date map.
-    No prediction of its own, exactly like game_event_effective_dates.
+    No prediction of its own.
 
     There is NO end date and there must not be one. A scenario is released and
     then stays available permanently — a newer scenario doesn't retire an older
@@ -790,7 +699,7 @@ def scenario_effective_dates(scenario, banner_timeline_emap):
     dates are already shifted by the time this reads them.
 
     An unlinked scenario (or one whose banner has no resolved start) resolves to
-    a null start and sorts last, exactly as an unlinked GameEvent does.
+    a null start and sorts last.
     """
     entry = banner_timeline_emap.get(scenario.banner_timeline_id)
     if entry is None or entry["start_date"] is None:
@@ -905,7 +814,7 @@ def anniversary_event_effective_dates(anniversary_event, banner_timeline_emap):
     """
     Resolve an AnniversaryEvent's date range by spanning every BannerTimeline
     "Part" it is linked to — start = the earliest resolved part start, end = the
-    latest resolved part end. Like game_event_effective_dates this does no
+    latest resolved part end. It does no
     prediction of its own; it reads an already-built BannerTimeline map, which is
     what keeps campaigns on the one shared calendar and gives them schedule
     offsets for free.
@@ -920,7 +829,7 @@ def anniversary_event_effective_dates(anniversary_event, banner_timeline_emap):
     but whose Part 4 is still predicted must show as predicted.
 
     A campaign with no links (or whose links have no resolved dates) resolves to
-    all-null dates and sorts last, exactly as an unlinked GameEvent does. Callers
+    all-null dates and sorts last. Callers
     must not assume a campaign is dated.
     """
     parts, ends = [], []

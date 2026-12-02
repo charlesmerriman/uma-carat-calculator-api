@@ -26,7 +26,7 @@ class AnniversaryEvent(models.Model):
     weaker than BannerTimeline's.
 
     Expansion point: per-event rewards (welfare/guaranteed SSRs and similar)
-    belong here as flat fields, following GameEvent's precedent — see
+    belong here as flat fields, following StoryEvent's reward columns — see
     docs/data-model.md on why a rewards sub-model was collapsed into columns.
     """
 

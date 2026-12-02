@@ -49,7 +49,7 @@ SECTIONS = (
     Section("content", (
         "BannerTimeline", "BannerUma", "BannerSupport", "BannerStepUp",
         "ChampionsMeeting", "LeagueOfHeroes", "RaceCourse", "PvpGuide",
-        "GameEvent", "StoryEvent", "EventKind", "Scenario", "DailyLegendRaceRelease", "AnniversaryEvent",
+        "StoryEvent", "EventKind", "Scenario", "DailyLegendRaceRelease", "AnniversaryEvent",
         "Uma", "SupportCard", "Skill",
         "ClubRank", "TeamTrialsRank", "ChampionsMeetingRank", "LeagueOfHeroesRank",
         "CalculationConstants",

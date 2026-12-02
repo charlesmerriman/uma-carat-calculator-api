@@ -61,7 +61,6 @@ CONTENT_MODELS = (
     "PvpDeck",
     "PvpDeckSlot",
     "PvpTeamComp",
-    "GameEvent",
     # After the cards and banners they point at. An event names its kind by
     # slug, not by key, so the kinds can come in either order; before, for
     # reading's sake.

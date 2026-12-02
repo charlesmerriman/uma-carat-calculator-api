@@ -186,11 +186,6 @@ UNFOLD = {
                 "collapsible": True,
                 "items": [
                     {
-                        "title": _("Game events"),
-                        "icon": "event",
-                        "link": reverse_lazy("admin:calculatorapi_gameevent_changelist"),
-                    },
-                    {
                         "title": _("Story events"),
                         "icon": "auto_stories",
                         "link": reverse_lazy("admin:calculatorapi_storyevent_changelist"),

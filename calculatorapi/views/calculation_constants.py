@@ -21,8 +21,6 @@ class CalculationConstantsSerializer(serializers.ModelSerializer):
     client to think otherwise.
     """
 
-    throughout_decay_k = serializers.FloatField()
-    throughout_decay_linear_slope = serializers.FloatField()
     prediction_factor = serializers.FloatField()
     step_up_target_rate = serializers.FloatField()
     rate_up_rate_3 = serializers.FloatField()

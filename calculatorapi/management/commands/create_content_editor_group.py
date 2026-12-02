@@ -27,7 +27,6 @@ from calculatorapi.models import (
     Uma, SupportCard, Skill,
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     UmasOnUmaBanner, SupportsOnSupportBanner,
-    GameEvent,
     StoryEvent, StoryEventCard, EventKind, LegendRaceEntry,
     ChampionsMeeting,
     LeagueOfHeroes,
@@ -52,7 +51,6 @@ CONTENT_MODELS = [
     Uma, SupportCard, Skill,
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     UmasOnUmaBanner, SupportsOnSupportBanner,
-    GameEvent,
     # Events on the Timeline, their free rewards, the kinds of event and a
     # Legend Race event's races. The first two were left off this list when
     # they were added (v2.21), so until 2026-12 only a superuser could edit

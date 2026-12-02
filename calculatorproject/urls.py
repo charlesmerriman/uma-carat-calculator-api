@@ -11,7 +11,6 @@ from calculatorapi.views import (
     LeagueOfHeroesRankViewSet,
     LeagueOfHeroesViewSet,
     CalculatorViewSet,
-    GameEventViewSet,
     ChangelogEntryViewSet,
     PatreonSupporterViewSet,
     UmaViewSet,
@@ -145,7 +144,6 @@ router.register(
     basename="leagueofheroesrank",
 )
 router.register(r"leagueofheroes", LeagueOfHeroesViewSet, basename="leagueofheroes")
-router.register(r"events", GameEventViewSet, basename="event")
 router.register(r"changelog", ChangelogEntryViewSet, basename="changelog")
 # Public thank-you list for the home page. Read-only by construction — the
 # viewset has no write actions at all, not merely permission-gated ones.
