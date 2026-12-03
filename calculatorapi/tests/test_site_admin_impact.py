@@ -65,6 +65,25 @@ class ImpactTests(CalculatorTestCase):
                 datetime.datetime.fromisoformat(row["after"]["start"]), saved[row["id"]]["start_date"], row["label"],
             )
 
+    def test_a_relative_offset_previews_the_same_as_a_real_save(self):
+        """"Later ends 2 days after Next ends": the preview reads the rule's
+        columns (the foreign key arrives as an id under the field's name) and
+        lands where the saved rule does."""
+        rule = {"offset_relative_to": self.next.pk, "offset_reference_point": "end",
+                "offset_own_point": "end", "offset_relative_days": 2}
+        answer = self.impact(self.later, {"fields": rule})
+        self.assertIn(self.later.pk, {row["id"] for row in answer["dates"]})
+        BannerTimeline.objects.filter(pk=self.later.pk).update(
+            offset_relative_to=self.next, offset_reference_point="end", offset_own_point="end",
+            offset_relative_days=2,
+        )
+        saved = build_effective_date_maps()[BannerTimeline]
+        self.assertTrue(saved[self.later.pk]["rule_met"])
+        for row in answer["dates"]:
+            self.assertEqual(
+                datetime.datetime.fromisoformat(row["after"]["start"]), saved[row["id"]]["start_date"], row["label"],
+            )
+
     def test_confirming_dates_moves_the_windows_predicted_from_it(self):
         start = (timezone.now() + datetime.timedelta(days=5)).replace(microsecond=0)
         answer = self.impact(self.next, {"fields": {

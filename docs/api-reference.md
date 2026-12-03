@@ -2693,7 +2693,7 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
 
 **Date fields.** `start_date`/`end_date` are the **resolved** global dates: the confirmed global dates when set, otherwise dates **predicted** from the JP schedule (see `backend/calculatorapi/predictions.py`). `is_predicted` is `true` when they are an estimate. The raw source fields (`jp_start_date`, `jp_end_date`, `global_start_date`, `global_end_date`) are also exposed; `global_*` is null until a banner is officially confirmed. The same resolved values and `is_predicted` appear on every nested `banner_timeline` (inside `banner_uma_data`, `banner_support_data`, and `user_planned_banner_data`), keyed consistently by timeline id.
 
-**Schedule offsets.** `schedule_offset_days` is the row's own manual correction to the prediction (0 for almost every row); `applied_offset_days` is the cumulative total — its own plus every offset earlier in the calendar — **already baked into** `start_date`/`end_date`. Both are 0 on confirmed rows, which offsets never touch. The cascade spans banners, Champions Meetings and League of Heroes together, so a banner's offset can show up as a non-zero `applied_offset_days` on a later Champions Meeting. `applied_offset_days` is diagnostic only — the dates are complete without it. See `backend/docs/data-model.md` for the rule.
+**Schedule offsets.** `schedule_offset_days` is the row's own manual correction to the prediction (0 for almost every row); `applied_offset_days` is the cumulative total — its own plus every offset earlier in the calendar — **already baked into** `start_date`/`end_date`. Both are 0 on confirmed rows, which offsets never touch. The cascade spans banners, Champions Meetings and League of Heroes together, so a banner's offset can show up as a non-zero `applied_offset_days` on a later Champions Meeting. `applied_offset_days` is diagnostic only — the dates are complete without it. See `backend/docs/data-model.md` for the rule. **Relative offsets** (banners only): `offset_relative_to` / `offset_own_point` / `offset_relative_days` / `offset_reference_point` place a banner against an earlier one; `rule_offset_days` is the offset the pass worked out for it (a decimal, null without a rule or when it can't apply) and `rule_met` whether the final dates obey it. `applied_offset_days` can then be a decimal (two places). See "Relative offsets" in `backend/docs/data-model.md`.
 
 **`event_type`.** A constant tag identifying which model a row came from. The frontend merges `banner_timeline_data`, `champions_meeting_data` and `league_of_heroes_event_data` into one sorted timeline array and narrows on this. It exists because the three shapes are **not** reliably distinguishable structurally: `ChampionsMeeting` and `LeagueOfHeroes` are field-identical apart from their number, and a `BannerTimeline` shares every base field with both. Emitted by `EventTypeMixin` (`calculatorapi/views/mixins.py`) on the three serializers that feed those keys — *not* on the flat `BannerTimelineSerializer` used for nested banners and `GET /bannertimelines`.
 
@@ -2711,6 +2711,12 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
   "global_end_date": "ISO8601 | null",
   "schedule_offset_days": 0,
   "applied_offset_days": 0,
+  "offset_relative_to": "banner id | null",
+  "offset_reference_point": "start | end",
+  "offset_own_point": "start | end",
+  "offset_relative_days": 0,
+  "rule_offset_days": "number | null (5.04)",
+  "rule_met": "bool | null",
   "image": "url | null",
   "banner_umas": [ { "id": 1, "name": "string", "free_pulls": 0, "is_recommended": false, "admin_comments": "string | null", "umas": [ { ...uma + "recommendation": "string | null" } ] } ],
   "banner_supports": [ { ... } ],

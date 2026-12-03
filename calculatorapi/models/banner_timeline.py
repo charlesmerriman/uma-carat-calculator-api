@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -69,12 +70,74 @@ class BannerTimeline(SourceNotes):
         help_text="Days to push this and every later date forward. Leave at 0 unless "
                   "global has slipped its schedule. Ignored once global dates are confirmed.",
     )
+    # A RELATIVE offset (notes/relative-offsets-plan.md): "this banner's end
+    # lands N days after that banner's end". The offset pass works out the
+    # number that makes it true, a decimal, and cascades it to every later row
+    # exactly like schedule_offset_days. A banner has a rule or a plain number,
+    # never both (clean()). Ignored once this banner's global dates are
+    # confirmed, like the plain number.
+    offset_relative_to = models.ForeignKey(
+        "self",
+        # PROTECT: deleting the reference would silently drop the rule and move
+        # every later predicted date. The editor clears the rule first.
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="offset_dependents",
+        verbose_name="relative to banner",
+        help_text="The banner this one is placed against. It must start earlier on JP.",
+    )
+    offset_reference_point = models.CharField(
+        max_length=5,
+        choices=[("start", "its start"), ("end", "its end")],
+        default="end",
+        verbose_name="counting from that banner's",
+    )
+    offset_own_point = models.CharField(
+        max_length=5,
+        choices=[("start", "this banner's start"), ("end", "this banner's end")],
+        default="end",
+        verbose_name="place",
+    )
+    offset_relative_days = models.IntegerField(
+        default=0,
+        blank=True,
+        verbose_name="days after",
+        help_text="Days after that date; negative for before. 0 with end and end means "
+                  "the two banners end on the same day.",
+    )
     image = models.ImageField(upload_to="banner_timelines/", blank=True, null=True)
     # When an editor first filled global_start_date: the bell's "banner
     # confirmed" news (notes/comment-notifications-plan.md, Design 7). Set by
     # save() below, never typed. Blank on every row confirmed before the bell
     # existed, so old banners never make news.
     global_confirmed_at = models.DateTimeField(blank=True, null=True, editable=False)
+
+    def clean(self):
+        """A relative offset must point BACKWARDS: its reference starts on an
+        earlier JP day. The offset pass walks the calendar in date order, so a
+        reference at or after this banner would be moved by this banner's own
+        offset, and the rule could never be met. The pass also skips such a
+        rule if dates drift after the save (schedule_offsets._rule_offset)."""
+        super().clean()
+        reference = self.offset_relative_to
+        if reference is None:
+            return
+        errors = {}
+        if self.schedule_offset_days:
+            errors["schedule_offset_days"] = (
+                "Use either a relative offset or a plain number of days, not both. "
+                "Set this to 0 to keep the relative offset."
+            )
+        if self.pk is not None and reference.pk == self.pk:
+            errors["offset_relative_to"] = "A banner can't be placed relative to itself."
+        elif self.jp_start_date is not None and (
+            reference.jp_start_date is None
+            or reference.jp_start_date.date() >= self.jp_start_date.date()
+        ):
+            errors["offset_relative_to"] = "Pick a banner that starts on an earlier day on JP."
+        if errors:
+            raise ValidationError(errors)
 
     def save(self, *args, **kwargs):
         """Stamp global_confirmed_at the first time the Global start is filled

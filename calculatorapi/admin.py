@@ -84,7 +84,7 @@ from .admin_patreon_import import (
     parse_patreon_csv,
 )
 from .global_release import card_is_released, uma_is_released
-from .predictions import resolve_event_dates
+from .predictions import build_effective_date_maps, resolve_event_dates
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
     CustomUser, Uma, UmaKind, Skill, SkillAlias, SkillEvolutionCondition, UmaSkill, SupportCardSkill,
@@ -371,10 +371,15 @@ class ScheduleOffsetFilter(admin.SimpleListFilter):
         )
 
     def queryset(self, request, queryset):
+        # A banner's relative offset counts as an offset too; only banners
+        # carry one (BannerTimeline.offset_relative_to).
+        has_offset = ~Q(schedule_offset_days=0)
+        if queryset.model is BannerTimeline:
+            has_offset |= Q(offset_relative_to__isnull=False)
         if self.value() == "set":
-            return queryset.exclude(schedule_offset_days=0)
+            return queryset.filter(has_offset)
         if self.value() == "none":
-            return queryset.filter(schedule_offset_days=0)
+            return queryset.exclude(has_offset)
         return queryset
 
 
@@ -388,9 +393,15 @@ class ScheduleOffsetMixin:  # pylint: disable=too-few-public-methods
     @admin.display(description="Offset", ordering="schedule_offset_days")
     def schedule_offset_display(self, obj):
         days = obj.schedule_offset_days
-        if not days:
+        # A banner's relative offset, in words. Its worked-out number is on the
+        # banner's own page (it needs the whole calendar); the reference's name
+        # comes with the row (list_select_related), so no query per row.
+        if getattr(obj, "offset_relative_to_id", None) is not None:
+            label = relative_offset_words(obj)
+        elif not days:
             return "—"
-        label = f"{days:+d}d"
+        else:
+            label = f"{days:+d}d"
         if obj.global_start_date:
             # Confirmed rows ignore the offset entirely (predictions.py) — the
             # confirmed date already reflects reality.
@@ -401,6 +412,37 @@ class ScheduleOffsetMixin:  # pylint: disable=too-few-public-methods
             label,
         )
 
+
+def relative_offset_words(banner):
+    """A banner's relative offset as a sentence: "End 0 days after Banner A's
+    end", "Start 1 day before Banner A's end"."""
+    days = banner.offset_relative_days or 0
+    unit = "day" if abs(days) == 1 else "days"
+    when = "after" if days >= 0 else "before"
+    return (
+        f"{banner.offset_own_point.capitalize()} {abs(days)} {unit} {when} "
+        f"{banner.offset_relative_to}'s {banner.offset_reference_point}"
+    )
+
+
+# The banner page's relative offset. Its own fieldset, under the plain number,
+# because the two are used one or the other (BannerTimeline.clean).
+RELATIVE_OFFSET_FIELDSET = (
+    "Relative offset (advanced)", {
+        "fields": (
+            "offset_relative_to", "offset_own_point", "offset_relative_days",
+            "offset_reference_point", "relative_offset_now",
+        ),
+        "description": (
+            "Place this banner against an earlier one, for example \"end on the same "
+            "day as Banner A\": the site works out the offset that makes it true, "
+            "and every later banner, Champions Meeting and League of Heroes event "
+            "moves with it, like the plain offset above. It keeps working when the "
+            "predictions change. Use this or the plain offset, not both. It has no "
+            "effect once this banner's global dates are confirmed."
+        ),
+    },
+)
 
 # Shared so the three content admins can't drift apart on the wording of a
 # field whose blast radius is the entire calendar.
@@ -446,7 +488,10 @@ class BannerTimelineAdmin(SourcesColumnMixin, GlobalDatesStatusMixin, ScheduleOf
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
     search_fields = ("name",)  # also powers the autocomplete on banner admins
-    readonly_fields = ("image_preview",)
+    readonly_fields = ("image_preview", "relative_offset_now")
+    autocomplete_fields = ("offset_relative_to",)
+    # The Offset column names a rule's reference banner.
+    list_select_related = ("offset_relative_to",)
     inlines = (BannerUmaInline, BannerSupportInline)
     # Editors always fill the JP dates; global dates only once the banner is
     # confirmed (they're left blank until then, and the app predicts them).
@@ -455,8 +500,27 @@ class BannerTimelineAdmin(SourcesColumnMixin, GlobalDatesStatusMixin, ScheduleOf
         ("JP server dates (always known)", {"fields": ("jp_start_date", "jp_end_date")}),
         ("Global server dates (fill when confirmed)", {"fields": ("global_start_date", "global_end_date")}),
         SCHEDULE_OFFSET_FIELDSET,
+        RELATIVE_OFFSET_FIELDSET,
         SOURCES_FIELDSET,
     )
+
+    @admin.display(description="Worked out now")
+    def relative_offset_now(self, obj):
+        """The offset the site works out for this banner's rule today, from the
+        whole calendar (the same call /calculator-data makes), and whether the
+        dates obey it. Only on the banner's own page: a list would need it per
+        row."""
+        if obj is None or obj.pk is None or obj.offset_relative_to_id is None:
+            return "–"
+        entry = build_effective_date_maps()[BannerTimeline].get(obj.pk) or {}
+        if not entry.get("is_predicted"):
+            return "Inactive: this banner's global dates are confirmed."
+        days = entry.get("rule_offset_days")
+        if days is None:
+            return "Can't apply: the banner it's placed against has no date, or doesn't start earlier."
+        if not entry.get("rule_met"):
+            return f"{days:+} days, but the dates don't match it (another rule on the same day moves this one)."
+        return f"{days:+} days"
 
 
 class PlannedByColumnMixin:  # pylint: disable=too-few-public-methods

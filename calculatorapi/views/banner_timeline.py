@@ -7,11 +7,11 @@ from calculatorapi.models import (
 )
 from .uma import UmaSerializer
 from .support_card import SupportCardSerializer
-from .mixins import EffectiveDateMixin, EventTypeMixin
+from .mixins import EffectiveDateMixin, EventTypeMixin, RelativeOffsetMixin
 from ..banner_rate_ups import split_rate_ups
 
 
-class BannerTimelineSerializer(EffectiveDateMixin, serializers.ModelSerializer):
+class BannerTimelineSerializer(RelativeOffsetMixin, EffectiveDateMixin, serializers.ModelSerializer):
     class Meta:
         model = BannerTimeline
         fields = (
@@ -19,6 +19,8 @@ class BannerTimelineSerializer(EffectiveDateMixin, serializers.ModelSerializer):
             "start_date", "end_date", "is_predicted",
             "jp_start_date", "jp_end_date", "global_start_date", "global_end_date",
             "schedule_offset_days", "applied_offset_days",
+            "offset_relative_to", "offset_reference_point", "offset_own_point",
+            "offset_relative_days", "rule_offset_days", "rule_met",
             "image",
         )
 
@@ -112,7 +114,7 @@ class BannerStepUpSummarySerializer(serializers.ModelSerializer):
         fields = ("id", "name", "card_type", "banner_count")
 
 
-class BannerTimelineForViewingSerializer(EventTypeMixin, EffectiveDateMixin,
+class BannerTimelineForViewingSerializer(EventTypeMixin, RelativeOffsetMixin, EffectiveDateMixin,  # pylint: disable=too-many-ancestors
                                          serializers.ModelSerializer):
     # Only this serializer is tagged, not BannerTimelineSerializer above — the
     # tag exists for the merged timeline array, which is fed exclusively by
@@ -136,6 +138,8 @@ class BannerTimelineForViewingSerializer(EventTypeMixin, EffectiveDateMixin,
             "start_date", "end_date", "is_predicted",
             "jp_start_date", "jp_end_date", "global_start_date", "global_end_date",
             "schedule_offset_days", "applied_offset_days",
+            "offset_relative_to", "offset_reference_point", "offset_own_point",
+            "offset_relative_days", "rule_offset_days", "rule_met",
             "image", "banner_umas", "banner_supports", "anniversary_event",
             "banner_step_ups",
         )

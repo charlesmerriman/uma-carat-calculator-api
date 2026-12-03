@@ -80,6 +80,14 @@ from .models import (
     StoryEvent,
     StoryEventKind,
 )
+# The daily-reset snap and the offset pass live in schedule_offsets.py; they
+# are imported here, so a caller keeps one place to import dates from.
+from .schedule_offsets import (
+    RESET_END_OF_DAY,
+    RESET_START_OF_DAY,
+    apply_schedule_offsets,
+    snap_to_reset,
+)
 
 # Sentinel used only to order rows that have no resolved start date; it never
 # gets compared against a real datetime (the leading bool flag separates the
@@ -96,31 +104,6 @@ _NO_DATE_SENTINEL = datetime.max
 PREDICTION_FACTOR = 0.664
 
 
-# The global server's daily reset, UTC. Every confirmed window runs
-# 22:00:00 -> 21:59:59, so a predicted one is made to as well.
-RESET_START_OF_DAY = timedelta(hours=22)
-RESET_END_OF_DAY = timedelta(hours=21, minutes=59, seconds=59)
-
-
-def snap_to_reset(instant, *, end=False, hour=None):
-    """Move a predicted instant onto the daily reset of the UTC calendar day
-    it falls on: 22:00:00 for a start, 21:59:59 for an end.
-
-    The rule is the source sheet's (take the date, add a fixed time), chosen
-    over rounding to the nearest reset so the two schedules agree row for row.
-    The rule is applied to each end of a window independently; because JP
-    windows are themselves reset-aligned, the predicted window keeps the JP
-    run length in game days.
-
-    `hour` moves a START to another hour of that day: some login gifts open
-    at 15:00:00 (StoryEvent.start_hour). An end is always 21:59:59.
-    """
-    day = instant.replace(hour=0, minute=0, second=0, microsecond=0)
-    if end:
-        return day + RESET_END_OF_DAY
-    return day + (RESET_START_OF_DAY if hour is None else timedelta(hours=hour))
-
-
 def _get(row, key):
     """Read `key` from either a .values() dict or a model instance (duck-typed
     so the pure function works in DB-free unit tests)."""
@@ -134,6 +117,22 @@ def _get_optional(row, key):
     if isinstance(row, dict):
         return row.get(key)
     return getattr(row, key, None)
+
+
+def _rule(row):
+    """A row's relative offset as {reference_id, reference_point, own_point,
+    days}, or None. Only banners carry the columns
+    (BannerTimeline.offset_relative_to): a Champions Meeting or League of
+    Heroes row, and an event, has none."""
+    reference_id = _get_optional(row, "offset_relative_to_id")
+    if reference_id is None:
+        return None
+    return {
+        "reference_id": reference_id,
+        "reference_point": _get_optional(row, "offset_reference_point") or "end",
+        "own_point": _get_optional(row, "offset_own_point") or "end",
+        "days": _get_optional(row, "offset_relative_days") or 0,
+    }
 
 
 def find_anchor(rows):
@@ -253,6 +252,12 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR, anchor
         result[row_id]["offset_days"] = offset_days
         result[row_id]["applied_offset_days"] = 0
         result[row_id]["anchor_start"] = anchor_start
+        # A banner's relative offset (notes/relative-offsets-plan.md), read by
+        # apply_schedule_offsets. Only a predicted row's rule does anything,
+        # exactly like the plain number.
+        result[row_id]["rule"] = _rule(row) if result[row_id]["is_predicted"] else None
+        result[row_id]["rule_offset_days"] = None
+        result[row_id]["rule_met"] = None
 
     return result
 
@@ -271,142 +276,32 @@ def build_effective_date_map(model=BannerTimeline, *, prediction_factor=None):
     return compute_effective_dates(_date_rows(model), prediction_factor=prediction_factor)
 
 
+DATE_FIELDS = (
+    "id",
+    "jp_start_date",
+    "jp_end_date",
+    "global_start_date",
+    "global_end_date",
+    "schedule_offset_days",
+)
+# A banner's relative offset (BannerTimeline.offset_relative_to). Banners only:
+# a Champions Meeting or League of Heroes keeps the plain number.
+RULE_FIELDS = (
+    "offset_relative_to_id",
+    "offset_reference_point",
+    "offset_own_point",
+    "offset_relative_days",
+)
+
+
+def date_fields(model):
+    """The columns the prediction reads for `model`, its rule's included."""
+    return DATE_FIELDS + RULE_FIELDS if model is BannerTimeline else DATE_FIELDS
+
+
 def _date_rows(model):
     """One model's raw dates, in one query."""
-    return model.objects.values(
-        "id",
-        "jp_start_date",
-        "jp_end_date",
-        "global_start_date",
-        "global_end_date",
-        "schedule_offset_days",
-    )
-
-
-def apply_schedule_offsets(emaps):
-    """
-    Apply cumulative schedule offsets to already-resolved date maps, in place.
-
-    `emaps` is an iterable of {id: entry} maps (one per content type) that
-    together form ONE shared calendar — unlike anchors, which are strictly
-    per-model. A row's applied offset is the sum of `offset_days` from every
-    offset-carrying row whose base start_date is at or before this row's,
-    wherever that row lives. So an offset set on a banner also pushes every
-    later Champions Meeting and League of Heroes event.
-
-    "At or before" is measured in DAYS, not instants. Every predicted banner,
-    CM and LoH starts at 22:00:00, so for them the two are the same thing. An
-    event can open at 15:00:00 (a login gift), seven hours before the banner
-    that slips on the same day, and it is delayed with that banner all the
-    same: the source sheet sums the offsets "up to that date".
-
-    Only PREDICTED rows take part, as either source or target:
-    - a confirmed date is a fact from the game, so it is never shifted;
-    - and because a confirmed row stops *contributing* too, an offset goes
-      inert by itself once its row is confirmed. That second half is the
-      important one: a newly confirmed row becomes the anchor, so its real
-      date already carries the slip, and a still-live offset would count it
-      twice. Nothing has to be cleaned up by hand.
-
-    An offset is also skipped when it lands at or before the TARGET's own
-    anchor (`entry["anchor_start"]`, stamped by compute_effective_dates). A
-    prediction is measured forward from that anchor's confirmed global date, so
-    every slip up to that date is already inside the number this pass is
-    shifting; adding it again double-counts. The "goes inert once confirmed"
-    rule above only covers the case where the slip and the row that absorbed it
-    are the same row — it cannot see a *different* model's anchor sitting after
-    the offset. That is exactly the League of Heroes shape: its anchor is the
-    single row carrying a global date, and because that date was filled in from
-    the already-slip-corrected calendar rather than confirmed by the game, every
-    later LoH row inherited the accumulated offset and then had it applied a
-    second time (~7 days late across the board, against the source spreadsheet).
-
-    Note the per-model catch: when a banner confirms, its offset also stops
-    reaching later Champions Meeting / League of Heroes rows, whose own anchors
-    have not moved — so those can snap back. Set an offset on the CM/LoH row
-    itself if that matters.
-
-    Every entry gains `applied_offset_days`; it stays 0 for confirmed rows,
-    unresolved (null-date) rows, and predicted rows with nothing before them.
-
-    HOW IT RUNS: a walk, then a sum. The offset points are walked in date
-    order, each one's number settled before the next (`_walk_offsets`), and
-    then each predicted row takes the sum of the points that reach it
-    (`_reaches`), added to its RAW instants and snapped to the reset once, last
-    (`_shift`). Every comparison is made on the snapped BASE dates, so which
-    point reaches which row is exactly what it was when the offsets were whole
-    days added to snapped dates.
-    """
-    emaps = list(emaps)
-    targets = [
-        entry
-        for emap in emaps
-        for entry in emap.values()
-        if entry["is_predicted"] and entry["start_date"] is not None
-    ]
-    points = _walk_offsets(targets)
-    if not points:
-        return
-
-    # Totals first, shifts after: every `_reaches` test above reads a BASE
-    # start_date, which `_shift` overwrites.
-    totals = [(entry, sum(days for start, days in points if _reaches(start, entry))) for entry in targets]
-    for entry, total in totals:
-        if total:
-            _shift(entry, total)
-
-
-def _reaches(point_start, entry):
-    """Whether an offset point at `point_start` (its row's snapped base start)
-    moves `entry`, a predicted row, judged on that row's base start.
-
-    <= so a row's own offset applies to itself, not only to the rows behind it:
-    a slip starting here delays this row too. Compared in DAYS (see
-    apply_schedule_offsets). The anchor clause drops anything already baked
-    into the anchor this row was predicted from. `.get`, not `[...]`: hand-built
-    maps (tests, and any caller not going through compute_effective_dates)
-    simply get no anchor filtering, which is the behaviour they had before.
-    """
-    anchor_start = entry.get("anchor_start")
-    return point_start.date() <= entry["start_date"].date() and (
-        anchor_start is None or point_start > anchor_start
-    )
-
-
-def _walk_offsets(targets):
-    """The offset points, in date order, as [(base start, days)].
-
-    A point is a predicted row carrying an offset. Walked in order of its base
-    start day so that a point whose number depends on where earlier rows have
-    landed can read them (a relative rule, notes/relative-offsets-plan.md);
-    the sort is stable, so points on one day keep the maps' order.
-    """
-    points = sorted(
-        (entry for entry in targets if entry["offset_days"]),
-        key=lambda entry: entry["start_date"].date(),
-    )
-    return [(entry["start_date"], entry["offset_days"]) for entry in points]
-
-
-def _shift(entry, days):
-    """Move a predicted row by `days`, in place, both ends alike (the run length
-    is preserved).
-
-    A row from compute_effective_dates carries its raw instants: the offset is
-    added there and the result snapped to the reset, so offsets with a
-    fraction stack before the date is rounded. A hand-built entry with no raw
-    instants (tests, a caller's own map) is already snapped and is moved as it
-    is."""
-    shift = timedelta(days=days)
-    entry["applied_offset_days"] = days
-    if "raw_start" in entry:
-        entry["start_date"] = snap_to_reset(entry["raw_start"] + shift, hour=entry["start_hour"])
-        if entry["raw_end"] is not None:
-            entry["end_date"] = snap_to_reset(entry["raw_end"] + shift, end=True)
-        return
-    entry["start_date"] = entry["start_date"] + shift
-    if entry["end_date"] is not None:
-        entry["end_date"] = entry["end_date"] + shift
+    return model.objects.values(*date_fields(model))
 
 
 def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOfHeroes), *,

@@ -187,6 +187,28 @@ currently shifting the calendar. To undo an offset, set it back to `0`.
 You can also enter a negative number to pull dates *earlier*, if global gets
 ahead rather than behind.
 
+#### Placing a banner against another one (relative offset)
+
+Most offsets aren't really delays: they keep two banners lined up the way they
+are on JP, for example a second banner that ends on the same day as the first.
+A plain number does that only until the predictions change. The **Relative
+offset (advanced)** box on a banner does it for good:
+
+1. **Relative to banner**: pick the earlier banner (it must start on an earlier
+   day on JP).
+2. **Place**: this banner's end (or start)...
+3. **Days after**: ...this many days after (negative for before)...
+4. **Counting from that banner's**: ...that banner's end (or start).
+
+The defaults, end / 0 / end, mean "ends on the same day". An anniversary's Part 2
+that overlaps Part 1 by one day is *start*, *-1*, *end*. The site works out the
+offset that makes it true, often a fraction of a day such as **+5.04**, and every
+later banner, Champions Meeting and League of Heroes event moves with it, exactly
+like a plain offset. **Worked out now** on the banner's page shows the number.
+
+Use a relative offset or a plain number on a banner, not both. A banner that
+another banner is placed against can't be deleted until that rule is cleared.
+
 ### Seeing which banners players care about
 
 The Uma banner and Support card banner lists have a **Planned by** column —
