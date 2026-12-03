@@ -231,6 +231,10 @@ Table calculatorapi_bannertimeline as BannerTimeline {
   global_start_date "timestamp with time zone" [null]
   global_end_date "timestamp with time zone" [null]
   schedule_offset_days integer [not null, note: 'Django default: 0. Days to push this and every later date forward. Leave at 0 unless global has slipped its schedule. Ignored once global dates are confirmed.']
+  offset_relative_to_id bigint [null, ref: > calculatorapi_bannertimeline.id, note: 'Relative offset: the earlier banner this one is placed against. on_delete=PROTECT.']
+  offset_reference_point varchar(5) [not null, note: 'Django default: "end". start or end of the reference banner.']
+  offset_own_point varchar(5) [not null, note: 'Django default: "end". start or end of this banner.']
+  offset_relative_days integer [not null, note: 'Django default: 0. Days after (negative: before) the reference point.']
   image varchar(100) [null, note: 'Stored file path, not binary image data.']
 
   Note: 'Django model: calculatorapi.BannerTimeline. Source: calculatorapi/models/banner_timeline.py. Stores JP dates and confirmed global dates. Effective start/end dates and applied schedule offsets are computed. banner_category is separate from a planner row kind (Uma, Support, Step Up).'

@@ -15,7 +15,7 @@ class _ResolvedDateMixin(serializers.Serializer):
     a given row.
 
     `applied_offset_days` reports how many days of accumulated schedule offset
-    are already baked into the dates above (see predictions.apply_schedule_offsets).
+    are already baked into the dates above (see schedule_offsets.apply_schedule_offsets).
     It's diagnostic only — the dates are complete without it — but a cascading
     rule is near-impossible to debug from the outside without it.
 
@@ -69,6 +69,24 @@ class EffectiveDateMixin(_ResolvedDateMixin):
             "is_predicted": False,
             "applied_offset_days": 0,
         }
+
+
+class RelativeOffsetMixin(serializers.Serializer):
+    """A banner's relative offset, as the offset pass worked it out
+    (notes/relative-offsets-plan.md): `rule_offset_days` is the number it
+    found (a decimal, or None when the banner has no rule or the rule can't
+    apply), `rule_met` whether the final dates obey the rule (None without a
+    rule). Read from the same map as the dates; serialized without one, a
+    banner shows no worked-out number."""
+
+    rule_offset_days = serializers.SerializerMethodField()
+    rule_met = serializers.SerializerMethodField()
+
+    def get_rule_offset_days(self, obj):
+        return self._entry(obj).get("rule_offset_days")
+
+    def get_rule_met(self, obj):
+        return self._entry(obj).get("rule_met")
 
 
 class EventTypeMixin(serializers.Serializer):

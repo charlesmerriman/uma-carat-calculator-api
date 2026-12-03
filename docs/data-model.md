@@ -1635,6 +1635,34 @@ Serializers expose both `schedule_offset_days` (the row's own value) and `applie
 
 **Known limitation:** the self-healing is per-model. When a banner confirms, its offset also stops reaching later Champions Meeting / League of Heroes rows, whose own anchors have not moved, so those can snap back. Set an offset on the CM/LoH row itself if that matters in practice.
 
+### Relative offsets: a banner placed against another
+
+Most hand offsets keep two banners lined up as they are on JP (a second banner that ends with the first), and go stale whenever the predictions move. A **relative offset** states the relation instead and lets the pass work out the number (`notes/relative-offsets-plan.md`; Daptrius's request, 2026-11-03). Four columns, on `BannerTimeline` only (Champions Meetings and League of Heroes keep the plain number):
+
+| Column | Meaning |
+|---|---|
+| `offset_relative_to` | the reference banner (FK to self, `PROTECT`: a referenced banner can't be deleted) |
+| `offset_own_point` | `start` / `end`: which of THIS banner's dates is placed (default `end`) |
+| `offset_relative_days` | days after (negative: before) |
+| `offset_reference_point` | `start` / `end`: counted from which of the reference's dates (default `end`) |
+
+`BannerTimeline.clean()` refuses a rule together with a plain `schedule_offset_days` ("one rule at a time is enough", Daptrius 2026-12-03), a self-reference, and a reference that doesn't start on an earlier JP day.
+
+**How the pass works it out** (`schedule_offsets.py`; the pass moved out of `predictions.py` with this feature). Offsets are added to each predicted row's RAW instants (`raw_start`/`raw_end`, kept by `compute_effective_dates` beside the snapped dates) and the row is snapped once, last, so a fraction stacks before the date is rounded. The offset points are walked in base-start order (plain numbers before rules on a day); a rule's number is (where the reference's chosen date stands + N days) - (where this banner's chosen date stands), each "where it stands" being its raw instant plus every point walked so far that reaches it. Its banner's raw date then sits exactly N days from the reference's, so the snapped dates do too. That number cascades to every later row like any offset. Offsets are carried as `timedelta`s, so there is no float rounding.
+
+The board post's example (sheet serials + 22 h = the site's UTC instants):
+
+| | JP | Raw prediction | Offset | Rounded |
+|---|---|---|---|---|
+| A | 2030-02-24..03-31 | 2031-08-21 12:24..09-25 12:24 | | 08-21..09-25 |
+| B, "ends with A" | 2030-03-10..03-31 | 2031-08-30 11:26..09-20 11:26 | 09-25 12:24 - 09-20 11:26 = **+5.04** | 09-04..09-25 |
+
+On the local copy (2026-12-03), Transcend's hand **+6** replaced by "ends with Duramente" works out **+5.71** and lands on the same dates, as does the banner after it.
+
+**When a rule does nothing** (`rule_offset_days` null, `rule_met` false): the reference is gone or undated, or it doesn't start on an earlier day than the banner (a later reference would be moved by the banner's own offset). After the pass each rule is checked against the final dates (`rule_met`); two rules on one day can each move the other, and that shows as false rather than as a silently wrong date. A confirmed banner's rule is inert, like the plain number; a confirmed REFERENCE is fine (the banner counts from its real date).
+
+The serializers expose the four columns plus `rule_offset_days` and `rule_met` on banners, and `applied_offset_days` becomes a decimal (two places) wherever a rule reaches. The Django admin's banner page shows the worked-out number ("Worked out now"); Admin mode's preview (`site_admin/impact.py`) reads the same columns, so a rule edit previews the same as a save.
+
 **Seeing an offset before saving it (Admin mode).** `POST /site-admin/<resource>/<id>/impact`
 (`site_admin/impact.py`) reads the three tables' date rows once, lays the editor's unsaved
 values over one row of that copy, and runs `compute_effective_dates` and
