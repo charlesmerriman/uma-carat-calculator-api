@@ -155,7 +155,8 @@ def find_anchor(rows):
 _FIND_ANCHOR = object()
 
 
-def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR, anchor=_FIND_ANCHOR):
+def compute_effective_dates(  # pylint: disable=too-many-locals
+        rows, *, prediction_factor=PREDICTION_FACTOR, anchor=_FIND_ANCHOR, steps=None):
     """
     Resolve each timeline's effective global dates.
 
@@ -185,6 +186,12 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR, anchor
     every entry so the (model-blind) offset pass can tell where each row's
     prediction was measured from. Diagnostic to callers; load-bearing to
     `apply_schedule_offsets`.
+
+    `steps` (the Lab's "why this date", notes/data-lab-plan.md PR 2) is a dict
+    this function writes each PREDICTED row's working into, {row id: {...}}:
+    the anchor it was measured from, the JP gap, the factor and the raw
+    instants, each the very value the prediction used. Left out, nothing is
+    recorded. The returned map is the same either way.
     """
     rows = list(rows)
 
@@ -239,6 +246,19 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR, anchor
                 "raw_end": pred_end,
                 "start_hour": start_hour,
             }
+            if steps is not None:
+                steps[row_id] = {
+                    "anchor_id": _get(anchor, "id"),
+                    "anchor_jp_start": _get(anchor, "jp_start_date"),
+                    "anchor_global_start": _get(anchor, "global_start_date"),
+                    "jp_start": jp_start,
+                    "jp_gap": jp_gap,
+                    "factor": float(prediction_factor),
+                    "raw_start": pred_start,
+                    "raw_end": pred_end,
+                    "base_start": result[row_id]["start_date"],
+                    "base_end": result[row_id]["end_date"],
+                }
         else:
             # No confirmed dates and no way to predict (no JP date or no anchor).
             result[row_id] = {
@@ -305,7 +325,7 @@ def _date_rows(model):
 
 
 def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOfHeroes), *,
-                              events=None, event_kinds=None):
+                              events=None, event_kinds=None, steps=None):
     """Resolve every content type at once: one base map per model (each with
     its OWN anchor, exactly as before), then the shared cross-model offset pass
     over all of them together. Returns {model: emap}.
@@ -317,13 +337,24 @@ def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOf
     each event's dates from ITS OWN JP dates (`event_own_dates`), resolved
     inside the same offset pass so a slip on the calendar moves it too.
     `event_kinds` is {slug: EventKind}. Without `events` the answer is exactly
-    what it was before events had dates of their own."""
+    what it was before events had dates of their own.
+
+    `steps` is a dict this fills with each calendar's working, {model: {row
+    id: {...}}} (`compute_effective_dates` and `apply_schedule_offsets` say
+    what a row's holds; a point's `map` index is replaced by its `model`).
+    Events get no working: theirs is their banner's."""
     # Read once and pass down: otherwise each model costs its own query for a
     # value that cannot change mid-request.
     prediction_factor = CalculationConstants.load().prediction_factor
     rows = {model: list(_date_rows(model)) for model in models}
+    if steps is not None:
+        for model in rows:
+            steps[model] = {}
     maps = {
-        model: compute_effective_dates(model_rows, prediction_factor=prediction_factor)
+        model: compute_effective_dates(
+            model_rows, prediction_factor=prediction_factor,
+            steps=None if steps is None else steps[model],
+        )
         for model, model_rows in rows.items()
     }
     if events is not None:
@@ -333,7 +364,17 @@ def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOf
             events, event_kinds, find_anchor(banner_rows), prediction_factor=prediction_factor,
             kind_anchors=own_kind_anchors(event_kinds),
         )
-    apply_schedule_offsets(maps.values())
+    if steps is None:
+        apply_schedule_offsets(maps.values())
+        return maps
+    # One dict per map, in the maps' order; a throwaway one for the events.
+    in_order = [steps.get(model, {}) for model in maps]
+    apply_schedule_offsets(maps.values(), steps=in_order)
+    by_index = list(maps)
+    for model in rows:
+        for row in steps[model].values():
+            for point in row.get("offsets", ()):
+                point["model"] = by_index[point.pop("map")]
     return maps
 
 

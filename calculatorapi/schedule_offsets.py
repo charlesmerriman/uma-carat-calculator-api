@@ -37,9 +37,17 @@ def snap_to_reset(instant, *, end=False, hour=None):
     return day + (RESET_START_OF_DAY if hour is None else timedelta(hours=hour))
 
 
-def apply_schedule_offsets(emaps):
+def apply_schedule_offsets(emaps, steps=None):
     """
     Apply cumulative schedule offsets to already-resolved date maps, in place.
+
+    `steps` (the Lab's "why this date", notes/data-lab-plan.md PR 2) is a list
+    of dicts, one per map and in the maps' order, that this pass WRITES ITS
+    WORKING into: for each predicted row, the offset points that reached it
+    and, for a rule, the two instants its number was worked out from
+    (`_Working`). Left out, nothing is recorded and nothing is paid for. Given
+    or not, the maps come out the same to the second: the working is read off
+    the values the pass computes anyway, never computed a second time.
 
     `emaps` is an iterable of {id: entry} maps (one per content type) that
     together form ONE shared calendar — unlike anchors, which are strictly
@@ -109,13 +117,17 @@ def apply_schedule_offsets(emaps):
         for entry in emap.values()
         if entry["is_predicted"] and entry["start_date"] is not None
     ]
-    points = _walk_offsets(targets)
+    working = None if steps is None else _Working(emaps, steps)
+    points = _walk_offsets(targets, working)
     if not points:
         return
 
     # Totals first, shifts after: every `_reaches` test reads a BASE
     # start_date, which `_shift` overwrites.
     totals = [(entry, _moved_by(points, entry)) for _, entry in targets]
+    if working is not None:
+        for _, entry in targets:
+            working.reached(entry, points)
     for entry, total in totals:
         if total:
             _shift(entry, total)
@@ -143,14 +155,15 @@ def _point_now(entry, point, walked):
     return base + _moved_by(walked, entry)
 
 
-def _rule_offset(entry, emap, walked):
-    """A rule's offset, worked out from the points walked before it: (where
-    the reference's chosen date stands + N days) - (where this banner's chosen
-    date stands). A timedelta, or None when the rule can't apply: the
-    reference is gone or has no date, or it does not START on an earlier day
-    than this banner. A rule must point backwards: a later reference would be
-    moved by this banner's own offset (BannerTimeline.clean refuses it at save;
-    this catches dates that drift afterwards)."""
+def _rule_instants(entry, emap, walked):
+    """The two instants a rule's offset is the difference of, as (target,
+    own): where the reference's chosen date stands plus N days, and where this
+    banner's chosen date stands, both after the points walked so far. None
+    when the rule can't apply: the reference is gone or has no date, or it
+    does not START on an earlier day than this banner. A rule must point
+    backwards: a later reference would be moved by this banner's own offset
+    (BannerTimeline.clean refuses it at save; this catches dates that drift
+    afterwards)."""
     rule = entry["rule"]
     reference = emap.get(rule["reference_id"])
     if reference is None or reference["start_date"] is None:
@@ -161,7 +174,16 @@ def _rule_offset(entry, emap, walked):
     own = _point_now(entry, rule["own_point"], walked)
     if target is None or own is None:
         return None
-    return target + timedelta(days=rule["days"]) - own
+    return target + timedelta(days=rule["days"]), own
+
+
+def _rule_offset(instants):
+    """A rule's offset from `_rule_instants`' answer: target - own, a
+    timedelta, or None when the rule can't apply."""
+    if instants is None:
+        return None
+    target, own = instants
+    return target - own
 
 
 def _rule_met(entry, emap):
@@ -201,7 +223,61 @@ def _reaches(point_start, entry):
     )
 
 
-def _walk_offsets(targets):
+class _Working:
+    """The offset pass's working, written into the caller's `steps` (one dict
+    per map, {row id: {...}}), for the Lab's "why this date".
+
+    A row's entry gains:
+      "offsets"  the points that reached it, in the order they were walked:
+                 [{"map": index of the source row's map, "id": its row id,
+                   "shift": timedelta, "rule": bool}]. A plain number of 0 is
+                 never a point; a rule that works out to 0 still is.
+      "rule"     for a row with a rule: {"target": the reference's chosen
+                 instant plus N days, "own": this row's chosen instant, both
+                 as they stood when the rule was walked, "shift": target - own}
+                 or {"target": None, ...} for a rule that can't apply.
+
+    Everything here is a value the pass has already computed; this class only
+    files it under the right row."""
+
+    def __init__(self, emaps, steps):
+        self._steps = steps
+        # Entries are found again by identity: the pass is model-blind and an
+        # entry does not know its own id.
+        self._where = {
+            id(entry): (index, row_id)
+            for index, emap in enumerate(emaps)
+            for row_id, entry in emap.items()
+        }
+        # One per walked point, in the points' order.
+        self._sources = []
+
+    def _row(self, entry):
+        index, row_id = self._where[id(entry)]
+        return self._steps[index].setdefault(row_id, {})
+
+    def point(self, entry, shift, instants=None):
+        """A point was walked: `entry`'s plain number, or its rule (then
+        `instants` is `_rule_instants`' answer, None for one that can't apply)."""
+        index, row_id = self._where[id(entry)]
+        is_rule = entry.get("rule") is not None
+        self._sources.append({"map": index, "id": row_id, "shift": shift, "rule": is_rule})
+        if is_rule:
+            target, own = instants if instants is not None else (None, None)
+            self._row(entry)["rule"] = {
+                "target": target, "own": own, "shift": None if instants is None else shift,
+            }
+
+    def reached(self, entry, points):
+        """File the points that reach `entry` (the same `_reaches` the sum uses)."""
+        self._row(entry)["offsets"] = [
+            dict(source)
+            for (start, _days), source in zip(points, self._sources)
+            if _reaches(start, entry)
+        ]
+
+
+def _walk_offsets(targets, working=None):
     """The offset points, in date order, as [(base start, timedelta)].
 
     A point is a predicted row carrying an offset: a plain number of days, or
@@ -221,13 +297,17 @@ def _walk_offsets(targets):
     )
     points = []
     for emap, entry in candidates:
+        instants = None
         if entry.get("rule") is None:
             days = timedelta(days=entry["offset_days"])
         else:
-            days = _rule_offset(entry, emap, points)
+            instants = _rule_instants(entry, emap, points)
+            days = _rule_offset(instants)
             entry["rule_offset_days"] = None if days is None else _in_days(days)
             days = days or timedelta()
         points.append((entry["start_date"], days))
+        if working is not None:
+            working.point(entry, days, instants)
     return points
 
 

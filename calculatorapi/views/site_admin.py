@@ -31,6 +31,7 @@ GET    /site-admin/bot-preview                   the Discord bot's posts, the ne
 GET    /site-admin/<resource>?attention=<check>  a check's rows, as the list
 GET    /site-admin/lab/snapshot[?tables=a,b]     every content table the caller may view, in one read
 GET    /site-admin/lab/as-of                     the newest change's id: has the snapshot gone stale
+GET    /site-admin/lab/dates                     every dated row, with the working behind its date
 
 All IsAuthenticated, then the gate: Admin mode switched on and an active
 staff account (site_admin.access). Anyone else, and any resource the caller
@@ -498,3 +499,11 @@ def site_admin_lab_snapshot(request):
 @_lab_gate
 def site_admin_lab_as_of(request):
     return Response({"as_of": lab.as_of()})
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+@_lab_gate
+def site_admin_lab_dates(request):
+    return Response(lab.dates(request))

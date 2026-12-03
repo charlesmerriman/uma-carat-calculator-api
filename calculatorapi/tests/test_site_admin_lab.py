@@ -213,3 +213,98 @@ class LabSnapshotTests(CalculatorTestCase):
         CalculationConstants.load()
         text = self.api.get(SNAPSHOT).content.decode()
         self.assertNotIn("prediction_factor", text)
+
+
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class LabDatesTests(CalculatorTestCase):
+    """GET /site-admin/lab/dates: every dated row and the working behind it."""
+
+    def setUp(self):
+        self.api, _ = auth_client(_superuser())
+        day = datetime.timedelta(days=1)
+        utc = datetime.timezone.utc
+        jp = datetime.datetime(2023, 1, 20, 3, tzinfo=utc)
+        self.anchor = make_timeline(
+            name="Anchor", jp_start_date=jp, jp_end_date=jp + 10 * day,
+            global_start_date=datetime.datetime(2026, 11, 4, 22, tzinfo=utc),
+            global_end_date=datetime.datetime(2026, 11, 14, 21, 59, 59, tzinfo=utc),
+        )
+        self.slipped = make_timeline(
+            name="Slipped", jp_start_date=jp + 30 * day, jp_end_date=jp + 40 * day, schedule_offset_days=3)
+        self.reference = make_timeline(name="Reference", jp_start_date=jp + 60 * day, jp_end_date=jp + 75 * day)
+        self.ruled = make_timeline(name="Ruled", jp_start_date=jp + 65 * day, jp_end_date=jp + 72 * day)
+        BannerTimeline.objects.filter(pk=self.ruled.pk).update(
+            offset_relative_to=self.reference, offset_reference_point="end", offset_own_point="end",
+            offset_relative_days=0,
+        )
+
+    def rows(self):
+        response = self.api.get("/site-admin/lab/dates")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        answer = response.json()
+        return answer, {row["id"]: row for row in answer["rows"] if row["resource"] == "bannertimeline"}
+
+    def test_only_a_site_admin_with_the_lab_page_gets_it(self):
+        for user in (make_user("player"), make_user("bare", is_staff=True)):
+            client, _ = auth_client(user)
+            self.assertEqual(client.get("/site-admin/lab/dates").status_code, 404)
+
+    def test_every_row_carries_the_sites_own_dates_in_calendar_order(self):
+        answer, rows = self.rows()
+        maps = build_effective_date_maps()
+        self.assertEqual(answer["factor"], float(CalculationConstants.load().prediction_factor))
+        for row_id, row in rows.items():
+            entry = maps[BannerTimeline][row_id]
+            self.assertEqual(datetime.datetime.fromisoformat(row["starts"]), entry["start_date"])
+            self.assertEqual(row["predicted"], entry["is_predicted"])
+            self.assertEqual(row["applied_offset_days"], entry["applied_offset_days"])
+        starts = [row["starts"] for row in answer["rows"]]
+        self.assertEqual(starts, sorted(starts))
+
+    def test_a_confirmed_row_has_no_working(self):
+        _, rows = self.rows()
+        self.assertIsNone(rows[self.anchor.pk]["steps"])
+        self.assertFalse(rows[self.anchor.pk]["predicted"])
+
+    def test_a_predicted_rows_working_ends_on_its_date(self):
+        _, rows = self.rows()
+        row = rows[self.slipped.pk]
+        steps = row["steps"]
+        self.assertEqual(steps["anchor"], {
+            "resource": "bannertimeline", "id": self.anchor.pk, "label": "Anchor",
+            "jp_start": "2023-01-20T03:00:00Z", "global_start": "2026-11-04T22:00:00Z",
+        })
+        self.assertEqual(steps["jp_days"], 30)
+        self.assertEqual(steps["factor_days"], round(30 * steps["factor"], 2))
+        self.assertEqual(steps["offsets"], [
+            {"resource": "bannertimeline", "id": self.slipped.pk, "label": "Slipped", "days": 3, "rule": False},
+        ])
+        self.assertEqual(steps["offset_days"], 3)
+        # The raw instant plus the offsets is the same day as the date, which
+        # is that day's 22:00 reset.
+        shifted = datetime.datetime.fromisoformat(steps["shifted_start"])
+        starts = datetime.datetime.fromisoformat(row["starts"])
+        self.assertEqual(shifted.date(), starts.date())
+        self.assertEqual((starts.hour, starts.minute), (22, 0))
+        self.assertEqual(
+            datetime.datetime.fromisoformat(steps["raw_start"]) + datetime.timedelta(days=3), shifted)
+
+    def test_a_rule_row_shows_the_two_instants_and_the_number(self):
+        _, rows = self.rows()
+        row = rows[self.ruled.pk]
+        self.assertEqual(row["rule"], {
+            "resource": "bannertimeline", "id": self.reference.pk, "label": "Reference",
+            "reference_point": "end", "own_point": "end", "days": 0,
+        })
+        rule = row["steps"]["rule"]
+        gap = datetime.datetime.fromisoformat(rule["target"]) - datetime.datetime.fromisoformat(rule["own"])
+        self.assertEqual(round(gap / datetime.timedelta(days=1), 2), rule["days"])
+        self.assertEqual(rule["days"], row["rule_offset_days"])
+        self.assertIs(row["rule_met"], True)
+        # It ends on the day its reference ends.
+        self.assertEqual(row["ends"][:10], rows[self.reference.pk]["ends"][:10])
+        self.assertEqual([point["rule"] for point in row["steps"]["offsets"]], [False, True])
+
+    def test_the_read_writes_nothing(self):
+        self.rows()
+        self.assertFalse(AdminChange.objects.exists())

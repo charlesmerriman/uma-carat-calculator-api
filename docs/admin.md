@@ -659,6 +659,15 @@ works on that copy in the editor's browser. What the snapshot holds:
 - **A `translated` mark on UmaTL's columns** (`translated_*`), which the Lab's "brief for my
   AI" leaves out. A test pins the mark to the models.
 
+**Why this date** is `GET /site-admin/lab/dates`: every dated row with the working behind
+its predicted date (the anchor, the JP days, the factor, the raw time, each offset on the way
+and the row it came from, a rule's two instants). The working is not a second calculation:
+`predictions.compute_effective_dates` and `schedule_offsets.apply_schedule_offsets` take an
+optional `steps` and file the values they compute as they go. `/calculator-data` never asks
+for it. `test_prediction_steps` runs every fixture of the prediction tests again with the
+working on, and fails if a date differs by a second or if a row's working does not end on
+its date. A change to either function keeps both promises, or that module fails.
+
 It is not cached. Measured 2026-12-03 on a copy of the content: 21 tables, 0.5 MB and about
 120 ms without the three big tables (`lab.HEAVY`: skills, support cards, umas, 4.5 MB more),
 which are sent only when asked for by name. The `site-admin` cache has eight slots in a

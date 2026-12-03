@@ -7,6 +7,8 @@ the whole of the data in the editor's browser and ask the server nothing more.
       -> {as_of, tables: [{resource, label, label_plural, group, count,
                            fields, computed, rows}], left_out}
     GET /site-admin/lab/as-of  -> {as_of}
+    GET /site-admin/lab/dates  -> {as_of, factor, rows}  every dated row with
+                                  the working behind its date (`dates`, below)
 
 WHAT A ROW HOLDS. Its id, its label (what the record is called, `str()` of
 it) and every stored column in the change trail's format (trail.py, codec.py):
@@ -35,10 +37,14 @@ fresh, and the three big tables (HEAVY) are left out unless asked for by name.
 the Lab asks the small route for it and reads the snapshot again when it moves.
 """
 
+from datetime import timedelta
+
 from django.db import models
 
 from .. import predictions
-from ..models import AdminChange, BannerTimeline, ChampionsMeeting, EventKind, LeagueOfHeroes, StoryEvent
+from ..models import (
+    AdminChange, BannerTimeline, CalculationConstants, ChampionsMeeting, EventKind, LeagueOfHeroes, StoryEvent,
+)
 from . import access, codec, engine, registry, tiers
 
 # Left out of the snapshot unless named in `?tables=`: together they are nine
@@ -261,4 +267,127 @@ def snapshot(request, names=None):
         "as_of": stamp,
         "tables": [_table(model, objects[model], entries.get(model)) for model in chosen],
         "left_out": [name for name in by_name if name not in chosen_names],
+    }
+
+
+# ── Why this date (notes/data-lab-plan.md, PR 2 and Design 5) ────────────────
+#
+# The working is written by the two functions that compute the dates
+# (`steps` on predictions.compute_effective_dates and apply_schedule_offsets),
+# as they go. Nothing below works a date out: it reads the working and turns
+# it into JSON, so the explanation cannot drift from the answer.
+
+_DAY = timedelta(days=1)
+
+
+def _days(delta):
+    """A timedelta as days, to two places: what the Schedule board shows."""
+    return None if delta is None else round(delta / _DAY, 2)
+
+
+def _named(model, row_id, labels):
+    """A row another row's working points at. Its name only when the caller
+    may view its table (`labels` holds viewable tables only)."""
+    return {
+        "resource": registry.resource_name(model),
+        "id": row_id,
+        "label": labels.get(model, {}).get(row_id),
+    }
+
+
+def _steps_json(model, row, labels):
+    """One predicted row's working as JSON, in the order the site works in:
+    the anchor, the JP gap times the factor, the raw instant, the offsets on
+    the way (its own number or rule among them), the snap."""
+    offsets = row.get("offsets", [])
+    total = sum((point["shift"] for point in offsets), timedelta())
+    rule = row.get("rule")
+    return {
+        "anchor": {
+            **_named(model, row["anchor_id"], labels),
+            "jp_start": codec.plain(row["anchor_jp_start"]),
+            "global_start": codec.plain(row["anchor_global_start"]),
+        },
+        "jp_days": _days(row["jp_gap"]),
+        "factor": row["factor"],
+        "factor_days": _days(row["jp_gap"] * row["factor"]),
+        "raw_start": codec.plain(row["raw_start"]),
+        "raw_end": codec.plain(row["raw_end"]),
+        # The date before any offset, snapped: what every "at or before"
+        # test in the walk reads.
+        "base_start": codec.plain(row["base_start"]),
+        "base_end": codec.plain(row["base_end"]),
+        "offsets": [
+            {**_named(point["model"], point["id"], labels), "days": _days(point["shift"]), "rule": point["rule"]}
+            for point in offsets
+        ],
+        "offset_days": _days(total),
+        "shifted_start": codec.plain(row["raw_start"] + total),
+        "shifted_end": codec.plain(row["raw_end"] + total) if row["raw_end"] is not None else None,
+        "rule": None if rule is None else {
+            "target": codec.plain(rule["target"]),
+            "own": codec.plain(rule["own"]),
+            "days": _days(rule["shift"]),
+        },
+    }
+
+
+def dates(request):
+    """The answer of GET /site-admin/lab/dates: every banner window, Champions
+    Meeting and League of Heroes the caller may view, in calendar order, with
+    its stored dates, the dates the site works out and, for a predicted row,
+    the working behind them.
+
+    All three calendars are always resolved (one offset pass spans them); a
+    table the caller may not view is left out of the rows, and a row of it
+    that another row's working points at is named by id only."""
+    viewable = [model for model in DATED if access.can(request, model, access.VIEW)]
+    stamp = as_of()
+    steps = {}
+    maps = predictions.build_effective_date_maps(steps=steps)
+    stored = {
+        model: {row["id"]: row for row in model.objects.values("name", *predictions.date_fields(model))}
+        for model in viewable
+    }
+    labels = {model: {row_id: row["name"] for row_id, row in rows.items()} for model, rows in stored.items()}
+    rows = []
+    for model in viewable:
+        resource = registry.resource_name(model)
+        for row_id, row in stored[model].items():
+            entry = maps[model][row_id]
+            rule = entry.get("rule")
+            working = steps[model].get(row_id)
+            rows.append({
+                "resource": resource,
+                "id": row_id,
+                "label": row["name"],
+                "jp_start": codec.plain(row["jp_start_date"]),
+                "jp_end": codec.plain(row["jp_end_date"]),
+                "global_start": codec.plain(row["global_start_date"]),
+                "global_end": codec.plain(row["global_end_date"]),
+                "offset": row["schedule_offset_days"],
+                # The rule as stored; whether it does anything is in
+                # rule_offset_days (None: it can't apply, or the row is confirmed).
+                "rule": None if row.get("offset_relative_to_id") is None else {
+                    **_named(BannerTimeline, row["offset_relative_to_id"], labels),
+                    "reference_point": row["offset_reference_point"],
+                    "own_point": row["offset_own_point"],
+                    "days": row["offset_relative_days"],
+                },
+                "starts": codec.plain(entry["start_date"]),
+                "ends": codec.plain(entry["end_date"]),
+                "predicted": entry["is_predicted"],
+                "applied_offset_days": entry["applied_offset_days"],
+                "rule_offset_days": entry["rule_offset_days"] if rule is not None else None,
+                "rule_met": entry["rule_met"] if rule is not None else None,
+                "steps": None if working is None else _steps_json(model, working, labels),
+            })
+    # Calendar order; a row with no date last, by name.
+    rows.sort(key=lambda row: (row["starts"] is None, row["starts"] or "", row["resource"], row["label"]))
+    return {
+        "as_of": stamp,
+        # Already public (GET /calculation-constants): the one constant the
+        # working needs, so tier B stays closed.
+        "factor": float(CalculationConstants.load().prediction_factor),
+        "rows": rows,
     }
