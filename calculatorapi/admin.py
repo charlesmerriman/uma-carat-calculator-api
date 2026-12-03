@@ -511,7 +511,7 @@ class BannerTimelineAdmin(SourcesColumnMixin, GlobalDatesStatusMixin, ScheduleOf
         dates obey it. Only on the banner's own page: a list would need it per
         row."""
         if obj is None or obj.pk is None or obj.offset_relative_to_id is None:
-            return "—"
+            return "–"
         entry = build_effective_date_maps()[BannerTimeline].get(obj.pk) or {}
         if not entry.get("is_predicted"):
             return "Inactive: this banner's global dates are confirmed."
