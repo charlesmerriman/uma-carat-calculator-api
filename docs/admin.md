@@ -638,6 +638,32 @@ never from a staged version, and the skills it first defined turn from "Coming t
 on Global (the message says how many). **Ignore** sets a version aside. The check posts new
 versions and revisions to #calc-ops with a link here.
 
+## The Lab's snapshot (for Admin mode on the site)
+
+The Lab is a page of the site's Admin panel (`registry.PAGES`, key `lab`, open with the
+content section) for work that spans records: a table as a sheet, every date and where it
+comes from, checks, and later scripts. Plan: `notes/data-lab-plan.md`.
+
+It reads the content ONCE, through `GET /site-admin/lab/snapshot` (`site_admin/lab.py`), and
+works on that copy in the editor's browser. What the snapshot holds:
+
+- **Tier A tables the caller may view, and nothing else.** Each table is asked for through
+  `access.can`; accounts, plans, supporters and the calculation constants are never in it,
+  even when named. A script works on the snapshot, so this is also what keeps a script from
+  ever reading a person.
+- **Stored values in the change trail's format**, so a value read here can be sent back
+  through a save unchanged.
+- **The dates the site works out**, beside the stored ones, under `computed`. They come from
+  `predictions.build_effective_date_maps`, the function `/calculator-data` reads, so the Lab
+  can never show a date the site would not.
+- **A `translated` mark on UmaTL's columns** (`translated_*`), which the Lab's "brief for my
+  AI" leaves out. A test pins the mark to the models.
+
+It is not cached. Measured 2026-12-03 on a copy of the content: 21 tables, 0.5 MB and about
+120 ms without the three big tables (`lab.HEAVY`: skills, support cards, umas, 4.5 MB more),
+which are sent only when asked for by name. The `site-admin` cache has eight slots in a
+0.5 GB container, so megabytes are not kept there to save a tenth of a second.
+
 ## The change trail (for Admin mode on the site)
 
 Every save and delete made here also writes an `AdminChange` row (`data-model.md`,

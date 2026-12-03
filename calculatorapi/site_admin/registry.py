@@ -96,6 +96,9 @@ PAGES = (
     # all content tables, so it opens with the content section.
     Page("schedule", ("content",)),
     Page("library", ("content", "site")),
+    # The Lab (notes/data-lab-plan.md) reads and stages content across tables,
+    # so it opens with the content section, like the Schedule board.
+    Page("lab", ("content",)),
     Page("people", ("people",)),
     Page("history", always=True),
 )

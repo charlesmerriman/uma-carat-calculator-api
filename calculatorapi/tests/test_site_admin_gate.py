@@ -179,7 +179,7 @@ class AccessTests(CalculatorTestCase):
         # The same answer in the new shape (registry.PAGES): Schedule and Library
         # open with the content tables, and no page opens that a section did not.
         self.assertEqual(
-            access.pages_for(_request(self.root)), ["today", "schedule", "library", "history"])
+            access.pages_for(_request(self.root)), ["today", "schedule", "library", "lab", "history"])
         self.assertNotIn("people", access.pages_for(_request(self.editor)))
         self.assertEqual(access.pages_for(_request(self.bare_staff)), ["today", "history"])
         self.assertEqual(access.pages_for(_request(self.player)), [])
@@ -202,7 +202,7 @@ class AccountBlockTests(CalculatorTestCase):
         self.assertEqual(
             self.get_block(_superuser()),
             {"on": True, "sections": ["today", "content", "site", "history"],
-             "pages": ["today", "schedule", "library", "history"], "unlock": "none"},
+             "pages": ["today", "schedule", "library", "lab", "history"], "unlock": "none"},
         )
 
     @override_settings(SITE_ADMIN_ENABLED=False)

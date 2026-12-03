@@ -218,7 +218,7 @@ class GateTests(EngineTestCase):
         # Beside the old keys, which the live web still reads (registry.py).
         schema = self.api.get("/site-admin/schema").json()
         self.assertEqual(schema["sections"], ["today", "content", "site", "history"])
-        self.assertEqual(schema["pages"], ["today", "schedule", "library", "history"])
+        self.assertEqual(schema["pages"], ["today", "schedule", "library", "lab", "history"])
         self.assertEqual(
             [group["label"] for group in schema["groups"]],
             ["Banners", "Events", "Characters", "PvP", "Income", "Site"])

@@ -29,6 +29,8 @@ POST   /site-admin/attention/<check>/<id>        Mark as fine
 DELETE /site-admin/attention/<check>/<id>        its Undo
 GET    /site-admin/bot-preview                   the Discord bot's posts, the next 14 days
 GET    /site-admin/<resource>?attention=<check>  a check's rows, as the list
+GET    /site-admin/lab/snapshot[?tables=a,b]     every content table the caller may view, in one read
+GET    /site-admin/lab/as-of                     the newest change's id: has the snapshot gone stale
 
 All IsAuthenticated, then the gate: Admin mode switched on and an active
 staff account (site_admin.access). Anyone else, and any resource the caller
@@ -51,7 +53,7 @@ from rest_framework.throttling import UserRateThrottle
 from calculatorapi import announcements, discord_messages
 from calculatorapi.models import AdminChange, BannerTimeline
 from calculatorapi.site_admin import (
-    access, attention, bulk, engine, game_files, images, impact, lists, pickers, registry, search, tiers, undo,
+    access, attention, bulk, engine, game_files, images, impact, lab, lists, pickers, registry, search, tiers, undo,
 )
 
 NOT_FOUND = {"error": "Not found."}
@@ -461,3 +463,38 @@ def site_admin_game_race(request, resource, number):
 @_gate
 def site_admin_search(request):
     return Response({"groups": search.search(request, request.query_params.get("q", ""))})
+
+
+# ── The Lab (notes/data-lab-plan.md) ─────────────────────────────────────────
+
+def _lab_gate(view):
+    """The Lab's page is open to this account (registry.PAGES), on top of the
+    gate every route has; each table in an answer is still asked for one by
+    one (`access.can`), so this only spares a caller with no content at all
+    an empty answer."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if "lab" not in access.pages_for(request):
+            return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+        return view(request, *args, **kwargs)
+
+    return wrapped
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+@_lab_gate
+def site_admin_lab_snapshot(request):
+    tables = request.query_params.get("tables")
+    names = None if tables is None else [name for name in tables.split(",") if name]
+    return Response(lab.snapshot(request, names))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+@_lab_gate
+def site_admin_lab_as_of(request):
+    return Response({"as_of": lab.as_of()})
