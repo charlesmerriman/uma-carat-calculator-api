@@ -29,7 +29,9 @@ Prediction model (fixed anchor):
   instant falls on (`snap_to_reset`). Raw results carry a fractional time of
   day (0.64 x a whole number of days), which no real banner has, and which made
   the displayed day flip per viewer timezone on a random subset of rows. The
-  source sheet does the same: datetime -> date -> fixed time.
+  source sheet does the same: datetime -> date -> fixed time. The raw instants
+  are kept beside the snapped ones (`raw_start`, `raw_end`): the offset pass
+  adds its offsets to those and snaps again, last.
 - Confirmed rows pass through unchanged with is_predicted=False.
 - Rows with no usable dates (or when no anchor exists) resolve to
   (None, None, False).
