@@ -100,8 +100,6 @@ section "Uma Musume Data"), inlines (timeline → banners; banner → featured u
 PvP guide → its sections, one tab per running style), autocomplete pickers, image previews, and
 `CustomUser` mounted on Django's `UserAdmin`.
 
-- `GameEvent`'s reward amounts are plain fields on its own edit page (a "Rewards"
-  fieldset), **not** an inline — a `GameEvent` carries at most one reward package.
 - `EventKind` ("Event kinds") is the list of kinds beyond the four built in. Its `slug` is
   read-only once saved, a kind that events still use offers no delete, and the page has no
   "delete selected" action (a queryset delete would skip the model's guard). The Events
@@ -115,12 +113,15 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
   (`resolve_event_dates` once for the page's rows, in `get_changelist_instance`), and the Kind
   column reads an annotation, so the list asks
   nothing per row. **On the Timeline** is `show_on_timeline` as Automatic / Show / Hide.
-  **How it pays**, **Other rewards** and **Sources and notes** hold the columns the Carat
-  Data Sheet rework added; nothing reads them yet (`data-model.md`). The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
+  **How it pays** (with the `in_income` tick, "counts in the planner"), **Other rewards** and
+  **Sources and notes** hold the columns the Carat Data Sheet rework added; How it pays and the
+  tick drive the planner's event income (`income-calculation.md`, "Event Rewards"). The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
   read-only on an event the import made (one with a `game_id`), so an edit can't be undone by
   the next deploy; an event made by hand has no `game_id` and stays editable throughout. `save_model` ticks `rewards_edited` whenever a reward field changes, which is what
-  stops the import writing rewards (the team's figures win). Display only: nothing here feeds
-  the projection. `notes/story-events-plan.md`.
+  stops the import writing rewards (the team's figures win). The rewards of an event with the
+  tick on are players' event income, so a change here moves projections on the next page
+  load. `notes/story-events-plan.md`, `notes/carat-data-sheet-plan.md`. (The old **Game
+  events** page went with `GameEvent` on 2026-12-02.)
 - The three M2M join models are edited only via inlines; they are not registered
   top-level.
 - `DailyLegendRaceRelease` edits its umas through `DailyLegendRaceUmaInline`
@@ -604,8 +605,8 @@ child are inline-only (`test_join_models_not_registered_top_level`).
 
 One singleton row holding every tunable number the carat projection uses, at
 **Configuration → Calculation constants** in the sidebar. Grouped into fieldsets
-(daily income, packs & passes, login campaigns & gifts, pull costs & uncap, the
-event carat decay curve, global date prediction, PvP milestones); each field's help
+(daily income, packs & passes, login campaigns & gifts, pull costs & uncap, global
+date prediction, PvP milestones); each field's help
 text names the source spreadsheet cell it corresponds to. The PvP milestones are hours
 after a CM / LoH start date; only an owner account can change them.
 
@@ -622,8 +623,7 @@ makes no sense for a single row:
 `CONTENT_MODELS` (see `management/commands/create_content_editor_group.py`), so
 the group gets no permission on it and unfold hides the whole Configuration
 section for them. That is intentional: these numbers change every user's
-projection, and `prediction_factor` / `game_event_end_buffer_days` change banner
-*dates* too.
+projection, and `prediction_factor` changes banner *dates* too.
 
 Model validators catch the obviously wrong (negatives, an out-of-range
 prediction factor). Nothing catches a plausible-but-wrong figure, so treat the

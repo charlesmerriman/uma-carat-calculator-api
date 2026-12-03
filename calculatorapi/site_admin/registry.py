@@ -58,7 +58,7 @@ SECTIONS = (
     Section("content", (
         "BannerTimeline", "BannerUma", "BannerSupport", "BannerStepUp",
         "ChampionsMeeting", "LeagueOfHeroes", "RaceCourse", "PvpGuide",
-        "GameEvent", "StoryEvent", "EventKind", "Scenario", "DailyLegendRaceRelease", "AnniversaryEvent",
+        "StoryEvent", "EventKind", "Scenario", "DailyLegendRaceRelease", "AnniversaryEvent",
         "Uma", "SupportCard", "Skill",
         "ClubRank", "TeamTrialsRank", "ChampionsMeetingRank", "LeagueOfHeroesRank",
         "CalculationConstants",
@@ -116,7 +116,7 @@ class Group(NamedTuple):
 GROUPS = (
     Group("banners", "Banners", ("BannerTimeline", "BannerUma", "BannerSupport", "BannerStepUp")),
     Group("events", "Events", (
-        "ChampionsMeeting", "LeagueOfHeroes", "GameEvent", "StoryEvent", "Scenario",
+        "ChampionsMeeting", "LeagueOfHeroes", "StoryEvent", "Scenario",
         "DailyLegendRaceRelease", "AnniversaryEvent", "EventKind",
     )),
     Group("characters", "Characters", ("Uma", "SupportCard", "Skill")),

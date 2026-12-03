@@ -126,6 +126,43 @@ class SpikeTests(EngineTestCase):
         self.assertTrue(banner.is_recommended)
         self.assertEqual(response.json()["values"]["global_start_date"], "2026-03-05T22:00:00Z")
 
+    def test_a_banner_window_is_placed_against_an_earlier_one(self):
+        """The relative offset (notes/relative-offsets-plan.md) through the
+        site's editor: the fields read, a rule saves, and the model's clean()
+        answers as field errors."""
+        earlier = make_timeline(name="Duramente", jp_start_date=datetime.datetime(2026, 2, 1, 22, tzinfo=UTC))
+        window = make_timeline(name="Transcend", jp_start_date=datetime.datetime(2026, 2, 15, 22, tzinfo=UTC))
+        record = self.read("bannertimeline", window.pk)
+        self.assertEqual(record["fields"]["offset_relative_to"]["type"], "one")
+        self.assertEqual(record["values"]["offset_own_point"], "end")
+        self.assertIn("relative_offset_now", record["display"])
+
+        response = self.patch("bannertimeline", window.pk, {
+            "version": record["version"],
+            "fields": {"offset_relative_to": earlier.pk, "offset_relative_days": 0},
+        })
+        self.assertEqual(response.status_code, 200, response.content[:800])
+        window.refresh_from_db()
+        self.assertEqual(window.offset_relative_to_id, earlier.pk)
+
+        # A rule and a plain number together, and a reference that starts later.
+        record = self.read("bannertimeline", window.pk)
+        response = self.patch("bannertimeline", window.pk, {
+            "version": record["version"], "fields": {"schedule_offset_days": 3},
+        })
+        self.assertEqual(response.status_code, 400, response.content[:800])
+        self.assertIn("fields.schedule_offset_days", [error["path"] for error in response.json()["errors"]])
+        record = self.read("bannertimeline", earlier.pk)
+        response = self.patch("bannertimeline", earlier.pk, {
+            "version": record["version"], "fields": {"offset_relative_to": window.pk},
+        })
+        self.assertEqual(response.status_code, 400, response.content[:800])
+        self.assertIn("fields.offset_relative_to", [error["path"] for error in response.json()["errors"]])
+
+        # The banner the rule points at can't be deleted while the rule stands.
+        response = self.api.delete(f"/site-admin/bannertimeline/{earlier.pk}", {"confirm": 1}, format="json")
+        self.assertEqual(response.status_code, 400, response.content[:800])
+
     def test_the_rank_grid_lists_and_saves_a_cell(self):
         rank = ClubRank.objects.create(name="SS", income_amount=400)
         listing = self.api.get("/site-admin/clubrank").json()
@@ -251,7 +288,6 @@ class RoundTripTests(EngineTestCase):
         factories.make_step_up_banner(timeline=window)
         cm = factories.make_champions_meeting()
         factories.make_league_of_heroes()
-        factories.make_game_event(banner_timeline=window)
         factories.make_daily_legend_race(banner_timeline=window)
         from calculatorapi.models import PvpGuide  # pylint: disable=import-outside-toplevel
         PvpGuide.objects.create(champions_meeting=cm, visibility="private")
@@ -276,7 +312,7 @@ class RoundTripTests(EngineTestCase):
                 self.assertEqual(response.json()["values"], record["values"])
                 covered.append(item["name"])
         self.assertFalse(AdminChange.objects.exists(), list(AdminChange.objects.values("object_label", "after")))
-        self.assertGreaterEqual(len(covered), 20, covered)
+        self.assertGreaterEqual(len(covered), 19, covered)  # 20 until GameEvent went (2026-12-02)
 
     def test_every_content_add_form_reads(self):
         schema = self.api.get("/site-admin/schema").json()["resources"]

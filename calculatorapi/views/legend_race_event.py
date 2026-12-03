@@ -17,6 +17,7 @@ thing on the same page.
 from django.db.models import Prefetch
 from rest_framework import serializers
 
+from calculatorapi.event_art import is_name_logo
 from calculatorapi.models import EventKind, EventKindSchedule, LegendRaceEntry, StoryEvent
 from calculatorapi.predictions import effective_sort_key, legend_race_dates
 
@@ -39,11 +40,18 @@ class LegendRaceSerializer(serializers.ModelSerializer):
     portrait_layers = serializers.ReadOnlyField(source="uma.portrait_layers")
     start_date = serializers.SerializerMethodField()
     end_date = serializers.SerializerMethodField()
+    # True when `image` is her name logo alone: the site draws her portrait
+    # beside it, so every race shows a face (the owner, 2026-12-01).
+    image_is_logo = serializers.SerializerMethodField()
 
     class Meta:
         model = LegendRaceEntry
         fields = ("id", "uma_id", "name", "game_id", "portrait", "portrait_layers", "image",
-                  "start_date", "end_date", "carat_amount", "ssr_shard_amount", "sr_shard_amount")
+                  "image_is_logo", "start_date", "end_date",
+                  "carat_amount", "ssr_shard_amount", "sr_shard_amount")
+
+    def get_image_is_logo(self, obj):
+        return bool(obj.image) and is_name_logo(obj.image.name)
 
     def _dates(self, obj):
         return self.context["race_dates"].get(obj.id, (None, None))

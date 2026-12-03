@@ -14,7 +14,7 @@ from calculatorapi.models import (
     CustomUser,
     ClubRank, TeamTrialsRank, ChampionsMeetingRank, LeagueOfHeroesRank,
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
-    ChampionsMeeting, LeagueOfHeroes, GameEvent, Scenario,
+    ChampionsMeeting, LeagueOfHeroes, Scenario,
     DailyLegendRaceRelease, DailyLegendRaceUma,
     AnniversaryEvent, AnniversaryEventBanner, AnniversaryEventProduct,
 )
@@ -147,14 +147,6 @@ def make_league_of_heroes(name='Test LoH', jp_start_date=None, jp_end_date=None,
         global_start_date=global_start_date, global_end_date=global_end_date,
         schedule_offset_days=schedule_offset_days,
     )
-
-
-def make_game_event(name='Test Event', banner_timeline=None, **reward_fields):
-    """Create a GameEvent, optionally linked to a BannerTimeline. Dates are
-    always derived from banner_timeline (or null when unlinked) — GameEvent
-    has no date fields of its own. Reward amounts (carat_amount,
-    carats_throughout, etc.) can be passed as kwargs; they default to 0."""
-    return GameEvent.objects.create(name=name, banner_timeline=banner_timeline, **reward_fields)
 
 
 def make_scenario(name='Test Scenario', banner_timeline=None, image=None):

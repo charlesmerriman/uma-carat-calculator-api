@@ -59,8 +59,8 @@ python manage.py createsuperuser
 - **Some of these figures are shown on the site** (since 2026-10-27): the Rankings
   page's Pull plans tab (`GET /rankings/pull-plans`, `views/rankings.py`) reads
   `banner_popularity`, `step_up_popularity` and `demand_calendar` and shows the same
-  counts to Patreon supporters, rebuilt at most once every half day. It is behind the Raptive
-  gate (guide editors only) until the owner lifts it. Same exclusions: staff out,
+  figures as shares, rebuilt at most once every half day: whole to Patreon supporters, the
+  first 20 banners to everyone else (since 2026-12-02; guide editors only before). Same exclusions: staff out,
   active plans only. Since step 4 of the redesign (notes/rankings-redesign-plan.md) the
   Rankings payloads also carry figures the dashboard doesn't show, counted in
   `calculatorapi/rankings_figures.py` by the same rules: each banner's pull spread and

@@ -2,8 +2,8 @@
 story events, main story chapters, anniversary missions and special events,
 told apart by `kind`.
 
-Display only: the income ledger never reads these (it reads GameEvent), and
-the cards and umas here never reach selector eligibility, which is built from
+The income ledger reads the same rows (ledger._event_rows); the cards and
+umas here never reach selector eligibility, which is built from
 banner links alone (eligibility.build_first_jp_date_maps). See
 notes/story-events-plan.md and notes/story-events-plan-2.md.
 

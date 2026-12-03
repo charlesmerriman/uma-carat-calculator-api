@@ -156,7 +156,13 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from calculatorapi import course_zones_cache, public_payload_cache, pvp_catalogue_cache, skills_cache
+from calculatorapi import (
+    course_zones_cache,
+    public_payload_cache,
+    pvp_catalogue_cache,
+    pvp_guide_cache,
+    skills_cache,
+)
 from calculatorapi.models import GameDataRegion, GameDataStatus, GameDataVersion
 from calculatorapi.models import Skill, SkillAlias, SkillEvolutionCondition, Spark, SparkKind, SupportCard, Uma
 from calculatorapi.game_data_sources import (
@@ -170,6 +176,9 @@ from calculatorapi.free_card_event_import import (
 )
 from calculatorapi.rate_up_import import (
     plan_rate_ups, report_lines as rate_up_report_lines, write_rate_ups,
+)
+from calculatorapi.campaign_import import (
+    plan_campaign_ids, report_lines as campaign_report_lines, write_campaign_ids,
 )
 from calculatorapi.story_event_import import (
     plan_story_events, report_lines as story_report_lines, write_story_events,
@@ -196,8 +205,9 @@ def load_snapshot(directory):
     # 2026-10-27 no sparks, and one from before 2026-11-12 no objectives or card effects.
     # Story events arrived 2026-11-17 (notes/story-events-plan.md).
     # Support gachas (each one's SR and R rate-ups) arrived 2026-11-27.
+    # The campaign table (the mission logos' ids) arrived 2026-12-02.
     for name in ("support_events", "skill_text_ahead", "sparks", "objectives", "support_effects",
-                 "story_events", "free_card_events", "support_gachas"):
+                 "story_events", "free_card_events", "support_gachas", "campaigns"):
         path = directory / f"{name}.json"
         files[name] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
     # Every race's English name by race instance id, for a JP route's goals; a
@@ -544,6 +554,9 @@ class Command(BaseCommand):
             plan_rate_ups(
                 snapshot["support_gachas"],
                 sources.jp.get("support_gachas", []) if sources.jp else [],
+            ),
+            plan_campaign_ids(
+                snapshot["campaigns"], sources.jp.get("campaigns", []) if sources.jp else [],
             ),
         ]
         if sources.jp is not None:
@@ -938,6 +951,9 @@ class Command(BaseCommand):
                 if plan.get("rate_ups"):
                     written += write_rate_ups(plan)
                     continue
+                if plan.get("campaigns"):
+                    written += write_campaign_ids(plan)
+                    continue
                 for row, diff in plan["changed"]:
                     for column, value in diff.items():
                         setattr(row, column, value)
@@ -961,6 +977,7 @@ class Command(BaseCommand):
         # is that a bulk writer drops the cache itself, so this does too.
         public_payload_cache.invalidate()
         pvp_catalogue_cache.invalidate()
+        pvp_guide_cache.invalidate()
         skills_cache.invalidate()
         # A skill's condition places its zones on every course map.
         course_zones_cache.invalidate()
@@ -990,9 +1007,10 @@ class Command(BaseCommand):
 
     def _report_jp_plan(self, plan, verb, dry_run):
         """Report the JP pass's two plan kinds and the story events; False for any other plan."""
-        if plan.get("story") or plan.get("free_events") or plan.get("rate_ups"):
+        if plan.get("story") or plan.get("free_events") or plan.get("rate_ups") or plan.get("campaigns"):
             lines = (story_report_lines if plan.get("story")
                      else free_event_report_lines if plan.get("free_events")
+                     else campaign_report_lines if plan.get("campaigns")
                      else rate_up_report_lines)
             for line, warning in lines(plan, dry_run):
                 self.stdout.write(self.style.WARNING(line) if warning else line)

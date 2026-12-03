@@ -1,0 +1,1578 @@
+{
+ "about": "The Guides tab's counting rules, one fixture for two implementations: utils/guideRankings.ts (the web repo's src/__tests__/fixtures/guideRankingsParity.json, the same file) and calculatorapi/rankings_guides.py must both give `expected` (notes/rankings-public-plan.md). `types` is the catalogue's card type per card (card 9 has none, so it is dropped); `known_umas` the umas the page can draw (53 is not); `events` the calendar in date order (cm-9 has no dates, so its guide is left out). Shares to six places. Change a rule on both sides and both copies together.",
+ "types": {
+  "1": "speed",
+  "2": "wit",
+  "3": "speed",
+  "4": "power"
+ },
+ "known_umas": [
+  50,
+  51,
+  52
+ ],
+ "events": [
+  "cm-1",
+  "loh-1",
+  "cm-2",
+  "cm-3"
+ ],
+ "guides": [
+  {
+   "kind": "cm",
+   "event": 1,
+   "scenario": 10,
+   "cards": [
+    {
+     "card": 1,
+     "deck": 100,
+     "style": "front",
+     "tier": "standard",
+     "role": "main"
+    },
+    {
+     "card": 2,
+     "deck": 100,
+     "style": "front",
+     "tier": "standard",
+     "role": "main"
+    },
+    {
+     "card": 3,
+     "deck": 100,
+     "style": "front",
+     "tier": "standard",
+     "role": "borrow"
+    },
+    {
+     "card": 4,
+     "deck": 100,
+     "style": "front",
+     "tier": "standard",
+     "role": "alt"
+    },
+    {
+     "card": 1,
+     "deck": 101,
+     "style": "pace",
+     "tier": "whale",
+     "role": "main"
+    },
+    {
+     "card": 9,
+     "deck": 101,
+     "style": "pace",
+     "tier": "whale",
+     "role": "main"
+    }
+   ],
+   "umas": [
+    {
+     "uma": 50,
+     "style": "front",
+     "stars": 3
+    },
+    {
+     "uma": 51,
+     "style": "pace",
+     "stars": 2
+    },
+    {
+     "uma": 53,
+     "style": "front",
+     "stars": 1
+    }
+   ]
+  },
+  {
+   "kind": "loh",
+   "event": 1,
+   "scenario": null,
+   "cards": [
+    {
+     "card": 2,
+     "deck": 200,
+     "style": "front",
+     "tier": "standard",
+     "role": "main"
+    },
+    {
+     "card": 3,
+     "deck": 200,
+     "style": "front",
+     "tier": "standard",
+     "role": "main"
+    },
+    {
+     "card": 1,
+     "deck": 201,
+     "style": "end",
+     "tier": "beginner",
+     "role": "borrow"
+    }
+   ],
+   "umas": [
+    {
+     "uma": 50,
+     "style": "end",
+     "stars": 1
+    },
+    {
+     "uma": 52,
+     "style": "front",
+     "stars": 2
+    }
+   ]
+  },
+  {
+   "kind": "cm",
+   "event": 2,
+   "scenario": 11,
+   "cards": [
+    {
+     "card": 3,
+     "deck": 300,
+     "style": "front",
+     "tier": "honorable",
+     "role": "main"
+    },
+    {
+     "card": 1,
+     "deck": 300,
+     "style": "front",
+     "tier": "honorable",
+     "role": "main"
+    },
+    {
+     "card": 4,
+     "deck": 301,
+     "style": "front",
+     "tier": "other",
+     "role": "main"
+    }
+   ],
+   "umas": [
+    {
+     "uma": 51,
+     "style": "front",
+     "stars": 1
+    }
+   ]
+  },
+  {
+   "kind": "cm",
+   "event": 9,
+   "scenario": 10,
+   "cards": [
+    {
+     "card": 1,
+     "deck": 900,
+     "style": "front",
+     "tier": "standard",
+     "role": "main"
+    }
+   ],
+   "umas": [
+    {
+     "uma": 50,
+     "style": "front",
+     "stars": 3
+    }
+   ]
+  },
+  {
+   "kind": "cm",
+   "event": 3,
+   "scenario": 11,
+   "cards": [
+    {
+     "card": 2,
+     "deck": 400,
+     "style": "late",
+     "tier": "whale",
+     "role": "main"
+    },
+    {
+     "card": 4,
+     "deck": 400,
+     "style": "late",
+     "tier": "whale",
+     "role": "borrow"
+    }
+   ],
+   "umas": [
+    {
+     "uma": 52,
+     "style": "late",
+     "stars": 1
+    }
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "name": "every box ticked, every guide",
+   "kinds": null,
+   "scenarios": null,
+   "styles": null,
+   "tiers": null,
+   "types": null,
+   "size": null,
+   "from": null,
+   "expected": {
+    "counted_events": [
+     "cm-1",
+     "loh-1",
+     "cm-2",
+     "cm-3"
+    ],
+    "decks": 7,
+    "cards": [
+     {
+      "card": 1,
+      "decks": 4,
+      "borrows": 1,
+      "alternatives": 0,
+      "share": 0.571429,
+      "events": [
+       "cm-1",
+       "loh-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        2
+       ],
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        2
+       ],
+       [
+        "pace",
+        1
+       ],
+       [
+        "end",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        1
+       ],
+       [
+        "whale",
+        1
+       ],
+       [
+        "beginner",
+        1
+       ],
+       [
+        "honorable",
+        1
+       ]
+      ],
+      "usage": [
+       2,
+       1,
+       1,
+       0
+      ]
+     },
+     {
+      "card": 2,
+      "decks": 3,
+      "borrows": 0,
+      "alternatives": 0,
+      "share": 0.428571,
+      "events": [
+       "cm-1",
+       "loh-1",
+       "cm-3"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-3",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        2
+       ],
+       [
+        "late",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        2
+       ],
+       [
+        "whale",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0,
+       1
+      ]
+     },
+     {
+      "card": 3,
+      "decks": 3,
+      "borrows": 1,
+      "alternatives": 0,
+      "share": 0.428571,
+      "events": [
+       "cm-1",
+       "loh-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        3
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        2
+       ],
+       [
+        "honorable",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       1,
+       0
+      ]
+     },
+     {
+      "card": 4,
+      "decks": 2,
+      "borrows": 1,
+      "alternatives": 1,
+      "share": 0.285714,
+      "events": [
+       "cm-2",
+       "cm-3"
+      ],
+      "by_event": [
+       [
+        "cm-2",
+        1
+       ],
+       [
+        "cm-3",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "late",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "other",
+        1
+       ],
+       [
+        "whale",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       0,
+       1,
+       1
+      ]
+     }
+    ],
+    "umas": [
+     {
+      "uma": 50,
+      "picks": 2,
+      "share": 0.333333,
+      "events": [
+       "cm-1",
+       "loh-1"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "loh-1",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "end",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "uma": 51,
+      "picks": 2,
+      "share": 0.333333,
+      "events": [
+       "cm-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "pace",
+        1
+       ],
+       [
+        "front",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "uma": 52,
+      "picks": 2,
+      "share": 0.333333,
+      "events": [
+       "loh-1",
+       "cm-3"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-3",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "late",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       1,
+       0,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "CM only, front only",
+   "kinds": [
+    "cm"
+   ],
+   "scenarios": null,
+   "styles": [
+    "front"
+   ],
+   "tiers": null,
+   "types": null,
+   "size": null,
+   "from": null,
+   "expected": {
+    "counted_events": [
+     "cm-1",
+     "cm-2",
+     "cm-3"
+    ],
+    "decks": 3,
+    "cards": [
+     {
+      "card": 1,
+      "decks": 2,
+      "borrows": 0,
+      "alternatives": 0,
+      "share": 0.666667,
+      "events": [
+       "cm-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        2
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        1
+       ],
+       [
+        "honorable",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0
+      ]
+     },
+     {
+      "card": 3,
+      "decks": 2,
+      "borrows": 1,
+      "alternatives": 0,
+      "share": 0.666667,
+      "events": [
+       "cm-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        2
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        1
+       ],
+       [
+        "honorable",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0
+      ]
+     },
+     {
+      "card": 2,
+      "decks": 1,
+      "borrows": 0,
+      "alternatives": 0,
+      "share": 0.333333,
+      "events": [
+       "cm-1"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "card": 4,
+      "decks": 1,
+      "borrows": 0,
+      "alternatives": 1,
+      "share": 0.333333,
+      "events": [
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "other",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       1,
+       0
+      ]
+     }
+    ],
+    "umas": [
+     {
+      "uma": 50,
+      "picks": 1,
+      "share": 0.5,
+      "events": [
+       "cm-1"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "uma": 51,
+      "picks": 1,
+      "share": 0.5,
+      "events": [
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       1,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "the next three from LoH 1, scenario 11 or none",
+   "kinds": null,
+   "scenarios": [
+    11,
+    null
+   ],
+   "styles": null,
+   "tiers": null,
+   "types": null,
+   "size": 3,
+   "from": "loh-1",
+   "expected": {
+    "counted_events": [
+     "loh-1",
+     "cm-2",
+     "cm-3"
+    ],
+    "decks": 5,
+    "cards": [
+     {
+      "card": 2,
+      "decks": 2,
+      "borrows": 0,
+      "alternatives": 0,
+      "share": 0.4,
+      "events": [
+       "loh-1",
+       "cm-3"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-3",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "late",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        1
+       ],
+       [
+        "whale",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       0,
+       1
+      ]
+     },
+     {
+      "card": 3,
+      "decks": 2,
+      "borrows": 0,
+      "alternatives": 0,
+      "share": 0.4,
+      "events": [
+       "loh-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        2
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        1
+       ],
+       [
+        "honorable",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0
+      ]
+     },
+     {
+      "card": 1,
+      "decks": 2,
+      "borrows": 1,
+      "alternatives": 0,
+      "share": 0.4,
+      "events": [
+       "loh-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "end",
+        1
+       ],
+       [
+        "front",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "beginner",
+        1
+       ],
+       [
+        "honorable",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0
+      ]
+     },
+     {
+      "card": 4,
+      "decks": 2,
+      "borrows": 1,
+      "alternatives": 0,
+      "share": 0.4,
+      "events": [
+       "cm-2",
+       "cm-3"
+      ],
+      "by_event": [
+       [
+        "cm-2",
+        1
+       ],
+       [
+        "cm-3",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "late",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "other",
+        1
+       ],
+       [
+        "whale",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       1,
+       1
+      ]
+     }
+    ],
+    "umas": [
+     {
+      "uma": 52,
+      "picks": 2,
+      "share": 0.5,
+      "events": [
+       "loh-1",
+       "cm-3"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-3",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "late",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       0,
+       1
+      ]
+     },
+     {
+      "uma": 50,
+      "picks": 1,
+      "share": 0.25,
+      "events": [
+       "loh-1"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "end",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "uma": 51,
+      "picks": 1,
+      "share": 0.25,
+      "events": [
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       1,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "standard and whale speed cards",
+   "kinds": null,
+   "scenarios": null,
+   "styles": null,
+   "tiers": [
+    "standard",
+    "whale"
+   ],
+   "types": [
+    "speed"
+   ],
+   "size": null,
+   "from": null,
+   "expected": {
+    "counted_events": [
+     "cm-1",
+     "loh-1",
+     "cm-2",
+     "cm-3"
+    ],
+    "decks": 4,
+    "cards": [
+     {
+      "card": 3,
+      "decks": 2,
+      "borrows": 1,
+      "alternatives": 0,
+      "share": 0.5,
+      "events": [
+       "cm-1",
+       "loh-1"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "loh-1",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        2
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        2
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "card": 1,
+      "decks": 2,
+      "borrows": 0,
+      "alternatives": 0,
+      "share": 0.5,
+      "events": [
+       "cm-1"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        2
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "pace",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        1
+       ],
+       [
+        "whale",
+        1
+       ]
+      ],
+      "usage": [
+       2,
+       0,
+       0,
+       0
+      ]
+     }
+    ],
+    "umas": [
+     {
+      "uma": 50,
+      "picks": 2,
+      "share": 0.333333,
+      "events": [
+       "cm-1",
+       "loh-1"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "loh-1",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "end",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0,
+       0
+      ]
+     },
+     {
+      "uma": 51,
+      "picks": 2,
+      "share": 0.333333,
+      "events": [
+       "cm-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "pace",
+        1
+       ],
+       [
+        "front",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       0,
+       1,
+       0
+      ]
+     },
+     {
+      "uma": 52,
+      "picks": 2,
+      "share": 0.333333,
+      "events": [
+       "loh-1",
+       "cm-3"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-3",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "late",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       1,
+       0,
+       1
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a window from an event with no guide",
+   "kinds": null,
+   "scenarios": null,
+   "styles": null,
+   "tiers": null,
+   "types": null,
+   "size": 3,
+   "from": "cm-1",
+   "expected": {
+    "counted_events": [
+     "cm-1",
+     "loh-1",
+     "cm-2"
+    ],
+    "decks": 6,
+    "cards": [
+     {
+      "card": 1,
+      "decks": 4,
+      "borrows": 1,
+      "alternatives": 0,
+      "share": 0.666667,
+      "events": [
+       "cm-1",
+       "loh-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        2
+       ],
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        2
+       ],
+       [
+        "pace",
+        1
+       ],
+       [
+        "end",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        1
+       ],
+       [
+        "whale",
+        1
+       ],
+       [
+        "beginner",
+        1
+       ],
+       [
+        "honorable",
+        1
+       ]
+      ],
+      "usage": [
+       2,
+       1,
+       1
+      ]
+     },
+     {
+      "card": 3,
+      "decks": 3,
+      "borrows": 1,
+      "alternatives": 0,
+      "share": 0.5,
+      "events": [
+       "cm-1",
+       "loh-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "loh-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        3
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        2
+       ],
+       [
+        "honorable",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       1
+      ]
+     },
+     {
+      "card": 2,
+      "decks": 2,
+      "borrows": 0,
+      "alternatives": 0,
+      "share": 0.333333,
+      "events": [
+       "cm-1",
+       "loh-1"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "loh-1",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        2
+       ]
+      ],
+      "by_tier": [
+       [
+        "standard",
+        2
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0
+      ]
+     },
+     {
+      "card": 4,
+      "decks": 1,
+      "borrows": 0,
+      "alternatives": 1,
+      "share": 0.166667,
+      "events": [
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ]
+      ],
+      "by_tier": [
+       [
+        "other",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       0,
+       1
+      ]
+     }
+    ],
+    "umas": [
+     {
+      "uma": 50,
+      "picks": 2,
+      "share": 0.4,
+      "events": [
+       "cm-1",
+       "loh-1"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "loh-1",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ],
+       [
+        "end",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       1,
+       0
+      ]
+     },
+     {
+      "uma": 51,
+      "picks": 2,
+      "share": 0.4,
+      "events": [
+       "cm-1",
+       "cm-2"
+      ],
+      "by_event": [
+       [
+        "cm-1",
+        1
+       ],
+       [
+        "cm-2",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "pace",
+        1
+       ],
+       [
+        "front",
+        1
+       ]
+      ],
+      "usage": [
+       1,
+       0,
+       1
+      ]
+     },
+     {
+      "uma": 52,
+      "picks": 1,
+      "share": 0.2,
+      "events": [
+       "loh-1"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       1,
+       0
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

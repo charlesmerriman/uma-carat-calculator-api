@@ -365,7 +365,6 @@ in that module).
   "user_planned_banner_data":    [ UserPlannedBanner ],
   "champions_meeting_data":      [ ChampionsMeeting ],
   "league_of_heroes_event_data": [ LeagueOfHeroes ],
-  "events_data":                 [ GameEvent ],
   "user_stats_data":             UserStats,
   "banner_timeline_data":        [ BannerTimeline ],
   "anniversary_event_data":      [ AnniversaryEvent ],
@@ -381,7 +380,7 @@ in that module).
 
 `user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. Step-up selections are the account's whichever plan is open.
 
-`user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `events_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `story_event_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
+`user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `story_event_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
 
 ---
 
@@ -730,7 +729,6 @@ These endpoints return static rank tables. All are public and support `list` and
 | `GET /teamtrialranks` | Team Trials rank tiers and weekly income amounts |
 | `GET /championsmeetingranks` | Champions Meeting placement tiers and per-event income amounts |
 | `GET /leagueofheroesranks` | League of Heroes rank tiers and income amounts |
-| `GET /events` | Game events, including their own reward amounts |
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
@@ -738,15 +736,26 @@ These endpoints return static rank tables. All are public and support `list` and
 
 All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object with two halves; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters` and `/site-content` have no retrieve action.
 
+`GET /events` (the old game events) was removed on 2026-12-02 with the `GameEvent` model;
+events reach a visitor only through `/calculator-data` (`story_event_data`,
+`legend_race_event_data` and `income_ledger`).
+
 ---
 
 ## PvP guides
 
 ### `GET /pvp-guides/<kind>/<event_id>`
 
-One event's PvP guide (`views/pvp_guide.py`). Public, read-only, **not cached** (one row
-plus a fixed set of prefetches; `test_query_count_does_not_grow_with_decks` pins it), no
-throttle. `kind` is `cm` or `loh`; `event_id` is the event's database id, the `id` in
+One event's PvP guide (`views/pvp_guide.py`). Public, read-only, no throttle. **Cached**
+in `pvp_guide_cache.py` (its own `pvp-guides` cache alias, TTL 300): the body is built once
+per guide version and kept as JSON bytes, two per guide (with and without the skills
+preview). The key holds the guide's `version` and `updated_at`, so a saved guide is read
+fresh at once and never drops another guide's body; a write to the catalogue it embeds
+(umas, cards, skills and their sources, the scenario) moves a generation and drops them all.
+A guide writer must end in `pvp_guide_revisions.record()` (they all do) or call
+`pvp_guide_cache.invalidate()`. Never cached, and run on every request: the guide row
+(one query), who may read it, and `comment_counts`. A miss costs one row plus a fixed set
+of prefetches (`test_query_count_does_not_grow_with_decks` pins it). `kind` is `cm` or `loh`; `event_id` is the event's database id, the `id` in
 `champions_meeting_data` / `league_of_heroes_event_data`.
 
 **`404`** `{"error": "Guide not found"}` for an unknown kind, an unknown event, an event
@@ -1211,12 +1220,35 @@ picture has a frame of its own. The guide's deck cards (`GET /pvp-guides/<id>`) 
 skill's `version` label (`○ white`, `◎ white`, `◎ gold`, `evolved`: `Skill.version_label`)
 are for the guide editor's pickers and its paste-from-the-sheet matching (2026-10-21).
 
+### Who gets what on `/rankings/*`
+
+Since 2026-12-02 (notes/rankings-public-plan.md) every route below answers **anyone**,
+guests included (`AllowAny`, `RankingsThrottle`: 600/hour per guest IP, 1200 per account).
+Early access gets the payload described under each route. Anyone else gets the same route
+cut where the page's "Show all" sits, tagged `"limited": true` (`rankings_public.py`): each
+list's top 10 (Pull plans and the favourites wall: 20) after the rows the page can't draw,
+`previous` holding only the sent rows at their old index (null elsewhere), and a `lookup` of
+the rows an opened row reads. Each limited answer is an allow-list (`rankings_public.SENT` /
+`LEFT_OUT`, tested). One URL, two answers, so every route sends `Cache-Control: private`
+and `Vary: Authorization`.
+
 ### `GET /rankings/guides`
 
 The Rankings page's Guide rankings tab (`/app/rankings`, `views/rankings.py`): every pick in
-the published guides, which the client counts (`utils/guideRankings.ts`). **Early access
-only** (`benefits.early_access`), like every `/rankings/*` route: 401 for a guest, 403 for
-anyone else without it. **Built at most once every half day** and never invalidated
+the published guides, which the client counts (`utils/guideRankings.ts`), for early access.
+**A free reader never gets the rows** (most are Supporters-only decks): the server counts by
+the same rules (`rankings_guides.py`, kept in step by `tests/fixtures/guide_rankings_parity.json`)
+under the reader's query string, `events` (the client's calendar order, refs like `cm-21`),
+`kinds`, `scenarios` (ids and `none`), `styles`, `tiers`, `types` (each absent = every box,
+present = exactly those), `window` (3, 5 or 10) with `from`, and `lens` (`overall`, a card
+type, `umas`). The answer: `scenarios`, `guided` and `unset` (event refs), `menu_counts` (the
+filter menus' counts over every guide), `counted_events`, `decks`, `scenario_count`,
+`lens_counts`, the top 10 `cards` (overall, for the search's places), `lens_cards` (under the
+lens) and `umas`, each with its totals by
+event, strategy and tier and its `usage` per counted event (never the deck rows), and
+`previous` (sparse). Under `FREE_MIN_DECKS` (30) counted decks it says `too_narrow` and sends
+no rows: one strategy, one tier and one guide is one deck. About 4 ms a request on prod's
+51 guides. **Built at most once every half day** and never invalidated
 (`rankings_cache.py`, the `rankings` cache alias); `generated_at` says when. Four queries on
 a miss, gzipped.
 
@@ -1254,9 +1286,11 @@ and drafts are never sent; past events are, and the client picks the window.
 
 ### `GET /rankings/gallery/<kind>/<event_id>`
 
-The PvP page's Rankings tab: one event's visible gallery posts (`gallery.visible_posts()`),
-counted on the server. Same gate and half-day cache as `/rankings/guides`; 404 for an unknown
-event or kind (`cm` / `loh`). Two queries on a miss.
+The Rankings page's PvP tab reads its post count and each uma's share of the posts: one
+event's visible gallery posts (`gallery.visible_posts()`), counted on the server. Same
+half-day cache as `/rankings/guides`; 404 for an unknown event or kind (`cm` / `loh`). Two
+queries on a miss. A limited answer carries `posts`, `decks` and the `umas` rows of the umas
+the PvP tab's limited answer shows, nothing else.
 
 ```json
 { "generated_at": "2026-10-27T20:15:03.120000+00:00", "posts": 143, "decks": 429,
@@ -1278,9 +1312,13 @@ any styles). `copied` is the event's three most copied visible posts (`copy_coun
 ### `GET /rankings/pull-plans`
 
 The Rankings page's Pull plans tab: the admin analytics' Popular banners tables and demand
-by month (`analytics/banners.py`), half-daily like every `/rankings/*` route. **Behind the
-Raptive gate**: early access AND a guide editor (`views/rankings.sees_pull_plans`, twin of
-the client's `useRankingsPullPlans`) until the owner says Raptive approved; 403 otherwise.
+by month (`analytics/banners.py`), half-daily like every `/rankings/*` route. Open to
+everyone since 2026-12-02 (guide editors only before, the Raptive gate). A limited answer
+follows `?type=uma|support|step_up` (else every type), `?sort=date|planners` (default
+`date`) and `?ended=1`: `banners` is the first 20 under them (`pull_plan_rows`, the port of
+the client's `pullPlanRows`, kept in step by `tests/fixtures/pull_plan_rows_parity.json`),
+`band` the figures the page reads from every banner (`ahead`, `most_planned`, and `leader`,
+the largest share under the filters), and `demand` whole.
 
 ```json
 { "generated_at": "...",
@@ -1310,8 +1348,11 @@ by the month a banner ends: this month and the next seventeen one by one, then `
 
 ### `GET /rankings/pvp/<kind>/<event_id>`
 
-The Rankings page's PvP tab for one event, same gate and half-day cache as every
-`/rankings/*` route; 404 for an unknown event. `built` is **every saved team**
+The Rankings page's PvP tab for one event, same half-day cache as every `/rankings/*`
+route; 404 for an unknown event. A limited answer cuts built umas and cards, What wins
+(ranked rows first, then thin ones, ten in all) and What beats players to ten, trios to
+five, with `lookup.runs` (a shown built uma's other CM Runs rows) and `lookup.umas` (a What
+wins uma's build shares). `built` is **every saved team**
 (`PvpTeam`, posted or not, staff out) by the gallery route's rule and shares (`count_teams`,
 `team_shares`), without the gallery's `posts` and `decks`. `runs` is CM Runs per uma and
 strategy: a runner ran every race of her ticket that has a result and won those whose
@@ -1341,7 +1382,8 @@ reads a missing `beaten_by` as empty.
 
 ### `GET /rankings/players`
 
-The Rankings page's Players tab, same gate and cache: the admin analytics among engaged
+The Rankings page's Players tab, same cache (a limited answer: the favourites cut to 20,
+the rest whole): the admin analytics among engaged
 accounts, staff out, as shares of them (that total is never sent). `favourites` (uma id,
 `people`: a COUNT, the one list that sends one, by the owner's call of 2026-11-13), `ranks` (Team Trials and club rank: the share who set one, and each rank's share of
 them, no "Not set" row), `income` (the share with each income option on, and `default_on`:
@@ -2435,47 +2477,14 @@ There is **no step-up equivalent of `free_pulls` or featured cards.** A step-up 
 free pulls, and the player picks their own cards from the back catalogue, so there is no
 `umas` / `support_cards` array to send.
 
-### `GameEvent`
-
-`start_date`/`end_date`/`is_predicted`/`applied_offset_days` are RESOLVED from the linked `banner_timeline` (a `GameEvent` has no `schedule_offset_days` of its own — it inherits whatever offset its banner ended up with)
-(not stored columns) — `end_date` trails the banner's own resolved end date by 4 days.
-`banner_timeline` is a nullable id: not every event ties to a single banner (some tie to
-Champions Meeting rewards instead, some are multi-banner campaign events), in which case
-`start_date`/`end_date` are `null` and `is_predicted` is `false`. The standalone `GET
-/events` route only ever resolves **confirmed** dates (no prediction) — the richer,
-possibly-predicted dates shown here are exclusive to `/calculator-data`.
-
-Reward amounts are fields on the event itself (no separate reward model/list).
-`carat_amount` and the ticket/shard/crystal fields are earned once `start_date` passes;
-`carats_throughout` is carats only, prorated client-side by elapsed time across
-`start_date`..`end_date` — see `backend/docs/income-calculation.md`.
-
-```json
-{
-  "id": 1,
-  "name": "string",
-  "image": "url | null",
-  "start_date": "ISO8601 | null",
-  "end_date": "ISO8601 | null",
-  "is_predicted": false,
-  "banner_timeline": 1,
-  "carat_amount": 0,
-  "carats_throughout": 0,
-  "support_ticket_amount": 0,
-  "uma_ticket_amount": 0,
-  "sr_shard_amount": 0,
-  "sr_crystal_amount": 0,
-  "ssr_shard_amount": 0,
-  "ssr_crystal_amount": 0
-}
-```
-
 ### `StoryEvent` (from `story_event_data`)
 
 An event and the free rewards it gives, for the Timeline row under its banner: a story
-event, a main story chapter, an anniversary's missions or a special event (`kind`). **Display
-only**: the income ledger never reads it (that is `GameEvent`), and its cards and umas never
-reach selector eligibility. Only events linked to a banner are sent.
+event, a main story chapter, an anniversary's missions or a special event (`kind`). This key
+is what the Timeline draws; the planner's event income comes from the same rows, but through
+`income_ledger` (every row with `in_income` on, shown or not), never from this key. Its cards
+and umas never reach selector eligibility. Only events the Timeline can place under a banner
+are sent (their own banner, else the one running at their start).
 
 - `kind` is `"story"`, `"main_story"`, `"anniversary"` or `"special"`. `game_id` is the game's
   id within its kind, null on an event an editor made by hand.
@@ -2535,37 +2544,42 @@ reach selector eligibility. Only events linked to a banner are sent.
 
 ### `IncomeLedgerRow` (from `income_ledger`)
 
-The flat, date-sorted timeline the projection queries for cumulative income totals, instead of accruing income window by window as it walks. Assembled by `calculatorapi/ledger.py` from the `GameEvent`, `ChampionsMeeting` and `LeagueOfHeroes` rows and date maps already built for this request — no extra queries, no prediction of its own.
+The flat, date-sorted timeline the projection queries for cumulative income totals, instead of accruing income window by window as it walks. Assembled by `calculatorapi/ledger.py` from the event rows (`StoryEvent` with `in_income` on), `ChampionsMeeting` and `LeagueOfHeroes`, with the dates resolved for this request; no prediction of its own.
+
+`kind` is `event`, `champions_meeting` or `league_of_heroes`; every row has the same keys. An
+event row (a story event paying 2,160 carats over 4 days):
 
 ```json
 {
-  "date": "ISO8601",
-  "kind": "event | champions_meeting | league_of_heroes",
+  "date": "2026-12-01T22:00:00Z",
+  "kind": "event",
   "source_id": 1,
-  "name": "Narita Brian",
+  "name": "Sweet Memories Teatime",
   "is_predicted": false,
-  "throughout_end": "ISO8601 | null",
   "event_number": null,
-  "carats": 80,
-  "carats_throughout": 1050,
-  "uma_tickets": 0,
-  "support_tickets": 0,
-  "ssr_shards": 0,
+  "payouts": ["2026-12-01T22:00:00Z", "2026-12-02T22:00:00Z", "2026-12-03T22:00:00Z", "2026-12-04T22:00:00Z"],
+  "tickets_at": null,
+  "shards_at": null,
+  "event_kind": "story",
+  "day_carats": [540, 540, 540, 540],
+  "carats": 2160,
+  "uma_tickets": 2,
+  "support_tickets": 2,
+  "ssr_shards": 3,
   "ssr_crystals": 0,
-  "sr_shards": 0,
+  "sr_shards": 3,
   "sr_crystals": 0
 }
 ```
 
-Five things to know:
+Six things to know:
 
-- **`date` is the instant the reward lands** — an event's resolved start; for a race event, its resolved **end less that kind's `RACE_REWARD_LEAD_TIME`**. A Champions Meeting or League of Heroes settles its placements at the daily reset **a day before** its window closes, so its row sits a day ahead of the end date the timeline shows (LoH since 2026-10-29; it used to be dated at its end). The offset is a `timedelta` of 23:59:59, so it preserves time of day — a CM closing 21:59:59 pays at 22:00:00 the day before. The client credits a row to a banner when `date <= banner end`, so a CM ending the day after a banner is never credited to that banner: its rewards arrive a minute after the banner closes.
-- **`event_kind` and `day_carats`** are set only while `CalculationConstants.event_income_source` is `events` (the event rows themselves are the source, `ledger._event_rows`): the event's kind, and on a multi-day event the carats each of `payouts` brings (`reward_schedule.py`; day k is `round(rest x k / days) - round(rest x (k - 1) / days)`, the first day also carrying `first_day_carats`). `carats` is then the WHOLE event, so a client that predates `day_carats` counts it all at `date`. A Legend Race event is one row per race, at that race's start. On `game_events` (the default) both are null / `[]`.
-- **`payouts` lists the instants a race event pays, one per payout day** (5 for a CM, 8 for an LoH; `calculatorapi/race_payouts.py`), the last always equal to `date`. Empty on `event` rows. **`tickets_at` / `shards_at`** are when a race event pays the rank's tickets and its shards (a CM both with the finals, at `date`; an LoH shards on day 3, tickets on day 4), each one of `payouts`; null on `event` rows. Each CM / LoH rank, and each of its `rewards` rows, carries `day_amounts`, the carats paid at each of those instants (`[]` = the rank pays everything at `date`; on a `rewards` row, the rank's own split scaled to the row's total).
-- **Race rows carry no amounts.** `champions_meeting` / `league_of_heroes` rows are indicators; what a placement pays depends on the user's rank row, which only the client knows. Every amount field is still present (as `0`), so the client never guards on shape.
+- **`date` is the instant the reward lands** — an event's resolved start (on a Legend Race event, each race's start); for a race event, its resolved **end less that kind's `RACE_REWARD_LEAD_TIME`**. A Champions Meeting or League of Heroes settles its placements at the daily reset **a day before** its window closes, so its row sits a day ahead of the end date the timeline shows (LoH since 2026-10-29; it used to be dated at its end). The offset is a `timedelta` of 23:59:59, so it preserves time of day — a CM closing 21:59:59 pays at 22:00:00 the day before. The client credits a row to a banner when `date <= banner end`, so a CM ending the day after a banner is never credited to that banner: its rewards arrive a minute after the banner closes.
+- **`event_kind` and `day_carats` are set on `event` rows** (`ledger._event_rows`): the event's kind, and on a multi-day event the carats each of `payouts` brings (`reward_schedule.py`; day k is `round(rest x k / days) - round(rest x (k - 1) / days)`, the first day also carrying `first_day_carats`; the rule is in `income-calculation.md`, "Event Rewards"). `carats` is the WHOLE event, so a client that predates `day_carats` counts it all at `date`. An event that pays in one go has `payouts` and `day_carats` empty. Tickets and shards always come at `date`. A Legend Race event is one row per race, at that race's start, with that race's carats and shards. Null / `[]` on race rows.
+- **`payouts` lists the instants a row pays, one per payout day.** On a multi-day `event` row the first is `date` and the later days follow the event's `later_days_at`. On a race row there are 5 for a CM and 8 for an LoH (`calculatorapi/race_payouts.py`), the last always equal to `date`. **`tickets_at` / `shards_at`** are when a race event pays the rank's tickets and its shards (a CM both with the finals, at `date`; an LoH shards on day 3, tickets on day 4), each one of `payouts`; null on `event` rows. Each CM / LoH rank, and each of its `rewards` rows, carries `day_amounts`, the carats paid at each of those instants (`[]` = the rank pays everything at `date`; on a `rewards` row, the rank's own split scaled to the row's total).
+- **Race rows carry no amounts.** `champions_meeting` / `league_of_heroes` rows are indicators; what a placement pays depends on the user's rank row, which only the client knows. Every amount field is still present (as `0`), so the client never guards on shape. The crystal fields are `0` on `event` rows too: events carry no crystals.
 - **`event_number` says which race event a row is**: `cm_number` / `loh_number` on race rows, `null` on `event` rows. It exists because what a rank pays depends on the event's number: each CM / LoH rank in `/calculator-data` carries `rewards`, `[{"from_event_number": 30, "income_amount": 3800}, ...]` ascending, and the client pays the largest `from_event_number` at or below the row's number, else the rank's own `income_amount` (`raceRewardAmount` in `frontend/src/utils/incomeLedger.ts`). The public `/championsmeetingranks` and `/leagueofheroesranks` carry the same list. The number rather than `source_id`, because it is the identity the game and the sheet use, and it is stable across databases.
-- **`throughout_end` is the linked banner's end, with `GAME_EVENT_END_DATE_BUFFER` already removed.** The `carats_throughout` pool decays over the banner, not over the event, whose own `end_date` trails it by 4 days. Emitting it pre-stripped is what stops the client keeping its own copy of that constant.
-- **No rows are filtered by "today".** The ledger is a set of dated facts, past ones included; the projection applies `today < date <= end` client-side so the whole calculation shares one anchor. Rows with no *resolvable* date are dropped, since a ledger row's only purpose is its position on the calendar.
+- **No rows are filtered by "today".** The ledger is a set of dated facts, past ones included; the projection applies its window client-side (`now <= instant <= end` for event payouts, `today <= date <= end` for race rows) so the whole calculation shares one anchor. Rows with no *resolvable* date are dropped, since a ledger row's only purpose is its position on the calendar.
 
 ### `CalculationConstants` (from `calculation_constants`)
 
@@ -2585,7 +2599,7 @@ Two things to know:
   `DecimalField` as a string by default; these are coerced to floats because the
   client feeds them straight into arithmetic, and `"0.664" * 2` is a silent `NaN`
   in JavaScript rather than an error. Affects `prediction_factor`,
-  `throughout_decay_k`, `throughout_decay_linear_slope`, `step_up_target_rate` and the
+  `step_up_target_rate` and the
   ten rate-up constants (`rate_up_rate_1..3`, `rate_up_pool_1..3`, and the support
   cards' `support_rate_up_rate_1..2`, `support_rate_up_pool_1..2`).
   **Every `DecimalField` added here needs the same coercion**, and a test walks the
@@ -2705,7 +2719,7 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
 
 **Date fields.** `start_date`/`end_date` are the **resolved** global dates: the confirmed global dates when set, otherwise dates **predicted** from the JP schedule (see `backend/calculatorapi/predictions.py`). `is_predicted` is `true` when they are an estimate. The raw source fields (`jp_start_date`, `jp_end_date`, `global_start_date`, `global_end_date`) are also exposed; `global_*` is null until a banner is officially confirmed. The same resolved values and `is_predicted` appear on every nested `banner_timeline` (inside `banner_uma_data`, `banner_support_data`, and `user_planned_banner_data`), keyed consistently by timeline id.
 
-**Schedule offsets.** `schedule_offset_days` is the row's own manual correction to the prediction (0 for almost every row); `applied_offset_days` is the cumulative total — its own plus every offset earlier in the calendar — **already baked into** `start_date`/`end_date`. Both are 0 on confirmed rows, which offsets never touch. The cascade spans banners, Champions Meetings and League of Heroes together, so a banner's offset can show up as a non-zero `applied_offset_days` on a later Champions Meeting. `applied_offset_days` is diagnostic only — the dates are complete without it. See `backend/docs/data-model.md` for the rule.
+**Schedule offsets.** `schedule_offset_days` is the row's own manual correction to the prediction (0 for almost every row); `applied_offset_days` is the cumulative total — its own plus every offset earlier in the calendar — **already baked into** `start_date`/`end_date`. Both are 0 on confirmed rows, which offsets never touch. The cascade spans banners, Champions Meetings and League of Heroes together, so a banner's offset can show up as a non-zero `applied_offset_days` on a later Champions Meeting. `applied_offset_days` is diagnostic only — the dates are complete without it. See `backend/docs/data-model.md` for the rule. **Relative offsets** (banners only): `offset_relative_to` / `offset_own_point` / `offset_relative_days` / `offset_reference_point` place a banner against an earlier one; `rule_offset_days` is the offset the pass worked out for it (a decimal, null without a rule or when it can't apply) and `rule_met` whether the final dates obey it. `applied_offset_days` can then be a decimal (two places). See "Relative offsets" in `backend/docs/data-model.md`.
 
 **`event_type`.** A constant tag identifying which model a row came from. The frontend merges `banner_timeline_data`, `champions_meeting_data` and `league_of_heroes_event_data` into one sorted timeline array and narrows on this. It exists because the three shapes are **not** reliably distinguishable structurally: `ChampionsMeeting` and `LeagueOfHeroes` are field-identical apart from their number, and a `BannerTimeline` shares every base field with both. Emitted by `EventTypeMixin` (`calculatorapi/views/mixins.py`) on the three serializers that feed those keys — *not* on the flat `BannerTimelineSerializer` used for nested banners and `GET /bannertimelines`.
 
@@ -2723,6 +2737,12 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
   "global_end_date": "ISO8601 | null",
   "schedule_offset_days": 0,
   "applied_offset_days": 0,
+  "offset_relative_to": "banner id | null",
+  "offset_reference_point": "start | end",
+  "offset_own_point": "start | end",
+  "offset_relative_days": 0,
+  "rule_offset_days": "number | null (5.04)",
+  "rule_met": "bool | null",
   "image": "url | null",
   "banner_umas": [ { "id": 1, "name": "string", "free_pulls": 0, "is_recommended": false, "admin_comments": "string | null", "umas": [ { ...uma + "recommendation": "string | null" } ] } ],
   "banner_supports": [ { ... } ],

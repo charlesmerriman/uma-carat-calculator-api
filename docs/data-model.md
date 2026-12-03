@@ -228,21 +228,6 @@ erDiagram
         int order
     }
 
-    GameEvent {
-        int id PK
-        string name
-        string image
-        int banner_timeline_id FK "nullable"
-        int carat_amount
-        int carats_throughout
-        int support_ticket_amount
-        int uma_ticket_amount
-        int sr_shard_amount
-        int sr_crystal_amount
-        int ssr_shard_amount
-        int ssr_crystal_amount
-    }
-
     StoryEvent {
         int id PK
         string kind "story | main_story | anniversary | special"
@@ -389,7 +374,6 @@ erDiagram
     BannerStepUp }o--|| BannerTimeline : "banner_timeline"
     BannerStepUp }o--|| AnniversaryEvent : "anniversary_event"
 
-    GameEvent }o--o| BannerTimeline : "banner_timeline"
     StoryEvent }o--o| BannerTimeline : "banner_timeline"
     StoryEventCard }o--|| StoryEvent : "story_event"
     StoryEventCard }o--o| SupportCard : "support_card"
@@ -511,19 +495,23 @@ processes, so an edit saved by one would not invalidate a local cache held by th
 others and the site would serve two different sets of constants depending on
 which worker answered.
 
-It also owns `prediction_factor` and `game_event_end_buffer_days`, which used to
-be module constants in `predictions.py` *and* duplicated in the frontend's
-`gameConstants.ts` with a comment on each warning they be kept in sync by hand.
-`predictions.py` keeps its DB-free purity: the pure functions take both as
-parameters defaulting to the module constants, and only the ORM wrappers read the
-model.
+It also owns `prediction_factor`, which used to be a module constant in
+`predictions.py` *and* duplicated in the frontend's `gameConstants.ts` with a
+comment on each warning they be kept in sync by hand. `predictions.py` keeps its
+DB-free purity: the pure functions take it as a parameter defaulting to the
+module constant, and only the ORM wrappers read the model. (It owned
+`game_event_end_buffer_days` and four `throughout_*` decay-curve constants too,
+until `GameEvent` was dropped on 2026-12-02.)
 
 ### The income ledger
 
 `calculatorapi/ledger.py` assembles a flat, date-sorted row per reward instant
-from `GameEvent`, `ChampionsMeeting` and `LeagueOfHeroes`, served as
-`income_ledger`. It is built from the querysets and effective-date maps
-`/calculator-data` already has in hand — no extra queries, no model of its own.
+from the event rows (`StoryEvent`, those with `in_income`), `ChampionsMeeting` and
+`LeagueOfHeroes`, served as `income_ledger`. The race rows come from the querysets
+and effective-date maps `/calculator-data` already has in hand; the event rows
+cost a fixed handful of queries whatever their number (`_income_from_events` in
+`views/calculator.py`). No model of its own. How an event's payouts are dated is
+`reward_schedule.py` ("Event Rewards" in `income-calculation.md`).
 
 It computes **no income**: it places rows on a calendar and nothing more, which
 is the one narrow exception to this project's "backend carries no projection
@@ -847,8 +835,8 @@ Nothing in the projection reads any of this — see
 A campaign spans several banner "Parts" (the 3rd Anniversary is four separate
 `BannerTimeline` rows), recorded by the `AnniversaryEventBanner` through table with a
 `part_number`. The link deliberately lives on the campaign side: `BannerTimeline` is
-shared, heavily-used content and gains no campaign column, exactly as `GameEvent`
-already owns its own FK to it.
+shared, heavily-used content and gains no campaign column, exactly as `StoryEvent`
+and `Scenario` own their own FK to it.
 
 **The campaign owns no dates.** `start_date` / `end_date` are resolved by spanning the
 linked parts — earliest resolved start, latest resolved end — via
@@ -1572,10 +1560,6 @@ carries no projection math". The API serves its inputs: each featured card's `ra
 banner's `rate_up_picks` and `rate_overrides`, and the six constants. A missing `rarity`
 reads as ★3/SSR, the same default `Uma.is_three_star` applies.
 
-### `GameEvent` reward amounts are fields, not a separate model
-
-Reward amounts used to live on a separate `EventReward` model, one-to-many with `GameEvent`. In practice every event had at most one immediate reward and one throughout-the-event reward, so the two were folded directly onto `GameEvent` as fields instead: `carat_amount` (+ the ticket/shard/crystal fields) is earned once the event's own resolved `start_date` passes, and `carats_throughout` is prorated by elapsed time across `start_date`..`end_date` (computed client-side — see `remainingThroughoutForRow` in `frontend/src/utils/incomeLedger.ts`), independent of `start_date`. Only carats are ever distributed this way; tickets/shards/crystals are always a lump on `start_date`.
-
 ### `BannerTimeline.banner_category` — presentation only, and it mirrors the sheet
 
 A `TextChoices` field recording what *kind* of banner window a row is. Nothing in the projection math reads it; it exists to drive the timeline card's layout and the category filter, and to give sheet-parity audits a diffable key.
@@ -1617,7 +1601,7 @@ Prediction (fixed anchor, in `calculatorapi/predictions.py`):
 - **Anchor** = the row with the greatest `jp_start_date` among those having BOTH a confirmed `global_start_date` and a `jp_start_date`.
 - `predicted_global_start = anchor.global_start_date + (target.jp_start_date − anchor.jp_start_date) × factor`
 - `predicted_global_end = predicted_global_start + (target.jp_end_date − target.jp_start_date)`
-- **Both are then snapped to the daily reset** (`snap_to_reset`): the start to 22:00:00 UTC and the end to 21:59:59 UTC on the UTC calendar day the raw instant falls on. The raw result has a fractional time of day that no real banner has, and it made the displayed day flip per viewer timezone on a random subset of predicted rows. The rule is the source sheet's (datetime → date → fixed time), so the two schedules agree row for row.
+- **Both are then snapped to the daily reset** (`snap_to_reset`): the start to 22:00:00 UTC and the end to 21:59:59 UTC on the UTC calendar day the raw instant falls on. The raw result has a fractional time of day that no real banner has, and it made the displayed day flip per viewer timezone on a random subset of predicted rows. The rule is the source sheet's (datetime → date → fixed time), so the two schedules agree row for row. The raw instants are kept beside the snapped dates (`raw_start`, `raw_end`): the offset pass adds its offsets to them and snaps once more, last, so an offset with a fraction is added before the date is rounded (`notes/relative-offsets-plan.md`). Whole-day offsets land on the same day either way, and every "at or before" test is made on the snapped base dates.
 
 The factor is `CalculationConstants.prediction_factor`, admin-editable (0.64 on the live site as of 2026-10-06); `PREDICTION_FACTOR` in `predictions.py` is only the fallback for the DB-free functions.
 
@@ -1651,6 +1635,34 @@ Serializers expose both `schedule_offset_days` (the row's own value) and `applie
 
 **Known limitation:** the self-healing is per-model. When a banner confirms, its offset also stops reaching later Champions Meeting / League of Heroes rows, whose own anchors have not moved, so those can snap back. Set an offset on the CM/LoH row itself if that matters in practice.
 
+### Relative offsets: a banner placed against another
+
+Most hand offsets keep two banners lined up as they are on JP (a second banner that ends with the first), and go stale whenever the predictions move. A **relative offset** states the relation instead and lets the pass work out the number (`notes/relative-offsets-plan.md`; Daptrius's request, 2026-11-03). Four columns, on `BannerTimeline` only (Champions Meetings and League of Heroes keep the plain number):
+
+| Column | Meaning |
+|---|---|
+| `offset_relative_to` | the reference banner (FK to self, `PROTECT`: a referenced banner can't be deleted) |
+| `offset_own_point` | `start` / `end`: which of THIS banner's dates is placed (default `end`) |
+| `offset_relative_days` | days after (negative: before) |
+| `offset_reference_point` | `start` / `end`: counted from which of the reference's dates (default `end`) |
+
+`BannerTimeline.clean()` refuses a rule together with a plain `schedule_offset_days` ("one rule at a time is enough", Daptrius 2026-12-03), a self-reference, and a reference that doesn't start on an earlier JP day.
+
+**How the pass works it out** (`schedule_offsets.py`; the pass moved out of `predictions.py` with this feature). Offsets are added to each predicted row's RAW instants (`raw_start`/`raw_end`, kept by `compute_effective_dates` beside the snapped dates) and the row is snapped once, last, so a fraction stacks before the date is rounded. The offset points are walked in base-start order (plain numbers before rules on a day); a rule's number is (where the reference's chosen date stands + N days) - (where this banner's chosen date stands), each "where it stands" being its raw instant plus every point walked so far that reaches it. Its banner's raw date then sits exactly N days from the reference's, so the snapped dates do too. That number cascades to every later row like any offset. Offsets are carried as `timedelta`s, so there is no float rounding.
+
+The board post's example (sheet serials + 22 h = the site's UTC instants):
+
+| | JP | Raw prediction | Offset | Rounded |
+|---|---|---|---|---|
+| A | 2030-02-24..03-31 | 2031-08-21 12:24..09-25 12:24 | | 08-21..09-25 |
+| B, "ends with A" | 2030-03-10..03-31 | 2031-08-30 11:26..09-20 11:26 | 09-25 12:24 - 09-20 11:26 = **+5.04** | 09-04..09-25 |
+
+On the local copy (2026-12-03), Transcend's hand **+6** replaced by "ends with Duramente" works out **+5.71** and lands on the same dates, as does the banner after it.
+
+**When a rule does nothing** (`rule_offset_days` null, `rule_met` false): the reference is gone or undated, or it doesn't start on an earlier day than the banner (a later reference would be moved by the banner's own offset). After the pass each rule is checked against the final dates (`rule_met`); two rules on one day can each move the other, and that shows as false rather than as a silently wrong date. A confirmed banner's rule is inert, like the plain number; a confirmed REFERENCE is fine (the banner counts from its real date).
+
+The serializers expose the four columns plus `rule_offset_days` and `rule_met` on banners, and `applied_offset_days` becomes a decimal (two places) wherever a rule reaches. The Django admin's banner page shows the worked-out number ("Worked out now"); Admin mode's preview (`site_admin/impact.py`) reads the same columns, so a rule edit previews the same as a save.
+
 **Seeing an offset before saving it (Admin mode).** `POST /site-admin/<resource>/<id>/impact`
 (`site_admin/impact.py`) reads the three tables' date rows once, lays the editor's unsaved
 values over one row of that copy, and runs `compute_effective_dates` and
@@ -1670,29 +1682,23 @@ with the table above's calendar: an editor types +7 on the Sep 7 banner (it has 
 `test_site_admin_impact.test_the_preview_agrees_with_a_real_save` runs one change both ways
 and asserts the dates match.
 
-### `GameEvent` dates are derived from its linked `BannerTimeline`, not owned
-
-Unlike `BannerTimeline`/`ChampionsMeeting`/`LeagueOfHeroes`, `GameEvent` has no `jp_*`/`global_*` columns of its own — it never runs its own anchor/prediction math. Instead it holds a nullable `banner_timeline` FK, and its `start_date`/`end_date`/`is_predicted` are resolved by looking that FK up in the *existing* `BannerTimeline` effective-date map (`game_event_effective_dates()` in `calculatorapi/predictions.py`, mirroring the same cross-model-lookup pattern `planned_effective_start()` uses for `UserPlannedBanner`): `start_date` is the linked banner's own resolved start, `end_date` is the banner's resolved end **plus 4 days**, and `is_predicted` propagates from the banner's entry.
-
-Because those dates are read *after* the offset pass has run, a `GameEvent` inherits its banner's schedule offset for free — it has no `schedule_offset_days` of its own, only the resulting `applied_offset_days`.
-
-`banner_timeline` is nullable (`on_delete=SET_NULL`) because not every event corresponds to a single banner — some tie to Champions Meeting rewards instead, some are campaign-wide events spanning multiple banners at once, and some are future placeholders — and because an event's own content (image, reward amounts) stays meaningful even if the banner it was tied to is later deleted. An unlinked (or unresolvable) event simply resolves to `null` dates, same as any other "no anchor" case in this system.
-
-The standalone `/events` route serves **confirmed-only** dates (`game_event_confirmed_dates()`, no prediction), matching the same convention used by `/leagueofheroes` — prediction is reserved for `/calculator-data`, which builds the richer map (`build_game_event_date_map()`) and reuses the request's single `BannerTimeline` emap rather than computing a second one.
-
-### `StoryEvent` is display only, and is not a `GameEvent`
+### `StoryEvent`: every in-game event, and the planner's event income
 
 A **story event** is the game's limited-time event that runs alongside a banner and gives away
 a free ("welfare") support card. `StoryEvent` holds one, `StoryEventCard` its free cards, and
 the Timeline draws them as a row under the banner (`story_event_data`). Plan:
-`notes/story-events-plan.md`.
+`notes/story-events-plan.md`. The table has since grown into the row for every in-game event
+(kinds below, `notes/carat-data-sheet-plan.md`).
 
-**The two event models answer different questions.** A `GameEvent` row is one *income* bucket
-per banner window (about 200, named after the banner's umas), read by the ledger, and its
-carats cover everything paid in the window. A `StoryEvent` is the named event the game runs
-with roughly one banner in four, and its rewards are that event's own (2,160 carats for a
-recent one against its window's 2,610). Nothing in the income engine, the odds or selector
-eligibility reads `StoryEvent`, so a mistake in one can't move a projection.
+**Its rewards are the planner's event income.** Every row with `in_income` on is paid into the
+income ledger on the days the game pays it (`ledger._event_rows`, `reward_schedule.py`; the
+rule is in `income-calculation.md`, "Event Rewards"). Its rewards are that event's own (2,160
+carats for a recent story event). The odds and selector eligibility never read it.
+
+**`GameEvent` was dropped on 2026-12-02** (release 2 of the Carat Data Sheet rework, migration
+`0163_drop_game_events`). It was one income bucket per banner window (about 200, named after
+the banner's umas), dated from its banner (end + 4 days), with a "throughout" carat pool the
+client spread by a decay curve; its `/events` route and `events_data` key went with it.
 
 **Columns have owners.** The deploy's `import_game_data` writes what the game states
 (`game_id`, Global's `name`, `jp_name`, the five instants, the cards, and the rewards while
@@ -1703,8 +1709,8 @@ empty, so a correction sticks.
 
 **Dates: the game's, else the banner's.** `story_event_dates()` uses the game's own instants
 when Global has scheduled the event (never predicted), and otherwise borrows the linked banner's
-resolved window, `is_predicted` and offset included, exactly like shape 2 below but with no
-buffer: an event ends with its banner. The extra key is `claim_end_date`, the last moment to
+resolved window, `is_predicted` and offset included (shape 2 below): an event ends with its
+banner. The extra key is `claim_end_date`, the last moment to
 claim rewards: the game's, else `end_date` + `STORY_EVENT_CLAIM_DAYS` (3 days, which every
 Global event so far has had).
 
@@ -1744,13 +1750,13 @@ anniversary's card off `AnniversaryEvent` (that is the paid campaign, drawn abov
   transparent 2:1 PNG like the story event logos; a batch is named by kind and id
   (`main-story-7.png`, `anniversary-138.png`, `special-1001.png`).
 
-### `EventKind`, the event row's newer columns, and `LegendRaceEntry` (stored, not read yet)
+### `EventKind`, the event row's newer columns, and `LegendRaceEntry`
 
-`StoryEvent` is becoming the row for every in-game event, so the planner's event income can
-come from the events themselves (plan: `notes/carat-data-sheet-plan.md`). Its first PR added
-the schema below and **nothing reads it yet**: the table is still display only, every row
-still shows on the Timeline, and `/calculator-data` sends the same event row as before (a test
-pins the row's keys).
+`StoryEvent` is the row for every in-game event, and the planner's event income comes from
+the events themselves (plan: `notes/carat-data-sheet-plan.md`). The Carat Data Sheet rework
+added the schema below: the "How it pays" columns and `in_income` feed the income ledger,
+`show_on_timeline` decides which events the Timeline draws, and a Legend Race event's
+`LegendRaceEntry` rows are its races, each paid at its own start.
 
 **A kind is text, checked against two lists.** `StoryEvent.kind` has no `choices`. It holds
 one of the four built-in kinds (`StoryEventKind`: story, main_story, anniversary, special) or
@@ -1767,6 +1773,7 @@ use it, and a kind in use can't be deleted (`EventKind.delete()` raises `Protect
 | `date_source` | `banner` (the event runs with its banner) or `own` (its own JP dates) |
 | `prediction_anchor` | `banners` (the banner calendar) or `own_kind` (the last confirmed event of the kind) |
 | `schedule` | `standard`, or `legend_race` (the event holds races, three days apart) |
+| `pictures_show` | Whether a picture (the event's own or the kind's) puts an event of the kind on the Timeline by itself. Default on; off for `missions` and `race_missions` (migration `0165`, PR 10), whose logos would crowd the banners |
 
 | `StoryEvent` column | Holds |
 |---|---|
@@ -1776,10 +1783,17 @@ use it, and a kind in use can't be deleted (`EventKind.delete()` raises `Protect
 | `later_days_at` | `start_time` or `reset` (15:00 UTC): when day 2 onward arrives |
 | `start_hour` | 22 or 15: the hour a predicted start snaps to |
 | `other_rewards` | JSON, `[{"label", "amount"}]`: what the planner never counts. Kept for the record |
-| `in_income` | Whether the planner will count the row. Off on every row today |
+| `in_income` | Whether the planner counts the row's rewards as income ("counts in the planner"). Default off |
 | `sheet_key` | Which Carat Data Sheet row made it; unique when set, blank on a row typed by hand |
-| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind or has a picture, its own or its kind's. Yes and no are an editor's choice |
+| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind, or has a picture (its own or its kind's) and its kind's `pictures_show` is on. Yes and no are an editor's choice |
 | `jp_link`, `global_link`, `extra_links`, `editor_notes` | `SourceNotes`, as on banner windows: for the team, never public |
+
+**A mission row's `game_id` is the game's campaign id** (PR 10, `calculatorapi/campaign_import.py`):
+the game import gives a `missions` or `race_missions` row with none the one campaign with a
+mission logo that starts on its day (Global's day once Global has dated it, else JP's), one to
+one per kind, and `link_event_art` gives it `story_events/campaign-<id>.webp`. Only the four
+built-in kinds come from the game import, so a mission row with a campaign id stays editable
+in the admin. The campaign table is `campaigns.json` in both snapshots.
 
 A login gift of 3,300 carats then 300 a day for nine more days is `carat_amount` 6,000,
 `first_day_carats` 3,000, `payout_days` 10: day 1 pays the 3,000 and its own 300.
@@ -1799,19 +1813,19 @@ There are now four ways a model gets dates from `BannerTimeline`, and it is wort
 | # | Shape | Who | Dates |
 |---|---|---|---|
 | 1 | Content on a banner | `BannerUma`, `BannerSupport`, `BannerStepUp` | none of its own |
-| 2 | Borrow the banner's window | `GameEvent` | start = banner start; end = banner end **+ 4 days** |
+| 2 | Borrow the banner's window | `StoryEvent` with no dates of its own | start = banner start; end = banner end (the end varies by kind: see `StoryEvent` above) |
 | 3 | Span several "Parts" | `AnniversaryEvent` | earliest part start → latest part end |
 | 4 | **Borrow the banner's START only** | **`Scenario`**, `DailyLegendRaceRelease` | **start = banner start (+ `offset_days` on a release); no end, ever** |
 
 **Shape 4 is the only one with no end at all, and that is a fact about scenarios rather than a gap in the data.** A scenario is released and then stays available permanently — a newer scenario does *not* retire an older one, it just tends to get played more because it is more rewarding. There is therefore nothing for an end date to mean, and deriving one from the launch banner would invent an expiry the scenario has never had. `scenario_effective_dates()` returns `end_date: None` unconditionally, and `StartInstantDateMixin` drops the field from the wire entirely rather than emitting a permanent `null`.
 
-Otherwise it follows `GameEvent`'s precedent exactly: a nullable `banner_timeline` FK (`on_delete=SET_NULL`, because a scenario's name and image stay real content if its launch banner is later deleted), resolved against the *existing* `BannerTimeline` effective-date map, with `is_predicted` and `applied_offset_days` propagating from the banner — so a scenario inherits its banner's schedule offset for free.
+Otherwise it follows shape 2's precedent: a nullable `banner_timeline` FK (`on_delete=SET_NULL`, because a scenario's name and image stay real content if its launch banner is later deleted), resolved against the *existing* `BannerTimeline` effective-date map, with `is_predicted` and `applied_offset_days` propagating from the banner — so a scenario inherits its banner's schedule offset for free.
 
 `scenario_effective_dates()` is deliberately its **own** function rather than a generalisation shared with `anniversary_event_effective_dates()`. `predictions.py`'s convention is one function per derivation shape: the mechanisms are shared (`_ResolvedDateMixin`, `effective_sort_key`), the policies are not. An anniversary's range is a *sales window* whose start is the instant purchases are credited; a scenario's start is just when a new way to play appeared. Merging them would put a scenario-only concern inside anniversary date maths the first time the two diverge.
 
 `image` is nullable by workflow, not by accident: scenarios get entered while a feature is being built and the art arrives later. Every consumer must render without it.
 
-### An event's own dates (resolved, not read by the site yet)
+### An event's own dates
 
 A story event runs with its banner and borrows the banner's window. A login gift, a race
 mission or a Trainer Skill Test does not: it has JP dates of its own. `predictions.py`
@@ -1835,9 +1849,9 @@ resolves an event in this order (`story_event_dates`, plan: `notes/carat-data-sh
 `build_effective_date_maps(events=..., event_kinds=...)` adds the events' own dates under
 the key `StoryEvent`, resolved inside the same offset pass; `resolve_event_dates(events)` is
 the one call that does everything (five queries whatever the number of events). Without
-`events` the maps are exactly what they were, and `/calculator-data` does not pass it yet:
-the four built-in kinds still take their banner's dates, and events of the newer kinds are
-not sent at all.
+`events` the maps are exactly what they were. `/calculator-data` calls
+`resolve_event_dates` for the events it sends to the Timeline, for the Legend Race events,
+and for the events in income (`_income_from_events`), so one event has one date everywhere.
 
 **A Legend Race event's races follow a fixed step** (`legend_race_dates`): race 1 opens
 with the event, each later race three days on at 15:00:00, and each closes at 14:59:59
@@ -2164,13 +2178,13 @@ account down to its id. PRIVATE in `content_snapshot`, ignored by the payload ca
 ### `SourceNotes`: where a record's facts came from
 
 An abstract model (`models/source_notes.py`, migration `0157`) under `BannerTimeline`,
-`ChampionsMeeting` and `LeagueOfHeroes`, so the three carry the same four fields: `jp_link` and
+`ChampionsMeeting`, `LeagueOfHeroes` and `StoryEvent` (the event rows, since the Carat Data
+Sheet rework), so all four carry the same four fields: `jp_link` and
 `global_link` (where each server announced it), `extra_links` (a list of `{label, url}`,
 http(s) only, at most 20: `validate_extra_links`) and `editor_notes`. Editors' data: edited in
 the Django admin's "Sources and notes" section and its "Sources" list column, and on the site;
 **never on a public route** (each public serializer lists its fields, and
-`test_site_admin_engine.SourceNotesTests` pins `/calculator-data`). Not on `GameEvent`: the
-Carat Data Sheet rework replaces it with typed events, which inherit this class.
+`test_site_admin_engine.SourceNotesTests` pins `/calculator-data`).
 
 
 ### `AttentionDismissal`: "Mark as fine"

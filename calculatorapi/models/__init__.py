@@ -23,7 +23,6 @@ from .banner_support import BannerSupport
 from .banner_step_up import BannerStepUp
 from .umas_on_uma_banner import UmasOnUmaBanner
 from .supports_on_support_banner import SupportsOnSupportBanner, TimelineDisplay
-from .game_event import GameEvent
 from .event_kind import (
     EventKind, EventKindAnchor, EventKindDateSource, EventKindSchedule, StoryEventKind, event_kind_choices,
 )

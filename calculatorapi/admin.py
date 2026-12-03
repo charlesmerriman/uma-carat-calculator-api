@@ -87,7 +87,7 @@ from .admin_patreon_import import (
     parse_patreon_csv,
 )
 from .global_release import card_is_released, uma_is_released
-from .predictions import GAME_EVENT_END_DATE_BUFFER, build_effective_date_maps, resolve_event_dates
+from .predictions import build_effective_date_maps, resolve_event_dates
 from .site_admin.registry import SITE_TAB_CLASS
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
@@ -99,7 +99,7 @@ from .models import (
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     ChampionsMeeting,
     SupportsOnSupportBanner, UmasOnUmaBanner,
-    GameEvent, LeagueOfHeroes, Scenario,
+    LeagueOfHeroes, Scenario,
     StoryEvent, StoryEventCard, StoryEventKind,
     EventKind, EventKindSchedule, LegendRaceEntry, event_kind_choices,
     DailyLegendRaceRelease, DailyLegendRaceUma,
@@ -483,10 +483,15 @@ class ScheduleOffsetFilter(admin.SimpleListFilter):
         )
 
     def queryset(self, request, queryset):
+        # A banner's relative offset counts as an offset too; only banners
+        # carry one (BannerTimeline.offset_relative_to).
+        has_offset = ~Q(schedule_offset_days=0)
+        if queryset.model is BannerTimeline:
+            has_offset |= Q(offset_relative_to__isnull=False)
         if self.value() == "set":
-            return queryset.exclude(schedule_offset_days=0)
+            return queryset.filter(has_offset)
         if self.value() == "none":
-            return queryset.filter(schedule_offset_days=0)
+            return queryset.exclude(has_offset)
         return queryset
 
 
@@ -500,9 +505,15 @@ class ScheduleOffsetMixin:  # pylint: disable=too-few-public-methods
     @admin.display(description="Offset", ordering="schedule_offset_days")
     def schedule_offset_display(self, obj):
         days = obj.schedule_offset_days
-        if not days:
+        # A banner's relative offset, in words. Its worked-out number is on the
+        # banner's own page (it needs the whole calendar); the reference's name
+        # comes with the row (list_select_related), so no query per row.
+        if getattr(obj, "offset_relative_to_id", None) is not None:
+            label = relative_offset_words(obj)
+        elif not days:
             return "—"
-        label = f"{days:+d}d"
+        else:
+            label = f"{days:+d}d"
         if obj.global_start_date:
             # Confirmed rows ignore the offset entirely (predictions.py) — the
             # confirmed date already reflects reality.
@@ -513,6 +524,37 @@ class ScheduleOffsetMixin:  # pylint: disable=too-few-public-methods
             label,
         )
 
+
+def relative_offset_words(banner):
+    """A banner's relative offset as a sentence: "End 0 days after Banner A's
+    end", "Start 1 day before Banner A's end"."""
+    days = banner.offset_relative_days or 0
+    unit = "day" if abs(days) == 1 else "days"
+    when = "after" if days >= 0 else "before"
+    return (
+        f"{banner.offset_own_point.capitalize()} {abs(days)} {unit} {when} "
+        f"{banner.offset_relative_to}'s {banner.offset_reference_point}"
+    )
+
+
+# The banner page's relative offset. Its own fieldset, under the plain number,
+# because the two are used one or the other (BannerTimeline.clean).
+RELATIVE_OFFSET_FIELDSET = (
+    "Relative offset (advanced)", {
+        "fields": (
+            "offset_relative_to", "offset_own_point", "offset_relative_days",
+            "offset_reference_point", "relative_offset_now",
+        ),
+        "description": (
+            "Place this banner against an earlier one, for example \"end on the same "
+            "day as Banner A\": the site works out the offset that makes it true, "
+            "and every later banner, Champions Meeting and League of Heroes event "
+            "moves with it, like the plain offset above. It keeps working when the "
+            "predictions change. Use this or the plain offset, not both. It has no "
+            "effect once this banner's global dates are confirmed."
+        ),
+    },
+)
 
 # Shared so the three content admins can't drift apart on the wording of a
 # field whose blast radius is the entire calendar.
@@ -567,7 +609,10 @@ class BannerTimelineAdmin(EffectiveDatesMixin, SourcesColumnMixin, GlobalDatesSt
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
     search_fields = ("name",)  # also powers the autocomplete on banner admins
-    readonly_fields = ("image_preview",)
+    readonly_fields = ("image_preview", "relative_offset_now")
+    autocomplete_fields = ("offset_relative_to",)
+    # The Offset column names a rule's reference banner.
+    list_select_related = ("offset_relative_to",)
     inlines = (BannerUmaInline, BannerSupportInline)
     # Editors always fill the JP dates; global dates only once the banner is
     # confirmed (they're left blank until then, and the app predicts them).
@@ -578,8 +623,27 @@ class BannerTimelineAdmin(EffectiveDatesMixin, SourcesColumnMixin, GlobalDatesSt
         ("Global server dates (fill when confirmed)", {"fields": ("global_start_date", "global_end_date")}),
         ("JP server dates (always known)", {"fields": ("jp_start_date", "jp_end_date")}),
         SCHEDULE_OFFSET_FIELDSET,
+        RELATIVE_OFFSET_FIELDSET,
         SOURCES_FIELDSET,
     )
+
+    @admin.display(description="Worked out now")
+    def relative_offset_now(self, obj):
+        """The offset the site works out for this banner's rule today, from the
+        whole calendar (the same call /calculator-data makes), and whether the
+        dates obey it. Only on the banner's own page: a list would need it per
+        row."""
+        if obj is None or obj.pk is None or obj.offset_relative_to_id is None:
+            return "–"
+        entry = build_effective_date_maps()[BannerTimeline].get(obj.pk) or {}
+        if not entry.get("is_predicted"):
+            return "Inactive: this banner's global dates are confirmed."
+        days = entry.get("rule_offset_days")
+        if days is None:
+            return "Can't apply: the banner it's placed against has no date, or doesn't start earlier."
+        if not entry.get("rule_met"):
+            return f"{days:+} days, but the dates don't match it (another rule on the same day moves this one)."
+        return f"{days:+} days"
 
 
 class PlannedByColumnMixin:  # pylint: disable=too-few-public-methods
@@ -1136,10 +1200,9 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     story chapter, an anniversary's missions, a special event, or one of the
     kinds in Event kinds (`kind`).
 
-    Display only for now, never income: the planner's numbers still come from
-    Game events. The "How it pays" block, the Timeline switch and the sources
-    were added by the first PR of notes/carat-data-sheet-plan.md and nothing
-    reads them yet. notes/story-events-plan.md and -plan-2.md have the rest.
+    The planner's event income comes from these rows (the "How it pays" block
+    and `in_income`); notes/carat-data-sheet-plan.md has the design, and
+    notes/story-events-plan.md and -plan-2.md the rest.
 
     The import's columns are read-only on an event it made (one with a game
     id), so an edit can't be quietly undone by the next deploy. An event an
@@ -1164,9 +1227,9 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         ("On the Timeline", {
             "fields": ("show_on_timeline",),
             "description": (
-                "Saved, and not in use yet. For now every story event, main story chapter, "
-                "anniversary's missions and special event shows as before whatever is picked "
-                "here, and an event of a kind from Event kinds does not show at all."
+                "Automatic shows story events, main story chapters, anniversary missions, "
+                "special events, Legend Race events and any event with a picture (its own or "
+                "its kind's). Show or Hide always wins."
             ),
         }),
         ("Dates from the game", {"fields": (
@@ -1176,7 +1239,11 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         ("Rewards", {"fields": (*STORY_EVENT_REWARD_FIELDS, "rewards_edited")}),
         ("How it pays", {
             "fields": ("payout_days", "first_day_carats", "later_days_at", "start_hour", "in_income"),
-            "description": "Kept for the planner's event income. The planner does not read these yet.",
+            "description": (
+                "How the planner pays this event. Day 1 pays the first-day carats plus the first "
+                "share of the rest, and every ticket and shard; each later day pays one share. "
+                "Untick the last box to leave the event out of the planner."
+            ),
         }),
         ("Other rewards", {"classes": ("collapse",), "fields": ("other_rewards", "sheet_key")}),
         SOURCES_FIELDSET,
@@ -1221,9 +1288,20 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
             field.widget.choices = SHOW_ON_TIMELINE_CHOICES
         return field
 
+    @staticmethod
+    def _import_locked(obj):
+        """Whether the import owns this row's game fields and kind: one of the
+        four built-in kinds with a game id. A Missions or Race Missions row
+        holds a campaign id (PR 10) and stays an editor's to change.
+
+        get_fieldsets and get_readonly_fields must both ask this: a fieldset
+        naming `kind_label` that isn't also read-only is an unknown form field,
+        and the change page (the admin's and Admin mode's) answers 500."""
+        return obj is not None and obj.game_id is not None and obj.kind in StoryEventKind.values
+
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
-        if obj is None or obj.game_id is None:
+        if not self._import_locked(obj):
             return fieldsets
         # On an event the import made, the kind is not editable. Shown by its
         # label, since a read-only text field would print the bare slug.
@@ -1233,7 +1311,7 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         readonly = ("image_preview", "sheet_key")
-        if obj is None or obj.game_id is None:
+        if not self._import_locked(obj):
             return readonly
         return readonly + ("kind_label",) + STORY_EVENT_GAME_FIELDS
 
@@ -1313,7 +1391,7 @@ class EventKindAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     search_fields = ("name", "slug")
     ordering = ("order", "name")
     fieldsets = (
-        (None, {"fields": ("name", "slug", "order", "image", "image_preview")}),
+        (None, {"fields": ("name", "slug", "order", "image", "image_preview", "pictures_show")}),
         ("Rules", {
             "fields": ("date_source", "prediction_anchor", "schedule"),
             "description": "How this kind's events are dated. Nothing reads these yet.",
@@ -1349,44 +1427,6 @@ class EventKindAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         return getattr(obj, "event_total", None) or 0
 
 
-@admin.register(GameEvent)
-class GameEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
-    list_display = (
-        "name", "banner_timeline", "confirmed_start_date", "confirmed_end_date",
-        "carat_amount", "carats_throughout",
-    )
-    date_hierarchy = "banner_timeline__global_start_date"
-    ordering = ("-banner_timeline__global_start_date",)
-    search_fields = ("name",)
-    autocomplete_fields = ("banner_timeline",)
-    list_select_related = ("banner_timeline",)
-    readonly_fields = ("image_preview",)
-    fieldsets = (
-        (None, {"fields": ("name", "banner_timeline", "image", "image_preview")}),
-        ("Rewards", {"fields": (
-            "carat_amount", "carats_throughout",
-            "uma_ticket_amount", "support_ticket_amount",
-            "ssr_shard_amount", "sr_shard_amount",
-            "ssr_crystal_amount", "sr_crystal_amount",
-        )}),
-    )
-
-    @admin.display(description="Start date")
-    def confirmed_start_date(self, obj):
-        # Admin-display only, no prediction math -- just the linked banner's
-        # own confirmed date, same rule GameEventSerializer's confirmed-only
-        # variant uses for the standalone /events route.
-        if obj.banner_timeline_id is None:
-            return "—"
-        return obj.banner_timeline.global_start_date or "—"
-
-    @admin.display(description="End date")
-    def confirmed_end_date(self, obj):
-        if obj.banner_timeline_id is None or obj.banner_timeline.global_end_date is None:
-            return "—"
-        return obj.banner_timeline.global_end_date + GAME_EVENT_END_DATE_BUFFER
-
-
 @admin.register(Scenario)
 class ScenarioAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     """A training scenario — a new, optional way to play the game.
@@ -1394,8 +1434,7 @@ class ScenarioAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     No date fields to edit, and no end date to edit anywhere: a scenario takes
     its start from its launch banner and never ends. It stays available forever
     once released, so there is nothing for an end date to mean. The list column
-    shows the banner's confirmed start with no prediction math — same rule
-    GameEventAdmin uses.
+    shows the banner's confirmed start with no prediction math.
 
     No inline: this is a single FK, not a parts table like a campaign's.
     """
@@ -1511,7 +1550,7 @@ class AnniversaryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmi
 
     No date fields to edit: a campaign's dates come from the banner parts on the
     inline below. The list columns show the confirmed span of those parts, with
-    no prediction math — same rule GameEventAdmin uses.
+    no prediction math.
     """
     list_display = (
         "name", "event_type", "part_count", "confirmed_start_date",
@@ -2156,25 +2195,12 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "support_rate_up_pool_1",
             ),
         }),
-        ("Event carat decay curve", {
-            "description": (
-                "Governs how an event's 'carats throughout' pool is front-loaded "
-                "across its run. Changing these moves every event's contribution "
-                "at once — retune against the parity harness, not by eye."
-            ),
-            "fields": (
-                "throughout_end_offset_days",
-                "throughout_filter_grace_days",
-                "throughout_decay_k",
-                "throughout_decay_linear_slope",
-            ),
-        }),
         ("Global date prediction", {
             "description": (
                 "How unconfirmed Global dates are predicted from the JP schedule. "
                 "These move BANNER DATES, not just income."
             ),
-            "fields": ("prediction_factor", "game_event_end_buffer_days", "event_income_source"),
+            "fields": ("prediction_factor",),
         }),
         ("PvP milestones", {
             "description": (

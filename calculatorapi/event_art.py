@@ -7,6 +7,8 @@ One listing of each folder, then by name:
   legend_races/<character id>-banner.webp  a race, by its uma's game id; else
   legend_races/<character id>-logo.webp    her name logo
   story_events/story-<game id>.webp        a story event, by its game id
+  story_events/campaign-<campaign id>.webp a Missions or Race Missions row, by the
+                                           campaign id the game import gave it (PR 10)
   event_kinds/<slug>.webp                  a kind of event, by its slug
 
 ADD-ONLY, like link_borderless_art: a row that has a picture keeps it, so a
@@ -24,10 +26,20 @@ from django.db import transaction
 
 from . import public_payload_cache
 from .models import EventKind, LegendRaceEntry, StoryEvent, StoryEventKind
+from .models.event_kind import MISSION_KINDS
 
 LEGEND = "legend_races"
 STORY = "story_events"
 KINDS = "event_kinds"
+LEGEND_FILE = re.compile(r"(\d+)-(banner|logo)\.webp")
+
+
+def is_name_logo(image_name):
+    """Whether a race's picture is her name logo alone (no portrait in it), by
+    the file name this module gives it. A hand-picked file of any other name
+    counts as full art."""
+    match = LEGEND_FILE.fullmatch((image_name or "").rsplit("/", 1)[-1])
+    return bool(match) and match.group(2) == "logo"
 
 
 def _listing(folder):
@@ -38,19 +50,31 @@ def _listing(folder):
     return names
 
 
+def _mission_logos(campaigns):
+    """[(row, "image", path)] for each Missions or Race Missions row with a
+    campaign id and no picture whose logo is in the Space. Whether a logo puts
+    the row on the Timeline is its kind's call (EventKind.pictures_show), off
+    for both mission kinds."""
+    return [
+        (event, "image", campaigns[event.game_id])
+        for event in StoryEvent.objects.filter(kind__in=MISSION_KINDS, game_id__isnull=False)
+        if not event.image and event.game_id in campaigns
+    ]
+
+
 def plan():
     """[(row, field, path)] to set: every row with no picture (or a race on its
     own logo) whose file is in the Space."""
     legend = {}
     for name in _listing(LEGEND):
-        match = re.fullmatch(r"(\d+)-(banner|logo)\.webp", name)
+        match = LEGEND_FILE.fullmatch(name)
         if match:
             legend.setdefault(int(match.group(1)), {})[match.group(2)] = f"{LEGEND}/{name}"
-    stories = {}
+    stories, campaigns = {}, {}
     for name in _listing(STORY):
-        match = re.fullmatch(r"story-(\d+)\.webp", name)
+        match = re.fullmatch(r"(story|campaign)-(\d+)\.webp", name)
         if match:
-            stories[int(match.group(1))] = f"{STORY}/{name}"
+            (stories if match.group(1) == "story" else campaigns)[int(match.group(2))] = f"{STORY}/{name}"
     kinds = {}
     for name in _listing(KINDS):
         match = re.fullmatch(r"([a-z0-9_]+)\.webp", name)
@@ -67,6 +91,7 @@ def plan():
     for event in StoryEvent.objects.filter(kind=StoryEventKind.STORY, game_id__isnull=False):
         if not event.image and event.game_id in stories:
             changes.append((event, "image", stories[event.game_id]))
+    changes += _mission_logos(campaigns)
     for kind in EventKind.objects.all():
         if not kind.image and kind.slug in kinds:
             changes.append((kind, "image", kinds[kind.slug]))

@@ -38,11 +38,19 @@ the site yet).
 from django.utils.dateparse import parse_datetime
 
 from .. import announcements, discord_messages, predictions
-from ..models import BannerTimeline, CalculationConstants, ChampionsMeeting, GameEvent, LeagueOfHeroes, StoryEvent
+from ..models import BannerTimeline, CalculationConstants, ChampionsMeeting, LeagueOfHeroes, StoryEvent
 from . import codec, engine
 
 DATED = {BannerTimeline: "bannertimeline", ChampionsMeeting: "championsmeeting", LeagueOfHeroes: "leagueofheroes"}
 DATE_FIELDS = ("jp_start_date", "jp_end_date", "global_start_date", "global_end_date", "schedule_offset_days")
+# A banner's relative offset: the form field's name -> the row key the
+# prediction reads (a foreign key arrives as its id, under the field's name).
+RULE_FIELDS = {
+    "offset_relative_to": "offset_relative_to_id",
+    "offset_reference_point": "offset_reference_point",
+    "offset_own_point": "offset_own_point",
+    "offset_relative_days": "offset_relative_days",
+}
 # How far ahead the bot's moments are compared: its own longest look-ahead.
 BOT_DAYS = announcements.MAX_DAYS
 REWARD_HINTS = ("carat", "ticket", "shard", "payout", "in_income", "later_days_at")
@@ -50,14 +58,8 @@ REWARD_HINTS = ("carat", "ticket", "shard", "payout", "in_income", "later_days_a
 
 def _counts_in_income(model):
     """Whether a reward edit to this record moves players' projections: the
-    planner reads game events OR the event rows, one at a time
-    (CalculationConstants.event_income_source)."""
-    source = CalculationConstants.load().event_income_source
-    if model is GameEvent:
-        return source == "game_events"
-    if model is StoryEvent:
-        return source == "events"
-    return False
+    planner's event income is the event rows."""
+    return model is StoryEvent
 
 
 def _parse(fields):
@@ -71,6 +73,16 @@ def _parse(fields):
             parsed[name] = int(value or 0)
         else:
             parsed[name] = parse_datetime(value) if isinstance(value, str) and value else None
+    for name, key in RULE_FIELDS.items():
+        if name not in fields:
+            continue
+        value = fields[name]
+        if name == "offset_relative_to":
+            parsed[key] = int(value) if value not in (None, "") else None
+        elif name == "offset_relative_days":
+            parsed[key] = int(value or 0)
+        else:
+            parsed[key] = value
     return parsed
 
 
@@ -80,7 +92,8 @@ def _maps(swap=None):
     factor = CalculationConstants.load().prediction_factor
     maps = {}
     for model in DATED:
-        rows = list(model.objects.values("id", *DATE_FIELDS))
+        # The prediction's own column list, so a banner's rule is read too.
+        rows = list(model.objects.values(*predictions.date_fields(model)))
         if swap and swap[0] is model:
             for row in rows:
                 if row["id"] == swap[1]:
