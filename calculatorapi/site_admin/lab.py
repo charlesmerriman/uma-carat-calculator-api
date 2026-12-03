@@ -9,7 +9,9 @@ the whole of the data in the editor's browser and ask the server nothing more.
     GET /site-admin/lab/as-of  -> {as_of}
 
 WHAT A ROW HOLDS. Its id, its label (what the record is called, `str()` of
-it) and every stored column in the change trail's format (trail.py, codec.py):
+it), its picture's address when it has one (`picture`, the picker's rule:
+the row's own `image`), and every stored column in the change trail's format
+(trail.py, codec.py):
 a foreign key is its id, a picture its storage key, a decimal a string. So a
 value read here can be sent straight back through a save.
 
@@ -61,6 +63,9 @@ RULE_COMPUTED_FIELDS = (
     {"name": "rule_offset_days", "label": "Rule works out to (days)", "type": "number"},
     {"name": "rule_met", "label": "Rule met", "type": "boolean"},
 )
+
+# What a row holds beside its columns.
+ROW_KEYS = frozenset({"id", "label", "picture", "computed"})
 
 # UmaTL's English, wherever it is stored: the brief a script hands to an AI
 # tool must never hold it (the owner's rule), so each such column is marked
@@ -221,7 +226,8 @@ def _table(model, objects, entries):
         computed = [*COMPUTED_FIELDS, *(RULE_COMPUTED_FIELDS if model is BannerTimeline else ())]
     rows = []
     for obj in objects:
-        row = {"id": obj.pk, "label": str(obj)}
+        # ROW_KEYS: no column may be called one of these (a test checks).
+        row = {"id": obj.pk, "label": str(obj), "picture": engine._image_url(obj)}  # pylint: disable=protected-access
         for field in columns:
             row[field.name] = _value(field, obj)
         if entries is not None:
