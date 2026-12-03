@@ -1165,9 +1165,20 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
             field.widget.choices = SHOW_ON_TIMELINE_CHOICES
         return field
 
+    @staticmethod
+    def _import_locked(obj):
+        """Whether the import owns this row's game fields and kind: one of the
+        four built-in kinds with a game id. A Missions or Race Missions row
+        holds a campaign id (PR 10) and stays an editor's to change.
+
+        get_fieldsets and get_readonly_fields must both ask this: a fieldset
+        naming `kind_label` that isn't also read-only is an unknown form field,
+        and the change page (the admin's and Admin mode's) answers 500."""
+        return obj is not None and obj.game_id is not None and obj.kind in StoryEventKind.values
+
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
-        if obj is None or obj.game_id is None:
+        if not self._import_locked(obj):
             return fieldsets
         # On an event the import made, the kind is not editable. Shown by its
         # label, since a read-only text field would print the bare slug.
@@ -1177,9 +1188,7 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         readonly = ("image_preview", "sheet_key")
-        # Only the four built-in kinds come from the game import; a mission row
-        # holds a campaign id (PR 10) and stays an editor's to change.
-        if obj is None or obj.game_id is None or obj.kind not in StoryEventKind.values:
+        if not self._import_locked(obj):
             return readonly
         return readonly + ("kind_label",) + STORY_EVENT_GAME_FIELDS
 
