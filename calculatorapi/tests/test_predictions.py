@@ -179,6 +179,21 @@ def _entry(start, end=None, is_predicted=True, offset_days=0, anchor_start=None)
     }
 
 
+def _raw_entry(raw_start, raw_end=None, offset_days=0, anchor_start=None, start_hour=None):
+    """An entry as compute_effective_dates builds a PREDICTED one: the snapped
+    dates plus the raw instants they were snapped from."""
+    return {
+        **_entry(
+            snap_to_reset(raw_start, hour=start_hour),
+            snap_to_reset(raw_end, end=True) if raw_end is not None else None,
+            offset_days=offset_days, anchor_start=anchor_start,
+        ),
+        "raw_start": raw_start,
+        "raw_end": raw_end,
+        "start_hour": start_hour,
+    }
+
+
 class ScheduleOffsetUnitTests(CalculatorTestCase):
     """Directly exercises apply_schedule_offsets on hand-built maps (no DB).
 
@@ -411,6 +426,46 @@ class ScheduleOffsetUnitTests(CalculatorTestCase):
         self.assertEqual(banner['applied_offset_days'], 7)
         self.assertEqual(meeting['start_date'], _predicted(_dt(2025, 6, 10), 30, offset_days=7))
         self.assertEqual(meeting['applied_offset_days'], 7)
+
+
+class RawInstantOffsetTests(CalculatorTestCase):
+    """The pass adds offsets to the RAW prediction and snaps last, judging
+    every "at or before" on the snapped base dates (no DB)."""
+
+    def test_an_offset_is_added_to_the_raw_instant_and_then_rounded(self):
+        """The pass adds offsets to the unsnapped prediction and snaps once,
+        last, so a fraction stacks before the date is rounded
+        (notes/relative-offsets-plan.md, decision 1). 23:30 + 0.04 days
+        (57.6 minutes) crosses midnight: the row lands a day later than its
+        whole-day reading would."""
+        emap = {1: _raw_entry(_dt(2025, 8, 24, 23, 30), _dt(2025, 8, 31, 23, 30), offset_days=0.04)}
+        apply_schedule_offsets([emap])
+        self.assertEqual(emap[1]['start_date'], _dt(2025, 8, 25, 22))
+        self.assertEqual(emap[1]['end_date'], _dt(2025, 9, 1, 21, 59, 59))
+
+    def test_a_whole_day_offset_on_a_raw_entry_lands_where_it_always_did(self):
+        emap = {1: _raw_entry(_dt(2025, 8, 24, 12, 24), _dt(2025, 8, 31, 12, 24), offset_days=7)}
+        apply_schedule_offsets([emap])
+        self.assertEqual(emap[1]['start_date'], _dt(2025, 8, 31, 22))
+        self.assertEqual(emap[1]['end_date'], _dt(2025, 9, 7, 21, 59, 59))
+        self.assertEqual(emap[1]['applied_offset_days'], 7)
+
+    def test_a_shifted_event_keeps_its_own_start_hour(self):
+        """A login gift that opens at 15:00 is re-snapped to 15:00, not 22:00."""
+        emap = {1: _raw_entry(_dt(2025, 8, 24, 12), offset_days=2, start_hour=15)}
+        apply_schedule_offsets([emap])
+        self.assertEqual(emap[1]['start_date'], _dt(2025, 8, 26, 15))
+
+    def test_the_anchor_rule_compares_snapped_dates_not_raw_ones(self):
+        """A slip on another model's anchor DAY is already inside that anchor.
+        Judged on the raw instant (23:30), the banner's offset would look later
+        than the 22:00 anchor and be applied twice; judged on the snapped base
+        (22:00, equal to the anchor) it is skipped, as it always was."""
+        banners = {1: _raw_entry(_dt(2025, 8, 24, 23, 30), offset_days=7)}
+        leagues = {1: _entry(_dt(2025, 10, 1, 22), anchor_start=_dt(2025, 8, 24, 22))}
+        apply_schedule_offsets([banners, leagues])
+        self.assertEqual(leagues[1]['applied_offset_days'], 0)
+        self.assertEqual(leagues[1]['start_date'], _dt(2025, 10, 1, 22))
 
 
 class ScenarioDateTests(CalculatorTestCase):

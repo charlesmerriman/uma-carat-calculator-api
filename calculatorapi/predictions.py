@@ -29,7 +29,9 @@ Prediction model (fixed anchor):
   instant falls on (`snap_to_reset`). Raw results carry a fractional time of
   day (0.64 x a whole number of days), which no real banner has, and which made
   the displayed day flip per viewer timezone on a random subset of rows. The
-  source sheet does the same: datetime -> date -> fixed time.
+  source sheet does the same: datetime -> date -> fixed time. The raw instants
+  are kept beside the snapped ones (`raw_start`, `raw_end`): the offset pass
+  adds its offsets to those and snaps again, last.
 - Confirmed rows pass through unchanged with is_predicted=False.
 - Rows with no usable dates (or when no anchor exists) resolve to
   (None, None, False).
@@ -223,10 +225,20 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR, anchor
             # keeps its JP run length; snapping the start first and then
             # adding the run length would leave the end at 21:59:59 only by
             # luck of the JP row's own time of day.
+            start_hour = _get_optional(row, "start_hour")
             result[row_id] = {
-                "start_date": snap_to_reset(pred_start, hour=_get_optional(row, "start_hour")),
+                "start_date": snap_to_reset(pred_start, hour=start_hour),
                 "end_date": snap_to_reset(pred_end, end=True) if pred_end is not None else None,
                 "is_predicted": True,
+                # The unsnapped instants, kept beside the snapped ones. The
+                # offset pass adds its offsets HERE and snaps once, last, so a
+                # fractional offset (a relative rule's worked-out number) stacks
+                # with the others before the date is rounded, as the sheet's
+                # owner asked (notes/relative-offsets-plan.md, decision 1).
+                # Whole-day offsets land on the same day either way.
+                "raw_start": pred_start,
+                "raw_end": pred_end,
+                "start_hour": start_hour,
             }
         else:
             # No confirmed dates and no way to predict (no JP date or no anchor).
@@ -316,47 +328,85 @@ def apply_schedule_offsets(emaps):
 
     Every entry gains `applied_offset_days`; it stays 0 for confirmed rows,
     unresolved (null-date) rows, and predicted rows with nothing before them.
+
+    HOW IT RUNS: a walk, then a sum. The offset points are walked in date
+    order, each one's number settled before the next (`_walk_offsets`), and
+    then each predicted row takes the sum of the points that reach it
+    (`_reaches`), added to its RAW instants and snapped to the reset once, last
+    (`_shift`). Every comparison is made on the snapped BASE dates, so which
+    point reaches which row is exactly what it was when the offsets were whole
+    days added to snapped dates.
     """
     emaps = list(emaps)
-
-    offset_points = [
-        (entry["start_date"], entry["offset_days"])
+    targets = [
+        entry
         for emap in emaps
         for entry in emap.values()
-        if entry["is_predicted"]
-        and entry["offset_days"]
-        and entry["start_date"] is not None
+        if entry["is_predicted"] and entry["start_date"] is not None
     ]
-    if not offset_points:
+    points = _walk_offsets(targets)
+    if not points:
         return
 
-    for emap in emaps:
-        for entry in emap.values():
-            start = entry["start_date"]
-            if not entry["is_predicted"] or start is None:
-                continue
-            # `.get`, not `[...]`: hand-built maps (tests, and any caller not
-            # going through compute_effective_dates) simply get no anchor
-            # filtering, which is the behaviour they had before.
-            anchor_start = entry.get("anchor_start")
-            # <= so a row's own offset applies to itself, not only to the rows
-            # behind it — a slip starting here delays this row too. The second
-            # clause drops anything already baked into the anchor this row was
-            # predicted from; see the docstring.
-            total = sum(
-                days
-                for point_start, days in offset_points
-                if point_start.date() <= start.date()
-                and (anchor_start is None or point_start > anchor_start)
-            )
-            if not total:
-                continue
-            shift = timedelta(days=total)
-            entry["applied_offset_days"] = total
-            entry["start_date"] = start + shift
-            if entry["end_date"] is not None:
-                # Same shift on both ends, so the run length is preserved.
-                entry["end_date"] = entry["end_date"] + shift
+    # Totals first, shifts after: every `_reaches` test above reads a BASE
+    # start_date, which `_shift` overwrites.
+    totals = [(entry, sum(days for start, days in points if _reaches(start, entry))) for entry in targets]
+    for entry, total in totals:
+        if total:
+            _shift(entry, total)
+
+
+def _reaches(point_start, entry):
+    """Whether an offset point at `point_start` (its row's snapped base start)
+    moves `entry`, a predicted row, judged on that row's base start.
+
+    <= so a row's own offset applies to itself, not only to the rows behind it:
+    a slip starting here delays this row too. Compared in DAYS (see
+    apply_schedule_offsets). The anchor clause drops anything already baked
+    into the anchor this row was predicted from. `.get`, not `[...]`: hand-built
+    maps (tests, and any caller not going through compute_effective_dates)
+    simply get no anchor filtering, which is the behaviour they had before.
+    """
+    anchor_start = entry.get("anchor_start")
+    return point_start.date() <= entry["start_date"].date() and (
+        anchor_start is None or point_start > anchor_start
+    )
+
+
+def _walk_offsets(targets):
+    """The offset points, in date order, as [(base start, days)].
+
+    A point is a predicted row carrying an offset. Walked in order of its base
+    start day so that a point whose number depends on where earlier rows have
+    landed can read them (a relative rule, notes/relative-offsets-plan.md);
+    the sort is stable, so points on one day keep the maps' order.
+    """
+    points = sorted(
+        (entry for entry in targets if entry["offset_days"]),
+        key=lambda entry: entry["start_date"].date(),
+    )
+    return [(entry["start_date"], entry["offset_days"]) for entry in points]
+
+
+def _shift(entry, days):
+    """Move a predicted row by `days`, in place, both ends alike (the run length
+    is preserved).
+
+    A row from compute_effective_dates carries its raw instants: the offset is
+    added there and the result snapped to the reset, so offsets with a
+    fraction stack before the date is rounded. A hand-built entry with no raw
+    instants (tests, a caller's own map) is already snapped and is moved as it
+    is."""
+    shift = timedelta(days=days)
+    entry["applied_offset_days"] = days
+    if "raw_start" in entry:
+        entry["start_date"] = snap_to_reset(entry["raw_start"] + shift, hour=entry["start_hour"])
+        if entry["raw_end"] is not None:
+            entry["end_date"] = snap_to_reset(entry["raw_end"] + shift, end=True)
+        return
+    entry["start_date"] = entry["start_date"] + shift
+    if entry["end_date"] is not None:
+        entry["end_date"] = entry["end_date"] + shift
 
 
 def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOfHeroes), *,
