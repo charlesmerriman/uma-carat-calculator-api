@@ -3,6 +3,7 @@
 // Updated 2026-09-13 for migrations 0054-0055: SocialAccount.avatar_url, CustomUser.display_name and avatar_uma_id.
 // Updated 2026-10-13 for 0084: the nine PvP guide tables in, ChampionsMeetingUmaRecommendation out. Table counts below predate it
 // (and the Skill tables, which were never added here).
+// Updated 2026-12-03 for 0166: BannerTimeline's four relative-offset columns.
 // 35 application models + 3 automatic join tables + 7 framework tables = 45 tables.
 // Physical PostgreSQL table/column names; aliases are the Django model names.
 // PostgreSQL types are used; local development may use SQLite.
