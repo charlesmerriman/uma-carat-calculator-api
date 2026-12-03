@@ -4284,6 +4284,83 @@
   ]
  },
  {
+  "chara_id": 1057,
+  "goals": [
+   {
+    "turn": 12,
+    "kind": 1,
+    "race": "Junior Make Debut",
+    "grade": 900,
+    "top": 0,
+    "race_instance_id": 902810
+   },
+   {
+    "turn": 27,
+    "kind": 1,
+    "race": "Kyodo News Hai",
+    "grade": 300,
+    "top": 5,
+    "race_instance_id": 301201
+   },
+   {
+    "turn": 31,
+    "kind": 1,
+    "race": "Satsuki Sho",
+    "grade": 100,
+    "top": 5,
+    "race_instance_id": 100501
+   },
+   {
+    "turn": 34,
+    "kind": 1,
+    "race": "Tokyo Yushun (Japanese Derby)",
+    "grade": 100,
+    "top": 5,
+    "race_instance_id": 101001
+   },
+   {
+    "turn": 44,
+    "kind": 1,
+    "race": "Kikuka Sho",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 101501
+   },
+   {
+    "turn": 60,
+    "kind": 1,
+    "race": "Takarazuka Kinen",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 101201
+   },
+   {
+    "turn": 68,
+    "kind": 1,
+    "race": "Tenno Sho (Autumn)",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 101601
+   },
+   {
+    "turn": 70,
+    "kind": 1,
+    "race": "Japan Cup",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 101901
+   },
+   {
+    "turn": 72,
+    "kind": 1,
+    "race": "Arima Kinen",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 102301
+   }
+  ]
+ },
+ {
   "chara_id": 1058,
   "goals": [
    {
@@ -4815,6 +4892,73 @@
     "grade": 100,
     "top": 1,
     "race_instance_id": 101801
+   },
+   {
+    "turn": 72,
+    "kind": 1,
+    "race": "Arima Kinen",
+    "grade": 100,
+    "top": 0,
+    "race_instance_id": 102301
+   }
+  ]
+ },
+ {
+  "chara_id": 1066,
+  "goals": [
+   {
+    "turn": 12,
+    "kind": 1,
+    "race": "Junior Make Debut",
+    "grade": 900,
+    "top": 0,
+    "race_instance_id": 901210
+   },
+   {
+    "turn": 29,
+    "kind": 3,
+    "condition_id": 0,
+    "value_1": 5000,
+    "value_2": 0
+   },
+   {
+    "turn": 37,
+    "kind": 1,
+    "race": "Radio Nikkei Sho",
+    "grade": 300,
+    "top": 5,
+    "race_instance_id": 303601
+   },
+   {
+    "turn": 42,
+    "kind": 1,
+    "race": "St. Lite Kinen",
+    "grade": 200,
+    "top": 5,
+    "race_instance_id": 202301
+   },
+   {
+    "turn": 57,
+    "kind": 2,
+    "condition_id": 300,
+    "value_1": 3,
+    "value_2": 3
+   },
+   {
+    "turn": 61,
+    "kind": 1,
+    "race": "Tanabata Sho",
+    "grade": 300,
+    "top": 1,
+    "race_instance_id": 303801
+   },
+   {
+    "turn": 66,
+    "kind": 1,
+    "race": "All Comers",
+    "grade": 200,
+    "top": 1,
+    "race_instance_id": 202501
    },
    {
     "turn": 72,

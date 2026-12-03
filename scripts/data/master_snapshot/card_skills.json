@@ -4500,6 +4500,54 @@
   "level": 5
  },
  {
+  "card_id": 105701,
+  "skill_id": 100571,
+  "source": "unique",
+  "level": 3
+ },
+ {
+  "card_id": 105701,
+  "skill_id": 200642,
+  "source": "innate",
+  "level": null
+ },
+ {
+  "card_id": 105701,
+  "skill_id": 201142,
+  "source": "innate",
+  "level": null
+ },
+ {
+  "card_id": 105701,
+  "skill_id": 202522,
+  "source": "innate",
+  "level": null
+ },
+ {
+  "card_id": 105701,
+  "skill_id": 200232,
+  "source": "awakening",
+  "level": 2
+ },
+ {
+  "card_id": 105701,
+  "skill_id": 202521,
+  "source": "awakening",
+  "level": 3
+ },
+ {
+  "card_id": 105701,
+  "skill_id": 201591,
+  "source": "awakening",
+  "level": 4
+ },
+ {
+  "card_id": 105701,
+  "skill_id": 200641,
+  "source": "awakening",
+  "level": 5
+ },
+ {
   "card_id": 105801,
   "skill_id": 100581,
   "source": "unique",
@@ -5042,6 +5090,60 @@
  {
   "card_id": 106501,
   "skill_id": 202501,
+  "source": "awakening",
+  "level": 5
+ },
+ {
+  "card_id": 106601,
+  "skill_id": 10661,
+  "source": "unique",
+  "level": 1
+ },
+ {
+  "card_id": 106601,
+  "skill_id": 100661,
+  "source": "unique",
+  "level": 3
+ },
+ {
+  "card_id": 106601,
+  "skill_id": 200532,
+  "source": "innate",
+  "level": null
+ },
+ {
+  "card_id": 106601,
+  "skill_id": 201282,
+  "source": "innate",
+  "level": null
+ },
+ {
+  "card_id": 106601,
+  "skill_id": 202392,
+  "source": "innate",
+  "level": null
+ },
+ {
+  "card_id": 106601,
+  "skill_id": 201252,
+  "source": "awakening",
+  "level": 2
+ },
+ {
+  "card_id": 106601,
+  "skill_id": 202391,
+  "source": "awakening",
+  "level": 3
+ },
+ {
+  "card_id": 106601,
+  "skill_id": 200432,
+  "source": "awakening",
+  "level": 4
+ },
+ {
+  "card_id": 106601,
+  "skill_id": 200531,
   "source": "awakening",
   "level": 5
  },
