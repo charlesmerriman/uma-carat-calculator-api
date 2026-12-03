@@ -165,6 +165,15 @@ class LabSnapshotTests(CalculatorTestCase):
         # A table with no dates has no computed columns.
         self.assertEqual(self.table(answer, "clubrank")["computed"], [])
 
+    def test_no_column_is_called_what_a_row_already_holds(self):
+        for model in lab.models_for(self._request()):
+            names = {field.name for field in lab._columns(model)}  # pylint: disable=protected-access
+            self.assertFalse(names & lab.ROW_KEYS, (model.__name__, names & lab.ROW_KEYS))
+
+    def test_a_row_names_its_picture(self):
+        row = self.table(self.snapshot(), "bannertimeline")["rows"][0]
+        self.assertIn("picture", row)
+
     def test_translated_columns_are_marked(self):
         # The brief a script hands to an AI tool leaves these out (UmaTL's
         # terms); this pins the mark to the models, so a new translated
