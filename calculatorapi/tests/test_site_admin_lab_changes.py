@@ -224,6 +224,43 @@ class DryRunTests(LabChangesTestCase):
         self.assertEqual(self.first.schedule_offset_days, 0)
 
 
+class WireFormatTests(LabChangesTestCase):
+    """The Sheet sends a cell back in the snapshot's own shape, and edits only
+    the columns the snapshot calls editable. Both are pinned here."""
+
+    def snapshot_table(self, name):
+        response = self.api.get(f"/site-admin/lab/snapshot?tables={name}")
+        self.assertEqual(response.status_code, 200, response.content[:400])
+        return response.json()["tables"][0]
+
+    def test_a_rows_own_values_sent_back_change_nothing(self):
+        for name in ("bannertimeline", "championsmeeting", "clubrank"):
+            table = self.snapshot_table(name)
+            editable = [field["name"] for field in table["fields"]
+                        if field["editable"] and field["type"] not in ("image", "file")]
+            self.assertTrue(editable, name)
+            writes = [{"op": "update", "resource": name, "id": row["id"],
+                       "body": {"fields": {key: row[key] for key in editable}}} for row in table["rows"]]
+            answer = self.dry_run(writes)
+            for entry in answer["writes"]:
+                self.assertEqual(entry["errors"], [], (name, entry["label"]))
+                self.assertEqual(entry["changes"], [], (name, entry["label"]))
+
+    def test_a_column_the_form_does_not_take_is_not_editable(self):
+        # The engine's own refusal is the reference: a column is editable in
+        # the snapshot exactly when the form takes it.
+        for name in ("bannertimeline", "championsmeeting", "clubrank"):
+            table = self.snapshot_table(name)
+            row = table["rows"][0]
+            for field in table["fields"]:
+                if field["type"] in ("image", "file"):
+                    continue
+                entry = self.dry_run([{"op": "update", "resource": name, "id": row["id"],
+                                       "body": {"fields": {field["name"]: row[field["name"]]}}}])["writes"][0]
+                refused = any(error["message"] == "Can't be changed here." for error in entry["errors"])
+                self.assertEqual(field["editable"], not refused, (name, field["name"]))
+
+
 class GuardTests(LabChangesTestCase):
     """The Lab changes and adds. One guard, asked by both routes."""
 

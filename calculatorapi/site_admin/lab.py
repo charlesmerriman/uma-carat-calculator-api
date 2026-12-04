@@ -136,15 +136,29 @@ def _field_type(field):  # pylint: disable=too-many-return-statements
     return "text"
 
 
-def _field_schema(field):
+def _form_fields(request, model, sample):
+    """The names the table's admin form takes from this caller, or an empty
+    set when they may not change the table. Asked of ONE record (the first
+    row; the add form for an empty table): a page whose form differs record
+    by record still has the dry run as its judge, field by field."""
+    if not access.can(request, model, access.CHANGE):
+        return frozenset()
+    form_class = engine._form_class(  # pylint: disable=protected-access
+        request, engine.model_admin(model), sample, sample is None)
+    return frozenset(form_class.base_fields)
+
+
+def _field_schema(field, form_fields):
     """What the Lab needs to draw, sort and describe one column."""
     schema = {
         "name": field.name,
         "label": str(field.verbose_name).capitalize() if str(field.verbose_name).islower() else str(field.verbose_name),
         "type": _field_type(field),
-        # False for a column no admin form sets (an import's, a timestamp):
-        # the sheet shows it and never lets it be typed in.
-        "editable": bool(field.editable) and not field.primary_key,
+        # True only for a column the table's own admin form takes from this
+        # caller (the engine refuses any other: "Can't be changed here"). An
+        # import's column, a timestamp, a field the page keeps read-only: the
+        # sheet shows it and never lets it be typed in.
+        "editable": bool(field.editable) and not field.primary_key and field.name in form_fields,
     }
     if schema["type"] in ("one", "many"):
         related = field.related_model
@@ -225,13 +239,14 @@ def _date_entries(objects_by_model):
     return predictions.build_effective_date_maps()
 
 
-def _table(model, objects, entries):
+def _table(request, model, objects, entries):
     meta = model._meta  # pylint: disable=protected-access
     columns = _columns(model)
     computed = []
     if entries is not None:
         computed = [*COMPUTED_FIELDS, *(RULE_COMPUTED_FIELDS if model is BannerTimeline else ())]
     rows = []
+    form_fields = _form_fields(request, model, next(iter(objects), None))
     for obj in objects:
         # ROW_KEYS: no column may be called one of these (a test checks).
         row = {"id": obj.pk, "label": str(obj), "picture": engine._image_url(obj)}  # pylint: disable=protected-access
@@ -246,7 +261,7 @@ def _table(model, objects, entries):
         "label_plural": str(meta.verbose_name_plural),
         "group": registry.group_of(model),
         "count": len(rows),
-        "fields": [_field_schema(field) for field in columns],
+        "fields": [_field_schema(field, form_fields) for field in columns],
         "computed": computed,
         "rows": rows,
     }
@@ -272,7 +287,7 @@ def snapshot(request, names=None):
     entries = _date_entries(objects)
     return {
         "as_of": stamp,
-        "tables": [_table(model, objects[model], entries.get(model)) for model in chosen],
+        "tables": [_table(request, model, objects[model], entries.get(model)) for model in chosen],
         "left_out": [name for name in by_name if name not in chosen_names],
     }
 
