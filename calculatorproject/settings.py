@@ -550,6 +550,9 @@ REST_FRAMEWORK = {
         # never nears it; and list actions and picture uploads, rarer still.
         "site_admin": "600/hour",
         "site_admin_action": "120/hour",
+        # The Lab's dry run (site_admin/lab_changes.py): it writes nothing, but
+        # one validates a whole change set, so it has a budget of its own.
+        "site_admin_lab_check": "240/hour",
         # A player's own guide (views/guide_gallery.py): the editor's autosave
         # rate, and starting a guide or starting over, a handful an hour.
         "community_guide_save": "1200/hour",

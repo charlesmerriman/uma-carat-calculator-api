@@ -31,7 +31,7 @@ from calculatorapi.models import (
 )
 from calculatorapi.site_admin import registry
 from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
-from .factories import auth_client, make_timeline, make_uma_banner, make_user
+from .factories import _dt, _iso, _predicted, auth_client, make_timeline, make_uma_banner, make_user
 
 UTC = datetime.timezone.utc
 
@@ -213,6 +213,23 @@ class GateTests(EngineTestCase):
         uma = next(item for item in schema["resources"] if item["name"] == "uma")
         self.assertEqual(uma["section"], "content")
         self.assertEqual(uma["can"], {"view": True, "add": True, "change": True, "delete": True})
+
+    def test_the_schema_carries_the_overhauls_pages_and_groups(self):
+        # Beside the old keys, which the live web still reads (registry.py).
+        schema = self.api.get("/site-admin/schema").json()
+        self.assertEqual(schema["sections"], ["today", "content", "site", "history"])
+        self.assertEqual(schema["pages"], ["today", "schedule", "library", "lab", "history"])
+        self.assertEqual(
+            [group["label"] for group in schema["groups"]],
+            ["Banners", "Events", "Characters", "PvP", "Income", "Site"])
+        banners = schema["groups"][0]
+        self.assertEqual(banners["resources"], ["bannertimeline", "banneruma", "bannersupport", "bannerstepup"])
+        # The constants are tier B: no resource yet, so not in their group's list.
+        income = next(group for group in schema["groups"] if group["key"] == "income")
+        self.assertNotIn("calculationconstants", income["resources"])
+        uma = next(item for item in schema["resources"] if item["name"] == "uma")
+        self.assertEqual((uma["page"], uma["group"]), ("library", "characters"))
+        self.assertEqual(uma["count"], Uma.objects.count())
 
 
 class PermissionParityTests(EngineTestCase):
@@ -519,8 +536,50 @@ class UndoTests(EngineTestCase):
         self.assertEqual(listing["results"][0]["by"], self.root.username)
         self.assertTrue(listing["results"][0]["is_you"])
 
+    def test_a_change_names_its_fields_as_the_admin_words_them(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        self.change_rank(rank, income_amount=450)
+        change = self.api.get("/site-admin/changes").json()["results"][0]
+        # The key is the column's; the label is the form's, so a rename in the
+        # Django admin reaches History with nothing to change on the site.
+        expected = str(ClubRank._meta.get_field("income_amount").verbose_name)  # pylint: disable=protected-access
+        self.assertEqual(change["labels"], {"income_amount": expected[:1].upper() + expected[1:]})
+
+    def test_history_filters_narrow_and_never_widen(self):
+        rank = ClubRank.objects.create(name="SS", income_amount=400)
+        self.change_rank(rank, income_amount=450)
+        uma = Uma.objects.create(name="Kitasan Black", game_id=106801)
+        record = self.read("uma", uma.pk)
+        self.patch("uma", uma.pk, {"version": record["version"], "fields": {"purpose": "Front runner"}})
+
+        def count(query):
+            return self.api.get(f"/site-admin/changes{query}").json()["count"]
+
+        self.assertEqual(count(""), 2)
+        self.assertEqual(count("?q=kitasan"), 1)
+        self.assertEqual(count(f"?by={self.root.username}"), 2)
+        self.assertEqual(count("?by=nobody"), 0)
+        self.assertEqual(count("?source=site"), 2)
+        self.assertEqual(count("?source=django"), 0)
+        self.assertEqual(count("?since=2000-01-01"), 2)
+        self.assertEqual(count("?since=2999-01-01"), 0)
+        # A date that is not a date matches nothing, it is not ignored.
+        self.assertEqual(count("?since=yesterday"), 0)
+
 
 class ListTests(EngineTestCase):
+    def test_a_banner_list_answers_for_the_ids_on_a_page_with_planned_by(self):
+        # "Figures on the page" reads the count from here (notes/admin-overhaul-plan.md):
+        # the Django admin's own Planned by column, for the banners a page draws.
+        # No route of its own, so there is one way to count and one gate.
+        window = make_timeline()
+        wanted = make_uma_banner(timeline=window, name="Wanted")
+        make_uma_banner(timeline=window, name="Other")
+        answer = self.api.get(f"/site-admin/banneruma?id__in={wanted.pk}").json()
+        self.assertEqual([row["id"] for row in answer["rows"]], [wanted.pk])
+        names = [column["name"] for column in answer["columns"]]
+        self.assertEqual(answer["rows"][0]["cells"][names.index("planned_by")], "0 users")
+
     def test_a_list_asks_the_same_number_of_queries_for_5_rows_or_25(self):
         window = make_timeline()
         for index in range(5):
@@ -698,3 +757,122 @@ class SourceNotesTests(EngineTestCase):
             for row in payload[key]:
                 self.assertFalse(self.SOURCE_FIELDS & set(row), key)
         self.assertNotIn("Private.", self.client.get("/calculator-data").content.decode())
+
+
+class EffectiveDateListTests(EngineTestCase):
+    """The banner, CM and LoH lists carry the dates the SITE shows (admin.py
+    EffectiveDatesMixin): a predicted row has them too, and the list sorts and
+    filters on them through the Django admin's own query parameters."""
+
+    def setUp(self):
+        super().setUp()
+        # The anchor: the newest confirmed window, JP and global both known.
+        self.anchor_global = _dt(2026, 11, 4, 22)
+        self.confirmed = make_timeline(
+            "Confirmed", jp_start_date=_dt(2023, 1, 20, 22), jp_end_date=_dt(2023, 1, 30, 21, 59, 59),
+            global_start_date=self.anchor_global, global_end_date=_dt(2026, 11, 14, 21, 59, 59))
+        # 40 JP days later, global not announced: the site predicts it.
+        self.predicted = make_timeline(
+            "Predicted", jp_start_date=_dt(2023, 3, 1, 22), jp_end_date=_dt(2023, 3, 11, 21, 59, 59))
+
+    def rows(self, query=""):
+        answer = self.api.get(f"/site-admin/bannertimeline{query}").json()
+        names = [column["name"] for column in answer["columns"]]
+        return answer, [dict(zip(names, row["cells"]), label=row["label"]) for row in answer["rows"]]
+
+    def test_a_predicted_row_has_the_date_the_site_shows(self):
+        _, rows = self.rows()
+        by_name = {row["label"]: row for row in rows}
+        self.assertEqual(by_name["Predicted"]["global_dates_status"], "Predicted")
+        self.assertEqual(by_name["Predicted"]["starts"], _iso(_predicted(self.anchor_global, 40)))
+        self.assertEqual(by_name["Confirmed"]["starts"], _iso(self.anchor_global))
+        self.assertEqual(by_name["Confirmed"]["ends"], _iso(_dt(2026, 11, 14, 21, 59, 59)))
+
+    def test_the_first_three_columns_hold_so_the_live_webs_sort_by_position_holds(self):
+        # The site's Confirm dates tool sends o=3 and means the JP start.
+        answer, _ = self.rows()
+        index = {column["name"]: column["order_index"] for column in answer["columns"]}
+        self.assertEqual(index["jp_start_date"], 3)
+        self.assertEqual(
+            [column["name"] for column in answer["columns"]],
+            ["name", "banner_category", "jp_start_date", "starts", "ends",
+             "global_dates_status", "schedule_offset_display", "source_links", "image_preview"])
+        self.assertTrue(next(column for column in answer["columns"] if column["name"] == "starts")["sortable"])
+
+    def test_the_list_opens_newest_first_by_that_date(self):
+        _, rows = self.rows()
+        self.assertEqual([row["label"] for row in rows], ["Predicted", "Confirmed"])
+
+    def test_it_sorts_on_starts_both_ways(self):
+        answer, _ = self.rows()
+        starts = next(column for column in answer["columns"] if column["name"] == "starts")["order_index"]
+        _, up = self.rows(f"?o={starts}")
+        _, down = self.rows(f"?o=-{starts}")
+        self.assertEqual([row["label"] for row in up], ["Confirmed", "Predicted"])
+        self.assertEqual([row["label"] for row in down], ["Predicted", "Confirmed"])
+
+    def test_the_when_filter_reads_the_same_dates(self):
+        answer, _ = self.rows()
+        when = next(spec for spec in answer["filters"] if spec["title"] == "when")
+        self.assertEqual([choice["label"] for choice in when["choices"]],
+                         ["All", "Around today", "Running now", "Upcoming", "Past"])
+        far = make_timeline("Far off", jp_start_date=_dt(2030, 1, 1, 22), jp_end_date=_dt(2030, 1, 10, 21, 59, 59))
+        _, upcoming = self.rows("?when=upcoming")
+        self.assertIn(far.name, [row["label"] for row in upcoming])
+        _, past = self.rows("?when=past")
+        self.assertNotIn(far.name, [row["label"] for row in past])
+
+    def test_a_records_version_ignores_the_dates_the_list_works_out(self):
+        # The annotation rides on every queryset of this admin, the record's
+        # included. If the version hashed it, an offset saved on an EARLIER
+        # window would move this one's predicted dates and hand its editor a
+        # false "someone else changed this".
+        before = self.read("bannertimeline", self.predicted.pk)["version"]
+        earlier = make_timeline(
+            "Earlier", jp_start_date=_dt(2023, 2, 1, 22), jp_end_date=_dt(2023, 2, 10, 21, 59, 59),
+            schedule_offset_days=7)
+        _, rows = self.rows()
+        moved = next(row for row in rows if row["label"] == "Predicted")["starts"]
+        self.assertEqual(moved, _iso(_predicted(self.anchor_global, 40, offset_days=7)))
+        self.assertEqual(self.read("bannertimeline", self.predicted.pk)["version"], before)
+        self.assertNotEqual(earlier.pk, self.predicted.pk)
+
+    def test_champions_meetings_carry_them_too(self):
+        from calculatorapi.tests.factories import make_champions_meeting  # pylint: disable=import-outside-toplevel
+        make_champions_meeting("Taurus Cup", cm_number=7)
+        answer = self.api.get("/site-admin/championsmeeting").json()
+        names = [column["name"] for column in answer["columns"]]
+        self.assertEqual(names[:5], ["name", "cm_number", "jp_start_date", "starts", "ends"])
+
+    def test_the_list_asks_nothing_per_row(self):
+        url = "/site-admin/bannertimeline"
+        self.api.get(url)  # warm the per-process caches first
+        with CaptureQueriesContext(connection) as two:
+            self.assertEqual(self.api.get(url).status_code, 200)
+        for number in range(12):
+            make_timeline(
+                f"More {number}", jp_start_date=_dt(2023, 4, 1 + number, 22), jp_end_date=_dt(2023, 4, 20, 21, 59, 59))
+        with CaptureQueriesContext(connection) as fourteen:
+            self.assertEqual(len(self.api.get(url).json()["rows"]), 14)
+        self.assertEqual(len(two), len(fourteen))
+
+    def test_an_empty_table_still_lists(self):
+        self.assertEqual(LeagueOfHeroes.objects.count(), 0)
+        self.assertEqual(self.api.get("/site-admin/leagueofheroes").json()["rows"], [])
+
+
+class LayoutTests(EngineTestCase):
+    """A record's layout is the Django admin's fieldsets, in its order, and a
+    fieldset says itself when it is a tab on the site (registry.SITE_TAB_CLASS)."""
+
+    def test_global_dates_come_before_jp_dates_and_only_sources_is_a_tab(self):
+        window = make_timeline()
+        layout = self.read("bannertimeline", window.pk)["layout"]
+        titles = [section["title"] for section in layout]
+        self.assertLess(
+            titles.index("Global server dates (fill when confirmed)"), titles.index("JP server dates (always known)"))
+        self.assertEqual([section["title"] for section in layout if section["tab"]], ["Sources and notes"])
+
+    def test_a_table_with_no_marked_fieldset_has_no_tab(self):
+        uma = Uma.objects.create(name="Kitasan Black", game_id=106801)
+        self.assertFalse(any(section["tab"] for section in self.read("uma", uma.pk)["layout"]))

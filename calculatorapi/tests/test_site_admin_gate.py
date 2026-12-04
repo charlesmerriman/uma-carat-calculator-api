@@ -88,6 +88,23 @@ class RegistryTests(CalculatorTestCase):
         self.assertEqual(len(listed), len(set(listed)), "a table is on two panel pages")
         self.assertEqual(set(listed), registered)
 
+    def test_every_library_table_is_in_exactly_one_group(self):
+        # A new content or site table fails here until the Library lists it (registry.GROUPS).
+        grouped = [name for group in registry.GROUPS for name in group.model_names]
+        self.assertEqual(len(grouped), len(set(grouped)), "a table is in two Library groups")
+        on_the_library = {
+            name for section in registry.SECTIONS if section.key in ("content", "site")
+            for name in section.model_names
+        }
+        self.assertEqual(set(grouped), on_the_library)
+
+    def test_a_table_is_listed_on_the_page_its_section_belongs_to(self):
+        self.assertEqual(registry.page_of(Uma), "library")
+        self.assertEqual(registry.page_of(SitePage), "library")
+        self.assertEqual(registry.page_of(CustomUser), "people")
+        self.assertEqual(registry.group_of(Uma), "characters")
+        self.assertIsNone(registry.group_of(CustomUser))
+
 
 class AccessTests(CalculatorTestCase):
     """access.can: staff, then the tier, then the Django admin's own answer."""
@@ -158,6 +175,15 @@ class AccessTests(CalculatorTestCase):
         self.assertEqual(access.sections_for(_request(self.bare_staff)), ["today", "history"])
         self.assertEqual(access.sections_for(_request(self.player)), [])
 
+    def test_the_overhauls_pages_follow_the_same_permissions(self):
+        # The same answer in the new shape (registry.PAGES): Schedule and Library
+        # open with the content tables, and no page opens that a section did not.
+        self.assertEqual(
+            access.pages_for(_request(self.root)), ["today", "schedule", "library", "lab", "history"])
+        self.assertNotIn("people", access.pages_for(_request(self.editor)))
+        self.assertEqual(access.pages_for(_request(self.bare_staff)), ["today", "history"])
+        self.assertEqual(access.pages_for(_request(self.player)), [])
+
 
 class AccountBlockTests(CalculatorTestCase):
     """GET /account's `site_admin`: the same shape for everyone."""
@@ -170,18 +196,19 @@ class AccountBlockTests(CalculatorTestCase):
 
     def test_a_player_gets_it_switched_off(self):
         self.assertEqual(
-            self.get_block(make_user("player")), {"on": False, "sections": [], "unlock": "none"})
+            self.get_block(make_user("player")), {"on": False, "sections": [], "pages": [], "unlock": "none"})
 
     def test_staff_get_it_on_with_their_pages(self):
         self.assertEqual(
             self.get_block(_superuser()),
-            {"on": True, "sections": ["today", "content", "site", "history"], "unlock": "none"},
+            {"on": True, "sections": ["today", "content", "site", "history"],
+             "pages": ["today", "schedule", "library", "lab", "history"], "unlock": "none"},
         )
 
     @override_settings(SITE_ADMIN_ENABLED=False)
     def test_the_kill_switch_turns_it_off_for_staff_too(self):
         self.assertEqual(
-            self.get_block(_superuser()), {"on": False, "sections": [], "unlock": "none"})
+            self.get_block(_superuser()), {"on": False, "sections": [], "pages": [], "unlock": "none"})
 
 
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)

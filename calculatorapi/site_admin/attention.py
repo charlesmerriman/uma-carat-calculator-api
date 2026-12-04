@@ -68,6 +68,16 @@ SOON = timedelta(days=14)
 RECORDS = "records"
 MISSING = "missing"
 
+# How pressing a check is, for Today's two groups (notes/admin-overhaul-plan.md):
+# SOON is about something players are seeing now or are about to (a banner
+# running or starting within two weeks, an upcoming event, dates the game
+# files already hold); BACKLOG is everything that can wait, so 563 cards
+# with no borderless picture stop sitting beside the one banner running on
+# predicted dates. Said by each check, here, so the site never guesses it
+# from a check's key.
+URGENT = "soon"
+BACKLOG = "backlog"
+
 
 @dataclass(frozen=True)
 class Check:
@@ -79,6 +89,7 @@ class Check:
     # (context) -> the check's items, before dismissals.
     find: Callable
     kind: str = RECORDS
+    urgency: str = BACKLOG
 
 
 class _Context:
@@ -229,27 +240,27 @@ CHECKS = (
     Check("window-no-picture", BannerTimeline, "Banner windows with no picture", "No picture",
           _windows_without_picture),
     Check("window-predicted-running", BannerTimeline, "Banners running on predicted dates",
-          "Running on predicted dates", _windows_running_on_predictions),
+          "Running on predicted dates", _windows_running_on_predictions, urgency=URGENT),
     Check("uma-no-purpose", Uma, "Umas on a banner soon with no purpose line", "No purpose line",
-          _umas_without_purpose),
+          _umas_without_purpose, urgency=URGENT),
     Check("card-no-purpose", SupportCard, "Support cards on a banner soon with no purpose line",
-          "No purpose line", _cards_without_purpose),
+          "No purpose line", _cards_without_purpose, urgency=URGENT),
     Check("uma-no-borderless", Uma, "Umas with no borderless picture", "No borderless picture",
           _umas_without_borderless),
     Check("card-no-borderless", SupportCard, "Support cards with no borderless picture",
           "No borderless picture", _cards_without_borderless),
     Check("legend-batch-no-banner", DailyLegendRaceRelease, "Legend race batches with no banner", "No banner",
-          _batches_without_banner),
+          _batches_without_banner, urgency=URGENT),
     Check("free-card-event-no-picture", StoryEvent, "Free card events with no picture", "No picture",
           _free_card_events_without_picture),
     Check("event-undated", StoryEvent, "Events in the planner with no date at all", "No date",
-          _events_undated),
+          _events_undated, urgency=URGENT),
     Check("event-income-no-rewards", StoryEvent, "Upcoming events in the planner with every reward at zero",
-          "Every reward at zero", _income_events_without_rewards),
+          "Every reward at zero", _income_events_without_rewards, urgency=URGENT),
     Check("legend-race-one-race", StoryEvent, "Legend Race events with fewer than two races", "Fewer than two races",
           _legend_events_with_one_race),
     Check("window-global-dates-known", BannerTimeline, "Banners whose Global dates the game files already have",
-          "Global dates in the game files", _global_dates_known),
+          "Global dates in the game files", _global_dates_known, urgency=URGENT),
     Check("uma-missing", Uma, "Umas in the game files but not on the site", "Not on the site",
           _missing(Uma, "cards"), kind=MISSING),
     Check("card-missing", SupportCard, "Support cards in the game files but not on the site", "Not on the site",
@@ -272,6 +283,7 @@ def build():
         checks.append({
             "key": check.key,
             "kind": check.kind,
+            "urgency": check.urgency,
             "resource": registry.resource_name(check.model),
             "title": check.title,
             "issue": check.issue,

@@ -149,3 +149,4 @@ from .team_queue import TeamQueueEntry
 from .rankings_snapshot import RankingsSnapshot
 from .admin_change import AdminChange, AdminChangeSource
 from .attention_dismissal import AttentionDismissal
+from .lab_script import LabScript, LabScriptKind
