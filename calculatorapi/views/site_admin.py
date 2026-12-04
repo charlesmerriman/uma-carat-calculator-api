@@ -56,8 +56,8 @@ from rest_framework.throttling import UserRateThrottle
 from calculatorapi import announcements, discord_messages
 from calculatorapi.models import AdminChange, BannerTimeline
 from calculatorapi.site_admin import (
-    access, attention, bulk, engine, game_files, images, impact, lab, lab_changes, lists, pickers, registry, search,
-    tiers, undo,
+    access, attention, bulk, engine, game_files, images, impact, lab, lab_changes, lab_scripts, lists, pickers,
+    registry, search, tiers, undo,
 )
 
 NOT_FOUND = {"error": "Not found."}
@@ -516,6 +516,33 @@ def site_admin_lab_as_of(request):
 @_lab_gate
 def site_admin_lab_dates(request):
     return Response(lab.dates(request))
+
+
+@api_view(["GET", "POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+@_lab_gate
+def site_admin_lab_scripts(request):
+    """The team's saved scripts (site_admin/lab_scripts.py): everyone's, or
+    (POST) one more. The text is stored, never run here."""
+    if request.method == "POST":
+        return Response(lab_scripts.create(request, request.data), status=status.HTTP_201_CREATED)
+    return Response(lab_scripts.listing(request))
+
+
+@api_view(["PATCH", "DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+@_lab_gate
+def site_admin_lab_script(request, script_id):
+    """Change or remove one saved script: its saver's or a superuser's to do."""
+    script = lab_scripts.get(script_id)
+    if request.method == "DELETE":
+        lab_scripts.remove(request, script)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    return Response(lab_scripts.update(request, script, request.data))
 
 
 @api_view(["POST"])

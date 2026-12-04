@@ -2197,6 +2197,30 @@ the game files" checks), `label` (the record's name then, content only), `dismis
 (`attentiondismissal_once`). The row leaves that check's count; deleting it is the Undo.
 PRIVATE in `content_snapshot`, ignored by the payload cache.
 
+### `LabScript`: the Lab's shared scripts
+
+One row per script an editor saved in the Lab for the team (`models/lab_script.py`, migration
+`0167`; the routes' rules are `site_admin/lab_scripts.py`): `name` (80), `kind` (`script`, run
+when an editor presses Run, or `check`, run read-only when Checks opens), `source` (the text,
+20,000 characters at most), `saved_by` (SET_NULL, shown by handle at read time), `created_at`
+and `updated_at`.
+
+- **The server stores the text and never runs it.** A script runs only in the browser of
+  whoever opens it, in the Lab's cage, and what it proposes waits in Review.
+- **The same shape as `AttentionDismissal`**: the editors' tooling, PRIVATE in
+  `content_snapshot`, ignored by the payload cache, no Django admin page, written by its own
+  gated routes. It is NOT a tier A table, so the Lab's snapshot, the generic
+  `/site-admin/<resource>` routes and the change trail never see it. A save leaves no
+  `AdminChange` row: the row itself is the only record, and an overwritten or removed script
+  is gone.
+- **`saved_by` is set by the server on every write**, so it always names whoever wrote the
+  stored text. Only that person or a superuser may change or remove a script (a `check` runs
+  in every editor's browser without anyone pressing Run).
+- The caps are validators on the model, checked with `full_clean()`: there is no serializer.
+  `lab_scripts.CAP` (200) bounds the rows.
+- Account deletion and `purge_user_pii` clear `saved_by` (`gallery.erase_users`); the script
+  stays.
+
 ## The game's master database (`master.mdb`) and the committed snapshot
 
 The skills work imports from the global game client's own database rather than a fan

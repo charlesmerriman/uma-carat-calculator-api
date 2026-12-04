@@ -668,6 +668,13 @@ for it. `test_prediction_steps` runs every fixture of the prediction tests again
 working on, and fails if a date differs by a second or if a row's working does not end on
 its date. A change to either function keeps both promises, or that module fails.
 
+**Shared scripts** (`site_admin/lab_scripts.py`, the `LabScript` table) are the editors' own
+tooling, kept the way a "Mark as fine" is: a private table behind its own routes under the
+Lab's gate, with no Django admin page, no tier A, no trail row. The server stores a script's
+text and never runs it. The caller is always recorded as the saver, and only the saver or a
+superuser may change or remove one, because a script saved as a check runs in every editor's
+browser when Checks opens.
+
 **Changes made in the Lab** (release B) are saved in one place, `site_admin/lab_changes.py`.
 `POST /site-admin/lab/dry-run` checks a staged set and writes nothing: each write goes through
 the engine's `_Save` as far as `validate()` and stops, so the rules are the admin form's own.

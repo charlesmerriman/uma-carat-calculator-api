@@ -148,6 +148,9 @@ PRIVATE_MODELS = (
     "AdminChange",
     # Admin mode's "Mark as fine" (site_admin/attention.py): who dismissed what.
     "AttentionDismissal",
+    # The Lab's shared scripts (site_admin/lab_scripts.py): who saved what. The
+    # editors' tooling, not site content.
+    "LabScript",
 )
 
 
