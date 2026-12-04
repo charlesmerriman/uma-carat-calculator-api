@@ -326,11 +326,16 @@ def _date_rows(model):
 
 def _overlaid(rows, overlay):
     """`rows` (one model's date rows) with a change set laid over them:
-    `overlay` is {"change": {id: values}, "add": [row]}. Only the columns the
-    prediction reads are taken; a new row brings its own (placeholder) id."""
+    `overlay` is {"change": {id: values}, "add": [row], "remove": {id}}. Only
+    the columns the prediction reads are taken; a new row brings its own
+    (placeholder) id. `remove` leaves a row out: the Lab's past day, for a
+    record added since (site_admin/lab_replay.py)."""
     change = overlay.get("change") or {}
+    remove = overlay.get("remove") or ()
     out = []
     for row in rows:
+        if row["id"] in remove:
+            continue
         values = change.get(row["id"])
         out.append(row if values is None else {**row, **{key: values[key] for key in row if key in values}})
     columns = rows[0].keys() if rows else ()
@@ -359,10 +364,11 @@ def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOf
     what a row's holds; a point's `map` index is replaced by its `model`).
     Events get no working: theirs is their banner's.
 
-    `overlay` is {model: {"change": {id: values}, "add": [row]}}: unsaved
-    values laid over the rows read, so the Lab's dry run
-    (site_admin/lab_changes.py) can say how a whole change set would date the
-    calendar, from this function, writing nothing. Nobody else passes it."""
+    `overlay` is {model: {"change": {id: values}, "add": [row], "remove":
+    {id}}}: values laid over the rows read, so the Lab can say how the
+    calendar WOULD be dated, from this function, writing nothing. Two callers:
+    the dry run of a change set (site_admin/lab_changes.py) and a past day
+    replayed from the change trail (site_admin/lab_replay.py). Nobody else."""
     # Read once and pass down: otherwise each model costs its own query for a
     # value that cannot change mid-request.
     prediction_factor = CalculationConstants.load().prediction_factor

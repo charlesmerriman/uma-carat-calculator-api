@@ -191,7 +191,8 @@ class LabSnapshotTests(CalculatorTestCase):
 
     def test_as_of_moves_on_a_save_and_a_read_writes_nothing(self):
         before = self.snapshot()["as_of"]
-        self.assertEqual(self.api.get("/site-admin/lab/as-of").json(), {"as_of": before})
+        # No change recorded yet, so there is no past day to show either.
+        self.assertEqual(self.api.get("/site-admin/lab/as-of").json(), {"as_of": before, "earliest_day": None})
         self.assertFalse(AdminChange.objects.exists())
         version = self.api.get(f"/site-admin/bannertimeline/{self.first.pk}").json()["version"]
         response = self.api.patch(

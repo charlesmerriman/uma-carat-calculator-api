@@ -56,8 +56,8 @@ from rest_framework.throttling import UserRateThrottle
 from calculatorapi import announcements, discord_messages
 from calculatorapi.models import AdminChange, BannerTimeline
 from calculatorapi.site_admin import (
-    access, attention, bulk, engine, game_files, images, impact, lab, lab_changes, lab_scripts, lists, pickers,
-    registry, search, tiers, undo,
+    access, attention, bulk, engine, game_files, images, impact, lab, lab_changes, lab_replay, lab_scripts, lists,
+    pickers, registry, search, tiers, undo,
 )
 
 NOT_FOUND = {"error": "Not found."}
@@ -499,6 +499,10 @@ def _lab_gate(view):
 def site_admin_lab_snapshot(request):
     tables = request.query_params.get("tables")
     names = None if tables is None else [name for name in tables.split(",") if name]
+    day = request.query_params.get("as_of")
+    if day is not None:
+        # A past day, rebuilt from the change trail (site_admin/lab_replay.py). Read-only.
+        return Response(lab_replay.snapshot(request, names, day))
     return Response(lab.snapshot(request, names))
 
 
@@ -507,7 +511,8 @@ def site_admin_lab_snapshot(request):
 @_gate
 @_lab_gate
 def site_admin_lab_as_of(request):
-    return Response({"as_of": lab.as_of()})
+    # `earliest_day`: the first past day the time machine can show (None: none yet).
+    return Response({"as_of": lab.as_of(), "earliest_day": lab_replay.earliest_day()})
 
 
 @api_view(["GET"])
@@ -515,6 +520,9 @@ def site_admin_lab_as_of(request):
 @_gate
 @_lab_gate
 def site_admin_lab_dates(request):
+    day = request.query_params.get("as_of")
+    if day is not None:
+        return Response(lab_replay.dates(request, day))
     return Response(lab.dates(request))
 
 

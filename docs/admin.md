@@ -668,6 +668,19 @@ for it. `test_prediction_steps` runs every fixture of the prediction tests again
 working on, and fails if a date differs by a second or if a row's working does not end on
 its date. A change to either function keeps both promises, or that module fails.
 
+**A past day** (`site_admin/lab_replay.py`, `?as_of=YYYY-MM-DD` on the snapshot and the
+dates) is today's data with every change-trail row since the end of that day undone, newest
+first, and the dates worked out again by the same functions. It is what the trail knows,
+never a backup. What leaves no trail row cannot be undone: each deploy's game import and art
+linkers, a data migration, a fix run on the server, the rows a delete's cascade took. A list
+action leaves a row with no values, a delete's row holds the editable columns only, and the
+constants are tier B, so the dates use today's prediction factor. The answer lists what it
+found of each under `replay.gaps`; a write with no trail row is caught when a later trailed
+change is undone and the field does not hold what that change set. The first day that can be
+shown is the day of the oldest trail row. Measured on a copy of the content on 2026-12-03: a
+replay costs what the live snapshot costs (44 MB of Python memory at its peak with the three
+big tables in, about a second), since it is the same read plus a few trail rows.
+
 **Shared scripts** (`site_admin/lab_scripts.py`, the `LabScript` table) are the editors' own
 tooling, kept the way a "Mark as fine" is: a private table behind its own routes under the
 Lab's gate, with no Django admin page, no tier A, no trail row. The server stores a script's

@@ -222,21 +222,22 @@ def _objects(request, model):
     return list(queryset)
 
 
-def _date_entries(objects_by_model):
+def _date_entries(objects_by_model, overlay=None):
     """{model: {id: entry}} for the dated tables in the answer: the three
     calendars from one offset pass, and events from the same pass (their
-    dates hang off the banner calendar)."""
+    dates hang off the banner calendar). `overlay` is a past day's rows laid
+    over the calendars (lab_replay.py); the events are then that day's too."""
     wanted = [model for model in (*DATED, StoryEvent) if model in objects_by_model]
     if not wanted:
         return {}
     if StoryEvent in objects_by_model:
         events = objects_by_model[StoryEvent]
         kinds = {kind.slug: kind for kind in EventKind.objects.all()}
-        maps = predictions.build_effective_date_maps(events=events, event_kinds=kinds)
+        maps = predictions.build_effective_date_maps(events=events, event_kinds=kinds, overlay=overlay)
         maps[StoryEvent] = predictions.build_story_event_date_map(
             events, maps[BannerTimeline], maps[StoryEvent], kinds)
         return maps
-    return predictions.build_effective_date_maps()
+    return predictions.build_effective_date_maps(overlay=overlay)
 
 
 def _table(request, model, objects, entries):
@@ -370,11 +371,12 @@ def dated(request, overlay=None):  # pylint: disable=too-many-locals
     table the caller may not view is left out of the rows, and a row of it
     that another row's working points at is named by id only.
 
-    `overlay` ({model: {"change": {id: row}, "add": [row]}}, each row holding
-    `name` and the prediction's date columns) is a change set not saved yet:
-    the answer is the calendar as it WOULD be, from the same functions, for
-    the Lab's dry run (lab_changes.py). A row the set adds has an id below
-    zero."""
+    `overlay` ({model: {"change": {id: row}, "add": [row], "remove": {id}}},
+    each row holding `name` and the prediction's date columns) is rows laid
+    over the stored ones: the answer is the calendar as it WOULD be, from the
+    same functions. The Lab's dry run passes a change set not saved yet
+    (lab_changes.py; a row it adds has an id below zero), and a past day
+    passes that day's rows (lab_replay.py)."""
     overlay = overlay or {}
     viewable = [model for model in DATED if access.can(request, model, access.VIEW)]
     stamp = as_of()
@@ -389,6 +391,9 @@ def dated(request, overlay=None):  # pylint: disable=too-many-locals
                 rows[row_id] = {**rows[row_id], **values}
         for row in laid.get("add") or ():
             rows[row["id"]] = row
+        # A past day (lab_replay.py): a record added since is not on it.
+        for row_id in laid.get("remove") or ():
+            rows.pop(row_id, None)
         stored[model] = rows
     labels = {model: {row_id: row["name"] for row_id, row in rows.items()} for model, rows in stored.items()}
     rows = []
