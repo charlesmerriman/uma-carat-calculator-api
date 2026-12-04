@@ -319,6 +319,34 @@ class PublishTests(LabChangesTestCase):
         self.first.refresh_from_db()
         self.assertEqual(self.first.schedule_offset_days, 7)
 
+    def test_a_write_can_point_at_a_record_the_same_set_adds(self):
+        # What a script's `add` then `other.set({offset_relative_to: added})` becomes:
+        # the create first, the link as {"$ref": the create's place in the set}.
+        # The form's own rule still runs on the link: the other banner starts earlier on JP.
+        starts = self.jp_anchor + datetime.timedelta(days=40)
+        writes = self.with_versions([
+            {"op": "create", "resource": "bannertimeline", "body": {"fields": {
+                "name": "Made first", "jp_start_date": starts.isoformat(),
+                "jp_end_date": (starts + self.run).isoformat()}}},
+            {"op": "update", "resource": "bannertimeline", "id": self.second.pk,
+             "body": {"fields": {"offset_relative_to": {"$ref": 0}}}},
+        ])
+        answer = self.publish(writes)
+        made = BannerTimeline.objects.get(name="Made first")
+        self.second.refresh_from_db()
+        self.assertEqual(self.second.offset_relative_to_id, made.pk)
+        self.assertEqual(AdminChange.objects.filter(batch=answer["batch"]).count(), 2)
+
+    def test_a_link_to_a_write_that_has_not_run_saves_nothing(self):
+        writes = self.with_versions([
+            {"op": "update", "resource": "bannertimeline", "id": self.second.pk,
+             "body": {"fields": {"offset_relative_to": {"$ref": 1}}}},
+            {"op": "create", "resource": "bannertimeline", "body": {"fields": {"name": "Made late"}}},
+        ])
+        self.publish(writes, status=400)
+        self.assertFalse(BannerTimeline.objects.filter(name="Made late").exists())
+        self.assertFalse(AdminChange.objects.exists())
+
     def test_with_no_note_it_still_says_the_lab(self):
         self.publish(self.with_versions([self.offset(self.first, 7)]))
         self.assertEqual(AdminChange.objects.get().note, "Lab")
