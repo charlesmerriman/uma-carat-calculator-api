@@ -32,6 +32,8 @@ GET    /site-admin/<resource>?attention=<check>  a check's rows, as the list
 GET    /site-admin/lab/snapshot[?tables=a,b]     every content table the caller may view, in one read
 GET    /site-admin/lab/as-of                     the newest change's id: has the snapshot gone stale
 GET    /site-admin/lab/dates                     every dated row, with the working behind its date
+POST   /site-admin/lab/dry-run                   {writes, as_of?} what a change set would do; writes nothing
+POST   /site-admin/lab/publish                   {writes, note?} the set as one batch; never removes
 
 All IsAuthenticated, then the gate: Admin mode switched on and an active
 staff account (site_admin.access). Anyone else, and any resource the caller
@@ -54,7 +56,8 @@ from rest_framework.throttling import UserRateThrottle
 from calculatorapi import announcements, discord_messages
 from calculatorapi.models import AdminChange, BannerTimeline
 from calculatorapi.site_admin import (
-    access, attention, bulk, engine, game_files, images, impact, lab, lists, pickers, registry, search, tiers, undo,
+    access, attention, bulk, engine, game_files, images, impact, lab, lab_changes, lists, pickers, registry, search,
+    tiers, undo,
 )
 
 NOT_FOUND = {"error": "Not found."}
@@ -71,6 +74,12 @@ class _WritesOnlyThrottle(UserRateThrottle):
         if request.method in permissions.SAFE_METHODS:
             return True
         return super().allow_request(request, view)
+
+
+class LabDryRunThrottle(UserRateThrottle):
+    """The Lab's dry run: it writes nothing, so it does not spend the write
+    budget, but each one validates up to a whole change set's forms."""
+    scope = "site_admin_lab_check"
 
 
 class SiteAdminWriteThrottle(_WritesOnlyThrottle):
@@ -507,3 +516,25 @@ def site_admin_lab_as_of(request):
 @_lab_gate
 def site_admin_lab_dates(request):
     return Response(lab.dates(request))
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([LabDryRunThrottle])
+@_gate
+@_lab_gate
+def site_admin_lab_dry_run(request):
+    """What a change set would do, checked by the forms and saved nowhere
+    (site_admin/lab_changes.py)."""
+    return Response(lab_changes.dry_run(request, request.data.get("writes"), request.data.get("as_of")))
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+@_lab_gate
+def site_admin_lab_publish(request):
+    """A change set, saved as one batch. Creates and updates only: the guard
+    in lab_changes refuses a set that removes anything."""
+    return Response(lab_changes.publish(request, request.data.get("writes"), request.data.get("note") or ""))

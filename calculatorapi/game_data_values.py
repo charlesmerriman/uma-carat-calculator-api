@@ -21,6 +21,15 @@ STAT_NAMES = ("speed", "stamina", "power", "guts", "wit")
 RUNNING_STYLES = {"front": 1, "pace": 2, "late": 3, "end": 4}
 
 
+# Every Uma column `uma_values` returns: what the import rewrites on an
+# outfit it matches. The Lab's dry run warns on an edit to one
+# (site_admin/lab.py); a test holds this to the function.
+UMA_GAME_COLUMNS = (
+    "title", "rarity", "running_style", *APTITUDE_COLUMNS.values(),
+    *(f"base_{stat}" for stat in STAT_NAMES), *(f"growth_{stat}" for stat in STAT_NAMES), "star_stats",
+)
+
+
 def star_stats(card):
     """
     Uma.star_stats for one snapshot outfit: the five stats at each star level

@@ -668,6 +668,18 @@ for it. `test_prediction_steps` runs every fixture of the prediction tests again
 working on, and fails if a date differs by a second or if a row's working does not end on
 its date. A change to either function keeps both promises, or that module fails.
 
+**Changes made in the Lab** (release B) are saved in one place, `site_admin/lab_changes.py`.
+`POST /site-admin/lab/dry-run` checks a staged set and writes nothing: each write goes through
+the engine's `_Save` as far as `validate()` and stops, so the rules are the admin form's own.
+What moves is worked out by laying the validated records over the three calendars
+(`build_effective_date_maps(..., overlay=)`) and resolving them with the function that dates
+the site, so the answer is the calendar as it would be. `POST /site-admin/lab/publish` saves
+the set through `engine.run_batch`. Both routes pass ONE guard first: create and update only,
+tier A tables from the snapshot only, no inline row removed, and `CAP` records at most (100,
+measured; the numbers are beside the constant). `lab.IMPORT_OWNED` lists, per table, the
+columns a deploy's game-file import sets again; it is built from the importers' own column
+lists and pinned by tests, so a new imported column shows up there or fails a test.
+
 It is not cached. Measured 2026-12-03 on a copy of the content: 21 tables, 0.5 MB and about
 120 ms without the three big tables (`lab.HEAVY`: skills, support cards, umas, 4.5 MB more),
 which are sent only when asked for by name. The `site-admin` cache has eight slots in a

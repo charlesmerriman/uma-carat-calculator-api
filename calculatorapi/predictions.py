@@ -324,8 +324,23 @@ def _date_rows(model):
     return model.objects.values(*date_fields(model))
 
 
+def _overlaid(rows, overlay):
+    """`rows` (one model's date rows) with a change set laid over them:
+    `overlay` is {"change": {id: values}, "add": [row]}. Only the columns the
+    prediction reads are taken; a new row brings its own (placeholder) id."""
+    change = overlay.get("change") or {}
+    out = []
+    for row in rows:
+        values = change.get(row["id"])
+        out.append(row if values is None else {**row, **{key: values[key] for key in row if key in values}})
+    columns = rows[0].keys() if rows else ()
+    for row in overlay.get("add") or ():
+        out.append({key: row.get(key) for key in columns} if columns else dict(row))
+    return out
+
+
 def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOfHeroes), *,
-                              events=None, event_kinds=None, steps=None):
+                              events=None, event_kinds=None, steps=None, overlay=None):
     """Resolve every content type at once: one base map per model (each with
     its OWN anchor, exactly as before), then the shared cross-model offset pass
     over all of them together. Returns {model: emap}.
@@ -342,11 +357,19 @@ def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOf
     `steps` is a dict this fills with each calendar's working, {model: {row
     id: {...}}} (`compute_effective_dates` and `apply_schedule_offsets` say
     what a row's holds; a point's `map` index is replaced by its `model`).
-    Events get no working: theirs is their banner's."""
+    Events get no working: theirs is their banner's.
+
+    `overlay` is {model: {"change": {id: values}, "add": [row]}}: unsaved
+    values laid over the rows read, so the Lab's dry run
+    (site_admin/lab_changes.py) can say how a whole change set would date the
+    calendar, from this function, writing nothing. Nobody else passes it."""
     # Read once and pass down: otherwise each model costs its own query for a
     # value that cannot change mid-request.
     prediction_factor = CalculationConstants.load().prediction_factor
     rows = {model: list(_date_rows(model)) for model in models}
+    if overlay:
+        rows = {model: _overlaid(model_rows, overlay[model]) if model in overlay else model_rows
+                for model, model_rows in rows.items()}
     if steps is not None:
         for model in rows:
             steps[model] = {}

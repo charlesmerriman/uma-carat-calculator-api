@@ -43,9 +43,10 @@ from datetime import timedelta
 
 from django.db import models
 
-from .. import predictions
+from .. import free_card_event_import, game_data_values, predictions, story_event_import
 from ..models import (
-    AdminChange, BannerTimeline, CalculationConstants, ChampionsMeeting, EventKind, LeagueOfHeroes, StoryEvent,
+    AdminChange, BannerTimeline, CalculationConstants, ChampionsMeeting, EventKind, LeagueOfHeroes, Skill,
+    StoryEvent, SupportCard, Uma,
 )
 from . import access, codec, engine, registry, tiers
 
@@ -339,22 +340,41 @@ def _steps_json(model, row, labels):
 
 
 def dates(request):
-    """The answer of GET /site-admin/lab/dates: every banner window, Champions
+    """The answer of GET /site-admin/lab/dates (`dated`, without its maps)."""
+    return dated(request)[0]
+
+
+def dated(request, overlay=None):  # pylint: disable=too-many-locals
+    """(the answer of GET /site-admin/lab/dates, the effective-date maps it
+    was read from): every banner window, Champions
     Meeting and League of Heroes the caller may view, in calendar order, with
     its stored dates, the dates the site works out and, for a predicted row,
     the working behind them.
 
     All three calendars are always resolved (one offset pass spans them); a
     table the caller may not view is left out of the rows, and a row of it
-    that another row's working points at is named by id only."""
+    that another row's working points at is named by id only.
+
+    `overlay` ({model: {"change": {id: row}, "add": [row]}}, each row holding
+    `name` and the prediction's date columns) is a change set not saved yet:
+    the answer is the calendar as it WOULD be, from the same functions, for
+    the Lab's dry run (lab_changes.py). A row the set adds has an id below
+    zero."""
+    overlay = overlay or {}
     viewable = [model for model in DATED if access.can(request, model, access.VIEW)]
     stamp = as_of()
     steps = {}
-    maps = predictions.build_effective_date_maps(steps=steps)
-    stored = {
-        model: {row["id"]: row for row in model.objects.values("name", *predictions.date_fields(model))}
-        for model in viewable
-    }
+    maps = predictions.build_effective_date_maps(steps=steps, overlay=overlay)
+    stored = {}
+    for model in viewable:
+        rows = {row["id"]: row for row in model.objects.values("name", *predictions.date_fields(model))}
+        laid = overlay.get(model) or {}
+        for row_id, values in (laid.get("change") or {}).items():
+            if row_id in rows:
+                rows[row_id] = {**rows[row_id], **values}
+        for row in laid.get("add") or ():
+            rows[row["id"]] = row
+        stored[model] = rows
     labels = {model: {row_id: row["name"] for row_id, row in rows.items()} for model, rows in stored.items()}
     rows = []
     for model in viewable:
@@ -396,4 +416,41 @@ def dates(request):
         # working needs, so tier B stays closed.
         "factor": float(CalculationConstants.load().prediction_factor),
         "rows": rows,
-    }
+    }, maps
+
+
+# ── What the next deploy's import puts back ──────────────────────────────────
+#
+# Every deploy runs `import_game_data` (backend/.do/app.yaml), which sets a
+# record's game columns to the game files' values again. An edit to one of
+# them, on a record the import matches (it has a `game_id`), lasts until the
+# next deploy; the dry run says so (lab_changes.py). Each list below is the
+# set of keys the import's own function returns, and
+# `test_site_admin_lab_changes` runs those functions on the committed
+# snapshot to hold the lists to them.
+#
+# Not listed, because the import fills them only while empty or adds rows and
+# never rewrites an editor's value: a story event's rewards once
+# `rewards_edited` is set (the site's save sets it), `evolves_from`, links.
+UMA_IMPORT_COLUMNS = (*game_data_values.UMA_GAME_COLUMNS, "global_release_at")
+CARD_IMPORT_COLUMNS = ("title", "card_type", "rarity", "character_id", "group_members",
+                       "effects", "unique_effect", "global_release_at")
+SKILL_IMPORT_COLUMNS = ("name", "description", "description_detailed", "rarity", "group_id", "tier", "icon_id",
+                        "cost", "precondition", "condition", "effects", "activate_lot", "availability",
+                        "global_since_version", "jp_name", "jp_description",
+                        "translated_name", "translated_description", "evolution_scenario")
+IMPORT_OWNED = {Uma: UMA_IMPORT_COLUMNS, SupportCard: CARD_IMPORT_COLUMNS, Skill: SKILL_IMPORT_COLUMNS}
+
+
+def import_owned(model, record):
+    """The columns of `record` the deploy's import rewrites, or None when it
+    leaves the record alone (no game id: the import matches on it)."""
+    if getattr(record, "game_id", None) is None:
+        return None
+    if model is StoryEvent:
+        if record.kind == story_event_import.STORY:
+            return story_event_import.GAME_COLUMNS
+        if record.kind in free_card_event_import.KINDS:
+            return free_card_event_import.GAME_COLUMNS
+        return None
+    return IMPORT_OWNED.get(model)
