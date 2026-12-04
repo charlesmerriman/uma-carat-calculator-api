@@ -20,7 +20,7 @@ up somewhere:
 WHY IT CAN NEVER REACH PRODUCTION
 ---------------------------------
 Its first act is content_snapshot.require_local_database(), the guard
-load_sheet_pvp_guides and pull_prod_content use: anything but SQLite is
+pull_prod_content uses: anything but SQLite is
 refused. Nothing runs it on deploy. The accounts cannot be signed in to: they
 have unusable passwords and no linked provider.
 

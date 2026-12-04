@@ -32,6 +32,22 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: pvp-for-everyone
+  date: 2026-12-04
+  title: "PvP tools for everyone, and goodbye to the Google Sheet"
+  version: "v2.32"
+  changes:
+    - added: "The PvP page is open to everyone!"
+    - changed: "My team, the Gallery, CM Runs and community guides now work on every Champions Meeting and League of Heroes, for everyone. Some of our own guides still go to supporters first."
+    - changed: "The site no longer depends on the Google Sheet it grew out of, and the sheet is being retired. Every date, reward and estimate here is now kept on the site itself."
+    - added: "In the Pull Plan Library, click an uma or a card to see its details and open its Encyclopedia page."
+    - added: "Posted plans show which scenario each banner falls under, like the calculator."
+    - changed: "Legend Race events on the Timeline look nicer now."
+    - fixed: "Long uma names in a guide's Style ranking wrap now."
+    - fixed: "Picking a different skill on the course map no longer makes the track jump."
+    - changed: "The home page links to our Patreon where the Google Sheet used to be."
+    - changed: "The About page and the FAQ don't point to the Google Sheet any more."
+
 - key: rankings-for-everyone
   date: 2026-12-02
   title: "Rankings open to everyone, Legend Race events on the Timeline, and new event carat math"

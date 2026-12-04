@@ -464,7 +464,7 @@ class CalculatorViewSet(ViewSet):
         # Meetings and League of Heroes events get their own maps — each content
         # type predicts against its own anchor, so rows are never mixed.
         # Resolved together in one call because schedule offsets DO span content
-        # types (one shared calendar) — see predictions.apply_schedule_offsets.
+        # types (one shared calendar) — see schedule_offsets.apply_schedule_offsets.
         date_maps = build_effective_date_maps()
         emap = date_maps[BannerTimeline]
         cm_emap = date_maps[ChampionsMeeting]

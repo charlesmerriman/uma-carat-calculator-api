@@ -17,7 +17,7 @@ from rest_framework.test import APIClient
 from calculatorapi import public_payload_cache
 from calculatorapi.eligibility import build_first_jp_date_maps
 from calculatorapi.models import (
-    BannerTimeline, CustomUser, StoryEvent, StoryEventCard, SupportCard,
+    BannerTimeline, CustomUser, EventKind, StoryEvent, StoryEventCard, SupportCard,
 )
 from calculatorapi.predictions import (
     STORY_EVENT_CLAIM_DAYS,
@@ -451,6 +451,15 @@ class StoryEventAdminTests(CalculatorTestCase):
             self.client.get(reverse("admin:calculatorapi_storyevent_changelist")).status_code, 200)
         self.assertEqual(self.client.get(
             reverse("admin:calculatorapi_storyevent_change", args=(self.event.pk,))).status_code, 200)
+
+    def test_a_mission_row_with_a_campaign_id_opens(self):
+        # A Missions or Race Missions row's game id is a campaign id (PR 10):
+        # its kind stays editable, so the form must keep `kind`, not swap in
+        # the read-only `kind_label` (an unknown form field there was a 500).
+        EventKind.objects.get_or_create(slug="race_missions", defaults={"name": "Race missions"})
+        mission = _event(game_id=5001, kind="race_missions", name="Race missions")
+        url = reverse("admin:calculatorapi_storyevent_change", args=(mission.pk,))
+        self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_changing_a_reward_marks_the_rewards_as_set_by_hand(self):
         self.assertEqual(self._post(carat_amount=2160).status_code, 302)

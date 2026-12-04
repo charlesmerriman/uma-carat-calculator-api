@@ -121,16 +121,6 @@ class MissionLogoTests(MissionKindsTestCase):
         self.assertTrue(shown_events().filter(pk=row.pk).exists())
 
 
-class MissionKindsMatchTheSheetTests(CalculatorTestCase):
-
-    def test_the_constant_is_the_sheet_tabs_kinds_and_they_start_hidden(self):
-        from calculatorapi.event_sheet import TABS  # pylint: disable=import-outside-toplevel
-        from calculatorapi.models.event_kind import MISSION_KINDS  # pylint: disable=import-outside-toplevel
-        tabs = (TABS["Missions"], TABS["Race Missions"])
-        self.assertEqual(tuple(tab.kind for tab in tabs), MISSION_KINDS)
-        self.assertEqual([tab.pictures_show for tab in tabs], [False, False])
-
-
 class MissionRowAdminTests(MissionKindsTestCase):
 
     def test_a_campaign_id_leaves_a_mission_row_editable(self):

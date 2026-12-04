@@ -29,7 +29,9 @@ Prediction model (fixed anchor):
   instant falls on (`snap_to_reset`). Raw results carry a fractional time of
   day (0.64 x a whole number of days), which no real banner has, and which made
   the displayed day flip per viewer timezone on a random subset of rows. The
-  source sheet does the same: datetime -> date -> fixed time.
+  source sheet does the same: datetime -> date -> fixed time. The raw instants
+  are kept beside the snapped ones (`raw_start`, `raw_end`): the offset pass
+  adds its offsets to those and snaps again, last.
 - Confirmed rows pass through unchanged with is_predicted=False.
 - Rows with no usable dates (or when no anchor exists) resolve to
   (None, None, False).
@@ -78,6 +80,14 @@ from .models import (
     StoryEvent,
     StoryEventKind,
 )
+# The daily-reset snap and the offset pass live in schedule_offsets.py; they
+# are imported here, so a caller keeps one place to import dates from.
+from .schedule_offsets import (
+    RESET_END_OF_DAY,
+    RESET_START_OF_DAY,
+    apply_schedule_offsets,
+    snap_to_reset,
+)
 
 # Sentinel used only to order rows that have no resolved start date; it never
 # gets compared against a real datetime (the leading bool flag separates the
@@ -94,31 +104,6 @@ _NO_DATE_SENTINEL = datetime.max
 PREDICTION_FACTOR = 0.664
 
 
-# The global server's daily reset, UTC. Every confirmed window runs
-# 22:00:00 -> 21:59:59, so a predicted one is made to as well.
-RESET_START_OF_DAY = timedelta(hours=22)
-RESET_END_OF_DAY = timedelta(hours=21, minutes=59, seconds=59)
-
-
-def snap_to_reset(instant, *, end=False, hour=None):
-    """Move a predicted instant onto the daily reset of the UTC calendar day
-    it falls on: 22:00:00 for a start, 21:59:59 for an end.
-
-    The rule is the source sheet's (take the date, add a fixed time), chosen
-    over rounding to the nearest reset so the two schedules agree row for row.
-    The rule is applied to each end of a window independently; because JP
-    windows are themselves reset-aligned, the predicted window keeps the JP
-    run length in game days.
-
-    `hour` moves a START to another hour of that day: some login gifts open
-    at 15:00:00 (StoryEvent.start_hour). An end is always 21:59:59.
-    """
-    day = instant.replace(hour=0, minute=0, second=0, microsecond=0)
-    if end:
-        return day + RESET_END_OF_DAY
-    return day + (RESET_START_OF_DAY if hour is None else timedelta(hours=hour))
-
-
 def _get(row, key):
     """Read `key` from either a .values() dict or a model instance (duck-typed
     so the pure function works in DB-free unit tests)."""
@@ -132,6 +117,22 @@ def _get_optional(row, key):
     if isinstance(row, dict):
         return row.get(key)
     return getattr(row, key, None)
+
+
+def _rule(row):
+    """A row's relative offset as {reference_id, reference_point, own_point,
+    days}, or None. Only banners carry the columns
+    (BannerTimeline.offset_relative_to): a Champions Meeting or League of
+    Heroes row, and an event, has none."""
+    reference_id = _get_optional(row, "offset_relative_to_id")
+    if reference_id is None:
+        return None
+    return {
+        "reference_id": reference_id,
+        "reference_point": _get_optional(row, "offset_reference_point") or "end",
+        "own_point": _get_optional(row, "offset_own_point") or "end",
+        "days": _get_optional(row, "offset_relative_days") or 0,
+    }
 
 
 def find_anchor(rows):
@@ -154,7 +155,8 @@ def find_anchor(rows):
 _FIND_ANCHOR = object()
 
 
-def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR, anchor=_FIND_ANCHOR):
+def compute_effective_dates(  # pylint: disable=too-many-locals
+        rows, *, prediction_factor=PREDICTION_FACTOR, anchor=_FIND_ANCHOR, steps=None):
     """
     Resolve each timeline's effective global dates.
 
@@ -184,6 +186,12 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR, anchor
     every entry so the (model-blind) offset pass can tell where each row's
     prediction was measured from. Diagnostic to callers; load-bearing to
     `apply_schedule_offsets`.
+
+    `steps` (the Lab's "why this date", notes/data-lab-plan.md PR 2) is a dict
+    this function writes each PREDICTED row's working into, {row id: {...}}:
+    the anchor it was measured from, the JP gap, the factor and the raw
+    instants, each the very value the prediction used. Left out, nothing is
+    recorded. The returned map is the same either way.
     """
     rows = list(rows)
 
@@ -223,11 +231,34 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR, anchor
             # keeps its JP run length; snapping the start first and then
             # adding the run length would leave the end at 21:59:59 only by
             # luck of the JP row's own time of day.
+            start_hour = _get_optional(row, "start_hour")
             result[row_id] = {
-                "start_date": snap_to_reset(pred_start, hour=_get_optional(row, "start_hour")),
+                "start_date": snap_to_reset(pred_start, hour=start_hour),
                 "end_date": snap_to_reset(pred_end, end=True) if pred_end is not None else None,
                 "is_predicted": True,
+                # The unsnapped instants, kept beside the snapped ones. The
+                # offset pass adds its offsets HERE and snaps once, last, so a
+                # fractional offset (a relative rule's worked-out number) stacks
+                # with the others before the date is rounded, as the sheet's
+                # owner asked (notes/relative-offsets-plan.md, decision 1).
+                # Whole-day offsets land on the same day either way.
+                "raw_start": pred_start,
+                "raw_end": pred_end,
+                "start_hour": start_hour,
             }
+            if steps is not None:
+                steps[row_id] = {
+                    "anchor_id": _get(anchor, "id"),
+                    "anchor_jp_start": _get(anchor, "jp_start_date"),
+                    "anchor_global_start": _get(anchor, "global_start_date"),
+                    "jp_start": jp_start,
+                    "jp_gap": jp_gap,
+                    "factor": float(prediction_factor),
+                    "raw_start": pred_start,
+                    "raw_end": pred_end,
+                    "base_start": result[row_id]["start_date"],
+                    "base_end": result[row_id]["end_date"],
+                }
         else:
             # No confirmed dates and no way to predict (no JP date or no anchor).
             result[row_id] = {
@@ -241,6 +272,12 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR, anchor
         result[row_id]["offset_days"] = offset_days
         result[row_id]["applied_offset_days"] = 0
         result[row_id]["anchor_start"] = anchor_start
+        # A banner's relative offset (notes/relative-offsets-plan.md), read by
+        # apply_schedule_offsets. Only a predicted row's rule does anything,
+        # exactly like the plain number.
+        result[row_id]["rule"] = _rule(row) if result[row_id]["is_predicted"] else None
+        result[row_id]["rule_offset_days"] = None
+        result[row_id]["rule_met"] = None
 
     return result
 
@@ -259,108 +296,56 @@ def build_effective_date_map(model=BannerTimeline, *, prediction_factor=None):
     return compute_effective_dates(_date_rows(model), prediction_factor=prediction_factor)
 
 
+DATE_FIELDS = (
+    "id",
+    "jp_start_date",
+    "jp_end_date",
+    "global_start_date",
+    "global_end_date",
+    "schedule_offset_days",
+)
+# A banner's relative offset (BannerTimeline.offset_relative_to). Banners only:
+# a Champions Meeting or League of Heroes keeps the plain number.
+RULE_FIELDS = (
+    "offset_relative_to_id",
+    "offset_reference_point",
+    "offset_own_point",
+    "offset_relative_days",
+)
+
+
+def date_fields(model):
+    """The columns the prediction reads for `model`, its rule's included."""
+    return DATE_FIELDS + RULE_FIELDS if model is BannerTimeline else DATE_FIELDS
+
+
 def _date_rows(model):
     """One model's raw dates, in one query."""
-    return model.objects.values(
-        "id",
-        "jp_start_date",
-        "jp_end_date",
-        "global_start_date",
-        "global_end_date",
-        "schedule_offset_days",
-    )
+    return model.objects.values(*date_fields(model))
 
 
-def apply_schedule_offsets(emaps):
-    """
-    Apply cumulative schedule offsets to already-resolved date maps, in place.
-
-    `emaps` is an iterable of {id: entry} maps (one per content type) that
-    together form ONE shared calendar — unlike anchors, which are strictly
-    per-model. A row's applied offset is the sum of `offset_days` from every
-    offset-carrying row whose base start_date is at or before this row's,
-    wherever that row lives. So an offset set on a banner also pushes every
-    later Champions Meeting and League of Heroes event.
-
-    "At or before" is measured in DAYS, not instants. Every predicted banner,
-    CM and LoH starts at 22:00:00, so for them the two are the same thing. An
-    event can open at 15:00:00 (a login gift), seven hours before the banner
-    that slips on the same day, and it is delayed with that banner all the
-    same: the source sheet sums the offsets "up to that date".
-
-    Only PREDICTED rows take part, as either source or target:
-    - a confirmed date is a fact from the game, so it is never shifted;
-    - and because a confirmed row stops *contributing* too, an offset goes
-      inert by itself once its row is confirmed. That second half is the
-      important one: a newly confirmed row becomes the anchor, so its real
-      date already carries the slip, and a still-live offset would count it
-      twice. Nothing has to be cleaned up by hand.
-
-    An offset is also skipped when it lands at or before the TARGET's own
-    anchor (`entry["anchor_start"]`, stamped by compute_effective_dates). A
-    prediction is measured forward from that anchor's confirmed global date, so
-    every slip up to that date is already inside the number this pass is
-    shifting; adding it again double-counts. The "goes inert once confirmed"
-    rule above only covers the case where the slip and the row that absorbed it
-    are the same row — it cannot see a *different* model's anchor sitting after
-    the offset. That is exactly the League of Heroes shape: its anchor is the
-    single row carrying a global date, and because that date was filled in from
-    the already-slip-corrected calendar rather than confirmed by the game, every
-    later LoH row inherited the accumulated offset and then had it applied a
-    second time (~7 days late across the board, against the source spreadsheet).
-
-    Note the per-model catch: when a banner confirms, its offset also stops
-    reaching later Champions Meeting / League of Heroes rows, whose own anchors
-    have not moved — so those can snap back. Set an offset on the CM/LoH row
-    itself if that matters.
-
-    Every entry gains `applied_offset_days`; it stays 0 for confirmed rows,
-    unresolved (null-date) rows, and predicted rows with nothing before them.
-    """
-    emaps = list(emaps)
-
-    offset_points = [
-        (entry["start_date"], entry["offset_days"])
-        for emap in emaps
-        for entry in emap.values()
-        if entry["is_predicted"]
-        and entry["offset_days"]
-        and entry["start_date"] is not None
-    ]
-    if not offset_points:
-        return
-
-    for emap in emaps:
-        for entry in emap.values():
-            start = entry["start_date"]
-            if not entry["is_predicted"] or start is None:
-                continue
-            # `.get`, not `[...]`: hand-built maps (tests, and any caller not
-            # going through compute_effective_dates) simply get no anchor
-            # filtering, which is the behaviour they had before.
-            anchor_start = entry.get("anchor_start")
-            # <= so a row's own offset applies to itself, not only to the rows
-            # behind it — a slip starting here delays this row too. The second
-            # clause drops anything already baked into the anchor this row was
-            # predicted from; see the docstring.
-            total = sum(
-                days
-                for point_start, days in offset_points
-                if point_start.date() <= start.date()
-                and (anchor_start is None or point_start > anchor_start)
-            )
-            if not total:
-                continue
-            shift = timedelta(days=total)
-            entry["applied_offset_days"] = total
-            entry["start_date"] = start + shift
-            if entry["end_date"] is not None:
-                # Same shift on both ends, so the run length is preserved.
-                entry["end_date"] = entry["end_date"] + shift
+def _overlaid(rows, overlay):
+    """`rows` (one model's date rows) with a change set laid over them:
+    `overlay` is {"change": {id: values}, "add": [row], "remove": {id}}. Only
+    the columns the prediction reads are taken; a new row brings its own
+    (placeholder) id. `remove` leaves a row out: the Lab's past day, for a
+    record added since (site_admin/lab_replay.py)."""
+    change = overlay.get("change") or {}
+    remove = overlay.get("remove") or ()
+    out = []
+    for row in rows:
+        if row["id"] in remove:
+            continue
+        values = change.get(row["id"])
+        out.append(row if values is None else {**row, **{key: values[key] for key in row if key in values}})
+    columns = rows[0].keys() if rows else ()
+    for row in overlay.get("add") or ():
+        out.append({key: row.get(key) for key in columns} if columns else dict(row))
+    return out
 
 
 def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOfHeroes), *,
-                              events=None, event_kinds=None):
+                              events=None, event_kinds=None, steps=None, overlay=None):
     """Resolve every content type at once: one base map per model (each with
     its OWN anchor, exactly as before), then the shared cross-model offset pass
     over all of them together. Returns {model: emap}.
@@ -372,13 +357,33 @@ def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOf
     each event's dates from ITS OWN JP dates (`event_own_dates`), resolved
     inside the same offset pass so a slip on the calendar moves it too.
     `event_kinds` is {slug: EventKind}. Without `events` the answer is exactly
-    what it was before events had dates of their own."""
+    what it was before events had dates of their own.
+
+    `steps` is a dict this fills with each calendar's working, {model: {row
+    id: {...}}} (`compute_effective_dates` and `apply_schedule_offsets` say
+    what a row's holds; a point's `map` index is replaced by its `model`).
+    Events get no working: theirs is their banner's.
+
+    `overlay` is {model: {"change": {id: values}, "add": [row], "remove":
+    {id}}}: values laid over the rows read, so the Lab can say how the
+    calendar WOULD be dated, from this function, writing nothing. Two callers:
+    the dry run of a change set (site_admin/lab_changes.py) and a past day
+    replayed from the change trail (site_admin/lab_replay.py). Nobody else."""
     # Read once and pass down: otherwise each model costs its own query for a
     # value that cannot change mid-request.
     prediction_factor = CalculationConstants.load().prediction_factor
     rows = {model: list(_date_rows(model)) for model in models}
+    if overlay:
+        rows = {model: _overlaid(model_rows, overlay[model]) if model in overlay else model_rows
+                for model, model_rows in rows.items()}
+    if steps is not None:
+        for model in rows:
+            steps[model] = {}
     maps = {
-        model: compute_effective_dates(model_rows, prediction_factor=prediction_factor)
+        model: compute_effective_dates(
+            model_rows, prediction_factor=prediction_factor,
+            steps=None if steps is None else steps[model],
+        )
         for model, model_rows in rows.items()
     }
     if events is not None:
@@ -388,7 +393,17 @@ def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOf
             events, event_kinds, find_anchor(banner_rows), prediction_factor=prediction_factor,
             kind_anchors=own_kind_anchors(event_kinds),
         )
-    apply_schedule_offsets(maps.values())
+    if steps is None:
+        apply_schedule_offsets(maps.values())
+        return maps
+    # One dict per map, in the maps' order; a throwaway one for the events.
+    in_order = [steps.get(model, {}) for model in maps]
+    apply_schedule_offsets(maps.values(), steps=in_order)
+    by_index = list(maps)
+    for model in rows:
+        for row in steps[model].values():
+            for point in row.get("offsets", ()):
+                point["model"] = by_index[point.pop("map")]
     return maps
 
 

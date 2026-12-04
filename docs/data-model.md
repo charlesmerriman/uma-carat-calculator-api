@@ -1075,11 +1075,11 @@ erDiagram
     0..4, null = the guide doesn't say) is the LEAST limit break the guide recommends for
     the row's card, drawn as the game's diamonds on the deck card; only a row with a card
     holds one (`limit_break_needs_a_card`). It replaces the sheet's diamond notes ("◆◆◆◇ +
-    or spd" on the "or" row): the sheet loader reads them into the field, and
+    or spd" on the "or" row): the sheet loader read them into the field, and
     `convert_deck_limit_breaks` moved the ones already stored, once. Only the diamond part
     is read; the rest of a note stays as written (`deck_limit_breaks.py`, owner 2026-11-02).
   - There is no honorable-mentions table (dropped in `0092`): a guide that wants that row
-    adds a deck labelled "Honorable mentions", and the sheet import skips the block.
+    adds a deck labelled "Honorable mentions".
     `PvpDeck.is_highlighted` ("Gold box", `0105`) draws any deck in a gold box to set it
     apart, the way the sheet sets that row apart. An editor's switch per deck, never keyed
     to the label (owner, 2026-10-22).
@@ -1120,15 +1120,10 @@ erDiagram
   `CalculationConstants`.
 - Replaced `ChampionsMeetingUmaRecommendation` (an admin inline nothing rendered; dropped
   by `0084`).
-- **Test content:** `manage.py load_sheet_pvp_guides` (LOCAL SQLite only, refuses any
-  other database) reads the community sheet's `PvP ImportRange` tab (CM #14 onward, LoH #1
-  onward, cards keyed by game id) and the per-cup tabs (`Virgo Cup`, `Capricorn Cup`,
-  `Aquarius Cup`) and writes Supporters guides, listing whatever it could not match. It
-  wraps whole skill names found in the sheet's prose as `[[...]]` (one-word names only in
-  their exact capitals, minus a stoplist of ordinary words like "Runaway" and
-  "Acceleration") and turns each "Rec. Accel" line into ordered acceleration picks.
-  `--dry-run`, `--replace`, `--from-dir`. In production, editors write guides in the admin
-  or in the site's editor (below).
+- **Content:** editors write guides in the admin or in the site's editor (below). The
+  sheet loader (`load_sheet_pvp_guides`, "Load from the sheet") that seeded the first ones
+  from the community sheet was removed on 2026-12-04; a revision saved by it still says
+  "Load from the sheet".
 
 ### The site's guide editor: one document, revisions, a version (2026-10-21)
 
@@ -1601,7 +1596,7 @@ Prediction (fixed anchor, in `calculatorapi/predictions.py`):
 - **Anchor** = the row with the greatest `jp_start_date` among those having BOTH a confirmed `global_start_date` and a `jp_start_date`.
 - `predicted_global_start = anchor.global_start_date + (target.jp_start_date − anchor.jp_start_date) × factor`
 - `predicted_global_end = predicted_global_start + (target.jp_end_date − target.jp_start_date)`
-- **Both are then snapped to the daily reset** (`snap_to_reset`): the start to 22:00:00 UTC and the end to 21:59:59 UTC on the UTC calendar day the raw instant falls on. The raw result has a fractional time of day that no real banner has, and it made the displayed day flip per viewer timezone on a random subset of predicted rows. The rule is the source sheet's (datetime → date → fixed time), so the two schedules agree row for row.
+- **Both are then snapped to the daily reset** (`snap_to_reset`): the start to 22:00:00 UTC and the end to 21:59:59 UTC on the UTC calendar day the raw instant falls on. The raw result has a fractional time of day that no real banner has, and it made the displayed day flip per viewer timezone on a random subset of predicted rows. The rule is the source sheet's (datetime → date → fixed time), so the two schedules agree row for row. The raw instants are kept beside the snapped dates (`raw_start`, `raw_end`): the offset pass adds its offsets to them and snaps once more, last, so an offset with a fraction is added before the date is rounded (`notes/relative-offsets-plan.md`). Whole-day offsets land on the same day either way, and every "at or before" test is made on the snapped base dates.
 
 The factor is `CalculationConstants.prediction_factor`, admin-editable (0.64 on the live site as of 2026-10-06); `PREDICTION_FACTOR` in `predictions.py` is only the fallback for the DB-free functions.
 
@@ -1634,6 +1629,34 @@ Worked example — a confirmed banner on Aug 10, then predicted rows on Aug 24 (
 Serializers expose both `schedule_offset_days` (the row's own value) and `applied_offset_days` (the cumulative total already baked into `start_date`/`end_date`). The latter is diagnostic only — the dates are complete without it — but a cascading rule is hard to debug from outside without it.
 
 **Known limitation:** the self-healing is per-model. When a banner confirms, its offset also stops reaching later Champions Meeting / League of Heroes rows, whose own anchors have not moved, so those can snap back. Set an offset on the CM/LoH row itself if that matters in practice.
+
+### Relative offsets: a banner placed against another
+
+Most hand offsets keep two banners lined up as they are on JP (a second banner that ends with the first), and go stale whenever the predictions move. A **relative offset** states the relation instead and lets the pass work out the number (`notes/relative-offsets-plan.md`; Daptrius's request, 2026-11-03). Four columns, on `BannerTimeline` only (Champions Meetings and League of Heroes keep the plain number):
+
+| Column | Meaning |
+|---|---|
+| `offset_relative_to` | the reference banner (FK to self, `PROTECT`: a referenced banner can't be deleted) |
+| `offset_own_point` | `start` / `end`: which of THIS banner's dates is placed (default `end`) |
+| `offset_relative_days` | days after (negative: before) |
+| `offset_reference_point` | `start` / `end`: counted from which of the reference's dates (default `end`) |
+
+`BannerTimeline.clean()` refuses a rule together with a plain `schedule_offset_days` ("one rule at a time is enough", Daptrius 2026-12-03), a self-reference, and a reference that doesn't start on an earlier JP day.
+
+**How the pass works it out** (`schedule_offsets.py`; the pass moved out of `predictions.py` with this feature). Offsets are added to each predicted row's RAW instants (`raw_start`/`raw_end`, kept by `compute_effective_dates` beside the snapped dates) and the row is snapped once, last, so a fraction stacks before the date is rounded. The offset points are walked in base-start order (plain numbers before rules on a day); a rule's number is (where the reference's chosen date stands + N days) - (where this banner's chosen date stands), each "where it stands" being its raw instant plus every point walked so far that reaches it. Its banner's raw date then sits exactly N days from the reference's, so the snapped dates do too. That number cascades to every later row like any offset. Offsets are carried as `timedelta`s, so there is no float rounding.
+
+The board post's example (sheet serials + 22 h = the site's UTC instants):
+
+| | JP | Raw prediction | Offset | Rounded |
+|---|---|---|---|---|
+| A | 2030-02-24..03-31 | 2031-08-21 12:24..09-25 12:24 | | 08-21..09-25 |
+| B, "ends with A" | 2030-03-10..03-31 | 2031-08-30 11:26..09-20 11:26 | 09-25 12:24 - 09-20 11:26 = **+5.04** | 09-04..09-25 |
+
+On the local copy (2026-12-03), Transcend's hand **+6** replaced by "ends with Duramente" works out **+5.71** and lands on the same dates, as does the banner after it.
+
+**When a rule does nothing** (`rule_offset_days` null, `rule_met` false): the reference is gone or undated, or it doesn't start on an earlier day than the banner (a later reference would be moved by the banner's own offset). After the pass each rule is checked against the final dates (`rule_met`); two rules on one day can each move the other, and that shows as false rather than as a silently wrong date. A confirmed banner's rule is inert, like the plain number; a confirmed REFERENCE is fine (the banner counts from its real date).
+
+The serializers expose the four columns plus `rule_offset_days` and `rule_met` on banners, and `applied_offset_days` becomes a decimal (two places) wherever a rule reaches. The Django admin's banner page shows the worked-out number ("Worked out now"); Admin mode's preview (`site_admin/impact.py`) reads the same columns, so a rule edit previews the same as a save.
 
 **Seeing an offset before saving it (Admin mode).** `POST /site-admin/<resource>/<id>/impact`
 (`site_admin/impact.py`) reads the three tables' date rows once, lays the editor's unsaved
@@ -2168,6 +2191,30 @@ the game files" checks), `label` (the record's name then, content only), `dismis
 (SET_NULL, shown by handle at read time) and `dismissed_at`. One per check and record
 (`attentiondismissal_once`). The row leaves that check's count; deleting it is the Undo.
 PRIVATE in `content_snapshot`, ignored by the payload cache.
+
+### `LabScript`: the Lab's shared scripts
+
+One row per script an editor saved in the Lab for the team (`models/lab_script.py`, migration
+`0167`; the routes' rules are `site_admin/lab_scripts.py`): `name` (80), `kind` (`script`, run
+when an editor presses Run, or `check`, run read-only when Checks opens), `source` (the text,
+20,000 characters at most), `saved_by` (SET_NULL, shown by handle at read time), `created_at`
+and `updated_at`.
+
+- **The server stores the text and never runs it.** A script runs only in the browser of
+  whoever opens it, in the Lab's cage, and what it proposes waits in Review.
+- **The same shape as `AttentionDismissal`**: the editors' tooling, PRIVATE in
+  `content_snapshot`, ignored by the payload cache, no Django admin page, written by its own
+  gated routes. It is NOT a tier A table, so the Lab's snapshot, the generic
+  `/site-admin/<resource>` routes and the change trail never see it. A save leaves no
+  `AdminChange` row: the row itself is the only record, and an overwritten or removed script
+  is gone.
+- **`saved_by` is set by the server on every write**, so it always names whoever wrote the
+  stored text. Only that person or a superuser may change or remove a script (a `check` runs
+  in every editor's browser without anyone pressing Run).
+- The caps are validators on the model, checked with `full_clean()`: there is no serializer.
+  `lab_scripts.CAP` (200) bounds the rows.
+- Account deletion and `purge_user_pii` clear `saved_by` (`gallery.erase_users`); the script
+  stays.
 
 ## The game's master database (`master.mdb`) and the committed snapshot
 

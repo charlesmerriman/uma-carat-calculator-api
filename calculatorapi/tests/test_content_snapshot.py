@@ -19,7 +19,7 @@ from calculatorapi.content_snapshot import (
     content_models,
 )
 from calculatorapi.management.commands import pull_prod_content
-from calculatorapi.models import ClubRank, Plan
+from calculatorapi.models import BannerTimeline, ClubRank, Plan
 from .base import CalculatorTestCase
 
 
@@ -103,6 +103,21 @@ class LoadContentSnapshotTests(CalculatorTestCase):
         self.assertEqual(
             list(ClubRank.objects.values_list("name", flat=True)), ["From production"]
         )
+
+    def test_a_banner_placed_against_another_reloads(self):
+        """A relative offset is a self-reference with on_delete=PROTECT. The
+        load clears with plain SQL and checks keys at the end, so a snapshot
+        that replaces both banners loads, whichever row comes first."""
+        reference = BannerTimeline.objects.create(name="Duramente")
+        BannerTimeline.objects.create(name="Transcend", offset_relative_to=reference)
+        rows = dump("calculatorapi.BannerTimeline")
+        # The banner holding the rule first, so its reference is loaded after it.
+        rows.sort(key=lambda row: row["fields"]["offset_relative_to"] is None)
+
+        self.load(rows)
+
+        placed = BannerTimeline.objects.get(name="Transcend")
+        self.assertEqual(placed.offset_relative_to.name, "Duramente")
 
     def test_local_accounts_and_their_rows_survive(self):
         user = get_user_model().objects.create(username="local")

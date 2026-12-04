@@ -179,6 +179,28 @@ Two deliberate behaviours:
 
 ## Changelist extras
 
+### Starts and Ends: the dates the site shows, as sortable columns
+
+The banner window, Champions Meeting and League of Heroes lists carry `starts` and `ends`
+(`EffectiveDatesMixin`): a confirmed row's global dates, a predicted row's dates as the
+site works them out. They are not columns of the table, so the whole calendar is resolved
+once per list (`build_effective_date_maps`, about 7 ms) and handed to the database as one
+`CASE` annotation keyed by primary key. That makes them sortable and backs the `when`
+filter (`EffectiveWhenFilter`) with no query per row.
+
+Two things that are easy to get wrong:
+
+- **The default sort lives on the list class, not on the admin.** `ordering` is checked
+  against the model's own fields, and `get_ordering` is also read by every other admin page
+  with a picker onto the table, on a plain queryset that has no annotation (the every-page
+  render test fails on it). `_effective_dates_changelist` wraps unfold's list class and
+  answers the default there.
+- **The first three list columns on these three pages keep their places.** The site's
+  Confirm dates tool sorts by position (`o=3`), so a column inserted ahead of the JP start
+  re-sorts it. `starts` and `ends` took the place of the two global date columns (eleven
+  columns wrapped every row to five lines); the global dates are still on the form.
+
+
 - Banner lists carry a sortable **SQL-annotated "Planned by" column** (count of users
   planning each banner).
 - The four rank tables use `list_editable` grids for fast bulk editing.
@@ -548,13 +570,10 @@ child are inline-only (`test_join_models_not_registered_top_level`).
   "Copy from another guide" (an unfold dialog; `pvp_guides.copy_guide` adds the chosen
   sections, skipping rows the unique constraints already hold, filling only blank overview
   fields; the dialog posts with htmx, so the action answers 200 with `HX-Redirect` rather
-  than a 302 the dialog would follow inside itself) and "Load from the sheet" (a page,
-  `pvp_sheet.load_guide_from_sheet`, preview first; see "Safety & data" in CLAUDE.md for
-  why an editor's one-event import is an admin edit and not a seed path), and "Fill track
+  than a 302 the dialog would follow inside itself), and "Fill track
   green skills" (a page, `pvp_track_skills.suggest` then `.fill`: evaluates each skill's
   raw game `condition` against the event's track fields and adds the ○ of every matching
-  ○/◎ family to Everyone / Green (the ○ since 2026-10-18, owner's call; the sheet importer
-  resolves "○/◎" and bare names to the ○ too, so the two paths agree; guides filled
+  ○/◎ family to Everyone / Green (the ○ since 2026-10-18, owner's call; guides filled
   earlier keep their ◎ rows until an editor swaps them); additive, skips a family the
   guide names in any version,
   reports event fields it can't read instead of guessing; racecourse ids come from the
@@ -615,6 +634,73 @@ version: from then on the check makes a snapshot PR from it whenever it changes,
 never from a staged version, and the skills it first defined turn from "Coming to global" to
 on Global (the message says how many). **Ignore** sets a version aside. The check posts new
 versions and revisions to #calc-ops with a link here.
+
+## The Lab's snapshot (for Admin mode on the site)
+
+The Lab is a page of the site's Admin panel (`registry.PAGES`, key `lab`, open with the
+content section) for work that spans records: a table as a sheet, every date and where it
+comes from, checks, and later scripts. Plan: `notes/data-lab-plan.md`.
+
+It reads the content ONCE, through `GET /site-admin/lab/snapshot` (`site_admin/lab.py`), and
+works on that copy in the editor's browser. What the snapshot holds:
+
+- **Tier A tables the caller may view, and nothing else.** Each table is asked for through
+  `access.can`; accounts, plans, supporters and the calculation constants are never in it,
+  even when named. A script works on the snapshot, so this is also what keeps a script from
+  ever reading a person.
+- **Stored values in the change trail's format**, so a value read here can be sent back
+  through a save unchanged.
+- **The dates the site works out**, beside the stored ones, under `computed`. They come from
+  `predictions.build_effective_date_maps`, the function `/calculator-data` reads, so the Lab
+  can never show a date the site would not.
+- **A `translated` mark on UmaTL's columns** (`translated_*`), which the Lab's "brief for my
+  AI" leaves out. A test pins the mark to the models.
+
+**Why this date** is `GET /site-admin/lab/dates`: every dated row with the working behind
+its predicted date (the anchor, the JP days, the factor, the raw time, each offset on the way
+and the row it came from, a rule's two instants). The working is not a second calculation:
+`predictions.compute_effective_dates` and `schedule_offsets.apply_schedule_offsets` take an
+optional `steps` and file the values they compute as they go. `/calculator-data` never asks
+for it. `test_prediction_steps` runs every fixture of the prediction tests again with the
+working on, and fails if a date differs by a second or if a row's working does not end on
+its date. A change to either function keeps both promises, or that module fails.
+
+**A past day** (`site_admin/lab_replay.py`, `?as_of=YYYY-MM-DD` on the snapshot and the
+dates) is today's data with every change-trail row since the end of that day undone, newest
+first, and the dates worked out again by the same functions. It is what the trail knows,
+never a backup. What leaves no trail row cannot be undone: each deploy's game import and art
+linkers, a data migration, a fix run on the server, the rows a delete's cascade took. A list
+action leaves a row with no values, a delete's row holds the editable columns only, and the
+constants are tier B, so the dates use today's prediction factor. The answer lists what it
+found of each under `replay.gaps`; a write with no trail row is caught when a later trailed
+change is undone and the field does not hold what that change set. The first day that can be
+shown is the day of the oldest trail row. Measured on a copy of the content on 2026-12-03: a
+replay costs what the live snapshot costs (44 MB of Python memory at its peak with the three
+big tables in, about a second), since it is the same read plus a few trail rows.
+
+**Shared scripts** (`site_admin/lab_scripts.py`, the `LabScript` table) are the editors' own
+tooling, kept the way a "Mark as fine" is: a private table behind its own routes under the
+Lab's gate, with no Django admin page, no tier A, no trail row. The server stores a script's
+text and never runs it. The caller is always recorded as the saver, and only the saver or a
+superuser may change or remove one, because a script saved as a check runs in every editor's
+browser when Checks opens.
+
+**Changes made in the Lab** (release B) are saved in one place, `site_admin/lab_changes.py`.
+`POST /site-admin/lab/dry-run` checks a staged set and writes nothing: each write goes through
+the engine's `_Save` as far as `validate()` and stops, so the rules are the admin form's own.
+What moves is worked out by laying the validated records over the three calendars
+(`build_effective_date_maps(..., overlay=)`) and resolving them with the function that dates
+the site, so the answer is the calendar as it would be. `POST /site-admin/lab/publish` saves
+the set through `engine.run_batch`. Both routes pass ONE guard first: create and update only,
+tier A tables from the snapshot only, no inline row removed, and `CAP` records at most (100,
+measured; the numbers are beside the constant). `lab.IMPORT_OWNED` lists, per table, the
+columns a deploy's game-file import sets again; it is built from the importers' own column
+lists and pinned by tests, so a new imported column shows up there or fails a test.
+
+It is not cached. Measured 2026-12-03 on a copy of the content: 21 tables, 0.5 MB and about
+120 ms without the three big tables (`lab.HEAVY`: skills, support cards, umas, 4.5 MB more),
+which are sent only when asked for by name. The `site-admin` cache has eight slots in a
+0.5 GB container, so megabytes are not kept there to save a tenth of a second.
 
 ## The change trail (for Admin mode on the site)
 

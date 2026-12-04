@@ -43,6 +43,7 @@ Two people on one record: every read carries a `version` (a hash of the
 values and rows); a save with an old one gets 409 and the current record.
 """
 
+import datetime
 import hashlib
 import json
 import re
@@ -228,6 +229,10 @@ def _cell(name, obj, model_admin_):  # pylint: disable=too-many-return-statement
     if field is None:
         if getattr(attr, "boolean", False):
             return bool(value)
+        if isinstance(value, (datetime.datetime, datetime.date)):
+            # A column method that answers a date (the list's Starts and Ends)
+            # crosses as a date field does, so the site formats both alike.
+            return codec.plain(value)
         text = "" if value is None else str(value)
         image = _IMG_SRC.search(text)
         if image:
@@ -276,6 +281,9 @@ def _form_schema(form, model, model_admin_, fieldsets):
             "title": str(title) if title else "",
             "description": unescape(strip_tags(str(options.get("description") or ""))).strip(),
             "fields": flatten_fieldsets([(title, options)]),
+            # Its own tab in the site's editor: the Django admin's fieldset says
+            # so with a class (registry.SITE_TAB_CLASS).
+            "tab": registry.SITE_TAB_CLASS in (options.get("classes") or ()),
         }
         for title, options in fieldsets
     ]
@@ -317,6 +325,23 @@ def recent_changes(model, obj, limit=5):
     return [serialize_change(row) for row in rows[:limit]]
 
 
+def _change_labels(content_type, changed):
+    """{field key: its label} for a trail row's fields. A key the table no
+    longer has (a column dropped since) is left out, and the site falls back
+    to the key."""
+    model = content_type.model_class() if content_type else None
+    if model is None or not changed:
+        return {}
+    model_admin_ = admin.site._registry.get(model)  # pylint: disable=protected-access
+    labels = {}
+    for name in changed:
+        try:
+            labels[name] = capfirst(str(label_for_field(name, model, model_admin_)))
+        except AttributeError:
+            continue
+    return labels
+
+
 def serialize_change(row, viewer=None):
     content_type = row.content_type
     return {
@@ -332,6 +357,10 @@ def serialize_change(row, viewer=None):
         "note": row.note,
         "before": row.before,
         "after": row.after,
+        # Each changed field's name as the Django admin words it ("Global
+        # start"), so History reads like the form and a rename there reaches
+        # here. The trail stores the field's own key, which never changes.
+        "labels": _change_labels(content_type, {**(row.before or {}), **(row.after or {})}),
         "rows": row.rows,
         "batch": str(row.batch) if row.batch else None,
         "reverts": row.reverts_id,
@@ -768,7 +797,7 @@ class _Save:  # pylint: disable=too-many-instance-attributes
             clear_site_context(self.request)
 
 
-def save(request, model, obj, body, *, batch=None, action=None, reverts=None, bulk=False):  # pylint: disable=too-many-arguments
+def save(request, model, obj, body, *, batch=None, action=None, reverts=None, bulk=False, note=""):  # pylint: disable=too-many-arguments
     """Create (`obj=None`) or change a record from the site's JSON:
 
         {"version": "...", "fields": {name: value},
@@ -792,7 +821,7 @@ def save(request, model, obj, body, *, batch=None, action=None, reverts=None, bu
     undo_blocked = job.confirm_removals()
     job.note_originals()
     new_object = job.validate()
-    job.persist(new_object, batch=batch, action=action, reverts=reverts, undo_blocked=undo_blocked)
+    job.persist(new_object, batch=batch, action=action, reverts=reverts, undo_blocked=undo_blocked, note=note)
     if bulk:
         return {"id": new_object.pk, "saved_change": job.recorded}
     answer = read(request, model, get_object(request, model, new_object.pk))
@@ -891,10 +920,13 @@ def _resolve(value, created):
     return value
 
 
-def run_batch(request, writes):
+def run_batch(request, writes, *, note=""):
     """Several writes in ONE transaction, all or nothing, sharing one batch
     id (History shows them as one entry with one Undo). A later write may
     name a record an earlier one created as {"$ref": index}.
+
+    `note` goes on each save's trail row: where the set came from ("Lab:
+    <script name>", site_admin/lab_changes.py).
 
         [{"op": "create" | "update" | "delete" | "action", "resource": name,
           "id": ..., "body": {...}, "confirm": n, "name": action, "ids": [...]}]
@@ -907,7 +939,7 @@ def run_batch(request, writes):
         for index, write in enumerate(writes):
             try:
                 write = _resolve(write, created)
-                results.append(_run_write(request, write, batch))
+                results.append(_run_write(request, write, batch, note))
                 if write.get("op") == "create":
                     created[index] = results[-1]["id"]
             except EngineError as exc:
@@ -916,7 +948,7 @@ def run_batch(request, writes):
     return {"batch": str(batch), "results": results}
 
 
-def _run_write(request, write, batch):
+def _run_write(request, write, batch, note=""):
     op = write.get("op")
     action = {"create": access.ADD, "update": access.CHANGE, "delete": access.DELETE,
               "action": access.CHANGE}.get(op)
@@ -924,10 +956,10 @@ def _run_write(request, write, batch):
         raise EngineError(400, "Each write needs an op: create, update, delete or action.")
     model = resource(request, write.get("resource"), action)
     if op == "create":
-        return save(request, model, None, write.get("body"), batch=batch)
+        return save(request, model, None, write.get("body"), batch=batch, note=note)
     if op == "action":
         return run_action(request, model, write.get("name"), write.get("ids") or [], batch=batch)
     obj = get_object(request, model, write.get("id"))
     if op == "update":
-        return save(request, model, obj, write.get("body"), batch=batch)
+        return save(request, model, obj, write.get("body"), batch=batch, note=note)
     return delete(request, model, obj, write.get("confirm"), batch=batch)
