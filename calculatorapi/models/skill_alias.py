@@ -11,7 +11,7 @@ class SkillAlias(models.Model):
     global's official name replaces the translation (or a name an editor
     filled in early) when the skill reaches global. The import adds the old
     name here whenever it overwrites one. Every name lookup (a `[[mention]]`,
-    the `[[` suggestions, the sheet importer) matches the shown name OR an
+    the `[[` suggestions) matches the shown name OR an
     alias, and the site always shows the current name.
 
     Why a table and not a rewrite: the alternative is the import editing

@@ -85,7 +85,6 @@ from calculatorapi.views.pvp_guide_editor import (
     pvp_guide_document_view,
     pvp_guide_editable,
     pvp_guide_editor_detail,
-    pvp_guide_load_sheet,
     pvp_guide_revision_detail,
     pvp_guide_revision_list,
     pvp_guide_track_greens,
@@ -262,7 +261,6 @@ urlpatterns = [
         pvp_guide_revision_detail, name="pvp-guide-revision",
     ),
     path("pvp-guides/<int:guide_id>/actions/copy-from", pvp_guide_copy_from, name="pvp-guide-copy-from"),
-    path("pvp-guides/<int:guide_id>/actions/sheet", pvp_guide_load_sheet, name="pvp-guide-load-sheet"),
     path(
         "pvp-guides/<int:guide_id>/actions/track-greens",
         pvp_guide_track_greens, name="pvp-guide-track-greens",

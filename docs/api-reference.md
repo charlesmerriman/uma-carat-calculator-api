@@ -1008,7 +1008,6 @@ and the actions.
 | `GET /pvp-guides/<id>/revisions` | | `[{number, saved_at, by, is_you, source, counts}]`, newest first; `by` is the author's handle (never a display name) or `null` |
 | `GET /pvp-guides/<id>/revisions/<n>` | | `{number, source, saved_at, document}` |
 | `POST /pvp-guides/<id>/actions/copy-from` | `{source, sections?, preview?}` | `{counts}` on a preview (nothing written); `{counts, document, guide}` applied |
-| `POST /pvp-guides/<id>/actions/sheet` | `{preview?}` | `{summary}` (the loader's report) on a preview; `{summary, document, guide}` applied; `400` when the sheet has no block for the event |
 | `POST /pvp-guides/<id>/actions/track-greens` | `{preview?}` | `{add, already, problems}` on a preview, each skill `{id, name, version, image}`; `{added, document, guide}` applied |
 
 `preview` defaults to `true` on every action. The actions apply to the SAVED guide: the

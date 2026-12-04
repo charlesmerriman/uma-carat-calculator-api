@@ -1075,11 +1075,11 @@ erDiagram
     0..4, null = the guide doesn't say) is the LEAST limit break the guide recommends for
     the row's card, drawn as the game's diamonds on the deck card; only a row with a card
     holds one (`limit_break_needs_a_card`). It replaces the sheet's diamond notes ("◆◆◆◇ +
-    or spd" on the "or" row): the sheet loader reads them into the field, and
+    or spd" on the "or" row): the sheet loader read them into the field, and
     `convert_deck_limit_breaks` moved the ones already stored, once. Only the diamond part
     is read; the rest of a note stays as written (`deck_limit_breaks.py`, owner 2026-11-02).
   - There is no honorable-mentions table (dropped in `0092`): a guide that wants that row
-    adds a deck labelled "Honorable mentions", and the sheet import skips the block.
+    adds a deck labelled "Honorable mentions".
     `PvpDeck.is_highlighted` ("Gold box", `0105`) draws any deck in a gold box to set it
     apart, the way the sheet sets that row apart. An editor's switch per deck, never keyed
     to the label (owner, 2026-10-22).
@@ -1120,15 +1120,10 @@ erDiagram
   `CalculationConstants`.
 - Replaced `ChampionsMeetingUmaRecommendation` (an admin inline nothing rendered; dropped
   by `0084`).
-- **Test content:** `manage.py load_sheet_pvp_guides` (LOCAL SQLite only, refuses any
-  other database) reads the community sheet's `PvP ImportRange` tab (CM #14 onward, LoH #1
-  onward, cards keyed by game id) and the per-cup tabs (`Virgo Cup`, `Capricorn Cup`,
-  `Aquarius Cup`) and writes Supporters guides, listing whatever it could not match. It
-  wraps whole skill names found in the sheet's prose as `[[...]]` (one-word names only in
-  their exact capitals, minus a stoplist of ordinary words like "Runaway" and
-  "Acceleration") and turns each "Rec. Accel" line into ordered acceleration picks.
-  `--dry-run`, `--replace`, `--from-dir`. In production, editors write guides in the admin
-  or in the site's editor (below).
+- **Content:** editors write guides in the admin or in the site's editor (below). The
+  sheet loader (`load_sheet_pvp_guides`, "Load from the sheet") that seeded the first ones
+  from the community sheet was removed on 2026-12-04; a revision saved by it still says
+  "Load from the sheet".
 
 ### The site's guide editor: one document, revisions, a version (2026-10-21)
 

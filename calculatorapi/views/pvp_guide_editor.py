@@ -15,7 +15,6 @@ DELETE /pvp-guides/<id>                       204; a guide out of draft is refus
 GET    /pvp-guides/<id>/revisions             [{number, saved_at, by, is_you, source, counts}]
 GET    /pvp-guides/<id>/revisions/<n>         {number, source, saved_at, document}
 POST   /pvp-guides/<id>/actions/copy-from     {source, sections?, preview?}
-POST   /pvp-guides/<id>/actions/sheet         {preview?}
 POST   /pvp-guides/<id>/actions/track-greens  {preview?}
 
 All IsAuthenticated and then pvp_guide_editing.can_edit (staff only). A
@@ -43,7 +42,6 @@ from calculatorapi import (
     pvp_guide_editing,
     pvp_guide_revisions,
     pvp_guides,
-    pvp_sheet,
     pvp_track_skills,
 )
 from calculatorapi.models import (
@@ -332,26 +330,6 @@ def pvp_guide_copy_from(request, guide_id):
             return Response({"counts": copied})
     pvp_guide_revisions.record(guide, request.user, PvpGuideRevisionSource.COPY)
     return Response({"counts": copied, **_answer(guide, request)})
-
-
-@api_view(["POST"])
-@permission_classes([permissions.IsAuthenticated])
-@throttle_classes([EditorActionThrottle])
-def pvp_guide_load_sheet(request, guide_id):
-    guide = _editable_guide(request, guide_id)
-    if guide is None:
-        return _not_found()
-    data, error = _action_payload(_PreviewInput, request)
-    if error:
-        return error
-    try:
-        summary = pvp_sheet.load_guide_from_sheet(guide, preview=data["preview"])
-    except pvp_sheet.SheetError as exc:
-        return _refused(str(exc))
-    if data["preview"]:
-        return Response({"summary": summary})
-    pvp_guide_revisions.record(guide, request.user, PvpGuideRevisionSource.SHEET)
-    return Response({"summary": summary, **_answer(guide, request)})
 
 
 def _skill_row(skill):

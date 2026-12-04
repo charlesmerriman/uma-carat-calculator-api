@@ -76,9 +76,10 @@ def validate_not_built_in(value):
         raise ValidationError(f'"{value}" is one of the built-in kinds. Pick another name.')
 
 
-# The sheet's Missions and Race Missions tabs' kinds (event_sheet.TABS): the
-# rows the game import gives a campaign id and the linker a mission logo
-# (PR 10). Here, not in event_sheet, so event_art can read it without a cycle.
+# The two mission kinds (the Carat Data Sheet's Missions and Race Missions
+# tabs, imported in 2026-12 before the sheet was retired): the rows the game
+# import gives a campaign id and the linker a mission logo (PR 10). Here so
+# event_art can read it without a cycle.
 MISSION_KINDS = ("missions", "race_missions")
 
 

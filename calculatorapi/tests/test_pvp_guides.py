@@ -4,13 +4,9 @@ and the track green filler."""
 # the sheet loader in it.
 # pylint: disable=too-many-lines
 
-import csv
 import importlib
-import tempfile
 from html.parser import HTMLParser
 from io import StringIO
-from pathlib import Path
-from unittest.mock import patch
 
 from django.apps import apps as django_apps
 from django.contrib.auth.models import Group
@@ -23,9 +19,8 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import public_payload_cache, pvp_guide_cache, pvp_guides, pvp_sheet, pvp_track_skills
+from calculatorapi import public_payload_cache, pvp_guide_cache, pvp_guides, pvp_track_skills
 from calculatorapi.deck_limit_breaks import split_limit_break
-from calculatorapi.management.commands import load_sheet_pvp_guides as loader
 from calculatorapi.models.skill import skill_families
 from calculatorapi.models import (
     SkillAlias,
@@ -532,127 +527,6 @@ class GuideAdminTests(CalculatorTestCase):
         self.assertNotContains(res, "speed_recommendation")
 
 
-class SheetLoaderTests(CalculatorTestCase):
-    """load_sheet_pvp_guides reads both sheet formats (from CSV files here)."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
-        self.addCleanup(self.tmp.cleanup)
-        self.cm14 = make_champions_meeting(name="Gemini", cm_number=14)
-        self.cm10 = make_champions_meeting(name="Aquarius", cm_number=10)
-        Uma.objects.create(name="Seiun Sky")
-        SupportCard.objects.create(name="Narita Top Road", game_id=30086)
-        make_skill("Groundwork", 100061)
-        make_skill("Sunny Days ◎", 100071)
-        make_skill("Sunny Days ○", 100072)
-        make_skill("Early Lead", 100081)
-
-    def write(self, tab, rows):
-        with open(Path(self.tmp.name) / f"{tab}.csv", "w", newline="", encoding="utf-8") as handle:
-            csv.writer(handle).writerows(rows)
-
-    @staticmethod
-    def grid(height, width=33):
-        return [[""] * width for _ in range(height)]
-
-    def import_block(self):
-        rows = self.grid(47)
-        rows[0][1], rows[0][23] = "CM #14 GEMINI CUP", "A front game."
-        rows[1][9:14] = ["1200", "578*", "1100+", "1100+*", "1100+"]
-        rows[3][24] = "End >= Front"
-        rows[4][1] = "Recommended Front Runner"
-        rows[6][1], rows[7][1] = "Seiun Sky CM #2", "★★★(RA)"
-        rows[8][1], rows[8][2] = "Rec. Accel", "1. Seiun"
-        rows[11][1], rows[11][6] = "BEGINNER - FRONT", "Borrow Slot"
-        rows[12][1], rows[12][4] = "30086 Narita Top Road CM #11", "12305 Wit"
-        rows[14][1] = "Stats + FCM*"
-        rows[15][1], rows[15][31] = "red", "Highlight"
-        rows[16][1] = "or any spd"
-        return rows
-
-    def cup_tab(self):
-        rows = self.grid(20, 30)
-        rows[0][0], rows[0][6], rows[0][14] = "CM #10", "Recommended Stats", "Acceleration"
-        rows[1][14], rows[1][16] = "Front", "Groundwork"
-        rows[3][6:12] = ["Runaway", "1200*", "578*", "1000+", "400+", "1000+"]
-        rows[4][6] = "*Bonus Speed every 300 Speed."
-        rows[5][6], rows[6][6] = "Recommended Strategy", "Front >> End"
-        rows[8][14] = "Recommended Skills"
-        rows[9][14], rows[9][15] = "Green", "Tier 1"
-        rows[10][16], rows[10][18] = "Sunny Day ○/◎", "Early Lead (Taking The Lead)"
-        rows[12][1] = "Recommended Team Comp"
-        rows[13][1] = "2 Front + 1 Pace"
-        rows[14][1] = "Henry's Team"
-        rows[15][1:4] = ["Front", "Front", "End"]
-        return rows
-
-    def load(self, *args):
-        self.write(loader.IMPORT_TAB, self.import_block())
-        self.write("Aquarius Cup", self.cup_tab())
-        with patch.object(pvp_sheet, "CUP_TABS", ("Aquarius Cup",)):
-            out = StringIO()
-            call_command("load_sheet_pvp_guides", "--from-dir", self.tmp.name, *args, stdout=out)
-        return out.getvalue()
-
-    def test_reads_an_import_range_block(self):
-        self.load()
-        guide = PvpGuide.objects.get(champions_meeting=self.cm14)
-        self.assertEqual(guide.visibility, "supporters")
-        self.assertEqual(guide.style_ranking, "End >= Front")
-        self.assertEqual(guide.stat_configs.get().stamina, "578*")
-        uma = guide.uma_recommendations.get()
-        self.assertEqual((uma.uma.name, uma.stars, uma.role), ("Seiun Sky", 3, "RA"))
-        self.assertIn("1. Seiun", guide.style_notes.get(style="front").body)
-        slots = list(guide.decks.get().slots.order_by("slot", "order"))
-        self.assertEqual(slots[0].support_card.game_id, 30086)
-        self.assertEqual(slots[0].note, "==Stats + FCM*==")
-        self.assertEqual((slots[1].slot, slots[1].order, slots[1].note), (1, 1, "or any spd"))
-        self.assertEqual((slots[2].slot, slots[2].support_card, slots[2].note), (4, None, "Any Wit"))
-
-    def test_reads_a_limit_break_off_the_or_row(self):
-        rows = self.import_block()
-        rows[16][1] = "◆◆◆◇ + or spd"
-        self.write(loader.IMPORT_TAB, rows)
-        self.write("Aquarius Cup", self.cup_tab())
-        with patch.object(pvp_sheet, "CUP_TABS", ("Aquarius Cup",)):
-            call_command("load_sheet_pvp_guides", "--from-dir", self.tmp.name, stdout=StringIO())
-        guide = PvpGuide.objects.get(champions_meeting=self.cm14)
-        slots = list(guide.decks.get().slots.order_by("slot", "order"))
-        self.assertEqual(slots[0].limit_break, 3)
-        # Only the diamond part moved; the rest of the note stays.
-        self.assertEqual((slots[1].slot, slots[1].order, slots[1].note), (1, 1, "or spd"))
-
-    def test_reads_a_per_cup_tab(self):
-        self.load()
-        guide = PvpGuide.objects.get(champions_meeting=self.cm10)
-        self.assertEqual(guide.style_ranking, "Front >> End")
-        stats = guide.stat_configs.get()
-        self.assertEqual((stats.style, stats.speed), ("runaway", "1200*"))
-        self.assertIn("Bonus Speed", stats.footnote)
-        accel = guide.skill_recommendations.get(category="acceleration")
-        self.assertEqual((accel.style, accel.skill.name), ("front", "Groundwork"))
-        green = {r.skill.name: r for r in guide.skill_recommendations.filter(category="green")}
-        # "Sunny Day ○/◎" is the ○, the version the track-greens button adds.
-        self.assertEqual(set(green), {"Sunny Days ○", "Early Lead"})
-        self.assertEqual(green["Early Lead"].tier, 1)
-        self.assertEqual(green["Early Lead"].note, "Taking The Lead")
-        self.assertEqual(list(guide.team_comps.values_list("text", "note")),
-                         [("2 Front + 1 Pace", ""), ("Front + Front + End", "Henry's Team")])
-
-    def test_keeps_existing_guides_unless_replace(self):
-        PvpGuide.objects.create(champions_meeting=self.cm14, style_ranking="Mine")
-        self.load()
-        self.assertEqual(PvpGuide.objects.get(champions_meeting=self.cm14).style_ranking, "Mine")
-        self.load("--replace")
-        self.assertEqual(PvpGuide.objects.get(champions_meeting=self.cm14).style_ranking,
-                         "End >= Front")
-
-    def test_dry_run_writes_nothing(self):
-        out = self.load("--dry-run")
-        self.assertIn("Would create 2 guide(s)", out)
-        self.assertFalse(PvpGuide.objects.exists())
-
-
 class SkillMentionTests(CalculatorTestCase):
     """[[Skill name]] in guide text: refused when unknown, resolved by the API."""
 
@@ -1115,67 +989,6 @@ class CopyGuideTests(CalculatorTestCase):
         self.assertEqual(self.target.decks.count(), 1)
 
 
-@override_settings(STORAGES=PLAIN_TEST_STORAGES)
-class LoadFromSheetButtonTests(CalculatorTestCase):
-    """The admin's "Load from the sheet": preview reports, apply writes."""
-
-    def setUp(self):
-        admin = make_user(username="admin", is_staff=True)
-        admin.is_superuser = True
-        admin.save()
-        self.client.force_login(admin)
-        self.cm = make_champions_meeting(name="Gemini", cm_number=14)
-        self.guide = PvpGuide.objects.create(champions_meeting=self.cm, style_ranking="Mine")
-        Uma.objects.create(name="Seiun Sky")
-        SupportCard.objects.create(name="Narita Top Road", game_id=30086)
-
-    def url(self):
-        return reverse("admin:calculatorapi_pvpguide_load_from_sheet", args=(self.guide.pk,))
-
-    @staticmethod
-    def fake_reader(tab):
-        block = SheetLoaderTests.import_block(SheetLoaderTests)
-        if tab == pvp_sheet.IMPORT_TAB:
-            return block
-        return [["CM #99"]]  # a cup tab for some other event
-
-    def test_the_page_renders(self):
-        res = self.client.get(self.url())
-        self.assertEqual(res.status_code, 200)
-        self.assertContains(res, "Preview only")
-
-    def test_preview_reports_and_writes_nothing(self):
-        with patch.object(pvp_sheet, "read_tab", self.fake_reader):
-            res = self.client.post(self.url(), {"preview": "on"})
-        self.assertEqual(res.status_code, 200)
-        self.assertContains(res, "Preview, nothing was saved")
-        self.assertContains(res, pvp_sheet.IMPORT_TAB)
-        self.guide.refresh_from_db()
-        self.assertEqual(self.guide.style_ranking, "Mine")
-        self.assertEqual(self.guide.decks.count(), 0)
-
-    def test_apply_replaces_the_sections(self):
-        PvpStatConfig.objects.create(guide=self.guide, style="everyone", speed="old")
-        with patch.object(pvp_sheet, "read_tab", self.fake_reader):
-            res = self.client.post(self.url(), {})
-        self.assertEqual(res.status_code, 200)
-        self.assertContains(res, "Done")
-        self.guide.refresh_from_db()
-        self.assertEqual(self.guide.style_ranking, "End >= Front")
-        self.assertEqual(self.guide.stat_configs.get().stamina, "578*")
-        self.assertEqual(self.guide.decks.count(), 1)
-        self.assertEqual(self.guide.visibility, "private")  # the setting is the editor's
-
-    def test_an_event_the_sheet_lacks_is_a_form_error(self):
-        other = PvpGuide.objects.create(champions_meeting=make_champions_meeting(name="X", cm_number=77))
-        with patch.object(pvp_sheet, "read_tab", self.fake_reader):
-            res = self.client.post(
-                reverse("admin:calculatorapi_pvpguide_load_from_sheet", args=(other.pk,)), {"preview": "on"},
-            )
-        self.assertEqual(res.status_code, 200)
-        self.assertContains(res, "has no guide for CM #77")
-
-
 def make_family(name, group_id, condition, gold=None):
     """A general skill family as the game ships it: ○, ◎ and ×, plus an
     optional gold skill, all sharing one condition. Returns the ○, the
@@ -1408,30 +1221,6 @@ class SkillFamilyTests(CalculatorTestCase):
         res = self.client.get(reverse("admin:calculatorapi_pvpguide_skill_names"), {"q": "Corner"})
         names = {row["name"]: row["version"] for row in res.json()["results"]}
         self.assertEqual(names["Corner Adept ○"], "○ white")
-
-
-class ProseLinkerTests(CalculatorTestCase):
-    """The loader's auto-linking of skill names in the sheet's prose."""
-
-    def setUp(self):
-        for game_id, name in enumerate(
-            ("Final Push", "Straightaway Acceleration", "Restless", "Runaway", "Acceleration",
-             "Corner Adept ○"), start=100100):
-            make_skill(name, game_id)
-
-    def test_links_whole_names_and_skips_the_stoplist(self):
-        linker = loader.ProseLinker()
-        text = "1. Seiun 2. final push, then Straightaway Acceleration. Restless runaway, restless."
-        self.assertEqual(
-            linker.link(text),
-            "1. Seiun 2. [[Final Push]], then [[Straightaway Acceleration]]. [[Restless]] runaway, restless.",
-        )
-        self.assertEqual(linker.find(text), ["Final Push", "Straightaway Acceleration", "Restless"])
-
-    def test_leaves_existing_links_and_long_results_alone(self):
-        linker = loader.ProseLinker()
-        self.assertEqual(linker.link("[[Final Push]] first"), "[[Final Push]] first")
-        self.assertEqual(linker.link("Final Push", max_length=8), "Final Push")
 
 
 class DeckLimitBreakTests(CalculatorTestCase):
