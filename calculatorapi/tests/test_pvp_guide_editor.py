@@ -17,7 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import public_payload_cache, pvp_guide_document, pvp_guide_editing, pvp_guide_revisions, pvp_sheet
+from calculatorapi import public_payload_cache, pvp_guide_document, pvp_guide_editing, pvp_guide_revisions
 from calculatorapi.models import (
     PvpDeck,
     PvpDeckSlot,
@@ -39,7 +39,7 @@ from calculatorapi.tests.factories import (
     make_scenario,
     make_user,
 )
-from calculatorapi.tests.test_pvp_guides import SheetLoaderTests, form_data, make_family, make_skill
+from calculatorapi.tests.test_pvp_guides import form_data, make_family, make_skill
 
 
 def editor_client(username="editor", is_staff=True):
@@ -122,7 +122,7 @@ class EditorPermissionTests(CalculatorTestCase):
         self.assertEqual(res.json(), {"error": "Guide not found"})
         self.assertEqual(client.get("/pvp-guides/editable").status_code, 403)
         self.assertEqual(client.post("/pvp-guides", {"kind": "cm", "event": 1}).status_code, 403)
-        for path in ("/revisions", "/actions/copy-from", "/actions/sheet", "/actions/track-greens"):
+        for path in ("/revisions", "/actions/copy-from", "/actions/track-greens"):
             with self.subTest(path=path):
                 method = client.get if path == "/revisions" else client.post
                 self.assertEqual(method(f"/pvp-guides/{self.guide.pk}{path}").status_code, 404)
@@ -806,40 +806,6 @@ class ActionTests(CalculatorTestCase):
         self.assertEqual(res.status_code, 400)
         res = self.client.post(url, {"source": 999}, format="json")
         self.assertEqual(res.status_code, 400)
-
-    def test_load_from_the_sheet(self):
-        Uma.objects.create(name="Seiun Sky (Sheet)")
-        SupportCard.objects.create(name="Narita Top Road", game_id=30086)
-        self.fixture.cm.cm_number = 14
-        self.fixture.cm.save()
-
-        def fake_reader(tab):
-            if tab == pvp_sheet.IMPORT_TAB:
-                return SheetLoaderTests.import_block(SheetLoaderTests)
-            return [["CM #99"]]
-
-        with patch.object(pvp_sheet, "read_tab", fake_reader):
-            res = self.action("sheet")
-            self.assertEqual(res.status_code, 200, res.content)
-            self.assertEqual(set(res.json()), {"summary"})
-            self.assertIs(res.json()["summary"]["preview"], True)
-            self.guide.refresh_from_db()
-            self.assertEqual(self.guide.style_ranking, "Front >> End")
-
-            res = self.action("sheet", preview=False)
-            self.assertEqual(res.status_code, 200, res.content)
-            self.assertEqual(set(res.json()), {"summary", "document", "guide"})
-        self.guide.refresh_from_db()
-        self.assertEqual(self.guide.style_ranking, "End >= Front")
-        self.assertEqual(res.json()["document"]["decks"][0]["label"], "Beginner")
-        self.assertEqual(self.guide.revisions.get().source, "sheet")
-
-        self.fixture.cm.cm_number = 77
-        self.fixture.cm.save()
-        with patch.object(pvp_sheet, "read_tab", fake_reader):
-            res = self.action("sheet")
-        self.assertEqual(res.status_code, 400)
-        self.assertIn("no guide for CM #77", res.json()["error"])
 
     def test_track_greens(self):
         right = make_family("Right-Handed", 20001, "rotation==1")

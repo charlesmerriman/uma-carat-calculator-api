@@ -570,13 +570,10 @@ child are inline-only (`test_join_models_not_registered_top_level`).
   "Copy from another guide" (an unfold dialog; `pvp_guides.copy_guide` adds the chosen
   sections, skipping rows the unique constraints already hold, filling only blank overview
   fields; the dialog posts with htmx, so the action answers 200 with `HX-Redirect` rather
-  than a 302 the dialog would follow inside itself) and "Load from the sheet" (a page,
-  `pvp_sheet.load_guide_from_sheet`, preview first; see "Safety & data" in CLAUDE.md for
-  why an editor's one-event import is an admin edit and not a seed path), and "Fill track
+  than a 302 the dialog would follow inside itself), and "Fill track
   green skills" (a page, `pvp_track_skills.suggest` then `.fill`: evaluates each skill's
   raw game `condition` against the event's track fields and adds the ○ of every matching
-  ○/◎ family to Everyone / Green (the ○ since 2026-10-18, owner's call; the sheet importer
-  resolves "○/◎" and bare names to the ○ too, so the two paths agree; guides filled
+  ○/◎ family to Everyone / Green (the ○ since 2026-10-18, owner's call; guides filled
   earlier keep their ◎ rows until an editor swaps them); additive, skips a family the
   guide names in any version,
   reports event fields it can't read instead of guessing; racecourse ids come from the

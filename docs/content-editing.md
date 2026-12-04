@@ -629,14 +629,6 @@ page copies the sections you tick from any other guide into this one. Rows
 are added to what is here; nothing you wrote is overwritten, and a row this
 guide already has (the same uma for a style, say) is skipped. Then edit.
 
-**Loading from the sheet.** **Load from the sheet** at the top of the page
-reads the community sheet's guide for this event (the cup tab if there is one,
-else the ImportRange block) and writes it into this guide. Press **Read the
-sheet** with **Preview only** ticked first: the report says what would be
-written and which names in the sheet matched nothing here. Untick it and read
-again to apply. Applying replaces every section of this guide with the sheet's;
-who can see it stays as you set it.
-
 **Filling in the track skills.** **Fill track green skills** at the top of
 the page adds the green skills this event's track calls for (racecourse,
 direction, ground, season, weather and distance) to the Everyone tab's Green
@@ -748,12 +740,11 @@ next save is held and a box asks whether to **Load theirs** (start from their ve
 or **Keep mine** (save yours over it). Either way both versions are in the history.
 
 **Revision history.** **Actions → Revision history** lists every save: who, when, from
-where (the site, the admin, the sheet). **Restore** puts an earlier version back as a
+where (the site, the admin, a copy, and the sheet for older saves). **Restore** puts an earlier version back as a
 new save, so nothing is ever lost.
 
-**The three tools.** Under **Actions**: **Copy from another guide** (tick the sections;
-rows are added, nothing overwritten), **Load from the sheet** (the community sheet's
-guide for this event; preview first, then it replaces every section) and **Fill track
+**The two tools.** Under **Actions**: **Copy from another guide** (tick the sections;
+rows are added, nothing overwritten) and **Fill track
 green skills** (the green skills this cup's track calls for, added to the general
 skills). Each shows what it would do before it does it.
 
