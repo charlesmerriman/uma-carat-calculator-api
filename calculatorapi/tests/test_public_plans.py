@@ -587,17 +587,30 @@ class PatchSharingTests(CalculatorTestCase):
         self.assertFalse(listed["share_notes"])
         self.assertEqual(listed["copy_count"], 0)
 
-    def test_the_owner_sets_the_flags(self):
+    def test_no_new_link_is_made(self):
+        # Since 2026-12-01 sharing is a Library post's level
+        # (notes/pull-plan-database-plan-3.md): a link is never turned ON.
         res = self.client.patch(
-            self.url, {"is_shared": True, "share_notes": True}, format="json"
+            self.url, {"name": "Renamed", "is_shared": True, "share_notes": True}, format="json"
         )
 
-        self.assertEqual(res.status_code, 200)
-        self.assertTrue(res.data["is_shared"])
-        self.assertTrue(res.data["share_notes"])
-        self.assertFalse(res.data["share_stats"])
+        self.assertEqual(res.status_code, 400)
         self.plan.refresh_from_db()
-        self.assertTrue(self.plan.is_shared)
+        self.assertFalse(self.plan.is_shared)
+        self.assertFalse(self.plan.share_notes)
+        self.assertNotEqual(self.plan.name, "Renamed")
+
+    def test_an_old_link_keeps_working_and_can_be_turned_off(self):
+        _share(self.plan)
+        # Saying it's on again is no new link.
+        self.assertEqual(self.client.patch(self.url, {"is_shared": True}, format="json").status_code, 200)
+        self.assertEqual(APIClient().get(f"/plans/public/{self.plan.public_id}").status_code, 200)
+
+        res = self.client.patch(self.url, {"is_shared": False}, format="json")
+
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(res.data["is_shared"])
+        self.assertEqual(APIClient().get(f"/plans/public/{self.plan.public_id}").status_code, 404)
 
     def test_the_id_and_the_count_cannot_be_written(self):
         old_id = self.plan.public_id
@@ -610,18 +623,17 @@ class PatchSharingTests(CalculatorTestCase):
         self.assertEqual(self.plan.public_id, old_id)
         self.assertEqual(self.plan.copy_count, 0)
 
-    def test_reset_link_kills_the_old_one(self):
+    def test_reset_link_is_refused(self):
+        # A reset hands out a fresh link, which is a new one.
         _share(self.plan)
         old_id = self.plan.public_id
 
         res = self.client.patch(self.url, {"regenerate_public_id": True}, format="json")
 
-        self.assertEqual(res.status_code, 200)
-        self.assertNotEqual(res.data["public_id"], old_id)
-        self.assertEqual(APIClient().get(f"/plans/public/{old_id}").status_code, 404)
-        self.assertEqual(
-            APIClient().get(f"/plans/public/{res.data['public_id']}").status_code, 200
-        )
+        self.assertEqual(res.status_code, 400)
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.public_id, old_id)
+        self.assertEqual(APIClient().get(f"/plans/public/{old_id}").status_code, 200)
 
     def test_a_bad_reset_value_writes_nothing(self):
         old_id = self.plan.public_id

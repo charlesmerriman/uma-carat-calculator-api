@@ -10,7 +10,7 @@ from calculatorapi.models import (
 )
 from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import (
-    make_champions_meeting, make_step_up_banner, make_uma_banner, make_user,
+    make_champions_meeting, make_uma_banner, make_user,
 )
 from calculatorapi.views.profile_card import POSTS_SHOWN
 
@@ -116,23 +116,19 @@ class ProfileCardTests(CalculatorTestCase):  # pylint: disable=too-many-public-m
         plan.save(update_fields=["is_shared"])
         self.assertEqual(self.card().json()["plans"], [])
 
-    def test_the_switch_lists_shared_plans_only_with_totals_only(self):
+    def test_a_card_lists_no_shared_plans_even_with_the_old_switch_on(self):
+        # The switch retired with the old share links (2026-12-01,
+        # notes/pull-plan-database-plan-3.md): a card lists Library posts only.
         self.author.show_shared_plans_on_card = True
         self.author.save(update_fields=["show_shared_plans_on_card"])
         shared = Plan.objects.create(user=self.author, name="Secret plan name", is_shared=True)
-        Plan.objects.create(user=self.author, name="Private plan")
         UserPlannedBanner.objects.create(
             user=self.author, plan=shared, banner_uma=make_uma_banner(), number_of_pulls=200, reserved_copies=0,
         )
-        UserPlannedBanner.objects.create(
-            user=self.author, plan=shared, banner_step_up=make_step_up_banner(), number_of_pulls=4, reserved_copies=0,
-        )
         response = self.card()
-        self.assertEqual(response.json()["plans"], [
-            {"public_id": shared.public_id, "row_count": 2, "pull_count": 200, "step_count": 4},
-        ])
+        self.assertEqual(response.json()["plans"], [])
+        self.assertNotIn(shared.public_id, response.content.decode())
         self.assertNotIn("Secret plan name", response.content.decode())
-        self.assertNotIn("Private plan", response.content.decode())
 
     def test_a_score_never_reads_below_zero(self):
         self.assertEqual(self.card().json()["posts"][0]["score"], 0)

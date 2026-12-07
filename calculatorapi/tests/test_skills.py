@@ -156,7 +156,8 @@ class SkillImportTests(CalculatorTestCase):
         self.assertFalse(Skill.objects.filter(name="").exists())
         self.assertEqual(Skill.objects.filter(rarity=3).count(), Skill.objects.filter(rarity=4).count())
         defined = Skill.objects.exclude(icon_id__isnull=True)
-        self.assertEqual(defined.values("icon_id").distinct().count(), 63)
+        # Pinned to the committed snapshot: 63 until the December 2026 Global update (10008810).
+        self.assertEqual(defined.values("icon_id").distinct().count(), 81)
         announced = Skill.objects.filter(icon_id__isnull=True)
         # Every text-ahead skill the import takes, counted off the file itself:
         # each refresh moves some to defined (105 on 2026-10-16, 98 on 10-23).

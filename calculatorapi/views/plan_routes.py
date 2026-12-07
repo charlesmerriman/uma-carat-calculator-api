@@ -4,10 +4,11 @@ POST   /plans        create one: blank, or `copy_from` another of theirs.
 GET    /plans/<id>   one plan plus ITS banner rows, stats and purchases. What
                      a switch fetches.
 PATCH  /plans/<id>   rename it, make it the active plan, give it its own
-                     stats (`separate_income`: true / false), switch its
-                     share link on or off and pick what a copy carries
-                     (`is_shared`, `share_stats`, `share_notes`), and/or
-                     reset that link (`regenerate_public_id`: true).
+                     stats (`separate_income`: true / false), and/or turn
+                     its OLD share link off (`is_shared`: false). Turning a
+                     link on and `regenerate_public_id` are refused since
+                     2026-12-01: sharing is a Library post's level now
+                     (notes/pull-plan-database-plan-3.md).
 DELETE /plans/<id>   delete it and its rows. The last plan is refused.
 
 All IsAuthenticated. A guest has one unnamed plan on the device and never
@@ -53,6 +54,7 @@ from calculatorapi.views.income_profile import stats_serializer
 from calculatorapi.views.plan import PlanSerializer
 
 _NOT_FOUND = {"error": "Plan not found"}
+NO_NEW_LINKS = "Share it from \"Share or post this plan\" instead."
 
 
 def _plan_list(user):
@@ -135,6 +137,12 @@ def _update_plan(request, plan):
         if value is not None and not isinstance(value, bool):
             return Response({key: ["Must be true or false."]},
                             status=status.HTTP_400_BAD_REQUEST)
+    # No NEW share links since 2026-12-01 (notes/pull-plan-database-plan-3.md):
+    # sharing is a Library post at the "Anyone with the link" level now. The
+    # links already out there keep working, and their owners may turn them
+    # off; turning one on, or resetting it (a fresh link), is refused.
+    if (request.data.get("is_shared") is True and not plan.is_shared) or regenerate is True:
+        return Response({"error": NO_NEW_LINKS}, status=status.HTTP_400_BAD_REQUEST)
     serializer.save()
     # Only `true` means anything. There is no "deactivate": an account
     # always has exactly one active plan, so the way to leave a plan is to
@@ -148,10 +156,6 @@ def _update_plan(request, plan):
         plans.attach_income_profile(plan)
     elif separate is False:
         plans.detach_income_profile(plan)
-    # "Reset link": a fresh id, so the old link stops working. Only `true`
-    # means anything; there is nothing to un-reset.
-    if regenerate is True:
-        plans.reset_public_id(plan)
     return Response(PlanSerializer(plan).data)
 
 

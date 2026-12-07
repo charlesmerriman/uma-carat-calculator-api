@@ -245,9 +245,9 @@ comment's id, so a card can't be bookmarked and reaches only what those threads 
 
 It adds three things to what sits beside a post: every favorite the slots cover
 (`public_identity.favorite_umas`, so a lapsed supporter's greyed-out picks stay private), their
-visible gallery posts, and their shared plans. **Plans are off by default**
-(`show_shared_plans_on_card`): sharing said "anyone with the link", and listing says more. A plan
-shows totals only, never its name or id. `gallery.visible_posts` is the read filter, so
+visible gallery posts (Library posts only: a link-only or private plan is listed nowhere). The
+shared-plans list and its switch (`show_shared_plans_on_card`) retired on 2026-12-01 with the old
+share links; `plans` is always empty. `gallery.visible_posts` is the read filter, so
 `publishing_blocked` and a hidden post close the card, and `gallery.erase_users` removes it with
 the account. The Privacy Policy and the post dialog both mention the card.
 
