@@ -633,7 +633,7 @@ users for the same reason.
 
 #### Share links: a shared plan is copied, not opened
 
-**No new share link since 2026-12-01.** Sharing is a Library post at a level now
+**No new share link since 2026-12-07 (the release; built 2026-12-01).** Sharing is a Library post at a level now
 (`GalleryPost.visibility`, "The gallery" below; notes/pull-plan-database-plan-3.md). The
 links already out (1,014 on 2026-12-01) keep working exactly as described here until their
 owners turn them off: `PATCH /plans/<id>` refuses turning one on and `regenerate_public_id`.
