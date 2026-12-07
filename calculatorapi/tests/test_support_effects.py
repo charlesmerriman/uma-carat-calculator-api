@@ -222,6 +222,10 @@ class UniqueEffectTests(SimpleTestCase):
         self.assertEqual(support_effects.unique_effect(worded)["amounts"], None)
 
 
+# An effect's name as the game's own unique-effect sentences may write it.
+GAME_WORDS = {"skill point bonus": ("skill point bonus", "skill pts bonus")}
+
+
 class FriendshipGaugeCheckTests(SimpleTestCase):
     """The decoding of type 101, held against the game's own words: every effect it names, and
     the threshold, appear in the global client's sentence for that card, on every type-101 row
@@ -238,7 +242,10 @@ class FriendshipGaugeCheckTests(SimpleTestCase):
                 page = support_effects.unique_effect(unique)
                 self.assertIsNotNone(page["amounts"])
                 for part in page["amounts"]:
-                    self.assertIn(part["name"].lower(), unique["text"].lower())
+                    # The game shortens some names in its sentence ("Skill Pts Bonus", 30137).
+                    said = unique["text"].lower()
+                    words = GAME_WORDS.get(part["name"].lower(), (part["name"].lower(),))
+                    self.assertTrue(any(word in said for word in words), part["name"])
                     self.assertIn(part["condition"].split()[-1].rstrip("+"), unique["text"])
             checked += 1
         self.assertGreaterEqual(checked, 33)

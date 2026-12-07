@@ -97,6 +97,9 @@ NOT_A_PLACE = frozenset({
     "is_used_skill_id", "behind_near_lane_time_set1", "overtake_target_no_order_up_time",
     "visiblehorse",  # an announced skill's (Magical☆Marvelous★World): runners in view
     "lastspurt",  # ==2: "still going strong", a state the late race decides
+    # ==1: the skill's other part has fired (Twin Turbo's Engines LIT! / Turbo BLAST!, the
+    # December 2026 Global snapshot). A state, like is_activate_any_skill.
+    "is_activate_other_skill_detail",
 })
 NOT_A_PLACE_FAMILIES = (
     "activate_count_", "base_", "order_rate_in", "order_rate_out", "running_style_count_",
