@@ -957,6 +957,39 @@
   "start_date": 1793916000
  },
  {
+  "id": 10088,
+  "chara_id": 1086,
+  "chara_name": "Mejiro Ramonu",
+  "name": "[Tracen Academy] Mejiro Ramonu",
+  "title": "[Tracen Academy]",
+  "rarity": 1,
+  "card_type": "wit",
+  "skill_set_id": 9081086,
+  "start_date": 1796162400
+ },
+ {
+  "id": 10089,
+  "chara_id": 1094,
+  "chara_name": "Jungle Pocket",
+  "name": "[Tracen Academy] Jungle Pocket",
+  "title": "[Tracen Academy]",
+  "rarity": 1,
+  "card_type": "speed",
+  "skill_set_id": 9081094,
+  "start_date": 1796162400
+ },
+ {
+  "id": 10091,
+  "chara_id": 1104,
+  "chara_name": "Katsuragi Ace",
+  "name": "[Tracen Academy] Katsuragi Ace",
+  "title": "[Tracen Academy]",
+  "rarity": 1,
+  "card_type": "speed",
+  "skill_set_id": 9081104,
+  "start_date": 1796162400
+ },
+ {
   "id": 20001,
   "chara_id": 1005,
   "chara_name": "Fuji Kiseki",
@@ -1549,6 +1582,61 @@
   "card_type": "speed",
   "skill_set_id": 9081087,
   "start_date": 1793916000
+ },
+ {
+  "id": 20056,
+  "chara_id": 1094,
+  "chara_name": "Jungle Pocket",
+  "name": "[Dead End: Blocking the Path] Jungle Pocket",
+  "title": "[Dead End: Blocking the Path]",
+  "rarity": 2,
+  "card_type": "speed",
+  "skill_set_id": 9081094,
+  "start_date": 1796162400
+ },
+ {
+  "id": 20057,
+  "chara_id": 1059,
+  "chara_name": "Mejiro Dober",
+  "name": "[Gentle and Sleek] Mejiro Dober",
+  "title": "[Gentle and Sleek]",
+  "rarity": 2,
+  "card_type": "guts",
+  "skill_set_id": 9081059,
+  "start_date": 1796162400
+ },
+ {
+  "id": 20058,
+  "chara_id": 1017,
+  "chara_name": "Symboli Rudolf",
+  "name": "[Your Laugh After School] Symboli Rudolf",
+  "title": "[Your Laugh After School]",
+  "rarity": 2,
+  "card_type": "stamina",
+  "skill_set_id": 9081017,
+  "start_date": 1796162400
+ },
+ {
+  "id": 20059,
+  "chara_id": 1032,
+  "chara_name": "Agnes Tachyon",
+  "name": "[Ah, Wonderful Saccharinity] Agnes Tachyon",
+  "title": "[Ah, Wonderful Saccharinity]",
+  "rarity": 2,
+  "card_type": "power",
+  "skill_set_id": 9081032,
+  "start_date": 1796162400
+ },
+ {
+  "id": 20060,
+  "chara_id": 1028,
+  "chara_name": "Hishi Akebono",
+  "name": "[Try a Sweet Swim Ring] Hishi Akebono",
+  "title": "[Try a Sweet Swim Ring]",
+  "rarity": 2,
+  "card_type": "power",
+  "skill_set_id": 9081028,
+  "start_date": 1796162400
  },
  {
   "id": 30001,
@@ -2970,6 +3058,55 @@
   "card_type": "wit",
   "skill_set_id": 9081028,
   "start_date": 1794261600
+ },
+ {
+  "id": 30134,
+  "chara_id": 1086,
+  "chara_name": "Mejiro Ramonu",
+  "name": "[Radiant] Mejiro Ramonu",
+  "title": "[Radiant]",
+  "rarity": 3,
+  "card_type": "wit",
+  "skill_set_id": 9081086,
+  "start_date": 1796162400
+ },
+ {
+  "id": 30135,
+  "chara_id": 1104,
+  "chara_name": "Katsuragi Ace",
+  "name": "[Hold Aloft the Blazing Torch] Katsuragi Ace",
+  "title": "[Hold Aloft the Blazing Torch]",
+  "rarity": 3,
+  "card_type": "speed",
+  "skill_set_id": 9081104,
+  "start_date": 1796162400
+ },
+ {
+  "id": 30136,
+  "chara_id": 1083,
+  "chara_name": "Symboli Kris S",
+  "name": "[Unyielding Resolve] Symboli Kris S",
+  "title": "[Unyielding Resolve]",
+  "rarity": 3,
+  "card_type": "guts",
+  "skill_set_id": 9081083,
+  "start_date": 1796162400
+ },
+ {
+  "id": 30137,
+  "chara_id": 9040,
+  "chara_name": "Progenitors and Guides",
+  "name": "[Chasing Eternal Glory] Progenitors and Guides",
+  "title": "[Chasing Eternal Glory]",
+  "rarity": 3,
+  "card_type": "group",
+  "skill_set_id": 9089040,
+  "start_date": 1796162400,
+  "members": [
+   "Darley Arabian",
+   "Godolphin Barb",
+   "Byerley Turk"
+  ]
  },
  {
   "id": 30145,
