@@ -17,7 +17,13 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from calculatorapi import discord_messages, public_payload_cache, pvp_catalogue_cache, skills_cache
+from calculatorapi import (
+    discord_messages,
+    public_payload_cache,
+    pvp_catalogue_cache,
+    pvp_guide_cache,
+    skills_cache,
+)
 from calculatorapi.models import GameDataRegion, GameDataStatus, GameDataVersion, Skill
 from calculatorapi.models.skill import SkillAvailability
 
@@ -46,7 +52,13 @@ def _admin_link(row):
 def _report(row, kind):
     """Tell #calc-ops. `kind` is "new" or "revised". Team-facing, plain."""
     region = row.get_region_display()
-    if kind == "new":
+    if row.region == GameDataRegion.JP:
+        # JP is only ever its current build (scripts/masterdata_check.py): no
+        # staged versions and no "mark live".
+        verb = "New" if kind == "new" else "Revised"
+        text = (f"{verb} JP masterdata on the CDN: **{row.version}**. "
+                "The daily check opens a JP snapshot PR.")
+    elif kind == "new":
         text = f"New {region} masterdata on the CDN: **{row.version}**. Not marked live."
     elif row.status == GameDataStatus.LIVE:
         text = (f"{region} masterdata **{row.version}** (live) was revised on the CDN. "
@@ -122,6 +134,7 @@ def apply_live_version(region, version):
         # (CLAUDE.md invariant), as import_game_data does.
         public_payload_cache.invalidate()
         pvp_catalogue_cache.invalidate()
+        pvp_guide_cache.invalidate()
         skills_cache.invalidate()
     return released, held
 

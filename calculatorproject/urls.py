@@ -11,7 +11,6 @@ from calculatorapi.views import (
     LeagueOfHeroesRankViewSet,
     LeagueOfHeroesViewSet,
     CalculatorViewSet,
-    GameEventViewSet,
     ChangelogEntryViewSet,
     PatreonSupporterViewSet,
     UmaViewSet,
@@ -27,6 +26,14 @@ from calculatorapi.views.site_admin import (
     site_admin_attention_dismiss,
     site_admin_batch,
     site_admin_bot_preview,
+    site_admin_timeline_events,
+    site_admin_lab_as_of,
+    site_admin_lab_dates,
+    site_admin_lab_dry_run,
+    site_admin_lab_publish,
+    site_admin_lab_script,
+    site_admin_lab_scripts,
+    site_admin_lab_snapshot,
     site_admin_changes,
     site_admin_delete_preview,
     site_admin_images,
@@ -78,7 +85,6 @@ from calculatorapi.views.pvp_guide_editor import (
     pvp_guide_document_view,
     pvp_guide_editable,
     pvp_guide_editor_detail,
-    pvp_guide_load_sheet,
     pvp_guide_revision_detail,
     pvp_guide_revision_list,
     pvp_guide_track_greens,
@@ -144,7 +150,6 @@ router.register(
     basename="leagueofheroesrank",
 )
 router.register(r"leagueofheroes", LeagueOfHeroesViewSet, basename="leagueofheroes")
-router.register(r"events", GameEventViewSet, basename="event")
 router.register(r"changelog", ChangelogEntryViewSet, basename="changelog")
 # Public thank-you list for the home page. Read-only by construction — the
 # viewset has no write actions at all, not merely permission-gated ones.
@@ -256,7 +261,6 @@ urlpatterns = [
         pvp_guide_revision_detail, name="pvp-guide-revision",
     ),
     path("pvp-guides/<int:guide_id>/actions/copy-from", pvp_guide_copy_from, name="pvp-guide-copy-from"),
-    path("pvp-guides/<int:guide_id>/actions/sheet", pvp_guide_load_sheet, name="pvp-guide-load-sheet"),
     path(
         "pvp-guides/<int:guide_id>/actions/track-greens",
         pvp_guide_track_greens, name="pvp-guide-track-greens",
@@ -284,6 +288,14 @@ urlpatterns = [
         site_admin_attention_dismiss, name="site-admin-attention-dismiss",
     ),
     path("site-admin/bot-preview", site_admin_bot_preview, name="site-admin-bot-preview"),
+    path("site-admin/timeline/events", site_admin_timeline_events, name="site-admin-timeline-events"),
+    path("site-admin/lab/snapshot", site_admin_lab_snapshot, name="site-admin-lab-snapshot"),
+    path("site-admin/lab/as-of", site_admin_lab_as_of, name="site-admin-lab-as-of"),
+    path("site-admin/lab/dates", site_admin_lab_dates, name="site-admin-lab-dates"),
+    path("site-admin/lab/dry-run", site_admin_lab_dry_run, name="site-admin-lab-dry-run"),
+    path("site-admin/lab/publish", site_admin_lab_publish, name="site-admin-lab-publish"),
+    path("site-admin/lab/scripts", site_admin_lab_scripts, name="site-admin-lab-scripts"),
+    path("site-admin/lab/scripts/<int:script_id>", site_admin_lab_script, name="site-admin-lab-script"),
     path("site-admin/<str:resource>", site_admin_list, name="site-admin-list"),
     path("site-admin/<str:resource>/new", site_admin_new, name="site-admin-new"),
     path("site-admin/<str:resource>/actions/<str:name>", site_admin_action, name="site-admin-action"),
@@ -300,7 +312,8 @@ urlpatterns = [
     # skill links. Public, cached, fetched lazily. → views/pvp_catalogue.py
     path("pvp-catalogue", pvp_catalogue, name="pvp-catalogue"),
     # The Rankings page (/app/rankings), one route per tab, each built at
-    # most once every half day. Early access only. → views/rankings.py
+    # most once every half day. Whole for early access, cut for anyone else
+    # (rankings_public.py). → views/rankings.py
     path("rankings/guides", rankings_guides, name="rankings-guides"),
     path("rankings/gallery/<str:kind>/<int:event_id>", rankings_gallery, name="rankings-gallery"),
     path("rankings/pull-plans", rankings_pull_plans, name="rankings-pull-plans"),

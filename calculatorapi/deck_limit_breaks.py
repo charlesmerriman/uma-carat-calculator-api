@@ -12,9 +12,9 @@ ONLY THE DIAMOND PART IS READ. The rest of the note stays exactly as written
 diamond part is converted and the rest of the note stays"), so "◆◆◆◇ + or spd"
 leaves "or spd" and "◇◇◇◇ + or R" leaves "or R".
 
-Used by the sheet loader (pvp_sheet.py), so a fresh "Load from the sheet" fills
-the field, and by `manage.py convert_deck_limit_breaks`, which moves the notes
-already in the database once.
+Used by `manage.py convert_deck_limit_breaks`, which moves the notes already in
+the database once. (The sheet loader that also used it was retired on
+2026-12-04, when the site stopped depending on the Google Sheet.)
 """
 
 import re

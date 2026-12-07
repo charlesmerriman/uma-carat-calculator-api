@@ -29,6 +29,11 @@ POST   /site-admin/attention/<check>/<id>        Mark as fine
 DELETE /site-admin/attention/<check>/<id>        its Undo
 GET    /site-admin/bot-preview                   the Discord bot's posts, the next 14 days
 GET    /site-admin/<resource>?attention=<check>  a check's rows, as the list
+GET    /site-admin/lab/snapshot[?tables=a,b]     every content table the caller may view, in one read
+GET    /site-admin/lab/as-of                     the newest change's id: has the snapshot gone stale
+GET    /site-admin/lab/dates                     every dated row, with the working behind its date
+POST   /site-admin/lab/dry-run                   {writes, as_of?} what a change set would do; writes nothing
+POST   /site-admin/lab/publish                   {writes, note?} the set as one batch; never removes
 
 All IsAuthenticated, then the gate: Admin mode switched on and an active
 staff account (site_admin.access). Anyone else, and any resource the caller
@@ -41,6 +46,7 @@ from functools import wraps
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.paginator import Paginator
+from django.utils.dateparse import parse_date
 from rest_framework import permissions, status
 from rest_framework.decorators import api_view, parser_classes, permission_classes, throttle_classes
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -50,7 +56,8 @@ from rest_framework.throttling import UserRateThrottle
 from calculatorapi import announcements, discord_messages
 from calculatorapi.models import AdminChange, BannerTimeline
 from calculatorapi.site_admin import (
-    access, attention, bulk, engine, game_files, images, impact, lists, pickers, registry, search, tiers, undo,
+    access, attention, bulk, engine, game_files, images, impact, lab, lab_changes, lab_replay, lab_scripts, lists,
+    pickers, registry, search, tiers, undo,
 )
 
 NOT_FOUND = {"error": "Not found."}
@@ -67,6 +74,12 @@ class _WritesOnlyThrottle(UserRateThrottle):
         if request.method in permissions.SAFE_METHODS:
             return True
         return super().allow_request(request, view)
+
+
+class LabDryRunThrottle(UserRateThrottle):
+    """The Lab's dry run: it writes nothing, so it does not spend the write
+    budget, but each one validates up to a whole change set's forms."""
+    scope = "site_admin_lab_check"
 
 
 class SiteAdminWriteThrottle(_WritesOnlyThrottle):
@@ -112,13 +125,37 @@ def site_admin_schema(request):
             "label": str(meta.verbose_name),
             "label_plural": str(meta.verbose_name_plural),
             "section": registry.section_of(model),
+            # The overhaul's shape, beside the old one (registry.py): the page
+            # the table is listed on, its group in the Library, and how many
+            # rows it holds (the Django admin's own queryset for it).
+            "page": registry.page_of(model),
+            "group": registry.group_of(model),
+            "count": engine.model_admin(model).get_queryset(request).count(),
             "tier": tiers.tier_for(model),
             "can": {action: access.can(request, model, action)
                     for action in (access.VIEW, access.ADD, access.CHANGE, access.DELETE)},
             "actions": engine.actions_for(request, model) if access.can(request, model, access.CHANGE) else [],
             "bulk": bulk.fields_for(model) if access.can(request, model, access.CHANGE) else [],
         })
-    return Response({"sections": access.sections_for(request), "resources": resources})
+    return Response({
+        "sections": access.sections_for(request),
+        "pages": access.pages_for(request),
+        "groups": _groups(resources),
+        "resources": resources,
+    })
+
+
+def _groups(resources):
+    """The Library's groups in the order they are drawn, each with its tables'
+    names in its own order (registry.GROUPS). A table this account cannot
+    open is left out, and so is a group left empty."""
+    viewable = {item["name"] for item in resources}
+    groups = []
+    for group in registry.GROUPS:
+        names = [name.lower() for name in group.model_names if name.lower() in viewable]
+        if names:
+            groups.append({"key": group.key, "label": group.label, "resources": names})
+    return groups
 
 
 def admin_models():
@@ -172,6 +209,35 @@ def site_admin_record(request, resource, object_id):
         return Response(engine.delete(request, model, obj, request.data.get("confirm")))
     model = engine.resource(request, resource, access.VIEW)
     return Response(engine.read(request, model, engine.get_object(request, model, object_id)))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+def site_admin_timeline_events(request):
+    """The events the Timeline does NOT show, for Admin view to draw beside
+    the shown ones (notes/carat-data-sheet-plan.md, PR 8): each in the public
+    row's shape, with its resolved dates and the banner it would sit under,
+    and every event's stored switch (null: automatic). Never cached and never
+    public: only a site admin who may view events gets an answer."""
+    from ..models import EventKind, StoryEvent  # pylint: disable=import-outside-toplevel
+    from .. import predictions, timeline_visibility  # pylint: disable=import-outside-toplevel
+    from .story_event import StoryEventSerializer  # pylint: disable=import-outside-toplevel
+
+    if not access.can(request, StoryEvent, access.VIEW):
+        return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    hidden = list(timeline_visibility.hidden_events().prefetch_related("cards__support_card", "cards__uma"))
+    dates = predictions.resolve_event_dates(hidden)
+    banners = predictions.build_effective_date_maps()[predictions.BannerTimeline]
+    placements = timeline_visibility.banner_placements(hidden, dates, banners)
+    placed = [event for event in hidden if event.id in placements]
+    kinds = {kind.slug: kind for kind in EventKind.objects.all()}
+    rows = StoryEventSerializer(
+        placed, many=True,
+        context={"effective_dates": dates, "placements": placements, "kinds": kinds, "request": request},
+    ).data
+    switches = dict(StoryEvent.objects.values_list("id", "show_on_timeline"))
+    return Response({"hidden": rows, "switches": {str(key): value for key, value in switches.items()}})
 
 
 @api_view(["GET"])
@@ -308,6 +374,29 @@ def site_admin_batch(request):
     return Response(engine.run_batch(request, request.data.get("writes")))
 
 
+def _filter_changes(rows, params):
+    """History's own filters (notes/admin-overhaul-plan.md): who (`by`, a
+    handle), where it was made (`source`), how far back (`since`, a date) and
+    a word in the record's name (`q`). Each narrows the rows the caller may
+    already see; none can widen them, and a value that means nothing matches
+    nothing instead of being ignored."""
+    by = (params.get("by") or "").strip()
+    if by:
+        rows = rows.filter(actor__username=by)
+    source = (params.get("source") or "").strip()
+    if source:
+        rows = rows.filter(source=source)
+    since = parse_date((params.get("since") or "").strip())
+    if since:
+        rows = rows.filter(created_at__date__gte=since)
+    elif params.get("since"):
+        rows = rows.none()
+    query = (params.get("q") or "").strip()
+    if query:
+        rows = rows.filter(object_label__icontains=query)
+    return rows
+
+
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 @_gate
@@ -329,6 +418,7 @@ def site_admin_changes(request):
             rows = rows.filter(object_id=request.query_params["id"])
     if request.query_params.get("batch"):
         rows = rows.filter(batch=request.query_params["batch"])
+    rows = _filter_changes(rows, request.query_params)
     page = Paginator(rows, CHANGES_PER_PAGE).get_page(request.query_params.get("p"))
     return Response({
         "results": [engine.serialize_change(row, request.user) for row in page],
@@ -383,3 +473,103 @@ def site_admin_game_race(request, resource, number):
 @_gate
 def site_admin_search(request):
     return Response({"groups": search.search(request, request.query_params.get("q", ""))})
+
+
+# ── The Lab (notes/data-lab-plan.md) ─────────────────────────────────────────
+
+def _lab_gate(view):
+    """The Lab's page is open to this account (registry.PAGES), on top of the
+    gate every route has; each table in an answer is still asked for one by
+    one (`access.can`), so this only spares a caller with no content at all
+    an empty answer."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if "lab" not in access.pages_for(request):
+            return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+        return view(request, *args, **kwargs)
+
+    return wrapped
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+@_lab_gate
+def site_admin_lab_snapshot(request):
+    tables = request.query_params.get("tables")
+    names = None if tables is None else [name for name in tables.split(",") if name]
+    day = request.query_params.get("as_of")
+    if day is not None:
+        # A past day, rebuilt from the change trail (site_admin/lab_replay.py). Read-only.
+        return Response(lab_replay.snapshot(request, names, day))
+    return Response(lab.snapshot(request, names))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+@_lab_gate
+def site_admin_lab_as_of(request):
+    # `earliest_day`: the first past day the time machine can show (None: none yet).
+    return Response({"as_of": lab.as_of(), "earliest_day": lab_replay.earliest_day()})
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@_gate
+@_lab_gate
+def site_admin_lab_dates(request):
+    day = request.query_params.get("as_of")
+    if day is not None:
+        return Response(lab_replay.dates(request, day))
+    return Response(lab.dates(request))
+
+
+@api_view(["GET", "POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+@_lab_gate
+def site_admin_lab_scripts(request):
+    """The team's saved scripts (site_admin/lab_scripts.py): everyone's, or
+    (POST) one more. The text is stored, never run here."""
+    if request.method == "POST":
+        return Response(lab_scripts.create(request, request.data), status=status.HTTP_201_CREATED)
+    return Response(lab_scripts.listing(request))
+
+
+@api_view(["PATCH", "DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+@_lab_gate
+def site_admin_lab_script(request, script_id):
+    """Change or remove one saved script: its saver's or a superuser's to do."""
+    script = lab_scripts.get(script_id)
+    if request.method == "DELETE":
+        lab_scripts.remove(request, script)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    return Response(lab_scripts.update(request, script, request.data))
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([LabDryRunThrottle])
+@_gate
+@_lab_gate
+def site_admin_lab_dry_run(request):
+    """What a change set would do, checked by the forms and saved nowhere
+    (site_admin/lab_changes.py)."""
+    return Response(lab_changes.dry_run(request, request.data.get("writes"), request.data.get("as_of")))
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([SiteAdminWriteThrottle])
+@_gate
+@_lab_gate
+def site_admin_lab_publish(request):
+    """A change set, saved as one batch. Creates and updates only: the guard
+    in lab_changes refuses a set that removes anything."""
+    return Response(lab_changes.publish(request, request.data.get("writes"), request.data.get("note") or ""))

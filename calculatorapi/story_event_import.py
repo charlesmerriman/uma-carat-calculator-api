@@ -49,6 +49,11 @@ REWARD_COLUMNS = {
 }
 
 
+
+# A story event pays its carats over four days, one equal share a day
+# (Daptrius, 2026-11-03; every Story Events row of the Carat Data Sheet).
+STORY_EVENT_PAYOUT_DAYS = 4
+
 def _instant(text):
     return datetime.datetime.fromisoformat(text) if text else None
 
@@ -137,7 +142,11 @@ class _Planner:  # pylint: disable=too-few-public-methods
                 self.plan["unmatched"].append(game_id)
         if row is None:
             self.plan["created"].append(
-                StoryEvent(kind=STORY, game_id=game_id, banner_timeline_id=banner_id,
+                # A story event always pays (notes/carat-data-sheet-plan.md:
+                # `in_income`), so one that arrives is never quietly left out
+                # of income.
+                StoryEvent(kind=STORY, game_id=game_id, banner_timeline_id=banner_id, in_income=True,
+                           payout_days=STORY_EVENT_PAYOUT_DAYS,
                            **values, **rewards))
         else:
             diff = {column: value for column, value in values.items()

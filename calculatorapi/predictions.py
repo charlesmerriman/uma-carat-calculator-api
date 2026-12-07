@@ -29,7 +29,9 @@ Prediction model (fixed anchor):
   instant falls on (`snap_to_reset`). Raw results carry a fractional time of
   day (0.64 x a whole number of days), which no real banner has, and which made
   the displayed day flip per viewer timezone on a random subset of rows. The
-  source sheet does the same: datetime -> date -> fixed time.
+  source sheet does the same: datetime -> date -> fixed time. The raw instants
+  are kept beside the snapped ones (`raw_start`, `raw_end`): the offset pass
+  adds its offsets to those and snaps again, last.
 - Confirmed rows pass through unchanged with is_predicted=False.
 - Rows with no usable dates (or when no anchor exists) resolve to
   (None, None, False).
@@ -47,28 +49,45 @@ Schedule offsets (a second, separate layer on top of the above):
 - Offsets at or before a model's OWN anchor are skipped: the prediction was
   measured from that anchor's confirmed date, which already embodies every slip
   up to itself. Again, see that function.
+
+Events with dates of their own (notes/carat-data-sheet-plan.md, "Dates"):
+- A story event runs with its banner and borrows the banner's dates
+  (`story_event_dates`). A login gift or a race mission does not: it has its
+  own JP dates. Those are predicted with THE BANNER CALENDAR'S anchor and
+  factor, through the same `compute_effective_dates` (its `anchor` argument),
+  so an event that shares a banner's JP day lands on that banner's day. An
+  event kind has no anchor of its own (most kinds have no confirmed event to
+  be one), except a kind whose `prediction_anchor` says so: race missions are
+  measured from the last confirmed race mission.
+- Events join the offset pass as TARGETS only (`event_own_dates`): a slip on
+  the banner calendar moves a predicted event, and an event never carries an
+  offset, because one would push every later banner.
+- `resolve_event_dates` is the one call that does all of it for a list of
+  events.
 """
 
-from datetime import datetime, timedelta
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 
 from .models import (
     BannerTimeline,
     CalculationConstants,
     ChampionsMeeting,
+    EventKind,
+    EventKindAnchor,
+    EventKindDateSource,
     LeagueOfHeroes,
+    StoryEvent,
+    StoryEventKind,
 )
-
-# GameEvent's end date always trails its linked banner's end date by this much.
-# This is the DEFAULT only — the live value is admin-editable (see
-# CalculationConstants.game_event_end_buffer_days). It survives as the fallback
-# for the pure, DB-free functions below, which take it as a parameter so they
-# stay unit-testable without fixtures.
-GAME_EVENT_END_DATE_BUFFER = timedelta(days=4)
-
-
-def game_event_end_buffer():
-    """The configured game-event end buffer, as a timedelta."""
-    return timedelta(days=CalculationConstants.load().game_event_end_buffer_days)
+# The daily-reset snap and the offset pass live in schedule_offsets.py; they
+# are imported here, so a caller keeps one place to import dates from.
+from .schedule_offsets import (
+    RESET_END_OF_DAY,
+    RESET_START_OF_DAY,
+    apply_schedule_offsets,
+    snap_to_reset,
+)
 
 # Sentinel used only to order rows that have no resolved start date; it never
 # gets compared against a real datetime (the leading bool flag separates the
@@ -85,26 +104,6 @@ _NO_DATE_SENTINEL = datetime.max
 PREDICTION_FACTOR = 0.664
 
 
-# The global server's daily reset, UTC. Every confirmed window runs
-# 22:00:00 -> 21:59:59, so a predicted one is made to as well.
-RESET_START_OF_DAY = timedelta(hours=22)
-RESET_END_OF_DAY = timedelta(hours=21, minutes=59, seconds=59)
-
-
-def snap_to_reset(instant, *, end=False):
-    """Move a predicted instant onto the daily reset of the UTC calendar day
-    it falls on: 22:00:00 for a start, 21:59:59 for an end.
-
-    The rule is the source sheet's (take the date, add a fixed time), chosen
-    over rounding to the nearest reset so the two schedules agree row for row.
-    The rule is applied to each end of a window independently; because JP
-    windows are themselves reset-aligned, the predicted window keeps the JP
-    run length in game days.
-    """
-    day = instant.replace(hour=0, minute=0, second=0, microsecond=0)
-    return day + (RESET_END_OF_DAY if end else RESET_START_OF_DAY)
-
-
 def _get(row, key):
     """Read `key` from either a .values() dict or a model instance (duck-typed
     so the pure function works in DB-free unit tests)."""
@@ -113,13 +112,63 @@ def _get(row, key):
     return getattr(row, key)
 
 
-def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR):
+def _get_optional(row, key):
+    """`_get` for a key only some rows carry (an event row's `start_hour`)."""
+    if isinstance(row, dict):
+        return row.get(key)
+    return getattr(row, key, None)
+
+
+def _rule(row):
+    """A row's relative offset as {reference_id, reference_point, own_point,
+    days}, or None. Only banners carry the columns
+    (BannerTimeline.offset_relative_to): a Champions Meeting or League of
+    Heroes row, and an event, has none."""
+    reference_id = _get_optional(row, "offset_relative_to_id")
+    if reference_id is None:
+        return None
+    return {
+        "reference_id": reference_id,
+        "reference_point": _get_optional(row, "offset_reference_point") or "end",
+        "own_point": _get_optional(row, "offset_own_point") or "end",
+        "days": _get_optional(row, "offset_relative_days") or 0,
+    }
+
+
+def find_anchor(rows):
+    """The anchor among `rows`: the one with the greatest jp_start_date of
+    those that have BOTH a confirmed global_start_date and a jp_start_date, or
+    None."""
+    anchor = None
+    for row in rows:
+        jp_start = _get(row, "jp_start_date")
+        global_start = _get(row, "global_start_date")
+        if jp_start is None or global_start is None:
+            continue
+        if anchor is None or jp_start > _get(anchor, "jp_start_date"):
+            anchor = row
+    return anchor
+
+
+# compute_effective_dates' default for `anchor`: look for one among the rows.
+# A sentinel, not None, because None is a real answer ("there is no anchor").
+_FIND_ANCHOR = object()
+
+
+def compute_effective_dates(  # pylint: disable=too-many-locals
+        rows, *, prediction_factor=PREDICTION_FACTOR, anchor=_FIND_ANCHOR, steps=None):
     """
     Resolve each timeline's effective global dates.
 
     rows: iterable of dicts or objects exposing `id`, `jp_start_date`,
           `jp_end_date`, `global_start_date`, `global_end_date` and
-          (optionally) `schedule_offset_days`.
+          (optionally) `schedule_offset_days` and `start_hour`.
+
+    `anchor` is the row every prediction is measured from. Left out, it is
+    found among `rows` (`find_anchor`), which is how each content type keeps
+    its own. Events pass the BANNER calendar's anchor instead, because an
+    event kind has none of its own (see the module docstring); None means
+    there is no anchor, and nothing is predicted.
 
     `prediction_factor` defaults to the module constant so this stays pure and
     DB-free for direct unit tests; the ORM wrappers below pass the admin-editable
@@ -137,18 +186,18 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR):
     every entry so the (model-blind) offset pass can tell where each row's
     prediction was measured from. Diagnostic to callers; load-bearing to
     `apply_schedule_offsets`.
+
+    `steps` (the Lab's "why this date", notes/data-lab-plan.md PR 2) is a dict
+    this function writes each PREDICTED row's working into, {row id: {...}}:
+    the anchor it was measured from, the JP gap, the factor and the raw
+    instants, each the very value the prediction used. Left out, nothing is
+    recorded. The returned map is the same either way.
     """
     rows = list(rows)
 
     # Anchor = latest-JP banner that is BOTH confirmed on global AND has a JP date.
-    anchor = None
-    for row in rows:
-        jp_start = _get(row, "jp_start_date")
-        global_start = _get(row, "global_start_date")
-        if jp_start is None or global_start is None:
-            continue
-        if anchor is None or jp_start > _get(anchor, "jp_start_date"):
-            anchor = row
+    if anchor is _FIND_ANCHOR:
+        anchor = find_anchor(rows)
 
     # The anchor's global date is a fact, so it already reflects every schedule
     # slip that had happened by then — and every prediction below is measured
@@ -182,11 +231,34 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR):
             # keeps its JP run length; snapping the start first and then
             # adding the run length would leave the end at 21:59:59 only by
             # luck of the JP row's own time of day.
+            start_hour = _get_optional(row, "start_hour")
             result[row_id] = {
-                "start_date": snap_to_reset(pred_start),
+                "start_date": snap_to_reset(pred_start, hour=start_hour),
                 "end_date": snap_to_reset(pred_end, end=True) if pred_end is not None else None,
                 "is_predicted": True,
+                # The unsnapped instants, kept beside the snapped ones. The
+                # offset pass adds its offsets HERE and snaps once, last, so a
+                # fractional offset (a relative rule's worked-out number) stacks
+                # with the others before the date is rounded, as the sheet's
+                # owner asked (notes/relative-offsets-plan.md, decision 1).
+                # Whole-day offsets land on the same day either way.
+                "raw_start": pred_start,
+                "raw_end": pred_end,
+                "start_hour": start_hour,
             }
+            if steps is not None:
+                steps[row_id] = {
+                    "anchor_id": _get(anchor, "id"),
+                    "anchor_jp_start": _get(anchor, "jp_start_date"),
+                    "anchor_global_start": _get(anchor, "global_start_date"),
+                    "jp_start": jp_start,
+                    "jp_gap": jp_gap,
+                    "factor": float(prediction_factor),
+                    "raw_start": pred_start,
+                    "raw_end": pred_end,
+                    "base_start": result[row_id]["start_date"],
+                    "base_end": result[row_id]["end_date"],
+                }
         else:
             # No confirmed dates and no way to predict (no JP date or no anchor).
             result[row_id] = {
@@ -200,6 +272,12 @@ def compute_effective_dates(rows, *, prediction_factor=PREDICTION_FACTOR):
         result[row_id]["offset_days"] = offset_days
         result[row_id]["applied_offset_days"] = 0
         result[row_id]["anchor_start"] = anchor_start
+        # A banner's relative offset (notes/relative-offsets-plan.md), read by
+        # apply_schedule_offsets. Only a predicted row's rule does anything,
+        # exactly like the plain number.
+        result[row_id]["rule"] = _rule(row) if result[row_id]["is_predicted"] else None
+        result[row_id]["rule_offset_days"] = None
+        result[row_id]["rule_met"] = None
 
     return result
 
@@ -215,114 +293,117 @@ def build_effective_date_map(model=BannerTimeline, *, prediction_factor=None):
     than paying a query per model."""
     if prediction_factor is None:
         prediction_factor = CalculationConstants.load().prediction_factor
-    rows = model.objects.values(
-        "id",
-        "jp_start_date",
-        "jp_end_date",
-        "global_start_date",
-        "global_end_date",
-        "schedule_offset_days",
-    )
-    return compute_effective_dates(rows, prediction_factor=prediction_factor)
+    return compute_effective_dates(_date_rows(model), prediction_factor=prediction_factor)
 
 
-def apply_schedule_offsets(emaps):
-    """
-    Apply cumulative schedule offsets to already-resolved date maps, in place.
-
-    `emaps` is an iterable of {id: entry} maps (one per content type) that
-    together form ONE shared calendar — unlike anchors, which are strictly
-    per-model. A row's applied offset is the sum of `offset_days` from every
-    offset-carrying row whose base start_date is at or before this row's,
-    wherever that row lives. So an offset set on a banner also pushes every
-    later Champions Meeting and League of Heroes event.
-
-    Only PREDICTED rows take part, as either source or target:
-    - a confirmed date is a fact from the game, so it is never shifted;
-    - and because a confirmed row stops *contributing* too, an offset goes
-      inert by itself once its row is confirmed. That second half is the
-      important one: a newly confirmed row becomes the anchor, so its real
-      date already carries the slip, and a still-live offset would count it
-      twice. Nothing has to be cleaned up by hand.
-
-    An offset is also skipped when it lands at or before the TARGET's own
-    anchor (`entry["anchor_start"]`, stamped by compute_effective_dates). A
-    prediction is measured forward from that anchor's confirmed global date, so
-    every slip up to that date is already inside the number this pass is
-    shifting; adding it again double-counts. The "goes inert once confirmed"
-    rule above only covers the case where the slip and the row that absorbed it
-    are the same row — it cannot see a *different* model's anchor sitting after
-    the offset. That is exactly the League of Heroes shape: its anchor is the
-    single row carrying a global date, and because that date was filled in from
-    the already-slip-corrected calendar rather than confirmed by the game, every
-    later LoH row inherited the accumulated offset and then had it applied a
-    second time (~7 days late across the board, against the source spreadsheet).
-
-    Note the per-model catch: when a banner confirms, its offset also stops
-    reaching later Champions Meeting / League of Heroes rows, whose own anchors
-    have not moved — so those can snap back. Set an offset on the CM/LoH row
-    itself if that matters.
-
-    Every entry gains `applied_offset_days`; it stays 0 for confirmed rows,
-    unresolved (null-date) rows, and predicted rows with nothing before them.
-    """
-    emaps = list(emaps)
-
-    offset_points = [
-        (entry["start_date"], entry["offset_days"])
-        for emap in emaps
-        for entry in emap.values()
-        if entry["is_predicted"]
-        and entry["offset_days"]
-        and entry["start_date"] is not None
-    ]
-    if not offset_points:
-        return
-
-    for emap in emaps:
-        for entry in emap.values():
-            start = entry["start_date"]
-            if not entry["is_predicted"] or start is None:
-                continue
-            # `.get`, not `[...]`: hand-built maps (tests, and any caller not
-            # going through compute_effective_dates) simply get no anchor
-            # filtering, which is the behaviour they had before.
-            anchor_start = entry.get("anchor_start")
-            # <= so a row's own offset applies to itself, not only to the rows
-            # behind it — a slip starting here delays this row too. The second
-            # clause drops anything already baked into the anchor this row was
-            # predicted from; see the docstring.
-            total = sum(
-                days
-                for point_start, days in offset_points
-                if point_start <= start
-                and (anchor_start is None or point_start > anchor_start)
-            )
-            if not total:
-                continue
-            shift = timedelta(days=total)
-            entry["applied_offset_days"] = total
-            entry["start_date"] = start + shift
-            if entry["end_date"] is not None:
-                # Same shift on both ends, so the run length is preserved.
-                entry["end_date"] = entry["end_date"] + shift
+DATE_FIELDS = (
+    "id",
+    "jp_start_date",
+    "jp_end_date",
+    "global_start_date",
+    "global_end_date",
+    "schedule_offset_days",
+)
+# A banner's relative offset (BannerTimeline.offset_relative_to). Banners only:
+# a Champions Meeting or League of Heroes keeps the plain number.
+RULE_FIELDS = (
+    "offset_relative_to_id",
+    "offset_reference_point",
+    "offset_own_point",
+    "offset_relative_days",
+)
 
 
-def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOfHeroes)):
+def date_fields(model):
+    """The columns the prediction reads for `model`, its rule's included."""
+    return DATE_FIELDS + RULE_FIELDS if model is BannerTimeline else DATE_FIELDS
+
+
+def _date_rows(model):
+    """One model's raw dates, in one query."""
+    return model.objects.values(*date_fields(model))
+
+
+def _overlaid(rows, overlay):
+    """`rows` (one model's date rows) with a change set laid over them:
+    `overlay` is {"change": {id: values}, "add": [row], "remove": {id}}. Only
+    the columns the prediction reads are taken; a new row brings its own
+    (placeholder) id. `remove` leaves a row out: the Lab's past day, for a
+    record added since (site_admin/lab_replay.py)."""
+    change = overlay.get("change") or {}
+    remove = overlay.get("remove") or ()
+    out = []
+    for row in rows:
+        if row["id"] in remove:
+            continue
+        values = change.get(row["id"])
+        out.append(row if values is None else {**row, **{key: values[key] for key in row if key in values}})
+    columns = rows[0].keys() if rows else ()
+    for row in overlay.get("add") or ():
+        out.append({key: row.get(key) for key in columns} if columns else dict(row))
+    return out
+
+
+def build_effective_date_maps(models=(BannerTimeline, ChampionsMeeting, LeagueOfHeroes), *,
+                              events=None, event_kinds=None, steps=None, overlay=None):
     """Resolve every content type at once: one base map per model (each with
     its OWN anchor, exactly as before), then the shared cross-model offset pass
     over all of them together. Returns {model: emap}.
 
     Use this rather than calling build_effective_date_map per model — offsets
-    are only correct when the maps are resolved as one calendar."""
+    are only correct when the maps are resolved as one calendar.
+
+    `events` (StoryEvent rows) adds one more map under the key `StoryEvent`:
+    each event's dates from ITS OWN JP dates (`event_own_dates`), resolved
+    inside the same offset pass so a slip on the calendar moves it too.
+    `event_kinds` is {slug: EventKind}. Without `events` the answer is exactly
+    what it was before events had dates of their own.
+
+    `steps` is a dict this fills with each calendar's working, {model: {row
+    id: {...}}} (`compute_effective_dates` and `apply_schedule_offsets` say
+    what a row's holds; a point's `map` index is replaced by its `model`).
+    Events get no working: theirs is their banner's.
+
+    `overlay` is {model: {"change": {id: values}, "add": [row], "remove":
+    {id}}}: values laid over the rows read, so the Lab can say how the
+    calendar WOULD be dated, from this function, writing nothing. Two callers:
+    the dry run of a change set (site_admin/lab_changes.py) and a past day
+    replayed from the change trail (site_admin/lab_replay.py). Nobody else."""
     # Read once and pass down: otherwise each model costs its own query for a
     # value that cannot change mid-request.
     prediction_factor = CalculationConstants.load().prediction_factor
+    rows = {model: list(_date_rows(model)) for model in models}
+    if overlay:
+        rows = {model: _overlaid(model_rows, overlay[model]) if model in overlay else model_rows
+                for model, model_rows in rows.items()}
+    if steps is not None:
+        for model in rows:
+            steps[model] = {}
     maps = {
-        model: build_effective_date_map(model, prediction_factor=prediction_factor)
-        for model in models
+        model: compute_effective_dates(
+            model_rows, prediction_factor=prediction_factor,
+            steps=None if steps is None else steps[model],
+        )
+        for model, model_rows in rows.items()
     }
-    apply_schedule_offsets(maps.values())
+    if events is not None:
+        event_kinds = event_kinds or {}
+        banner_rows = rows[BannerTimeline] if BannerTimeline in rows else list(_date_rows(BannerTimeline))
+        maps[StoryEvent] = event_own_dates(
+            events, event_kinds, find_anchor(banner_rows), prediction_factor=prediction_factor,
+            kind_anchors=own_kind_anchors(event_kinds),
+        )
+    if steps is None:
+        apply_schedule_offsets(maps.values())
+        return maps
+    # One dict per map, in the maps' order; a throwaway one for the events.
+    in_order = [steps.get(model, {}) for model in maps]
+    apply_schedule_offsets(maps.values(), steps=in_order)
+    by_index = list(maps)
+    for model in rows:
+        for row in steps[model].values():
+            for point in row.get("offsets", ()):
+                point["model"] = by_index[point.pop("map")]
     return maps
 
 
@@ -354,104 +435,153 @@ def planned_effective_start(planned_banner, emap):
     return emap.get(timeline_id)
 
 
-def game_event_effective_dates(game_event, banner_timeline_emap, *,
-                               end_buffer=GAME_EVENT_END_DATE_BUFFER):
-    """
-    Resolve a GameEvent's dates by following its banner_timeline FK into an
-    already-built BannerTimeline effective-date map (from
-    build_effective_date_map(BannerTimeline)) — no new anchor/prediction math
-    of GameEvent's own, mirroring planned_effective_start's cross-model lookup.
-
-    end_date trails the banner's resolved end_date by GAME_EVENT_END_DATE_BUFFER;
-    is_predicted and applied_offset_days propagate from the banner's own entry.
-    That is also how a GameEvent picks up a schedule offset for free — the
-    banner's dates are already shifted by the time this reads them. Unlinked
-    events (or a linked banner with no resolved start_date) resolve to
-    (None, None, False) — some events (Champions Meeting tie-ins, campaign-wide
-    events spanning multiple banners) never have a banner to derive from, by design.
-    """
-    entry = banner_timeline_emap.get(game_event.banner_timeline_id)
-    if entry is None or entry["start_date"] is None:
-        return {"start_date": None, "end_date": None, "is_predicted": False,
-                "applied_offset_days": 0}
-    end_date = (
-        entry["end_date"] + end_buffer if entry["end_date"] is not None else None
-    )
-    return {
-        "start_date": entry["start_date"],
-        "end_date": end_date,
-        "is_predicted": entry["is_predicted"],
-        "applied_offset_days": entry["applied_offset_days"],
-    }
-
-
-def build_game_event_date_map(game_events, banner_timeline_emap):
-    """Wraps game_event_effective_dates over a queryset/iterable of GameEvent
-    rows, resolving each via the shared BannerTimeline map. Used by
-    /calculator-data, which needs prediction for unconfirmed banners."""
-    end_buffer = game_event_end_buffer()
-    return {
-        game_event.id: game_event_effective_dates(
-            game_event, banner_timeline_emap, end_buffer=end_buffer
-        )
-        for game_event in game_events
-    }
-
-
-def game_event_confirmed_dates(game_event, *, end_buffer=GAME_EVENT_END_DATE_BUFFER):
-    """
-    Non-predicting variant: reads the linked banner's raw (confirmed-only)
-    global_start_date/global_end_date directly — never predicts, always
-    is_predicted=False. Mirrors the convention that standalone reference
-    routes (e.g. /leagueofheroes) serve confirmed dates only, with prediction
-    reserved for /calculator-data. Caller must select_related("banner_timeline").
-    """
-    banner_timeline = game_event.banner_timeline
-    if banner_timeline is None or banner_timeline.global_start_date is None:
-        return {"start_date": None, "end_date": None, "is_predicted": False,
-                "applied_offset_days": 0}
-    global_end = banner_timeline.global_end_date
-    end_date = global_end + end_buffer if global_end is not None else None
-    return {
-        "start_date": banner_timeline.global_start_date,
-        "end_date": end_date,
-        "is_predicted": False,
-        # Confirmed dates are never offset, so this is always 0 here.
-        "applied_offset_days": 0,
-    }
-
-
-def build_game_event_confirmed_date_map(game_events):
-    """Wraps game_event_confirmed_dates over a queryset/iterable of GameEvent
-    rows. Used by the standalone /events route."""
-    end_buffer = game_event_end_buffer()
-    return {
-        game_event.id: game_event_confirmed_dates(game_event, end_buffer=end_buffer)
-        for game_event in game_events
-    }
-
-
 # A story event's rewards can be claimed for this long after it ends. Every one
 # of the 22 Global has run so far ends with its banner and closes its claims
 # exactly three days later (the game's story_event_data, checked 2026-11-17), so
-# a predicted event gets the same. A fixed constant, unlike the game-event
-# buffer above: it describes the game, not a modelling choice, and it is never
-# income (StoryEvent is display only).
+# a predicted event gets the same. A fixed constant: it describes the game, not
+# a modelling choice.
 STORY_EVENT_CLAIM_DAYS = timedelta(days=3)
 
 
-def story_event_dates(story_event, banner_timeline_emap):
-    """
-    Resolve an event's dates by its kind (StoryEventKind): the game's own once
-    Global has run it, else from the banner it is placed under.
+# Japan Standard Time: what an event's JP instant from the game files is in.
+JST = timezone(timedelta(hours=9))
 
-    Two sources, in this order:
+
+def jp_day_instant(instant, *, end=False):
+    """An event's JP instant in the banner calendar's convention, or None.
+
+    A banner's JP dates are stored as the JP CALENDAR DAY at 22:00:00 UTC (its
+    end at 21:59:59), not as the real JP instant. The game files give an
+    event's real one (a story event opens at 12:00 JST, 03:00 UTC), and the
+    Carat Data Sheet import stores the day the banner way. A prediction is a
+    whole number of JP days times the factor, so both kinds are put on the
+    banner's convention first: a real instant becomes its JST day at 22:00:00
+    (or 21:59:59), and one already written that way is left alone. Without
+    this an event sharing a banner's JP day would be measured 19 hours short
+    and could land a day before its banner.
+    """
+    if instant is None:
+        return None
+    utc = instant.astimezone(timezone.utc) if instant.tzinfo is not None else instant
+    if (utc.hour, utc.minute, utc.second) in ((22, 0, 0), (21, 59, 59)):
+        return instant
+    local = instant.astimezone(JST) if instant.tzinfo is not None else instant
+    day = utc.replace(year=local.year, month=local.month, day=local.day,
+                      hour=0, minute=0, second=0, microsecond=0)
+    return day + (RESET_END_OF_DAY if end else RESET_START_OF_DAY)
+
+
+def _event_row(event):
+    """A StoryEvent as a row `compute_effective_dates` reads."""
+    return {
+        "id": event.id,
+        "jp_start_date": jp_day_instant(event.jp_start_at),
+        "jp_end_date": jp_day_instant(event.jp_end_at, end=True),
+        "global_start_date": event.global_start_at,
+        "global_end_date": event.global_end_at,
+        "start_hour": event.start_hour,
+        # An event never carries an offset: one would push every later banner
+        # on the shared calendar. It is moved by offsets, as a target only.
+        "schedule_offset_days": 0,
+    }
+
+
+def own_kind_anchors(kinds):
+    """{slug: anchor row} for each kind measured from its own last confirmed
+    event: the event of that kind with the latest JP start among those Global
+    has run. One query, and none when no kind asks for it.
+
+    Read from the DATABASE, never from the list of events being resolved: a
+    race mission's date must be the same whether the caller is dating one page
+    of the admin's list, the events in the planner or the ones on the
+    Timeline."""
+    slugs = [slug for slug, kind in kinds.items() if kind.prediction_anchor == EventKindAnchor.OWN_KIND]
+    if not slugs:
+        return {}
+    confirmed = StoryEvent.objects.filter(
+        kind__in=slugs, global_start_at__isnull=False, jp_start_at__isnull=False,
+    ).only(
+        "kind", "jp_start_at", "jp_end_at", "global_start_at", "global_end_at", "start_hour",
+    ).order_by("kind", "-jp_start_at")
+    anchors = {}
+    for event in confirmed:
+        anchors.setdefault(event.kind, _event_row(event))
+    return anchors
+
+
+def event_own_dates(events, kinds, banner_anchor, *, prediction_factor=PREDICTION_FACTOR, kind_anchors=None):
+    """
+    Each event's dates from its OWN JP dates: {event.id: entry}, in the shape
+    `compute_effective_dates` returns, BEFORE the offset pass (pass the map to
+    `apply_schedule_offsets` with the calendar's, as build_effective_date_maps
+    does).
+
+    `banner_anchor` is the banner calendar's anchor row (`find_anchor` over
+    the banner rows), the one every event is measured from. `kinds` is
+    {slug: EventKind}: a kind whose `prediction_anchor` is `own_kind` is
+    measured from the last confirmed event of that kind instead (race
+    missions, so none is predicted before the last one that ran), falling
+    back to the banner anchor while the kind has no confirmed event.
+
+    `kind_anchors` is {slug: anchor row} from `own_kind_anchors`, so that
+    anchor is the same whichever events are passed. Left out (a pure, DB-free
+    call), it is looked for among `events` themselves.
+
+    An event with neither a JP start nor a Global one has no entry.
+    """
+    groups = defaultdict(list)
+    for event in events:
+        if event.jp_start_at is None and event.global_start_at is None:
+            continue
+        kind = kinds.get(event.kind)
+        own_anchor = kind is not None and kind.prediction_anchor == EventKindAnchor.OWN_KIND
+        groups[event.kind if own_anchor else None].append(_event_row(event))
+    result = {}
+    for own_kind, rows in groups.items():
+        if own_kind is None:
+            anchor = banner_anchor
+        elif kind_anchors is None:
+            anchor = find_anchor(rows) or banner_anchor
+        else:
+            anchor = kind_anchors.get(own_kind) or banner_anchor
+        result.update(compute_effective_dates(rows, prediction_factor=prediction_factor, anchor=anchor))
+    return result
+
+
+def event_date_source(kind, kinds):
+    """Where an event of `kind` gets its dates first: the four built-in kinds
+    run with their banner; a kind from the table says for itself."""
+    if kind in StoryEventKind.values or kind not in kinds:
+        return EventKindDateSource.BANNER
+    return kinds[kind].date_source
+
+
+_NO_EVENT_DATES = {"start_date": None, "end_date": None, "claim_end_date": None,
+                   "is_predicted": False, "applied_offset_days": 0}
+
+
+def story_event_dates(story_event, banner_timeline_emap, own_entry=None,
+                      date_source=EventKindDateSource.BANNER):
+    """
+    Resolve an event's dates by its kind: the game's own once Global has run
+    it, else from the banner it is placed under or from its own JP dates.
+
+    Three sources, in this order:
 
     1. `global_start_at` is set: the import copied the game's own instants
-       (Global has scheduled the event). Those are the truth, never predicted.
-    2. Otherwise the linked banner's resolved window from the shared map, and
-       is_predicted / applied_offset_days with it, which is how an upcoming
-       event picks up the banner's schedule offset for free.
+       (Global has scheduled the event), or an editor typed them. Those are
+       the truth, never predicted.
+    2. The kind's `date_source` (`event_date_source`):
+       - `banner`: the linked banner's resolved window from the shared map, and
+         is_predicted / applied_offset_days with it, which is how an upcoming
+         event picks up the banner's schedule offset for free. The four
+         built-in kinds, always.
+       - `own`: `own_entry`, the event's entry from `event_own_dates` after
+         the offset pass (its own JP dates, the banner calendar's anchor).
+    3. Whichever of the two is missing falls back to the other.
+
+    Called with two arguments it is exactly what it was before events had
+    dates of their own.
 
     What each kind keeps (notes/story-events-plan-2.md, "What each kind's row
     says"):
@@ -459,15 +589,14 @@ def story_event_dates(story_event, banner_timeline_emap):
       story        start and end with its banner; `claim_end_date`, the last
                    moment to claim rewards, a few days after
       main_story   a start only: a chapter never closes, so `end_date` is None
-                   on both paths, the way a Scenario's is
-      anniversary  its own end. Predicted: the banner's start plus the event's
-      special      own length on JP (`jp_end_at - jp_start_at`), since the
-                   missions outlast the banner; with no JP length, the banner's
-                   end. No claim deadline: the missions' rewards are paid as
-                   they are earned.
+                   on every path, the way a Scenario's is
+      anniversary  its own end. From a banner: the banner's start plus the
+      special      event's own length on JP (`jp_end_at - jp_start_at`), since
+      (any other)  the missions outlast the banner; with no JP length, the
+                   banner's end. No claim deadline: the missions' rewards are
+                   paid as they are earned.
 
-    An event with neither source resolves to all-None and sorts last, the same
-    as an unlinked GameEvent.
+    An event with no source resolves to all-None and sorts last.
     """
     kind = story_event.kind
     claims = kind == "story"
@@ -485,15 +614,23 @@ def story_event_dates(story_event, banner_timeline_emap):
             "is_predicted": False,
             "applied_offset_days": 0,
         }
-    entry = banner_timeline_emap.get(story_event.banner_timeline_id)
-    if entry is None or entry["start_date"] is None:
-        return {"start_date": None, "end_date": None, "claim_end_date": None,
-                "is_predicted": False, "applied_offset_days": 0}
+    banner_entry = banner_timeline_emap.get(story_event.banner_timeline_id)
+    if banner_entry is not None and banner_entry["start_date"] is None:
+        banner_entry = None
+    if own_entry is not None and own_entry["start_date"] is None:
+        own_entry = None
+    if date_source == EventKindDateSource.OWN:
+        entry, from_banner = (own_entry, False) if own_entry is not None else (banner_entry, True)
+    else:
+        entry, from_banner = (banner_entry, True) if banner_entry is not None else (own_entry, False)
+    if entry is None:
+        return dict(_NO_EVENT_DATES)
     start = entry["start_date"]
     end = entry["end_date"]
     if kind == "main_story":
         end = None
-    elif kind in ("anniversary", "special"):
+    elif from_banner and kind != "story":
+        # An own entry's end is already its start plus the JP run length.
         if story_event.jp_start_at is not None and story_event.jp_end_at is not None:
             end = start + (story_event.jp_end_at - story_event.jp_start_at)
     return {
@@ -505,20 +642,62 @@ def story_event_dates(story_event, banner_timeline_emap):
     }
 
 
-def build_story_event_date_map(story_events, banner_timeline_emap):
+def build_story_event_date_map(story_events, banner_timeline_emap, own_emap=None, kinds=None):
     """Wraps story_event_dates over StoryEvent rows, resolving each via the
-    shared BannerTimeline map (/calculator-data's)."""
+    shared BannerTimeline map (/calculator-data's). `own_emap` and `kinds` are
+    the events' own dates and {slug: EventKind} (build_effective_date_maps with
+    `events=`); without them every event resolves from its banner, as before."""
+    own_emap = own_emap or {}
+    kinds = kinds or {}
     return {
-        story_event.id: story_event_dates(story_event, banner_timeline_emap)
+        story_event.id: story_event_dates(
+            story_event, banner_timeline_emap, own_emap.get(story_event.id),
+            event_date_source(story_event.kind, kinds),
+        )
         for story_event in story_events
     }
+
+
+def resolve_event_dates(events):
+    """Every event's dates in one call: {event.id: entry}, each entry what
+    `story_event_dates` returns. Reads the kinds, the three calendars, the
+    constants and, when a kind has its own anchor, that kind's confirmed
+    events: six queries at most, whatever the number of events."""
+    events = list(events)
+    kinds = {kind.slug: kind for kind in EventKind.objects.all()}
+    maps = build_effective_date_maps(events=events, event_kinds=kinds)
+    return build_story_event_date_map(events, maps[BannerTimeline], maps[StoryEvent], kinds)
+
+
+# A Legend Race event's races follow a fixed step, whatever the dates: race 1
+# opens with the event, each later race three days on at the daily reset, and
+# each closes a second before the next would open. All 132 races of the Carat
+# Data Sheet fit it, the 44 Global has run included.
+LEGEND_RACE_DAYS = 3
+DAILY_RESET = timedelta(hours=15)
+
+
+def legend_race_dates(event_start, count):
+    """The (start, end) of each of a Legend Race event's `count` races, in
+    order, from the event's resolved start. (None, None) each while the event
+    has no date."""
+    if event_start is None:
+        return [(None, None)] * count
+    first_day = event_start.replace(hour=0, minute=0, second=0, microsecond=0)
+    races = []
+    for index in range(count):
+        day = first_day + timedelta(days=LEGEND_RACE_DAYS * index)
+        start = event_start if index == 0 else day + DAILY_RESET
+        end = day + timedelta(days=LEGEND_RACE_DAYS) + DAILY_RESET - timedelta(seconds=1)
+        races.append((start, end))
+    return races
 
 
 def scenario_effective_dates(scenario, banner_timeline_emap):
     """
     Resolve a Scenario's START from its launch banner, by following its
     banner_timeline FK into an already-built BannerTimeline effective-date map.
-    No prediction of its own, exactly like game_event_effective_dates.
+    No prediction of its own.
 
     There is NO end date and there must not be one. A scenario is released and
     then stays available permanently — a newer scenario doesn't retire an older
@@ -535,7 +714,7 @@ def scenario_effective_dates(scenario, banner_timeline_emap):
     dates are already shifted by the time this reads them.
 
     An unlinked scenario (or one whose banner has no resolved start) resolves to
-    a null start and sorts last, exactly as an unlinked GameEvent does.
+    a null start and sorts last.
     """
     entry = banner_timeline_emap.get(scenario.banner_timeline_id)
     if entry is None or entry["start_date"] is None:
@@ -650,7 +829,7 @@ def anniversary_event_effective_dates(anniversary_event, banner_timeline_emap):
     """
     Resolve an AnniversaryEvent's date range by spanning every BannerTimeline
     "Part" it is linked to — start = the earliest resolved part start, end = the
-    latest resolved part end. Like game_event_effective_dates this does no
+    latest resolved part end. It does no
     prediction of its own; it reads an already-built BannerTimeline map, which is
     what keeps campaigns on the one shared calendar and gives them schedule
     offsets for free.
@@ -665,7 +844,7 @@ def anniversary_event_effective_dates(anniversary_event, banner_timeline_emap):
     but whose Part 4 is still predicted must show as predicted.
 
     A campaign with no links (or whose links have no resolved dates) resolves to
-    all-null dates and sorts last, exactly as an unlinked GameEvent does. Callers
+    all-null dates and sorts last. Callers
     must not assume a campaign is dated.
     """
     parts, ends = [], []

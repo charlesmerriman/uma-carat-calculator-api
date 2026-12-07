@@ -17,7 +17,7 @@ from rest_framework.test import APIClient
 from calculatorapi import public_payload_cache
 from calculatorapi.eligibility import build_first_jp_date_maps
 from calculatorapi.models import (
-    BannerTimeline, CustomUser, StoryEvent, StoryEventCard, SupportCard,
+    BannerTimeline, CustomUser, EventKind, StoryEvent, StoryEventCard, SupportCard,
 )
 from calculatorapi.predictions import (
     STORY_EVENT_CLAIM_DAYS,
@@ -239,6 +239,17 @@ def _payload():
     return APIClient().get("/calculator-data").json()["story_event_data"]
 
 
+# The event form's newer fields, as the admin page posts them when nobody
+# touched them (notes/carat-data-sheet-plan.md, PR 1). A test that posts the
+# form by hand spreads these in, as a browser would send them.
+EVENT_FORM_UNTOUCHED = {
+    "show_on_timeline": "unknown",
+    "payout_days": 1, "first_day_carats": 0, "later_days_at": "start_time", "start_hour": 22,
+    "other_rewards": "[]",
+    "jp_link": "", "global_link": "", "extra_links": "[]", "editor_notes": "",
+}
+
+
 class StoryEventDateTests(CalculatorTestCase):
     """The game's own instants once Global has run the event, the banner's before."""
 
@@ -427,6 +438,7 @@ class StoryEventAdminTests(CalculatorTestCase):
             "working_name": "", "banner_timeline": self.event.banner_timeline_id,
             "carat_amount": 1800, "uma_ticket_amount": 0, "support_ticket_amount": 0,
             "ssr_shard_amount": 0, "sr_shard_amount": 0,
+            **EVENT_FORM_UNTOUCHED,
             "cards-TOTAL_FORMS": 0, "cards-INITIAL_FORMS": 0,
             "cards-MIN_NUM_FORMS": 0, "cards-MAX_NUM_FORMS": 1000,
             **changes,
@@ -439,6 +451,15 @@ class StoryEventAdminTests(CalculatorTestCase):
             self.client.get(reverse("admin:calculatorapi_storyevent_changelist")).status_code, 200)
         self.assertEqual(self.client.get(
             reverse("admin:calculatorapi_storyevent_change", args=(self.event.pk,))).status_code, 200)
+
+    def test_a_mission_row_with_a_campaign_id_opens(self):
+        # A Missions or Race Missions row's game id is a campaign id (PR 10):
+        # its kind stays editable, so the form must keep `kind`, not swap in
+        # the read-only `kind_label` (an unknown form field there was a 500).
+        EventKind.objects.get_or_create(slug="race_missions", defaults={"name": "Race missions"})
+        mission = _event(game_id=5001, kind="race_missions", name="Race missions")
+        url = reverse("admin:calculatorapi_storyevent_change", args=(mission.pk,))
+        self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_changing_a_reward_marks_the_rewards_as_set_by_hand(self):
         self.assertEqual(self._post(carat_amount=2160).status_code, 302)

@@ -21,7 +21,7 @@ from calculatorapi import game_data_sources
 from calculatorapi.models import AttentionDismissal, BannerTimeline, DiscordMessage, Uma
 from calculatorapi.site_admin import attention
 from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
-from .factories import auth_client, make_game_event, make_timeline, make_uma_banner, make_user
+from .factories import auth_client, make_timeline, make_uma_banner, make_user
 
 PICTURE = "banner_timelines/window.png"
 
@@ -111,20 +111,12 @@ class AttentionTests(CalculatorTestCase):
         player, _ = auth_client(make_user("player"))
         self.assertEqual(player.get("/site-admin/attention").status_code, 404)
 
-    def test_upcoming_events_with_no_rewards_and_the_purpose_line_window(self):
+    def test_the_purpose_line_window(self):
         now = timezone.now()
         soon = make_timeline(name="Soon", global_start_date=now + datetime.timedelta(days=3),
                              global_end_date=now + datetime.timedelta(days=13))
         later = make_timeline(name="Later", global_start_date=now + datetime.timedelta(days=60),
                               global_end_date=now + datetime.timedelta(days=70))
-        past = make_timeline(name="Past", global_start_date=now - datetime.timedelta(days=60),
-                             global_end_date=now - datetime.timedelta(days=50))
-        make_game_event("Nothing yet", banner_timeline=soon)
-        make_game_event("Has carats", banner_timeline=soon, carat_amount=50)
-        make_game_event("Long over", banner_timeline=past)
-        make_game_event("No banner")
-        answer = self.checks()
-        self.assertEqual([item["label"] for item in _check(answer, "event-no-rewards")["items"]], ["Nothing yet"])
         on_soon = Uma.objects.create(name="Kitasan Black", game_id=106801)
         on_later = Uma.objects.create(name="Satono Diamond", game_id=106701)
         make_uma_banner(soon).umas.add(on_soon)
@@ -132,6 +124,15 @@ class AttentionTests(CalculatorTestCase):
         attention.forget()
         items = _check(self.checks(), "uma-no-purpose")["items"]
         self.assertEqual([item["label"] for item in items], ["Kitasan Black"])
+
+    def test_each_check_says_whether_it_is_about_something_soon(self):
+        # Today lists the checks in two groups; the group is the check's own word.
+        urgency = {check["key"]: check["urgency"] for check in self.checks()["checks"]}
+        self.assertEqual(set(urgency.values()), {"soon", "backlog"})
+        self.assertEqual(urgency["window-predicted-running"], "soon")
+        self.assertEqual(urgency["uma-no-purpose"], "soon")
+        self.assertEqual(urgency["card-no-borderless"], "backlog")
+        self.assertEqual(urgency["window-no-picture"], "backlog")
 
     def test_missing_from_the_game_files(self):
         folder = Path(tempfile.mkdtemp())

@@ -32,6 +32,51 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: pvp-for-everyone
+  date: 2026-12-04
+  title: "PvP tools for everyone, and goodbye to the Google Sheet"
+  version: "v2.32"
+  changes:
+    - added: "The PvP page is open to everyone!"
+    - changed: "My team, the Gallery, CM Runs and community guides now work on every Champions Meeting and League of Heroes, for everyone. Some of our own guides still go to supporters first."
+    - changed: "The site no longer depends on the Google Sheet it grew out of, and the sheet is being retired. Every date, reward and estimate here is now kept on the site itself."
+    - added: "In the Pull Plan Library, click an uma or a card to see its details and open its Encyclopedia page."
+    - added: "Posted plans show which scenario each banner falls under, like the calculator."
+    - changed: "Legend Race events on the Timeline look nicer now."
+    - fixed: "Long uma names in a guide's Style ranking wrap now."
+    - fixed: "Picking a different skill on the course map no longer makes the track jump."
+    - changed: "The home page links to our Patreon where the Google Sheet used to be."
+    - changed: "The About page and the FAQ don't point to the Google Sheet any more."
+
+- key: rankings-for-everyone
+  date: 2026-12-02
+  title: "Rankings open to everyone, Legend Race events on the Timeline, and new event carat math"
+  version: "v2.30"
+  changes:
+    - added: "Rankings are open to everyone! Every list shows its top entries for free, and supporters can still open the full lists."
+    - changed: "Rankings now open on Pull plans. Guides moved to the end."
+    - changed: "Event carats are now counted event by event, paid on the days the game pays them. If your carat estimates went up, that's intended."
+    - changed: "The FAQ and the carat income guide explain how events pay now."
+    - added: "Limited-time Legend Race events now show on the Timeline, each under the banner that's running when it starts, with all its races together."
+    - added: "Each one links straight to its card on the Legend Races page."
+    - changed: "The Legend Races page lists the limited-time events first, apart from the daily races."
+    - changed: "A race whose picture only shows a name now has the uma's portrait beside it."
+
+- key: community-guides-for-everyone
+  date: 2026-12-01
+  title: "Community guides open to everyone, and Legend Race events"
+  version: "v2.29"
+  changes:
+    - added: "Community guides are open to everyone. Read other players' PvP guides on any event with a free guide, and sign in to write and post your own."
+    - added: "Writing a guide? The new Formatting help button shows how to mention skills and umas, rank the positions and tag your deck cards, with examples."
+    - added: "The Legend Races page now lists the upcoming Legend Race events, each with its races, their dates and what they pay."
+    - added: "More events show on the Timeline under their banners: Trainer Skill Tests, Agnes Tachyon's Sparks for Science, Aim for the Stars, Racing Carnivals and Masters Challenges, each with its dates and rewards."
+    - added: "The Encyclopedia has the newest skills, outfits and support cards from the Japanese version."
+    - changed: "An open post in the Pull Plan Library keeps its Collapse button pinned in view, so you can close it from anywhere in the post."
+    - fixed: "Skills like Silent Letter now say they activate when a runner behind is pressuring you, not when you're trying to pass."
+    - fixed: "Skills with a third part now read \"After Part 2 fires\" where they used to show a raw condition."
+    - fixed: "Leap into a New World! now shows its rewards."
+
 - key: notification-bell-and-library
   date: 2026-11-30
   title: "A notification bell, and the Pull Plan Library opens to everyone"

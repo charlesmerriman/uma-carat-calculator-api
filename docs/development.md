@@ -70,6 +70,21 @@ result depends on which tests ran before it.
 
 ## Management commands
 
+**Event pictures** (`notes/carat-data-sheet-plan.md` PR 9): `scripts/data/event_art.csv` lists
+which of Daptrius's Drive files becomes which picture (`scripts/build_event_art_list.py`
+builds it from a listing of his `Output/Event Images` folder). `python
+scripts/upload_event_art.py` reports; `--upload` fetches each file, converts it to WebP and
+puts it in the Space, skipping names already there: it writes to the production bucket, so
+it runs by hand on the owner's go. `link_event_art` (on every deploy, after the other art
+linkers) gives each race, story event and kind with no
+picture the file named for it; add-only, except that a race on its own name logo moves to
+the banner with the uma once one arrives.
+
+**No Google Sheet is read any more** (2026-12-04). `import_event_sheet` (the Carat Data
+Sheet's event tabs), `load_sheet_pvp_guides` and the PvP guide's "Load from the sheet" were
+removed when the site stopped depending on the sheets: events and guides are edited in the
+admin, Admin mode and the Lab. Git history has them.
+
 | Command | What it does |
 |---|---|
 | `sync_changelog` | Writes `calculatorapi/data/changelog.yaml` into the changelog table. Runs on every deploy; use `--dry-run --strict` locally to validate the file |
@@ -129,6 +144,16 @@ the admin, then wait for the next run or press "Run workflow" on the Actions tab
 the PR with `import_game_data --dry-run` on its branch; it ships with the next release. A
 red run means the CDN refused the runner, a known version disappeared, or the API is
 unreachable; the log's `::error::` line says which.
+
+**JP rides along** (since 2026-12-01). JP's current build token comes from
+`https://uma.moe/api/ver?region=jp` (a community site); the run walks the JP CDN to its
+`master.mdb`, reports it to #calc-ops, and opens a JP snapshot PR (`data/jp-masterdata-...`)
+with UmaTL's slice refreshed whenever the build differs from `jp_snapshot/meta.json`. No
+Mark live for JP. Skill icons the game leaves blank are kept from the committed snapshot;
+the PR names any new skill still without one, to fill from Daptrius's
+`skill_data_processed.csv` (`--skill-icons`) before merging. If uma.moe or the JP CDN fails,
+Global's part still runs and the run ends red with `::error::JP skipped`. By hand:
+`python scripts/cdn_masterdata.py jp-check`.
 
 - `scripts/extract_master_snapshot.py --region jp` also writes `jp_snapshot/race_links.json`
   (each CM's and LoH's course), which "Link courses" reads. A JP snapshot refresh is what

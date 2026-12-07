@@ -186,14 +186,14 @@ UNFOLD = {
                 "collapsible": True,
                 "items": [
                     {
-                        "title": _("Game events"),
-                        "icon": "event",
-                        "link": reverse_lazy("admin:calculatorapi_gameevent_changelist"),
-                    },
-                    {
                         "title": _("Story events"),
                         "icon": "auto_stories",
                         "link": reverse_lazy("admin:calculatorapi_storyevent_changelist"),
+                    },
+                    {
+                        "title": _("Event kinds"),
+                        "icon": "category",
+                        "link": reverse_lazy("admin:calculatorapi_eventkind_changelist"),
                     },
                     {
                         "title": _("Champions Meetings"),
@@ -511,6 +511,13 @@ REST_FRAMEWORK = {
         # fits (views/gallery.py read_scope).
         "gallery_read": "120/hour",
         "gallery_read_account": "600/hour",
+        # The Rankings page (views/rankings.py RankingsThrottle), open to
+        # guests since 2026-12-02. A tab is one read, a Guides or Pull plans
+        # filter change one more, and each read is a slice of a cached payload.
+        # A guest's budget is per IP (a household or a campus behind one NAT);
+        # an account's is its own.
+        "rankings": "600/hour",
+        "rankings_account": "1200/hour",
         # Every upvote and take-back. Generous: clicking around a feed is
         # honest use; a script running votes up is capped.
         "gallery_vote": "120/hour",
@@ -543,6 +550,9 @@ REST_FRAMEWORK = {
         # never nears it; and list actions and picture uploads, rarer still.
         "site_admin": "600/hour",
         "site_admin_action": "120/hour",
+        # The Lab's dry run (site_admin/lab_changes.py): it writes nothing, but
+        # one validates a whole change set, so it has a budget of its own.
+        "site_admin_lab_check": "240/hour",
         # A player's own guide (views/guide_gallery.py): the editor's autosave
         # rate, and starting a guide or starting over, a handful an hour.
         "community_guide_save": "1200/hour",
@@ -995,6 +1005,17 @@ CACHES = {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "LOCATION": "course-zones",
         "OPTIONS": {"MAX_ENTRIES": 200},
+    },
+    # One PvP guide's page (calculatorapi/pvp_guide_cache.py): JSON bytes, about
+    # 260 KB for a full guide, two per guide (with and without the skills
+    # preview). A saved guide leaves its old body behind under the old key
+    # until the bound pushes it out, so the bound is also the memory ceiling:
+    # 64 x 260 KB is about 17 MB. Its own alias so they never crowd "default".
+    # Same single-process caveat.
+    "pvp-guides": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "pvp-guides",
+        "OPTIONS": {"MAX_ENTRIES": 64},
     },
     # The per-visitor request counters (calculatorapi/rate_limit.py), two or
     # three tiny keys per active visitor. Its own alias, like "gallery", so they

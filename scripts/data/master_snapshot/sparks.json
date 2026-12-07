@@ -4680,6 +4680,60 @@
   "name": "No Looking Back"
  },
  {
+  "id": 2025201,
+  "kind": "skill",
+  "stars": 1,
+  "name": "Break the Mold"
+ },
+ {
+  "id": 2025202,
+  "kind": "skill",
+  "stars": 2,
+  "name": "Break the Mold"
+ },
+ {
+  "id": 2025203,
+  "kind": "skill",
+  "stars": 3,
+  "name": "Break the Mold"
+ },
+ {
+  "id": 2025301,
+  "kind": "skill",
+  "stars": 1,
+  "name": "Graceful Gait"
+ },
+ {
+  "id": 2025302,
+  "kind": "skill",
+  "stars": 2,
+  "name": "Graceful Gait"
+ },
+ {
+  "id": 2025303,
+  "kind": "skill",
+  "stars": 3,
+  "name": "Graceful Gait"
+ },
+ {
+  "id": 2025501,
+  "kind": "skill",
+  "stars": 1,
+  "name": "High Speed"
+ },
+ {
+  "id": 2025502,
+  "kind": "skill",
+  "stars": 2,
+  "name": "High Speed"
+ },
+ {
+  "id": 2025503,
+  "kind": "skill",
+  "stars": 3,
+  "name": "High Speed"
+ },
+ {
   "id": 2100101,
   "kind": "skill",
   "stars": 1,
@@ -5130,6 +5184,60 @@
   "name": "Ignited Spirit: Wit +"
  },
  {
+  "id": 2102601,
+  "kind": "skill",
+  "stars": 1,
+  "name": "Sun's Blessing"
+ },
+ {
+  "id": 2102602,
+  "kind": "skill",
+  "stars": 2,
+  "name": "Sun's Blessing"
+ },
+ {
+  "id": 2102603,
+  "kind": "skill",
+  "stars": 3,
+  "name": "Sun's Blessing"
+ },
+ {
+  "id": 2102701,
+  "kind": "skill",
+  "stars": 1,
+  "name": "Sea's Blessing"
+ },
+ {
+  "id": 2102702,
+  "kind": "skill",
+  "stars": 2,
+  "name": "Sea's Blessing"
+ },
+ {
+  "id": 2102703,
+  "kind": "skill",
+  "stars": 3,
+  "name": "Sea's Blessing"
+ },
+ {
+  "id": 2102801,
+  "kind": "skill",
+  "stars": 1,
+  "name": "Earth's Blessing"
+ },
+ {
+  "id": 2102802,
+  "kind": "skill",
+  "stars": 2,
+  "name": "Earth's Blessing"
+ },
+ {
+  "id": 2102803,
+  "kind": "skill",
+  "stars": 3,
+  "name": "Earth's Blessing"
+ },
+ {
   "id": 3000101,
   "kind": "scenario",
   "stars": 1,
@@ -5200,6 +5308,24 @@
   "kind": "scenario",
   "stars": 3,
   "name": "Our Grand Concert"
+ },
+ {
+  "id": 3000501,
+  "kind": "scenario",
+  "stars": 1,
+  "name": "Grandmasters"
+ },
+ {
+  "id": 3000502,
+  "kind": "scenario",
+  "stars": 2,
+  "name": "Grandmasters"
+ },
+ {
+  "id": 3000503,
+  "kind": "scenario",
+  "stars": 3,
+  "name": "Grandmasters"
  },
  {
   "id": 4000101,
@@ -6876,6 +7002,24 @@
   "name": "Bountiful Harvest"
  },
  {
+  "id": 10570101,
+  "kind": "unique",
+  "stars": 1,
+  "name": "Lyrical Journey"
+ },
+ {
+  "id": 10570102,
+  "kind": "unique",
+  "stars": 2,
+  "name": "Lyrical Journey"
+ },
+ {
+  "id": 10570103,
+  "kind": "unique",
+  "stars": 3,
+  "name": "Lyrical Journey"
+ },
+ {
   "id": 10580101,
   "kind": "unique",
   "stars": 1,
@@ -7072,6 +7216,24 @@
   "kind": "unique",
   "stars": 3,
   "name": "Hands in the Air Like Ya Don't Care!"
+ },
+ {
+  "id": 10660101,
+  "kind": "unique",
+  "stars": 1,
+  "name": "Turbo BLAST!"
+ },
+ {
+  "id": 10660102,
+  "kind": "unique",
+  "stars": 2,
+  "name": "Turbo BLAST!"
+ },
+ {
+  "id": 10660103,
+  "kind": "unique",
+  "stars": 3,
+  "name": "Turbo BLAST!"
  },
  {
   "id": 10670101,

@@ -61,10 +61,13 @@ CONTENT_MODELS = (
     "PvpDeck",
     "PvpDeckSlot",
     "PvpTeamComp",
-    "GameEvent",
-    # After the cards and banners they point at.
+    # After the cards and banners they point at. An event names its kind by
+    # slug, not by key, so the kinds can come in either order; before, for
+    # reading's sake.
+    "EventKind",
     "StoryEvent",
     "StoryEventCard",
+    "LegendRaceEntry",
     "Scenario",
     "DailyLegendRaceRelease",
     "DailyLegendRaceUma",
@@ -145,6 +148,9 @@ PRIVATE_MODELS = (
     "AdminChange",
     # Admin mode's "Mark as fine" (site_admin/attention.py): who dismissed what.
     "AttentionDismissal",
+    # The Lab's shared scripts (site_admin/lab_scripts.py): who saved what. The
+    # editors' tooling, not site content.
+    "LabScript",
 )
 
 

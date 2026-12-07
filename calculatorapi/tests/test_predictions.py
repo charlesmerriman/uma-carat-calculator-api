@@ -2,23 +2,21 @@
 
 import datetime
 
+from django.core.exceptions import ValidationError
+from django.db.models import ProtectedError
 from django.utils import timezone
 
 from calculatorapi.predictions import (
     snap_to_reset,
-    GAME_EVENT_END_DATE_BUFFER,
     apply_schedule_offsets,
     compute_effective_dates,
-    game_event_effective_dates,
-    game_event_confirmed_dates,
-    build_effective_date_map,
     build_effective_date_maps,
     build_anniversary_event_date_map,
     build_scenario_date_map,
 )
 from calculatorapi.models import (
     BannerTimeline,
-    ChampionsMeeting, LeagueOfHeroes, GameEvent,
+    ChampionsMeeting, LeagueOfHeroes,
     AnniversaryEventBanner,
 )
 from calculatorapi.tests.base import CalculatorTestCase
@@ -26,13 +24,11 @@ from calculatorapi.tests.factories import (
     make_timeline,
     make_champions_meeting,
     make_league_of_heroes,
-    make_game_event,
     make_scenario,
     make_anniversary_event,
     _UTC,
     _dt,
     _predicted,
-    _predicted_end,
 )
 
 
@@ -182,6 +178,21 @@ def _entry(start, end=None, is_predicted=True, offset_days=0, anchor_start=None)
         "offset_days": offset_days,
         "applied_offset_days": 0,
         "anchor_start": anchor_start,
+    }
+
+
+def _raw_entry(raw_start, raw_end=None, offset_days=0, anchor_start=None, start_hour=None):
+    """An entry as compute_effective_dates builds a PREDICTED one: the snapped
+    dates plus the raw instants they were snapped from."""
+    return {
+        **_entry(
+            snap_to_reset(raw_start, hour=start_hour),
+            snap_to_reset(raw_end, end=True) if raw_end is not None else None,
+            offset_days=offset_days, anchor_start=anchor_start,
+        ),
+        "raw_start": raw_start,
+        "raw_end": raw_end,
+        "start_hour": start_hour,
     }
 
 
@@ -419,114 +430,213 @@ class ScheduleOffsetUnitTests(CalculatorTestCase):
         self.assertEqual(meeting['applied_offset_days'], 7)
 
 
-class GameEventPredictionTests(CalculatorTestCase):
-    """game_event_effective_dates/game_event_confirmed_dates: GameEvent has no
-    date fields of its own, so these resolve purely via the linked
-    BannerTimeline's own (already-built) effective-date map."""
+class RawInstantOffsetTests(CalculatorTestCase):
+    """The pass adds offsets to the RAW prediction and snaps last, judging
+    every "at or before" on the snapped base dates (no DB)."""
 
-    def test_confirmed_banner_gives_end_date_plus_buffer(self):
-        timeline = make_timeline(
-            name='Confirmed',
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
+    def test_an_offset_is_added_to_the_raw_instant_and_then_rounded(self):
+        """The pass adds offsets to the unsnapped prediction and snaps once,
+        last, so a fraction stacks before the date is rounded
+        (notes/relative-offsets-plan.md, decision 1). 23:30 + 0.04 days
+        (57.6 minutes) crosses midnight: the row lands a day later than its
+        whole-day reading would."""
+        emap = {1: _raw_entry(_dt(2025, 8, 24, 23, 30), _dt(2025, 8, 31, 23, 30), offset_days=0.04)}
+        apply_schedule_offsets([emap])
+        self.assertEqual(emap[1]['start_date'], _dt(2025, 8, 25, 22))
+        self.assertEqual(emap[1]['end_date'], _dt(2025, 9, 1, 21, 59, 59))
+
+    def test_a_whole_day_offset_on_a_raw_entry_lands_where_it_always_did(self):
+        emap = {1: _raw_entry(_dt(2025, 8, 24, 12, 24), _dt(2025, 8, 31, 12, 24), offset_days=7)}
+        apply_schedule_offsets([emap])
+        self.assertEqual(emap[1]['start_date'], _dt(2025, 8, 31, 22))
+        self.assertEqual(emap[1]['end_date'], _dt(2025, 9, 7, 21, 59, 59))
+        self.assertEqual(emap[1]['applied_offset_days'], 7)
+
+    def test_a_shifted_event_keeps_its_own_start_hour(self):
+        """A login gift that opens at 15:00 is re-snapped to 15:00, not 22:00."""
+        emap = {1: _raw_entry(_dt(2025, 8, 24, 12), offset_days=2, start_hour=15)}
+        apply_schedule_offsets([emap])
+        self.assertEqual(emap[1]['start_date'], _dt(2025, 8, 26, 15))
+
+    def test_the_anchor_rule_compares_snapped_dates_not_raw_ones(self):
+        """A slip on another model's anchor DAY is already inside that anchor.
+        Judged on the raw instant (23:30), the banner's offset would look later
+        than the 22:00 anchor and be applied twice; judged on the snapped base
+        (22:00, equal to the anchor) it is skipped, as it always was."""
+        banners = {1: _raw_entry(_dt(2025, 8, 24, 23, 30), offset_days=7)}
+        leagues = {1: _entry(_dt(2025, 10, 1, 22), anchor_start=_dt(2025, 8, 24, 22))}
+        apply_schedule_offsets([banners, leagues])
+        self.assertEqual(leagues[1]['applied_offset_days'], 0)
+        self.assertEqual(leagues[1]['start_date'], _dt(2025, 10, 1, 22))
+
+
+def _banner_row(row_id, jp_dates, *, rule=None, offset_days=0, global_dates=(None, None)):
+    """A banner row as `.values()` gives it: `jp_dates` is (start, end), and
+    `rule` an optional relative offset (reference id, reference point, own
+    point, days)."""
+    jp_start, jp_end = jp_dates
+    reference_id, reference_point, own_point, days = rule or (None, "end", "end", 0)
+    return {
+        "id": row_id, "jp_start_date": jp_start, "jp_end_date": jp_end,
+        "global_start_date": global_dates[0], "global_end_date": global_dates[1],
+        "schedule_offset_days": offset_days,
+        "offset_relative_to_id": reference_id, "offset_reference_point": reference_point,
+        "offset_own_point": own_point, "offset_relative_days": days,
+    }
+
+
+class RelativeOffsetTests(CalculatorTestCase):
+    """A banner placed against an earlier one (notes/relative-offsets-plan.md):
+    the pass works out the offset that makes the rule true, a decimal, and it
+    cascades like a plain one. The calendar is the board post's example at
+    factor 0.64: A runs 35 JP days, B starts 14 JP days later and ends with A,
+    and the prediction puts B 8.96 days after A, so B needs +5.04."""
+
+    FACTOR = 0.64
+    ANCHOR = _banner_row(1, (_dt(2025, 1, 1, 22), _dt(2025, 1, 8, 21, 59, 59)),
+                         global_dates=(_dt(2025, 6, 1, 22), _dt(2025, 6, 8, 21, 59, 59)))
+    A = (_dt(2025, 2, 1, 22), _dt(2025, 3, 8, 21, 59, 59))
+    B = (_dt(2025, 2, 15, 22), _dt(2025, 3, 8, 21, 59, 59))
+
+    def resolve(self, *rows):
+        emap = compute_effective_dates([self.ANCHOR, *rows], prediction_factor=self.FACTOR)
+        apply_schedule_offsets([emap])
+        return emap
+
+    def test_ends_with_works_out_the_posts_offset(self):
+        emap = self.resolve(_banner_row(2, self.A), _banner_row(3, self.B, rule=(2, "end", "end", 0)))
+        a, b = emap[2], emap[3]
+        self.assertEqual(b["rule_offset_days"], 5.04)
+        self.assertTrue(b["rule_met"])
+        self.assertEqual(b["end_date"], a["end_date"])
+        # Ending with A puts B's start 14 days after A's, as on JP.
+        self.assertEqual(b["start_date"], a["start_date"] + datetime.timedelta(days=14))
+        self.assertEqual(b["applied_offset_days"], 5.04)
+        self.assertIsNone(a["rule_offset_days"])
+        self.assertEqual(a["applied_offset_days"], 0)
+
+    def test_starts_14_days_after_is_the_same_rule_here(self):
+        emap = self.resolve(_banner_row(2, self.A), _banner_row(3, self.B, rule=(2, "start", "start", 14)))
+        self.assertEqual(emap[3]["rule_offset_days"], 5.04)
+        self.assertEqual(emap[3]["end_date"], emap[2]["end_date"])
+
+    def test_the_worked_out_offset_cascades_as_a_decimal(self):
+        """A later banner moves by 5.04, added to its raw prediction before
+        it is rounded."""
+        later = (_dt(2025, 3, 8, 22), _dt(2025, 3, 18, 21, 59, 59))
+        emap = self.resolve(_banner_row(2, self.A), _banner_row(3, self.B, rule=(2, "end", "end", 0)),
+                            _banner_row(4, later))
+        raw = _dt(2025, 6, 1, 22) + datetime.timedelta(days=66 * self.FACTOR + 5.04)
+        self.assertEqual(emap[4]["applied_offset_days"], 5.04)
+        self.assertEqual(emap[4]["start_date"], snap_to_reset(raw))
+
+    def test_a_plain_offset_between_the_two_is_absorbed_by_the_rule(self):
+        """A slip that moves B but not A: the rule still holds, with a smaller
+        number of its own, and B's total is what it was."""
+        slip = (_dt(2025, 2, 8, 22), _dt(2025, 2, 15, 21, 59, 59))
+        emap = self.resolve(_banner_row(2, self.A), _banner_row(5, slip, offset_days=3),
+                            _banner_row(3, self.B, rule=(2, "end", "end", 0)))
+        self.assertEqual(emap[3]["rule_offset_days"], 2.04)
+        self.assertEqual(emap[3]["applied_offset_days"], 5.04)
+        self.assertEqual(emap[3]["end_date"], emap[2]["end_date"])
+
+    def test_a_slip_before_both_moves_them_together(self):
+        early = (_dt(2025, 1, 20, 22), _dt(2025, 1, 25, 21, 59, 59))
+        emap = self.resolve(_banner_row(5, early, offset_days=3), _banner_row(2, self.A),
+                            _banner_row(3, self.B, rule=(2, "end", "end", 0)))
+        self.assertEqual(emap[3]["rule_offset_days"], 5.04)
+        self.assertEqual(emap[3]["applied_offset_days"], 8.04)
+        self.assertEqual(emap[3]["end_date"], emap[2]["end_date"])
+
+    def test_the_anniversary_overlap_starts_a_day_before_the_reference_ends(self):
+        part_2 = (_dt(2025, 3, 7, 22), _dt(2025, 3, 20, 21, 59, 59))
+        emap = self.resolve(_banner_row(2, self.A), _banner_row(3, part_2, rule=(2, "end", "start", -1)))
+        self.assertTrue(emap[3]["rule_met"])
+        self.assertEqual(emap[3]["start_date"].date(), emap[2]["end_date"].date() - datetime.timedelta(days=1))
+
+    def test_a_confirmed_reference_is_counted_from_its_real_date(self):
+        confirmed_a = _banner_row(2, self.A, global_dates=(_dt(2025, 6, 25, 22), _dt(2025, 7, 30, 21, 59, 59)))
+        emap = self.resolve(confirmed_a, _banner_row(3, self.B, rule=(2, "end", "end", 0)))
+        self.assertTrue(emap[3]["rule_met"])
+        self.assertEqual(emap[3]["end_date"], _dt(2025, 7, 30, 21, 59, 59))
+
+    def test_a_reference_that_does_not_start_earlier_does_nothing(self):
+        emap = self.resolve(_banner_row(2, self.B), _banner_row(3, self.B, rule=(2, "end", "end", 0)))
+        self.assertIsNone(emap[3]["rule_offset_days"])
+        self.assertFalse(emap[3]["rule_met"])
+        self.assertEqual(emap[3]["applied_offset_days"], 0)
+
+    def test_a_missing_reference_does_nothing(self):
+        emap = self.resolve(_banner_row(3, self.B, rule=(99, "end", "end", 0)))
+        self.assertIsNone(emap[3]["rule_offset_days"])
+        self.assertFalse(emap[3]["rule_met"])
+
+    def test_a_confirmed_banners_rule_is_inert(self):
+        confirmed_b = _banner_row(3, self.B, rule=(2, "end", "end", 0),
+                                  global_dates=(_dt(2025, 6, 20, 22), _dt(2025, 7, 11, 21, 59, 59)))
+        emap = self.resolve(_banner_row(2, self.A), confirmed_b)
+        self.assertIsNone(emap[3]["rule"])
+        self.assertIsNone(emap[3]["rule_met"])
+        self.assertEqual(emap[3]["start_date"], _dt(2025, 6, 20, 22))
+
+    def test_a_rule_moves_later_champions_meetings_too(self):
+        banners = compute_effective_dates(
+            [self.ANCHOR, _banner_row(2, self.A), _banner_row(3, self.B, rule=(2, "end", "end", 0))],
+            prediction_factor=self.FACTOR,
         )
-        event = make_game_event(banner_timeline=timeline)
-        emap = build_effective_date_map()
-        out = game_event_effective_dates(event, emap)
-        self.assertEqual(out['start_date'], _dt(2025, 6, 1))
-        self.assertEqual(out['end_date'], _dt(2025, 6, 8) + GAME_EVENT_END_DATE_BUFFER)
-        self.assertFalse(out['is_predicted'])
+        meeting_row = {"id": 1, "jp_start_date": _dt(2025, 3, 1, 22), "jp_end_date": _dt(2025, 3, 6, 21, 59, 59),
+                       "global_start_date": None, "global_end_date": None, "schedule_offset_days": 0}
+        meetings = compute_effective_dates([meeting_row], prediction_factor=self.FACTOR, anchor=self.ANCHOR)
+        apply_schedule_offsets([banners, meetings])
+        self.assertEqual(meetings[1]["applied_offset_days"], 5.04)
 
-    def test_predicted_banner_propagates_is_predicted(self):
-        make_timeline(
-            name='Anchor',
-            jp_start_date=_dt(2025, 1, 1), jp_end_date=_dt(2025, 1, 8),
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        predicted_tl = make_timeline(
-            name='Predicted',
-            jp_start_date=_dt(2025, 1, 31), jp_end_date=_dt(2025, 2, 7),
-        )
-        event = make_game_event(banner_timeline=predicted_tl)
-        emap = build_effective_date_map()
-        out = game_event_effective_dates(event, emap)
-        # Banner runs 7d from its predicted start; the event's end trails by the buffer.
-        predicted_start = _predicted(_dt(2025, 6, 1), 30)
-        self.assertTrue(out['is_predicted'])
-        self.assertEqual(out['start_date'], predicted_start)
-        self.assertEqual(out['end_date'],
-                         _predicted_end(_dt(2025, 6, 1), 30, 7) + GAME_EVENT_END_DATE_BUFFER)
-
-    def test_unlinked_event_resolves_to_null(self):
-        event = make_game_event(banner_timeline=None)
-        emap = build_effective_date_map()
-        out = game_event_effective_dates(event, emap)
-        self.assertIsNone(out['start_date'])
-        self.assertIsNone(out['end_date'])
-        self.assertFalse(out['is_predicted'])
-
-    def test_linked_but_unresolvable_banner_resolves_to_null(self):
-        # A banner with neither JP nor global dates has no resolvable entry.
-        timeline = make_timeline(name='No dates at all')
-        timeline.global_start_date = None
-        timeline.global_end_date = None
-        timeline.save()
-        event = make_game_event(banner_timeline=timeline)
-        emap = build_effective_date_map()
-        out = game_event_effective_dates(event, emap)
-        self.assertIsNone(out['start_date'])
-        self.assertFalse(out['is_predicted'])
-
-    def test_confirmed_dates_never_predicts(self):
-        # game_event_confirmed_dates (used by the standalone /events route)
-        # must show null rather than a prediction for a JP-only banner.
-        make_timeline(
-            name='Anchor',
-            jp_start_date=_dt(2025, 1, 1), jp_end_date=_dt(2025, 1, 8),
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        predicted_tl = make_timeline(
-            name='Predicted',
-            jp_start_date=_dt(2025, 1, 31), jp_end_date=_dt(2025, 2, 7),
-        )
-        event = make_game_event(banner_timeline=predicted_tl)
-        event = GameEvent.objects.select_related('banner_timeline').get(pk=event.pk)
-        out = game_event_confirmed_dates(event)
-        self.assertIsNone(out['start_date'])
-        self.assertFalse(out['is_predicted'])
-
-    def test_confirmed_dates_reads_raw_banner_dates(self):
-        timeline = make_timeline(
-            name='Confirmed',
-            global_start_date=_dt(2025, 6, 1), global_end_date=_dt(2025, 6, 8),
-        )
-        event = make_game_event(banner_timeline=timeline)
-        event = GameEvent.objects.select_related('banner_timeline').get(pk=event.pk)
-        out = game_event_confirmed_dates(event)
-        self.assertEqual(out['start_date'], _dt(2025, 6, 1))
-        self.assertEqual(out['end_date'], _dt(2025, 6, 8) + GAME_EVENT_END_DATE_BUFFER)
-        self.assertFalse(out['is_predicted'])
-
-    def test_confirmed_dates_unlinked_is_null(self):
-        event = make_game_event(banner_timeline=None)
-        out = game_event_confirmed_dates(event)
-        self.assertIsNone(out['start_date'])
-        self.assertFalse(out['is_predicted'])
+    def test_build_effective_date_maps_reads_the_rule_from_the_database(self):
+        make_timeline(name="Anchor", jp_start_date=self.ANCHOR["jp_start_date"],
+                      jp_end_date=self.ANCHOR["jp_end_date"],
+                      global_start_date=_dt(2025, 6, 1, 22), global_end_date=_dt(2025, 6, 8, 21, 59, 59))
+        a = make_timeline(name="A", jp_start_date=self.A[0], jp_end_date=self.A[1])
+        b = make_timeline(name="B", jp_start_date=self.B[0], jp_end_date=self.B[1])
+        BannerTimeline.objects.filter(pk=b.pk).update(offset_relative_to=a)
+        banners = build_effective_date_maps()[BannerTimeline]
+        self.assertTrue(banners[b.id]["rule_met"])
+        self.assertEqual(banners[b.id]["end_date"], banners[a.id]["end_date"])
 
 
-class GameEventBannerTimelineDeletionTests(CalculatorTestCase):
-    """GameEvent.banner_timeline is SET_NULL, not CASCADE -- an event's own
-    content (image, reward amounts) outlives its linked banner."""
+class RelativeOffsetValidationTests(CalculatorTestCase):
+    """BannerTimeline.clean: a rule points backwards, at another banner, and
+    is not combined with a plain number."""
 
-    def test_deleting_banner_timeline_sets_game_event_banner_timeline_null(self):
-        timeline = make_timeline(name='Doomed Banner')
-        event = make_game_event(name='Survives', banner_timeline=timeline, carat_amount=100)
+    def setUp(self):
+        self.a = make_timeline(name="A", jp_start_date=_dt(2025, 2, 1, 22), jp_end_date=_dt(2025, 3, 8, 21, 59, 59))
+        self.b = make_timeline(name="B", jp_start_date=_dt(2025, 2, 15, 22), jp_end_date=_dt(2025, 3, 8, 21, 59, 59))
 
-        timeline.delete()
+    def test_a_rule_on_an_earlier_banner_is_fine(self):
+        self.b.offset_relative_to = self.a
+        self.b.clean()
 
-        event.refresh_from_db()
-        self.assertIsNone(event.banner_timeline_id)
-        self.assertTrue(GameEvent.objects.filter(pk=event.pk).exists())
-        self.assertEqual(event.carat_amount, 100)
+    def test_a_later_or_same_day_reference_is_refused(self):
+        self.a.offset_relative_to = self.b
+        with self.assertRaises(ValidationError) as caught:
+            self.a.clean()
+        self.assertIn("offset_relative_to", caught.exception.message_dict)
+
+    def test_itself_is_refused(self):
+        self.b.offset_relative_to = self.b
+        with self.assertRaises(ValidationError):
+            self.b.clean()
+
+    def test_a_rule_and_a_plain_number_together_are_refused(self):
+        self.b.offset_relative_to = self.a
+        self.b.schedule_offset_days = 3
+        with self.assertRaises(ValidationError) as caught:
+            self.b.clean()
+        self.assertIn("schedule_offset_days", caught.exception.message_dict)
+
+    def test_a_referenced_banner_cannot_be_deleted(self):
+        self.b.offset_relative_to = self.a
+        self.b.save()
+        with self.assertRaises(ProtectedError):
+            self.a.delete()
 
 
 class ScenarioDateTests(CalculatorTestCase):

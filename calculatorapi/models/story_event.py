@@ -1,43 +1,64 @@
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 from .banner_timeline import BannerTimeline
+from .event_kind import KIND_MAX_LENGTH, EventKind, StoryEventKind
+from .source_notes import SourceNotes
 from .support_card import SupportCard
 from .uma import Uma
 
-
-class StoryEventKind(models.TextChoices):
-    """What kind of event a row is. The game numbers each kind on its own, so a
-    `game_id` means something only beside its kind (notes/story-events-plan-2.md).
-
-    story        a story event (`story_event_data`), runs with its banner
-    main_story   a main story chapter (`main_story_part`), arrives with a banner
-                 and never closes
-    anniversary  an anniversary's Part 2 missions and login bonus (the missions'
-                 `event_id` in `mission_data`), outlasts its banner
-    special      a one-off event (`fan_raid_data`, or one an editor adds by hand)
-    """
-
-    STORY = "story", "Story event"
-    MAIN_STORY = "main_story", "Main story"
-    ANNIVERSARY = "anniversary", "Anniversary missions"
-    SPECIAL = "special", "Special event"
+OTHER_REWARDS_MAX = 30
 
 
-class StoryEvent(models.Model):
-    """An event that gives away free cards, shown on the Timeline under its
-    banner: a story event (most rows), a main story chapter, an anniversary's
-    missions or a special event (`kind`). notes/story-events-plan.md is the plan
+def validate_other_rewards(value):
+    """A list of {"label": text, "amount": a whole number}: the items an event
+    pays that the planner never counts (Gold, Alarm Clocks and so on). Kept so
+    an import of the Carat Data Sheet loses nothing; shown nowhere yet."""
+    if not isinstance(value, list):
+        raise ValidationError("A list of rewards.")
+    if len(value) > OTHER_REWARDS_MAX:
+        raise ValidationError(f"At most {OTHER_REWARDS_MAX} rewards.")
+    for index, reward in enumerate(value, start=1):
+        if not isinstance(reward, dict) or set(reward) != {"label", "amount"}:
+            raise ValidationError(f"Reward {index}: a label and an amount.")
+        label, amount = reward["label"], reward["amount"]
+        if not isinstance(label, str) or not label.strip() or len(label) > 60:
+            raise ValidationError(f"Reward {index}: a label of 60 characters at most.")
+        # bool is an int in Python; True is not an amount.
+        if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
+            raise ValidationError(f"Reward {index}: a whole number, zero or more.")
+
+
+class LaterDaysAt(models.TextChoices):
+    """When day 2 onward of a multi-day payout arrives."""
+
+    START_TIME = "start_time", "The same time of day as the start"
+    RESET = "reset", "The daily reset (15:00 UTC)"
+
+
+class StartHour(models.IntegerChoices):
+    """The hour (UTC) a PREDICTED start snaps to. A confirmed start is typed as
+    an instant and needs none."""
+
+    RELEASE = 22, "22:00 UTC, when most things release"
+    RESET = 15, "15:00 UTC, the daily reset"
+
+
+class StoryEvent(SourceNotes):
+    """An event, shown on the Timeline under its banner: a story event (most
+    rows), a main story chapter, an anniversary's missions or a special event,
+    or one of the kinds in EventKind (`kind`). notes/story-events-plan.md is the plan
     for story events, notes/story-events-plan-2.md for the other kinds. The
     class keeps its first name: renaming it would rename the table, the payload
     key and the snapshot entry for nothing a player sees.
 
-    NOT A GameEvent. A GameEvent row is one INCOME bucket per banner window (207
-    of them, named after the banner's umas), read by the income ledger. A story
-    event is the named thing the game runs with about one banner in four. This
-    table is display only: nothing in the income engine, the odds or selector
-    eligibility reads it, and its reward figures are the event's own (2,160
-    carats for a recent one), not the window's.
+    Its reward figures are the event's own (2,160 carats for a recent story
+    event). The income ledger reads them for every row `in_income`
+    (ledger._event_rows); the odds and selector eligibility never do. Until
+    2026-12-02 income came from GameEvent, one bucket per banner window, which
+    release 2 of the Carat Data Sheet rework dropped.
 
     WHO OWNS WHICH COLUMN. The deploy's import_game_data writes what the game
     states: `game_id`, `name` (Global's), `jp_name`, the five instants, and the
@@ -52,11 +73,21 @@ class StoryEvent(models.Model):
     anniversary's missions and a special event have their own end. The game's
     own instants are used when Global has run the event; until then they come
     from the banner (predictions.story_event_dates has the rule per kind).
+
+    BECOMING THE ROW FOR EVERY IN-GAME EVENT (notes/carat-data-sheet-plan.md).
+    The columns from `payout_days` down, the links and notes (SourceNotes) and
+    LegendRaceEntry were added for that, in the plan's first PR. NOTHING READS
+    THEM YET: this table is still display only until the plan's income switch
+    (PR 4), and every row still shows on the Timeline as before until its
+    switch is read (PR 6). `carat_amount` stays the event's WHOLE carat total,
+    as the import, the Timeline and every existing row mean it.
     """
 
+    # Plain text, with no `choices`: a kind is one of the four built in above
+    # or a slug from EventKind, a table editors add to. clean() checks it, and
+    # the admin form offers both as one list (models/event_kind.py).
     kind = models.CharField(
-        max_length=16,
-        choices=StoryEventKind.choices,
+        max_length=KIND_MAX_LENGTH,
         default=StoryEventKind.STORY,
         db_index=True,
         help_text="What kind of event this is. It decides the row's label and which dates it shows.",
@@ -148,6 +179,72 @@ class StoryEvent(models.Model):
         ),
     )
 
+    # ── How the carats are paid (the sheet's "Length" and "First Day") ──────
+    # With the defaults an event pays everything at its start, which is what
+    # `carat_amount` alone has always meant.
+    payout_days = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(1)],
+        verbose_name="days it pays over",
+        help_text=(
+            "How many days the carats are paid over. 1 pays everything at the start. A story "
+            "event pays over 4."
+        ),
+    )
+    first_day_carats = models.PositiveIntegerField(
+        default=0,
+        verbose_name="first-day carats",
+        help_text=(
+            "The part of the carats above that is paid in one go at the start, on top of that "
+            "day's share. A login gift of 3,300 then 300 a day for nine more days is 6,000 "
+            "carats, 3,000 of them first-day, over 10 days."
+        ),
+    )
+    later_days_at = models.CharField(
+        max_length=10,
+        choices=LaterDaysAt.choices,
+        default=LaterDaysAt.START_TIME,
+        verbose_name="later days arrive at",
+        help_text="When day 2 onward pays. Login gifts usually follow the daily reset.",
+    )
+    start_hour = models.PositiveSmallIntegerField(
+        choices=StartHour.choices,
+        default=StartHour.RELEASE,
+        verbose_name="predicted start hour",
+        help_text="The time of day a predicted start lands on. Ignored once Global's start is known.",
+    )
+    other_rewards = models.JSONField(
+        default=list, blank=True, validators=[validate_other_rewards],
+        help_text=(
+            'What else the event pays that the planner never counts, as '
+            '[{"label": "Gold", "amount": 100000}]. Kept for the record; not shown on the site.'
+        ),
+    )
+    in_income = models.BooleanField(
+        default=False,
+        verbose_name="counts in the planner",
+        help_text="Whether the planner counts this event's rewards as income.",
+    )
+    # Which row of the Carat Data Sheet made this event (tab, JP start, name),
+    # so importing the sheet again updates the row instead of adding a twin.
+    # Blank on an event typed by hand or made by the game import.
+    sheet_key = models.CharField(max_length=200, blank=True, default="", editable=False)
+    # Three values on purpose. Empty means AUTOMATIC: shown when the event is
+    # one of the four built-in kinds or has a picture, its own or its kind's
+    # (the owner's rule, 2026-12-01). True and False are an editor's choice and
+    # always win. A plain tick would have to be flipped by every piece of code
+    # that can add a picture, and none of them could tell "nobody decided" from
+    # "an editor hid it".
+    show_on_timeline = models.BooleanField(
+        null=True, blank=True, default=None,
+        verbose_name="show on Timeline",
+        help_text=(
+            "Automatic shows the event when it has a picture (its own or its kind's) or is a "
+            "story-type event. Show and Hide are your own choice and always win. A hidden event "
+            "still counts in the planner."
+        ),
+    )
+
     class Meta:
         verbose_name = "free card event"
         verbose_name_plural = "free card events"
@@ -157,7 +254,21 @@ class StoryEvent(models.Model):
                 fields=("kind", "game_id"), condition=Q(game_id__isnull=False),
                 name="one_story_event_per_kind_and_game_id",
             ),
+            models.UniqueConstraint(
+                fields=("sheet_key",), condition=~Q(sheet_key=""),
+                name="one_story_event_per_sheet_row",
+            ),
+            models.CheckConstraint(
+                condition=Q(first_day_carats__lte=F("carat_amount")),
+                name="story_event_first_day_within_total",
+                violation_error_message="First-day carats can't be more than the event's carats.",
+            ),
         ]
+
+    def clean(self):
+        super().clean()
+        if self.kind not in StoryEventKind.values and not EventKind.objects.filter(slug=self.kind).exists():
+            raise ValidationError({"kind": f'"{self.kind}" is not a kind of event. Add it under Event kinds first.'})
 
     @property
     def shown_name(self):
@@ -225,3 +336,38 @@ class StoryEventCard(models.Model):
     def __str__(self):
         reward = self.support_card if self.support_card_id else self.uma
         return f"{reward.name if reward else '?'} from {self.story_event}"
+
+
+class LegendRaceEntry(models.Model):
+    """One race of a Legend Race event: the uma to beat, what beating her
+    pays, and her picture. The event is a StoryEvent whose kind's `schedule`
+    is `legend_race`; an event has two to four of these.
+
+    NO DATES HERE. A Legend Race event follows a fixed step: race 1 starts with
+    the event, each later race three days on at the daily reset, so a race's
+    dates come from the event's start and this row's `order`, never typed
+    (notes/carat-data-sheet-plan.md, "How the sheet dates an event").
+
+    No uniqueness on the uma: one uma has run in two events.
+    """
+
+    event = models.ForeignKey(StoryEvent, on_delete=models.CASCADE, related_name="legend_races")
+    uma = models.ForeignKey(Uma, on_delete=models.CASCADE, related_name="legend_race_entries")
+    order = models.PositiveSmallIntegerField(
+        default=0, help_text="The race's place in the event, first is 0.")
+    carat_amount = models.PositiveIntegerField(default=0, verbose_name="carats")
+    ssr_shard_amount = models.PositiveIntegerField(default=0, verbose_name="SSR crystal shards")
+    sr_shard_amount = models.PositiveIntegerField(default=0, verbose_name="SR crystal shards")
+    other_rewards = models.JSONField(default=list, blank=True, validators=[validate_other_rewards])
+    image = models.ImageField(
+        upload_to="legend_races/", null=True, blank=True,
+        help_text="The race's own picture from the game: her name, with or without her portrait.",
+    )
+
+    class Meta:
+        verbose_name = "legend race"
+        verbose_name_plural = "legend races"
+        ordering = ("order", "id")
+
+    def __str__(self):
+        return f"{self.uma} ({self.event})"

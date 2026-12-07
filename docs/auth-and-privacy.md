@@ -303,7 +303,8 @@ user id).
 `POST /login` (staff-only, token-issuing) was removed on 2026-10-15: a password alone
 bought a bearer token, around the admin's second factor, and that token could write
 changelog entries and game events through the API with no admin history row. Those write
-actions went with it; both viewsets are read-only by construction now. Staff sign in at
+actions went with it; the changelog viewset is read-only by construction now, and the game
+events one was deleted with `GameEvent` on 2026-12-02. Staff sign in at
 `/admin` (→ [admin.md](admin.md), "Signing in"); nothing on the API takes a password.
 Covered by `test_password_login_endpoint_no_longer_exists`.
 

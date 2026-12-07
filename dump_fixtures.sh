@@ -45,7 +45,6 @@ dump calculatorapi.SupportCard          $F/supportCards.json
 dump calculatorapi.BannerTimeline       $F/bannerTimelines.json
 dump calculatorapi.ChampionsMeeting     $F/championsMeetings.json
 dump calculatorapi.LeagueOfHeroes       $F/leagueOfHeroes.json
-dump calculatorapi.GameEvent            $F/gameEvents.json
 dump calculatorapi.ChangelogEntry       $F/changelogEntries.json
 
 # Models with FK dependencies

@@ -112,7 +112,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "ad_free": true,
   "early_access": true,
   "guide_editor": false,
-  "site_admin": { "on": false, "sections": [], "unlock": "none" },
+  "site_admin": { "on": false, "sections": [], "pages": [], "unlock": "none" },
   "linked_providers": [
     { "provider": "google", "linked_at": "2026-07-02" },
     { "provider": "patreon", "linked_at": "2026-09-08" }
@@ -365,7 +365,6 @@ in that module).
   "user_planned_banner_data":    [ UserPlannedBanner ],
   "champions_meeting_data":      [ ChampionsMeeting ],
   "league_of_heroes_event_data": [ LeagueOfHeroes ],
-  "events_data":                 [ GameEvent ],
   "user_stats_data":             UserStats,
   "banner_timeline_data":        [ BannerTimeline ],
   "anniversary_event_data":      [ AnniversaryEvent ],
@@ -381,7 +380,7 @@ in that module).
 
 `user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. Step-up selections are the account's whichever plan is open.
 
-`user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `events_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `story_event_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
+`user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `story_event_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
 
 ---
 
@@ -731,7 +730,6 @@ These endpoints return static rank tables. All are public and support `list` and
 | `GET /teamtrialranks` | Team Trials rank tiers and weekly income amounts |
 | `GET /championsmeetingranks` | Champions Meeting placement tiers and per-event income amounts |
 | `GET /leagueofheroesranks` | League of Heroes rank tiers and income amounts |
-| `GET /events` | Game events, including their own reward amounts |
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
@@ -739,15 +737,26 @@ These endpoints return static rank tables. All are public and support `list` and
 
 All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object with two halves; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters` and `/site-content` have no retrieve action.
 
+`GET /events` (the old game events) was removed on 2026-12-02 with the `GameEvent` model;
+events reach a visitor only through `/calculator-data` (`story_event_data`,
+`legend_race_event_data` and `income_ledger`).
+
 ---
 
 ## PvP guides
 
 ### `GET /pvp-guides/<kind>/<event_id>`
 
-One event's PvP guide (`views/pvp_guide.py`). Public, read-only, **not cached** (one row
-plus a fixed set of prefetches; `test_query_count_does_not_grow_with_decks` pins it), no
-throttle. `kind` is `cm` or `loh`; `event_id` is the event's database id, the `id` in
+One event's PvP guide (`views/pvp_guide.py`). Public, read-only, no throttle. **Cached**
+in `pvp_guide_cache.py` (its own `pvp-guides` cache alias, TTL 300): the body is built once
+per guide version and kept as JSON bytes, two per guide (with and without the skills
+preview). The key holds the guide's `version` and `updated_at`, so a saved guide is read
+fresh at once and never drops another guide's body; a write to the catalogue it embeds
+(umas, cards, skills and their sources, the scenario) moves a generation and drops them all.
+A guide writer must end in `pvp_guide_revisions.record()` (they all do) or call
+`pvp_guide_cache.invalidate()`. Never cached, and run on every request: the guide row
+(one query), who may read it, and `comment_counts`. A miss costs one row plus a fixed set
+of prefetches (`test_query_count_does_not_grow_with_decks` pins it). `kind` is `cm` or `loh`; `event_id` is the event's database id, the `id` in
 `champions_meeting_data` / `league_of_heroes_event_data`.
 
 **`404`** `{"error": "Guide not found"}` for an unknown kind, an unknown event, an event
@@ -1000,7 +1009,6 @@ and the actions.
 | `GET /pvp-guides/<id>/revisions` | | `[{number, saved_at, by, is_you, source, counts}]`, newest first; `by` is the author's handle (never a display name) or `null` |
 | `GET /pvp-guides/<id>/revisions/<n>` | | `{number, source, saved_at, document}` |
 | `POST /pvp-guides/<id>/actions/copy-from` | `{source, sections?, preview?}` | `{counts}` on a preview (nothing written); `{counts, document, guide}` applied |
-| `POST /pvp-guides/<id>/actions/sheet` | `{preview?}` | `{summary}` (the loader's report) on a preview; `{summary, document, guide}` applied; `400` when the sheet has no block for the event |
 | `POST /pvp-guides/<id>/actions/track-greens` | `{preview?}` | `{add, already, problems}` on a preview, each skill `{id, name, version, image}`; `{added, document, guide}` applied |
 
 `preview` defaults to `true` on every action. The actions apply to the SAVED guide: the
@@ -1212,12 +1220,35 @@ picture has a frame of its own. The guide's deck cards (`GET /pvp-guides/<id>`) 
 skill's `version` label (`○ white`, `◎ white`, `◎ gold`, `evolved`: `Skill.version_label`)
 are for the guide editor's pickers and its paste-from-the-sheet matching (2026-10-21).
 
+### Who gets what on `/rankings/*`
+
+Since 2026-12-02 (notes/rankings-public-plan.md) every route below answers **anyone**,
+guests included (`AllowAny`, `RankingsThrottle`: 600/hour per guest IP, 1200 per account).
+Early access gets the payload described under each route. Anyone else gets the same route
+cut where the page's "Show all" sits, tagged `"limited": true` (`rankings_public.py`): each
+list's top 10 (Pull plans and the favourites wall: 20) after the rows the page can't draw,
+`previous` holding only the sent rows at their old index (null elsewhere), and a `lookup` of
+the rows an opened row reads. Each limited answer is an allow-list (`rankings_public.SENT` /
+`LEFT_OUT`, tested). One URL, two answers, so every route sends `Cache-Control: private`
+and `Vary: Authorization`.
+
 ### `GET /rankings/guides`
 
 The Rankings page's Guide rankings tab (`/app/rankings`, `views/rankings.py`): every pick in
-the published guides, which the client counts (`utils/guideRankings.ts`). **Early access
-only** (`benefits.early_access`), like every `/rankings/*` route: 401 for a guest, 403 for
-anyone else without it. **Built at most once every half day** and never invalidated
+the published guides, which the client counts (`utils/guideRankings.ts`), for early access.
+**A free reader never gets the rows** (most are Supporters-only decks): the server counts by
+the same rules (`rankings_guides.py`, kept in step by `tests/fixtures/guide_rankings_parity.json`)
+under the reader's query string, `events` (the client's calendar order, refs like `cm-21`),
+`kinds`, `scenarios` (ids and `none`), `styles`, `tiers`, `types` (each absent = every box,
+present = exactly those), `window` (3, 5 or 10) with `from`, and `lens` (`overall`, a card
+type, `umas`). The answer: `scenarios`, `guided` and `unset` (event refs), `menu_counts` (the
+filter menus' counts over every guide), `counted_events`, `decks`, `scenario_count`,
+`lens_counts`, the top 10 `cards` (overall, for the search's places), `lens_cards` (under the
+lens) and `umas`, each with its totals by
+event, strategy and tier and its `usage` per counted event (never the deck rows), and
+`previous` (sparse). Under `FREE_MIN_DECKS` (30) counted decks it says `too_narrow` and sends
+no rows: one strategy, one tier and one guide is one deck. About 4 ms a request on prod's
+51 guides. **Built at most once every half day** and never invalidated
 (`rankings_cache.py`, the `rankings` cache alias); `generated_at` says when. Four queries on
 a miss, gzipped.
 
@@ -1255,9 +1286,11 @@ and drafts are never sent; past events are, and the client picks the window.
 
 ### `GET /rankings/gallery/<kind>/<event_id>`
 
-The PvP page's Rankings tab: one event's visible gallery posts (`gallery.visible_posts()`),
-counted on the server. Same gate and half-day cache as `/rankings/guides`; 404 for an unknown
-event or kind (`cm` / `loh`). Two queries on a miss.
+The Rankings page's PvP tab reads its post count and each uma's share of the posts: one
+event's visible gallery posts (`gallery.visible_posts()`), counted on the server. Same
+half-day cache as `/rankings/guides`; 404 for an unknown event or kind (`cm` / `loh`). Two
+queries on a miss. A limited answer carries `posts`, `decks` and the `umas` rows of the umas
+the PvP tab's limited answer shows, nothing else.
 
 ```json
 { "generated_at": "2026-10-27T20:15:03.120000+00:00", "posts": 143, "decks": 429,
@@ -1279,9 +1312,13 @@ any styles). `copied` is the event's three most copied visible posts (`copy_coun
 ### `GET /rankings/pull-plans`
 
 The Rankings page's Pull plans tab: the admin analytics' Popular banners tables and demand
-by month (`analytics/banners.py`), half-daily like every `/rankings/*` route. **Behind the
-Raptive gate**: early access AND a guide editor (`views/rankings.sees_pull_plans`, twin of
-the client's `useRankingsPullPlans`) until the owner says Raptive approved; 403 otherwise.
+by month (`analytics/banners.py`), half-daily like every `/rankings/*` route. Open to
+everyone since 2026-12-02 (guide editors only before, the Raptive gate). A limited answer
+follows `?type=uma|support|step_up` (else every type), `?sort=date|planners` (default
+`date`) and `?ended=1`: `banners` is the first 20 under them (`pull_plan_rows`, the port of
+the client's `pullPlanRows`, kept in step by `tests/fixtures/pull_plan_rows_parity.json`),
+`band` the figures the page reads from every banner (`ahead`, `most_planned`, and `leader`,
+the largest share under the filters), and `demand` whole.
 
 ```json
 { "generated_at": "...",
@@ -1311,8 +1348,11 @@ by the month a banner ends: this month and the next seventeen one by one, then `
 
 ### `GET /rankings/pvp/<kind>/<event_id>`
 
-The Rankings page's PvP tab for one event, same gate and half-day cache as every
-`/rankings/*` route; 404 for an unknown event. `built` is **every saved team**
+The Rankings page's PvP tab for one event, same half-day cache as every `/rankings/*`
+route; 404 for an unknown event. A limited answer cuts built umas and cards, What wins
+(ranked rows first, then thin ones, ten in all) and What beats players to ten, trios to
+five, with `lookup.runs` (a shown built uma's other CM Runs rows) and `lookup.umas` (a What
+wins uma's build shares). `built` is **every saved team**
 (`PvpTeam`, posted or not, staff out) by the gallery route's rule and shares (`count_teams`,
 `team_shares`), without the gallery's `posts` and `decks`. `runs` is CM Runs per uma and
 strategy: a runner ran every race of her ticket that has a result and won those whose
@@ -1342,7 +1382,8 @@ reads a missing `beaten_by` as empty.
 
 ### `GET /rankings/players`
 
-The Rankings page's Players tab, same gate and cache: the admin analytics among engaged
+The Rankings page's Players tab, same cache (a limited answer: the favourites cut to 20,
+the rest whole): the admin analytics among engaged
 accounts, staff out, as shares of them (that total is never sent). `favourites` (uma id,
 `people`: a COUNT, the one list that sends one, by the owner's call of 2026-11-13), `ranks` (Team Trials and club rank: the share who set one, and each rank's share of
 them, no "Not set" row), `income` (the share with each income option on, and `default_on`:
@@ -1539,6 +1580,32 @@ every tier B and C table until the authenticator unlock), and a missing id all g
 `AdminChange` row with `source: "site"`. Throttles: `site_admin` (600/hour) on saves,
 deletes and batches; `site_admin_action` (120/hour) on list actions and uploads.
 
+**The overhaul's keys sit beside the old ones (2026-12-01, `notes/admin-overhaul-plan.md`).**
+Admin mode is live and the api deploys before the web, so nothing the live web reads
+changed shape:
+
+- `sections` (on `GET /account` and the schema) and each resource's `section` are as they
+  were. **`pages`** is the panel's new page list (`today`, `schedule`, `library`, `people`,
+  `history`; `registry.PAGES`), a resource's **`page`** is the one it is listed on, its
+  **`group`** is its place in the Library (`registry.GROUPS`: Banners, Events, Characters,
+  PvP, Income, Site; `groups` carries them in order, each with its tables' names in order),
+  and **`count`** is the table's row count by the Django admin's own queryset. The old keys
+  come out a release after the web that reads the new ones.
+- The banner window, Champions Meeting and League of Heroes lists carry **`starts`** and
+  **`ends`** in place of `global_start_date` and `global_end_date`, and `image_preview` at
+  the end: the dates the site shows, predicted when global is empty, sortable through `o=`
+  like any column, with a `when` filter (`around`, `running`, `upcoming`, `past`). The
+  first three columns keep their places, because the site's Confirm dates tool sorts the
+  list by position (`o=3` is the JP start). The list opens newest first by `starts`.
+- A layout section's **`tab`** is true when the Django admin's fieldset carries the class
+  `site-tab` (`registry.SITE_TAB_CLASS`; today only "Sources and notes").
+- A change carries **`labels`**: `{field key: the Django admin's label for it}`, so History
+  reads like the form. `by` is a handle, `source` is `site`, `django` or `import`, `since`
+  is a date (one that is not a date matches nothing), `q` is a word in the record's name.
+- An attention check's **`urgency`** is `soon` or `backlog` (`attention.Check.urgency`).
+- "Planned by" has no route of its own: `GET /site-admin/banneruma?id__in=1,2,3` (and
+  `bannersupport`) answers for a page's banners with the Django admin's `planned_by` cell.
+
 **Values** use the change trail's format both ways (`site_admin/codec.py`): a foreign key
 is its id, a many-to-many a sorted list of ids, a picture its storage key, a date
 `"2026-12-01"`, a date and time ISO 8601 in UTC (`"2026-12-01T15:00:00Z"`), a decimal a
@@ -1547,11 +1614,11 @@ is kept exactly as stored.
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /site-admin/schema` | | `{sections, resources: [{name, label, label_plural, section, tier, can: {view, add, change, delete}, actions: [{name, label}], bulk: [{name, label, type, choices?}]}]}`: what this account may open; `bulk` the fields set-field may set on many rows |
+| `GET /site-admin/schema` | | `{sections, pages, groups: [{key, label, resources: [name]}], resources: [{name, label, label_plural, section, page, group, count, tier, can: {view, add, change, delete}, actions: [{name, label}], bulk: [{name, label, type, choices?}]}]}`: what this account may open; `bulk` the fields set-field may set on many rows |
 | `GET /site-admin/<resource>` | `?q=&o=&p=` and each filter's own parameter | the Django admin list's own result: `{columns: [{name, label, sortable, order_index}], rows: [{id, label, cells}], count, total, page, pages, search, query, filters: [{title, choices: [{label, query, selected}]}], editable}`. A cell is a value, `{image: url}` or `null`; `o` takes a column's `order_index` (`-` for descending); a filter choice's `query` is the query string to send. `400` for a filter or sort the page does not have. A table with source links (windows, CMs, LoHs) also gives each row `sources: [{label, url}]`. `?attention=<check>` lists that needs-attention check's rows (`attention` in the answer names it, and every filter choice's `query` keeps it); `400` for a check of another table |
 | `GET /site-admin/<resource>/new` | | the add form: as a record below, with no `id`, `version` or `changes` |
 | `POST /site-admin/<resource>` | `{fields, inlines?}` | `201` the new record, with `saved_change` as below |
-| `GET /site-admin/<resource>/<id>` | | `{resource, id, label, layout: [{title, description, fields}], fields: {name: {name, type, label, help, required, locked, ...}}, values, display, inlines: [{prefix, label, model, resource, fields, can_add, can_change, can_delete, min_num, max_num}], rows: {prefix: [{id, label, values, display}]}, refs: {"app.model": {id: {label, image}}}, can: {change, delete}, version, changes}`. A field's `type` is one of `text`, `textarea`, `slug`, `url`, `email`, `integer`, `number`, `boolean`, `date`, `datetime`, `time`, `choice` (with `choices`), `one` / `many` (with `resource` to search through the picker, or `choices`), `image` / `file` (with `folder` and `pickable`), `json`, `links` (a JSON list of `{label, url}`, drawn as rows), or `display` (read-only, its value in `display`). `refs` names every record a foreign key points at; `changes` are the last five trail rows; a window, CM or LoH also carries `sources: [{label, url}]`, its saved links, JP and Global first |
+| `GET /site-admin/<resource>/<id>` | | `{resource, id, label, layout: [{title, description, fields, tab}], fields: {name: {name, type, label, help, required, locked, ...}}, values, display, inlines: [{prefix, label, model, resource, fields, can_add, can_change, can_delete, min_num, max_num}], rows: {prefix: [{id, label, values, display}]}, refs: {"app.model": {id: {label, image}}}, can: {change, delete}, version, changes}`. A field's `type` is one of `text`, `textarea`, `slug`, `url`, `email`, `integer`, `number`, `boolean`, `date`, `datetime`, `time`, `choice` (with `choices`), `one` / `many` (with `resource` to search through the picker, or `choices`), `image` / `file` (with `folder` and `pickable`), `json`, `links` (a JSON list of `{label, url}`, drawn as rows), or `display` (read-only, its value in `display`). `refs` names every record a foreign key points at; `changes` are the last five trail rows; a window, CM or LoH also carries `sources: [{label, url}]`, its saved links, JP and Global first |
 | `PATCH /site-admin/<resource>/<id>` | `{version, fields?, inlines?: {prefix: {change: [{id, fields}], add: [{fields}], delete: [id]}}, confirm_removals?}` | the saved record, with `saved_change`: the id of the trail row this save wrote, or `null` when it changed nothing (the site's Ctrl+Z undoes exactly that row). `409 {error, current}` when `version` is behind (someone saved since). Removing a row other records hang off (a banner in its window takes players' planned rows with it) is `409 {error, code: "confirm_removals", preview}` until `confirm_removals` equals `preview.others`; its trail row then offers no Undo |
 | `GET /site-admin/<resource>/<id>/delete` | | `{counts: [{label, count}], total, others, players, protected, blocked}`: what a delete takes with it (the Django admin's collector). `blocked` names tables this account may not delete from; `protected`, records that refuse it |
 | `POST /site-admin/<resource>/<id>/impact` | `{fields, inlines?}` (a save's body, unsaved) | `{dates: [{resource, id, label, before: {start, end, predicted}, after}], bot: [{key, kind, milestone, name, before, after, claimed}], removes: preview \| null, notes: [text]}`: what saving these values would change, worked out in memory and writing NOTHING (`site_admin/impact.py`). `dates` for a window, CM or LoH whose dates or offset change: every row of the three calendars that moves. `bot`: each Discord post that moves, `claimed` when the bot already took its key (it won't post again). `removes`: the delete preview of the rows the edit removes. Not throttled as a write |
@@ -1561,17 +1628,27 @@ is kept exactly as stored.
 | `GET /site-admin/images` | `?prefix=umas/&refresh=1` | `{prefix, images, available}`: one picture folder (the Django admin picker's allow-list) |
 | `POST /site-admin/images` | multipart `{prefix, file}` | `201 {key, url}`: an upload (8 MB at most, an image Pillow reads), to pick by its key. Layered uma art is stored as lossless WebP |
 | `POST /site-admin/batch` | `{writes: [{op: "create" \| "update" \| "delete" \| "action", resource, id?, body?, confirm?, name?, ids?}]}` | `{batch, results}`: all in ONE transaction, all or nothing (`400` with the failing write's `index`). A later write names an earlier create's new id as `{"$ref": index}`. The trail rows share the batch id |
-| `GET /site-admin/changes` | `?resource=&id=&batch=&p=` | `{results: [{id, at, by, is_you, source, action, resource, object_id, label, note, before, after, rows, batch, reverts, undo_blocked}], page, pages, count}`: the trail for the content this account may view, newest first; `by` is a handle |
-| `GET /site-admin/attention` | `?dismissed=1` for the rows marked fine | `{checks: [{key, kind, resource, title, issue, count, items, can_dismiss}], built_at}`: what needs an editor (`site_admin/attention.py`), only the checks whose table this account may view. `kind` `records`: `items` are `[{id, label}]`, and the Library shows them as `GET /site-admin/<resource>?attention=<key>`. `kind` `missing`: `items` are `[{game_id, name, existing}]`, cards in the game snapshot no row holds, `existing` an unlinked row whose name fits. Built at most every five minutes and dropped on every admin write. With `?dismissed=1`: `{dismissed: [{check, title, resource, object_id, label, by, at}]}` |
+| `GET /site-admin/changes` | `?resource=&id=&batch=&by=&source=&since=&q=&p=` | `{results: [{id, at, by, is_you, source, action, resource, object_id, label, note, before, after, rows, batch, reverts, undo_blocked}], page, pages, count}`: the trail for the content this account may view, newest first; `by` is a handle |
+| `GET /site-admin/attention` | `?dismissed=1` for the rows marked fine | `{checks: [{key, kind, urgency, resource, title, issue, count, items, can_dismiss}], built_at}`: what needs an editor (`site_admin/attention.py`), only the checks whose table this account may view. `kind` `records`: `items` are `[{id, label}]`, and the Library shows them as `GET /site-admin/<resource>?attention=<key>`. `kind` `missing`: `items` are `[{game_id, name, existing}]`, cards in the game snapshot no row holds, `existing` an unlinked row whose name fits. Built at most every five minutes and dropped on every admin write. With `?dismissed=1`: `{dismissed: [{check, title, resource, object_id, label, by, at}]}` |
 | `POST /site-admin/attention/<check>/<id>` | | `201`: Mark as fine (one row out of one check). `404` for an unknown check or one this account may not change. Throttled as a write |
 | `DELETE /site-admin/attention/<check>/<id>` | | `204`: its Undo |
 | `GET /site-admin/bot-preview` | | `{moments: [{key, kind, milestone, name, at, predicted, claimed}]}`: the Discord bot's moments for the next 14 days (`announcements.upcoming`, the function `GET /bot/upcoming` serves), `claimed` when the bot already took the post's key |
-| `GET /site-admin/search` | `?q=` (two letters at least) | `{groups: [{resource, label, section, results: [{id, label}]}]}`: the command bar's search, each table by its own Django admin search (`get_search_results`), five rows a table, only tables this account may view (`site_admin/search.py`) |
+| `GET /site-admin/search` | `?q=` (two letters at least) | `{groups: [{resource, label, section, results: [{id, label, image}]}]}`: the command bar's search (`image` is the row's own picture or null), each table by its own Django admin search (`get_search_results`), five rows a table, only tables this account may view (`site_admin/search.py`) |
 | `POST /site-admin/<resource>/actions/set-field` | `{ids, field, value, preview?}` | one field on up to 200 rows (`site_admin/bulk.py`): only the fields the schema's `bulk` lists for that table. With `preview`: `{rows, changing}`, nothing written. Else `{batch, changed}`: each changing row saved through the engine in one batch and one transaction (rows already holding the value are skipped) |
 | `POST /site-admin/changes/batch/<uuid>/revert` | | `{batch, undone}`: Undo every change of one batch as one, newest first, in one transaction. Any change that can't be undone refuses the lot (its reason, prefixed with the record's name) |
 | `GET /site-admin/game-files/gachas` | | `{gachas: [{gacha, jp_start, jp_end, global_start, global_end, ssrs: [{game_id, name, id}], case, windows}]}`: support gachas in the committed snapshots that the site has no banner for (the deploy import's own unmatched list, `site_admin/game_files.py`), leaving out any gacha that starts before the site's first window (the 2021 launch gacha). JP dates in the site's convention (the Japan-time day at 22:00 UTC, the last day at 21:59:59 UTC); `case` `new-window` (no window starts that JP day) or `window-lacks-ssrs` (`windows` start that day but lack the SSRs); an SSR's `id` is null when the site has no card for it. Accounts that may add a window only; reads files, writes nothing |
 | `GET /site-admin/game-files/race/<resource>/<number>` | `championsmeeting` or `leagueofheroes` | `{values: {track_condition, season, weather, course?, track?, surface_type?, distance?, length?, direction?}}`: what the JP race links state for that event number (the course's details only when the site has imported the course). `404` when the file has no such event |
 | `POST /site-admin/changes/<id>/revert` | `{confirm_removals?}` | `{record, skipped}`: Undo. Only a change (`action` `change` or `revert`) with no `undo_blocked`, and only if nothing it set has moved since (`409 {moved, current}` otherwise). `skipped` names fields the page's form does not edit (left to its save hooks) |
+| `GET /site-admin/lab/snapshot` | `?tables=skill,uma` (optional) | `{as_of, tables: [{resource, label, label_plural, group, count, fields: [{name, label, type, editable, resource?, choices?, translated?}], computed: [{name, label, type}], rows: [{id, label, <field>: value, computed?}]}], left_out}`: the Lab's one read (`site_admin/lab.py`). Every tier A table the caller may view, each row's stored columns in the trail's format (a foreign key its id, a picture its storage key), and for a banner window, a Champions Meeting, a League of Heroes and an event the dates the site works out, under `computed` (`starts`, `ends`, `predicted`, `applied_offset_days`, and for a banner window `rule_offset_days` and `rule_met`), from `predictions.build_effective_date_maps`. Without `tables`, `skill`, `supportcard` and `uma` are left out (nine tenths of the size) and named in `left_out`; with it, only the named tables. Tier B is never in it, named or not. Not cached: about 0.5 MB and 120 ms. `404` unless the account's `site_admin.pages` holds `lab` |
+| `GET /site-admin/lab/as-of` | | `{as_of, earliest_day}`: the newest change-trail row's id (the Lab reads the snapshot again when it moves), and the first past day `?as_of=` can show: the UTC day of the oldest trail row, `null` while there is none |
+| `GET /site-admin/lab/snapshot?as_of=YYYY-MM-DD`, `GET /site-admin/lab/dates?as_of=YYYY-MM-DD` | `tables` as above | The same answer for the END of that day in UTC, rebuilt by undoing every change-trail row written since (`site_admin/lab_replay.py`). Read-only. `as_of` is `0`, never the live id. Beside it, `replay: {day, until, undone, changed: [{resource, id, label, op: "changed" \| "added" \| "removed", fields}], changed_total, gaps}` where `changed` is what differs between that day and now, and `gaps` is what the trail cannot vouch for: `mismatch` (`[{resource, id, label, field}]`: a field that does not hold what the last trailed change left in it, so something wrote it with no trail row; `field: null` for a record that went without a delete row), `no_values` (list actions since, which do not say what they changed), `partial` (a deleted record put back without its non-editable columns, `missing`), `constants` (the constants changed since: the dates use today's factor) and `import_columns` (`{resource: [column]}`: what each deploy's import sets again). Each list holds 500 at most, with a `_total`. `400` for a malformed day, for today or later, for a day before `earliest_day` (sent in the body), and past 20,000 trail rows |
+| `GET /site-admin/lab/dates` | | `{as_of, factor, rows: [{resource, id, label, jp_start, jp_end, global_start, global_end, offset, rule, starts, ends, predicted, applied_offset_days, rule_offset_days, rule_met, steps}]}`: every banner window, Champions Meeting and League of Heroes the caller may view, in calendar order. `steps` (null for a confirmed or undated row) is the working behind a predicted date, written by the prediction itself (`steps` on `compute_effective_dates` and `apply_schedule_offsets`): `{anchor: {resource, id, label, jp_start, global_start}, jp_days, factor, factor_days, raw_start, raw_end, base_start, base_end, offsets: [{resource, id, label, days, rule}], offset_days, shifted_start, shifted_end, rule: {target, own, days}?}`. The date is `shifted_start` on its day's 22:00 UTC reset. `factor` is the public prediction factor |
+| `POST /site-admin/lab/dry-run` | `{writes: [{op: "create" \| "update", resource, id?, body: {fields}}], as_of?}` | `{as_of, cap, ok, writes: [{index, op, resource, id, label, ok, deferred, version, stale, errors, changes: [{field, before, after}], import_owned}], dates: {moved: [{resource, id, label, before, after}], rows}, bot, warnings: [{kind: "stale" \| "import" \| "peak", index, message, fields?}]}`: the Lab's change set, checked and NOT saved (`site_admin/lab_changes.py`). Each write runs the page's own form and inline formsets up to and including validation, never a save and a rollback (a rolled-back save still drops the caches). A form's refusal comes back under its `index` and the rest is still checked. `version` is the record's current one, which Publish sends back. `stale` means the record has a trail row newer than `as_of` (the snapshot's). `deferred` marks a write that points at a record the same set adds (`{"$ref": n}`): it is checked at Publish. `import_owned` lists the edited columns the next deploy's game-file import sets again. `dates.rows` is the whole calendar as it would be, in `GET /site-admin/lab/dates`'s row shape (a new row's id is below zero, minus its place in the set); `null` when the set touches no dated table. `bot` is the Discord bot's moves, as the editor's preview lists them. `400` for the whole set when a write is not a create or an update, names a table outside the snapshot, removes an inline row, or the set is over `cap` (100, `code: "cap"`). Throttle scope `site_admin_lab_check` |
+| `POST /site-admin/lab/publish` | `{writes, note?}` (each update carrying its dry run's `version`) | `POST /site-admin/batch`'s answer: the same guard, then the engine's batch, all or nothing, one History entry, one Undo. Each trail row's note is `Lab` or `Lab: <note>`. The only way a Lab change is saved |
+| `GET /site-admin/lab/scripts` | none | `{scripts: [{id, name, kind: "script" \| "check", source, by, mine, can_change, updated_at}], cap}`: the team's saved scripts, everyone's, the newest save first (`site_admin/lab_scripts.py`). `by` is the saver's handle, `null` once that account is gone. The text is stored and handed back; the server never runs it |
+| `POST /site-admin/lab/scripts` | `{name, source, kind?}` | `201` with the script's row. The saver is the caller, whatever the body says. `400` with `errors: [{path, message}]` for a blank or over-long name (80), an empty or over-long source (20,000), an unknown kind, or a value that is not text; `400` with `code: "cap"` at 200 scripts. Throttle scope `site_admin`. No trail row |
+| `PATCH /site-admin/lab/scripts/<id>` | any of `{name, source, kind}` | The script's row, with the caller as its saver now. `403` unless the caller saved it or is a superuser; `404` for an unknown id |
+| `DELETE /site-admin/lab/scripts/<id>` | none | `204`. The same `403` and `404`. It is gone: nothing keeps a copy |
 
 ## Gallery
 
@@ -2410,47 +2487,14 @@ There is **no step-up equivalent of `free_pulls` or featured cards.** A step-up 
 free pulls, and the player picks their own cards from the back catalogue, so there is no
 `umas` / `support_cards` array to send.
 
-### `GameEvent`
-
-`start_date`/`end_date`/`is_predicted`/`applied_offset_days` are RESOLVED from the linked `banner_timeline` (a `GameEvent` has no `schedule_offset_days` of its own — it inherits whatever offset its banner ended up with)
-(not stored columns) — `end_date` trails the banner's own resolved end date by 4 days.
-`banner_timeline` is a nullable id: not every event ties to a single banner (some tie to
-Champions Meeting rewards instead, some are multi-banner campaign events), in which case
-`start_date`/`end_date` are `null` and `is_predicted` is `false`. The standalone `GET
-/events` route only ever resolves **confirmed** dates (no prediction) — the richer,
-possibly-predicted dates shown here are exclusive to `/calculator-data`.
-
-Reward amounts are fields on the event itself (no separate reward model/list).
-`carat_amount` and the ticket/shard/crystal fields are earned once `start_date` passes;
-`carats_throughout` is carats only, prorated client-side by elapsed time across
-`start_date`..`end_date` — see `backend/docs/income-calculation.md`.
-
-```json
-{
-  "id": 1,
-  "name": "string",
-  "image": "url | null",
-  "start_date": "ISO8601 | null",
-  "end_date": "ISO8601 | null",
-  "is_predicted": false,
-  "banner_timeline": 1,
-  "carat_amount": 0,
-  "carats_throughout": 0,
-  "support_ticket_amount": 0,
-  "uma_ticket_amount": 0,
-  "sr_shard_amount": 0,
-  "sr_crystal_amount": 0,
-  "ssr_shard_amount": 0,
-  "ssr_crystal_amount": 0
-}
-```
-
 ### `StoryEvent` (from `story_event_data`)
 
 An event and the free rewards it gives, for the Timeline row under its banner: a story
-event, a main story chapter, an anniversary's missions or a special event (`kind`). **Display
-only**: the income ledger never reads it (that is `GameEvent`), and its cards and umas never
-reach selector eligibility. Only events linked to a banner are sent.
+event, a main story chapter, an anniversary's missions or a special event (`kind`). This key
+is what the Timeline draws; the planner's event income comes from the same rows, but through
+`income_ledger` (every row with `in_income` on, shown or not), never from this key. Its cards
+and umas never reach selector eligibility. Only events the Timeline can place under a banner
+are sent (their own banner, else the one running at their start).
 
 - `kind` is `"story"`, `"main_story"`, `"anniversary"` or `"special"`. `game_id` is the game's
   id within its kind, null on an event an editor made by hand.
@@ -2510,36 +2554,42 @@ reach selector eligibility. Only events linked to a banner are sent.
 
 ### `IncomeLedgerRow` (from `income_ledger`)
 
-The flat, date-sorted timeline the projection queries for cumulative income totals, instead of accruing income window by window as it walks. Assembled by `calculatorapi/ledger.py` from the `GameEvent`, `ChampionsMeeting` and `LeagueOfHeroes` rows and date maps already built for this request — no extra queries, no prediction of its own.
+The flat, date-sorted timeline the projection queries for cumulative income totals, instead of accruing income window by window as it walks. Assembled by `calculatorapi/ledger.py` from the event rows (`StoryEvent` with `in_income` on), `ChampionsMeeting` and `LeagueOfHeroes`, with the dates resolved for this request; no prediction of its own.
+
+`kind` is `event`, `champions_meeting` or `league_of_heroes`; every row has the same keys. An
+event row (a story event paying 2,160 carats over 4 days):
 
 ```json
 {
-  "date": "ISO8601",
-  "kind": "event | champions_meeting | league_of_heroes",
+  "date": "2026-12-01T22:00:00Z",
+  "kind": "event",
   "source_id": 1,
-  "name": "Narita Brian",
+  "name": "Sweet Memories Teatime",
   "is_predicted": false,
-  "throughout_end": "ISO8601 | null",
   "event_number": null,
-  "carats": 80,
-  "carats_throughout": 1050,
-  "uma_tickets": 0,
-  "support_tickets": 0,
-  "ssr_shards": 0,
+  "payouts": ["2026-12-01T22:00:00Z", "2026-12-02T22:00:00Z", "2026-12-03T22:00:00Z", "2026-12-04T22:00:00Z"],
+  "tickets_at": null,
+  "shards_at": null,
+  "event_kind": "story",
+  "day_carats": [540, 540, 540, 540],
+  "carats": 2160,
+  "uma_tickets": 2,
+  "support_tickets": 2,
+  "ssr_shards": 3,
   "ssr_crystals": 0,
-  "sr_shards": 0,
+  "sr_shards": 3,
   "sr_crystals": 0
 }
 ```
 
-Five things to know:
+Six things to know:
 
-- **`date` is the instant the reward lands** — an event's resolved start; for a race event, its resolved **end less that kind's `RACE_REWARD_LEAD_TIME`**. A Champions Meeting or League of Heroes settles its placements at the daily reset **a day before** its window closes, so its row sits a day ahead of the end date the timeline shows (LoH since 2026-10-29; it used to be dated at its end). The offset is a `timedelta` of 23:59:59, so it preserves time of day — a CM closing 21:59:59 pays at 22:00:00 the day before. The client credits a row to a banner when `date <= banner end`, so a CM ending the day after a banner is never credited to that banner: its rewards arrive a minute after the banner closes.
-- **`payouts` lists the instants a race event pays, one per payout day** (5 for a CM, 8 for an LoH; `calculatorapi/race_payouts.py`), the last always equal to `date`. Empty on `event` rows. **`tickets_at` / `shards_at`** are when a race event pays the rank's tickets and its shards (a CM both with the finals, at `date`; an LoH shards on day 3, tickets on day 4), each one of `payouts`; null on `event` rows. Each CM / LoH rank, and each of its `rewards` rows, carries `day_amounts`, the carats paid at each of those instants (`[]` = the rank pays everything at `date`; on a `rewards` row, the rank's own split scaled to the row's total).
-- **Race rows carry no amounts.** `champions_meeting` / `league_of_heroes` rows are indicators; what a placement pays depends on the user's rank row, which only the client knows. Every amount field is still present (as `0`), so the client never guards on shape.
+- **`date` is the instant the reward lands** — an event's resolved start (on a Legend Race event, each race's start); for a race event, its resolved **end less that kind's `RACE_REWARD_LEAD_TIME`**. A Champions Meeting or League of Heroes settles its placements at the daily reset **a day before** its window closes, so its row sits a day ahead of the end date the timeline shows (LoH since 2026-10-29; it used to be dated at its end). The offset is a `timedelta` of 23:59:59, so it preserves time of day — a CM closing 21:59:59 pays at 22:00:00 the day before. The client credits a row to a banner when `date <= banner end`, so a CM ending the day after a banner is never credited to that banner: its rewards arrive a minute after the banner closes.
+- **`event_kind` and `day_carats` are set on `event` rows** (`ledger._event_rows`): the event's kind, and on a multi-day event the carats each of `payouts` brings (`reward_schedule.py`; day k is `round(rest x k / days) - round(rest x (k - 1) / days)`, the first day also carrying `first_day_carats`; the rule is in `income-calculation.md`, "Event Rewards"). `carats` is the WHOLE event, so a client that predates `day_carats` counts it all at `date`. An event that pays in one go has `payouts` and `day_carats` empty. Tickets and shards always come at `date`. A Legend Race event is one row per race, at that race's start, with that race's carats and shards. Null / `[]` on race rows.
+- **`payouts` lists the instants a row pays, one per payout day.** On a multi-day `event` row the first is `date` and the later days follow the event's `later_days_at`. On a race row there are 5 for a CM and 8 for an LoH (`calculatorapi/race_payouts.py`), the last always equal to `date`. **`tickets_at` / `shards_at`** are when a race event pays the rank's tickets and its shards (a CM both with the finals, at `date`; an LoH shards on day 3, tickets on day 4), each one of `payouts`; null on `event` rows. Each CM / LoH rank, and each of its `rewards` rows, carries `day_amounts`, the carats paid at each of those instants (`[]` = the rank pays everything at `date`; on a `rewards` row, the rank's own split scaled to the row's total).
+- **Race rows carry no amounts.** `champions_meeting` / `league_of_heroes` rows are indicators; what a placement pays depends on the user's rank row, which only the client knows. Every amount field is still present (as `0`), so the client never guards on shape. The crystal fields are `0` on `event` rows too: events carry no crystals.
 - **`event_number` says which race event a row is**: `cm_number` / `loh_number` on race rows, `null` on `event` rows. It exists because what a rank pays depends on the event's number: each CM / LoH rank in `/calculator-data` carries `rewards`, `[{"from_event_number": 30, "income_amount": 3800}, ...]` ascending, and the client pays the largest `from_event_number` at or below the row's number, else the rank's own `income_amount` (`raceRewardAmount` in `frontend/src/utils/incomeLedger.ts`). The public `/championsmeetingranks` and `/leagueofheroesranks` carry the same list. The number rather than `source_id`, because it is the identity the game and the sheet use, and it is stable across databases.
-- **`throughout_end` is the linked banner's end, with `GAME_EVENT_END_DATE_BUFFER` already removed.** The `carats_throughout` pool decays over the banner, not over the event, whose own `end_date` trails it by 4 days. Emitting it pre-stripped is what stops the client keeping its own copy of that constant.
-- **No rows are filtered by "today".** The ledger is a set of dated facts, past ones included; the projection applies `today < date <= end` client-side so the whole calculation shares one anchor. Rows with no *resolvable* date are dropped, since a ledger row's only purpose is its position on the calendar.
+- **No rows are filtered by "today".** The ledger is a set of dated facts, past ones included; the projection applies its window client-side (`now <= instant <= end` for event payouts, `today <= date <= end` for race rows) so the whole calculation shares one anchor. Rows with no *resolvable* date are dropped, since a ledger row's only purpose is its position on the calendar.
 
 ### `CalculationConstants` (from `calculation_constants`)
 
@@ -2559,7 +2609,7 @@ Two things to know:
   `DecimalField` as a string by default; these are coerced to floats because the
   client feeds them straight into arithmetic, and `"0.664" * 2` is a silent `NaN`
   in JavaScript rather than an error. Affects `prediction_factor`,
-  `throughout_decay_k`, `throughout_decay_linear_slope`, `step_up_target_rate` and the
+  `step_up_target_rate` and the
   ten rate-up constants (`rate_up_rate_1..3`, `rate_up_pool_1..3`, and the support
   cards' `support_rate_up_rate_1..2`, `support_rate_up_pool_1..2`).
   **Every `DecimalField` added here needs the same coercion**, and a test walks the
@@ -2679,7 +2729,7 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
 
 **Date fields.** `start_date`/`end_date` are the **resolved** global dates: the confirmed global dates when set, otherwise dates **predicted** from the JP schedule (see `backend/calculatorapi/predictions.py`). `is_predicted` is `true` when they are an estimate. The raw source fields (`jp_start_date`, `jp_end_date`, `global_start_date`, `global_end_date`) are also exposed; `global_*` is null until a banner is officially confirmed. The same resolved values and `is_predicted` appear on every nested `banner_timeline` (inside `banner_uma_data`, `banner_support_data`, and `user_planned_banner_data`), keyed consistently by timeline id.
 
-**Schedule offsets.** `schedule_offset_days` is the row's own manual correction to the prediction (0 for almost every row); `applied_offset_days` is the cumulative total — its own plus every offset earlier in the calendar — **already baked into** `start_date`/`end_date`. Both are 0 on confirmed rows, which offsets never touch. The cascade spans banners, Champions Meetings and League of Heroes together, so a banner's offset can show up as a non-zero `applied_offset_days` on a later Champions Meeting. `applied_offset_days` is diagnostic only — the dates are complete without it. See `backend/docs/data-model.md` for the rule.
+**Schedule offsets.** `schedule_offset_days` is the row's own manual correction to the prediction (0 for almost every row); `applied_offset_days` is the cumulative total — its own plus every offset earlier in the calendar — **already baked into** `start_date`/`end_date`. Both are 0 on confirmed rows, which offsets never touch. The cascade spans banners, Champions Meetings and League of Heroes together, so a banner's offset can show up as a non-zero `applied_offset_days` on a later Champions Meeting. `applied_offset_days` is diagnostic only — the dates are complete without it. See `backend/docs/data-model.md` for the rule. **Relative offsets** (banners only): `offset_relative_to` / `offset_own_point` / `offset_relative_days` / `offset_reference_point` place a banner against an earlier one; `rule_offset_days` is the offset the pass worked out for it (a decimal, null without a rule or when it can't apply) and `rule_met` whether the final dates obey it. `applied_offset_days` can then be a decimal (two places). See "Relative offsets" in `backend/docs/data-model.md`.
 
 **`event_type`.** A constant tag identifying which model a row came from. The frontend merges `banner_timeline_data`, `champions_meeting_data` and `league_of_heroes_event_data` into one sorted timeline array and narrows on this. It exists because the three shapes are **not** reliably distinguishable structurally: `ChampionsMeeting` and `LeagueOfHeroes` are field-identical apart from their number, and a `BannerTimeline` shares every base field with both. Emitted by `EventTypeMixin` (`calculatorapi/views/mixins.py`) on the three serializers that feed those keys — *not* on the flat `BannerTimelineSerializer` used for nested banners and `GET /bannertimelines`.
 
@@ -2697,6 +2747,12 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
   "global_end_date": "ISO8601 | null",
   "schedule_offset_days": 0,
   "applied_offset_days": 0,
+  "offset_relative_to": "banner id | null",
+  "offset_reference_point": "start | end",
+  "offset_own_point": "start | end",
+  "offset_relative_days": 0,
+  "rule_offset_days": "number | null (5.04)",
+  "rule_met": "bool | null",
   "image": "url | null",
   "banner_umas": [ { "id": 1, "name": "string", "free_pulls": 0, "is_recommended": false, "admin_comments": "string | null", "umas": [ { ...uma + "recommendation": "string | null" } ] } ],
   "banner_supports": [ { ... } ],

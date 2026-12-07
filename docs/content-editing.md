@@ -19,12 +19,17 @@ is a row in the menu).
 **Admin view: click a thing to edit it.** Press **Admin view**. Everything you can
 edit is outlined in blue: a banner window, each banner, every uma and support card
 (anywhere on the site), a Champions Meeting or League of Heroes, a course map, a
-skill. Click one and its editor opens beside it. Hold **Alt** while you click to use
-the page normally instead. Press Admin view again to see the page exactly as a
-player does.
+skill. Point at one and a small label says what it is. Click it and its editor opens in
+a window down one side of the screen, on the side away from where you clicked, so the
+thing you are editing stays in view. A button at the top of the editor moves it to the
+other side. Hold **Alt** while you click to use the page normally instead. Press Admin
+view again to see the page exactly as a player does.
 
-**The editor.** It holds the same fields as that record's page in the admin site, in
-the same sections, with the same help text.
+**The editor.** It holds the same fields as that record's page in the admin site, with
+the same help text, in tabs: **Details**, one for each set of rows (a window's banners),
+**Sources and notes**, and **History** (that record's own changes). **Save** stays at the
+bottom. After a save, **Undo** beside "Saved" puts it back. The **...** menu opens the
+record's full page in the Admin panel or in the admin site, and holds Delete.
 - Dates and times are in **UTC**, as in the admin site.
 - A picture: **Library** picks one already uploaded, **Upload** adds a new one from
   your computer.
@@ -41,18 +46,28 @@ the same sections, with the same help text.
 - A skill row an uma or card gets from the game files comes back at the next update if
   you remove it. A row you added yourself stays.
 
-**The admin window** (bottom left while Admin view is on) holds what has nothing to
-click: on the Timeline, **Add a banner window** and the other adds, and **Confirm
-global dates**, which takes a run of predicted banners at once. On the PvP page, **Add
-a Champions Meeting** (its number filled in) and the other adds, **Edit this course**,
-**Rank rewards** and **Edit this guide**. On the Encyclopedia, **Add an uma**, **Add a
-support card** and **Add a skill**: after you save, the new page opens.
+**The admin bar** (along the bottom while Admin view is on) holds what has nothing to
+click. **Add** and **Tools** are the page's own: on the Timeline, **Add a banner window**
+and the other adds, and **Confirm global dates**, which takes a run of predicted banners
+at once. On the PvP page, **Add a Champions Meeting** (its number filled in) and the
+other adds, **Edit this course**, **Rank rewards** and **Edit this guide**. On the
+Encyclopedia, **Add an uma**, **Add a support card** and **Add a skill**: after you
+save, the new page opens. **On this page** counts each kind of record the page shows and
+opens the first of a kind. **Needs attention** lists what on this page wants a look.
+**Changes** holds the edits you have set aside, with **Publish** beside it. **Figures**
+puts a dot on each record that needs attention and shows how many players planned each
+banner. **Find** opens the command bar, and **Panel** opens the Admin panel. On a phone
+the bar is a strip of five and each list opens as a sheet.
 
-**The Admin panel** (`/app/admin`) has every table as a searchable list: **Today**
-(quick adds and the latest changes), **Content**, **Site**, and **History & tools**.
-**History** lists every change anyone made, on the site or in the admin site, newest
-first, with **Undo** where a change can be put back. If it can't (a delete, a list
-action), it says why.
+**The Admin panel** (`/app/admin`) has four pages. **Today**: the banners running now or
+starting in the next two weeks and whether each is ready (dates, picture, purpose lines),
+what needs attention, the latest changes and what the Discord bot will post. **Schedule**:
+banner windows, Champions Meetings and League of Heroes on a three-month board. **Library**:
+every table as a searchable list, grouped by job, with a count beside each. A table can
+hide columns (the columns button), and the uma and support card tables can show as a grid
+of pictures. **History**: every change anyone made, on the site or in the admin site,
+newest first, each showing what changed, with **Undo** where a change can be put back. If
+it can't (a delete, a list action), it says why.
 
 **Before you save.** While you edit, the page behind shows your unsaved values, marked
 **Not saved**, and the bar above Save lists what the save would change: which banners and
@@ -62,20 +77,23 @@ changes for players until you press Save.
 **Keys** (never while you are typing in a box): **E** opens whatever is under the pointer,
 **J** and **K** step to the next and previous record of the same kind, **Escape** closes
 the editor, **Ctrl+Z** (Cmd+Z on a Mac) undoes your last change in this tab, and **Ctrl+K**
-opens the command bar to find any record or tool by name. Ctrl+Z writes to the live site
+opens the command bar to find any record or tool by name. Before you type, it lists this
+page's tools, the records you changed lately and the panel's pages. **Enter** opens a
+record here and **Ctrl+Enter** opens its page in the panel. Ctrl+Z writes to the live site
 like Save does, and it says what it undid. It won't undo past a delete.
 
 **Many at once.** Tick rows in a list in the Admin panel, or Shift-click tiles on a page,
 to set one thing on all of them (Recommended, a banner's category, time-limited, a
 placeholder card). It shows how many would change first, and History shows the lot as one
 change with one **Undo all**. **Add to changes** beside Save sets an edit aside instead, to
-publish several together with **Publish all** in the admin window.
+publish several together with **Publish** in the admin bar. **Drop all** in the Changes
+list throws them away, and asks first.
 
 **What needs a look.** Today lists what probably wants an editor (a window with no
 picture, an event with every reward at zero, cards in the game files that aren't on the
 site yet), and each record shows its own. **Mark as fine** takes one off the list; **Show
-dismissed** brings it back. Today also lists what starts in the next two weeks and what
-the Discord bot will post.
+dismissed** brings it back. The list is in two parts: what matters before the next banner,
+and the backlog.
 
 **From the game files.** **Add a banner from the game files** (Timeline) drafts a window
 from a support banner the game has and the site doesn't; a new Champions Meeting or League
@@ -187,6 +205,28 @@ currently shifting the calendar. To undo an offset, set it back to `0`.
 You can also enter a negative number to pull dates *earlier*, if global gets
 ahead rather than behind.
 
+#### Placing a banner against another one (relative offset)
+
+Most offsets aren't really delays: they keep two banners lined up the way they
+are on JP, for example a second banner that ends on the same day as the first.
+A plain number does that only until the predictions change. The **Relative
+offset (advanced)** box on a banner does it for good:
+
+1. **Relative to banner**: pick the earlier banner (it must start on an earlier
+   day on JP).
+2. **Place**: this banner's end (or start)...
+3. **Days after**: ...this many days after (negative for before)...
+4. **Counting from that banner's**: ...that banner's end (or start).
+
+The defaults, end / 0 / end, mean "ends on the same day". An anniversary's Part 2
+that overlaps Part 1 by one day is *start*, *-1*, *end*. The site works out the
+offset that makes it true, often a fraction of a day such as **+5.04**, and every
+later banner, Champions Meeting and League of Heroes event moves with it, exactly
+like a plain offset. **Worked out now** on the banner's page shows the number.
+
+Use a relative offset or a plain number on a banner, not both. A banner that
+another banner is placed against can't be deleted until that rule is cleared.
+
 ### Seeing which banners players care about
 
 The Uma banner and Support card banner lists have a **Planned by** column —
@@ -237,26 +277,38 @@ purpose → Empty** filter shows every card that doesn't have one yet.
 
 ## Events
 
-**Game events** hold an event's name, dates, and image; its **reward amounts**
-(carats, tickets, shards, crystals) are edited directly on the same page, under
-a **Rewards** section. There are two carat fields:
+Story events, main story chapters, anniversary missions, special events and the kinds in
+**Event kinds** (login gifts, Legend Race events and so on) all live on one page, **Free card
+events**. Champions Meetings, League of Heroes and Daily legend races keep their own pages.
+There is no **Game events** page any more: players' event carats now come from the events on
+this page.
 
-- **Carat amount** — paid out in full as soon as the event starts (along with
-  every ticket/shard/crystal field on the page).
-- **Carats throughout** — spread evenly across the whole event's run instead of
-  paid all at once, for campaigns that trickle out carats day by day rather than
-  granting them in one lump.
+**An event's rewards are players' income.** When an event's **Counts in the planner** box is
+ticked, its **Rewards** (carats, tickets, shards) go into every player's carat projection,
+paid the way the **How it pays** section says:
 
-Both directly affect players' projections, so keep the amounts accurate to the
-in-game event.
+- **Days it pays over:** how many days the carats are spread across. 1 pays everything when
+  the event starts. A story event pays over 4.
+- **First-day carats:** the part of the carats paid in one go on the first day, on top of
+  that day's share. A login gift of 3,300 carats and then 300 a day for nine more days is
+  6,000 carats, 3,000 of them first-day, over 10 days.
+- **Later days arrive at:** the same time of day as the start, or the daily reset (15:00
+  UTC). Login gifts usually follow the reset.
+- **Predicted start hour:** the time of day an event lands on while its Global date is
+  still a guess.
+
+Tickets and shards always arrive on the first day. A Legend Race event pays each race's
+carats and shards when that race starts. Untick **Counts in the planner** and the event
+stops counting, though it still shows on the site. A change here reaches players' numbers
+the next time they load the page, so keep the amounts accurate to the in-game event.
 
 ### Story events
 
 **Story events** are the game's limited-time events that run with a banner and give
 away a free support card. Each one shows on the Timeline as a row under its banner, with
-its logo, name, the last day to claim rewards, what it pays, and its free cards. They are
-for show only: changing one never changes anyone's carat projection (that is Game events,
-above).
+its logo, name, the last day to claim rewards, what it pays, and its free cards. Like every
+event on this page, its rewards count toward players' carat projections while **Counts in
+the planner** is ticked (see above).
 
 You don't add them. Every deploy reads them from the game's files: the name, the dates,
 the rewards and the cards. What's left for you:
@@ -283,7 +335,21 @@ kind and number: `main-story-7.png`, `anniversary-138.png`, `special-1001.png`.
 Like story events, the deploy adds main story chapters, anniversary missions and the fan
 event by itself, with their free cards and characters, and leaves your picture, working name,
 marks and banner choice alone. Their reward amounts (carats, tickets) start at zero, because the
-game's files don't list them; fill them in if you want them shown.
+game's files don't list them; fill them in if you want them shown, and tick **Counts in the
+planner** if they should count.
+
+**The rest of the page.** **On the Timeline** decides whether an event shows on the Timeline:
+**Automatic** shows a story event, main story chapter, anniversary's missions or special
+event, and any other event once it has a picture (its own or its kind's) if its kind says
+pictures put it on the Timeline; **Show** and
+**Hide** are your choice and always win. A Legend Race event shows unless you pick **Hide**.
+Hiding an event never stops it counting in the planner. **Event kinds** in the sidebar holds the kinds beyond the built-in four (login gifts,
+race missions and so on). Each kind's **Pictures put these on the Timeline** box decides
+whether a picture shows its events by itself. It's off for Missions and Race missions: they
+have the game's mission logos, and Admin view shows them with their switch off until you
+turn the kind on or pick **Show** on an event. **Other rewards** keeps what else an event pays (gold and the
+like) for the record; the planner never counts it and the site doesn't show it. **Sources
+and notes** works as it does on a banner, and is only ever seen by the team.
 
 **Adding one by hand.** Some free cards come from gifts and collaborations the game's files
 don't describe. Click **Add**, pick the kind (usually **Special event**), leave **Game id**
@@ -563,14 +629,6 @@ page copies the sections you tick from any other guide into this one. Rows
 are added to what is here; nothing you wrote is overwritten, and a row this
 guide already has (the same uma for a style, say) is skipped. Then edit.
 
-**Loading from the sheet.** **Load from the sheet** at the top of the page
-reads the community sheet's guide for this event (the cup tab if there is one,
-else the ImportRange block) and writes it into this guide. Press **Read the
-sheet** with **Preview only** ticked first: the report says what would be
-written and which names in the sheet matched nothing here. Untick it and read
-again to apply. Applying replaces every section of this guide with the sheet's;
-who can see it stays as you set it.
-
 **Filling in the track skills.** **Fill track green skills** at the top of
 the page adds the green skills this event's track calls for (racecourse,
 direction, ground, season, weather and distance) to the Everyone tab's Green
@@ -682,12 +740,11 @@ next save is held and a box asks whether to **Load theirs** (start from their ve
 or **Keep mine** (save yours over it). Either way both versions are in the history.
 
 **Revision history.** **Actions → Revision history** lists every save: who, when, from
-where (the site, the admin, the sheet). **Restore** puts an earlier version back as a
+where (the site, the admin, a copy, and the sheet for older saves). **Restore** puts an earlier version back as a
 new save, so nothing is ever lost.
 
-**The three tools.** Under **Actions**: **Copy from another guide** (tick the sections;
-rows are added, nothing overwritten), **Load from the sheet** (the community sheet's
-guide for this event; preview first, then it replaces every section) and **Fill track
+**The two tools.** Under **Actions**: **Copy from another guide** (tick the sections;
+rows are added, nothing overwritten) and **Fill track
 green skills** (the green skills this cup's track calls for, added to the general
 skills). Each shows what it would do before it does it.
 

@@ -6,12 +6,12 @@
 > `/calculator-data` request — changing one no longer needs a deploy. The model's
 > field defaults are the current calibration and each carries a `help_text`
 > naming the source spreadsheet cell. The per-rank and per-event amounts (rank
-> tables, `GameEvent` rewards, campaign products) remain ordinary rows as
+> tables, event rewards, campaign products) remain ordinary rows as
 > described below.
 >
-> Two of those constants are known to differ from the sheet and are deliberately
-> left at our current values until the parity harness can measure the change —
-> see the `/sheet-parity` skill.
+> One of those constants (`misc_earnings_monthly`) is known to differ from the
+> sheet and is deliberately left at our current value until the parity harness
+> can measure the change — see the `/sheet-parity` skill.
 
 This document records the game mechanics behind every carat and ticket income source encoded in the backend fixtures and reflected in the frontend projection engine. Update this file whenever real game values change.
 
@@ -178,7 +178,7 @@ Carats and tickets behave differently: the paid carat reward **replaces** the fr
 
 The 500-carat figure is the free tier of the Training Pass — it applies to all accounts once the feature launches, regardless of whether the paid pass is active. The same is true of the 2 free-tier tickets of each type. The shard is not: it is a paid-pass perk, so a free-tier account earns none.
 
-**The SSR shard is the only uncap income that is not dated.** Every other shard and crystal in the projection comes from a `GameEvent`'s reward amounts or a Champions Meeting / League of Heroes payout, all of which land on a specific instant. The pass's shard is monthly, on the same clock as its carats and tickets, so it does not go through the event/race accrual at all — it is added by `cumulativeTrainingPassIncome` and reaches all three places that report shards (the banner rows, the "Income & Resources" tiles, and the Uncap Crystals panel) from that one helper. Constant: `training_pass_paid_ssr_shards`, mirrored by `TRAINING_PASS_PAID_SSR_SHARDS` in `frontend/src/constants/gameConstants.ts`.
+**The SSR shard is the only uncap income that is not dated.** Every other shard in the projection comes from an event's reward amounts or a Champions Meeting / League of Heroes payout, all of which land on a specific instant. The pass's shard is monthly, on the same clock as its carats and tickets, so it does not go through the event/race accrual at all — it is added by `cumulativeTrainingPassIncome` and reaches all three places that report shards (the banner rows, the "Income & Resources" tiles, and the Uncap Crystals panel) from that one helper. Constant: `training_pass_paid_ssr_shards`, mirrored by `TRAINING_PASS_PAID_SSR_SHARDS` in `frontend/src/constants/gameConstants.ts`.
 
 **Free/paid carat split.** Like the Daily Carat Pack, part of the paid pass's reward is purchased currency: 350 of the 2,200 land in the **paid** balance (the only one that can buy discounted pulls), the other 1,850 in the free balance. The free tier's 500 is entirely free carats. The 2,200 total is unaffected, so with the default toggles (discounted pulls off, full-price paid pulls on) projections are unchanged — the split only matters to accounts using discounted pulls. Constants: `TRAINING_PASS_MONTHLY_FREE_CARATS` / `TRAINING_PASS_MONTHLY_PAID_CARATS` in `frontend/src/constants/gameConstants.ts`, with `TRAINING_PASS_MONTHLY_REWARD` derived from their sum.
 
@@ -342,10 +342,38 @@ counts the days already paid. Worked example, LoH #2-5 at Platinum 4 (390, 300, 
 
 ## Event Rewards
 
-Each `GameEvent` carries its own reward amounts directly (no separate reward model): `carat_amount`, `carats_throughout`, `uma_ticket_amount`, `support_ticket_amount`, `sr_shard_amount` / `sr_crystal_amount`, `ssr_shard_amount` / `ssr_crystal_amount`. These fall into two categories:
+Event income comes from the event rows (`StoryEvent`, every kind), each paid on the days the
+game pays it. The full rule, with its worked table, is in `notes/carat-data-sheet-plan.md`
+("The income rule"); the code is `calculatorapi/reward_schedule.py` and `ledger._event_rows`.
 
-- **Immediate (`carat_amount` + all ticket/shard/crystal amounts)**: earned in full as soon as the event's own resolved `start_date` passes. The projection adds these if `start_date` falls strictly after the previous banner's end date and on or before the current banner's end date, same rule as the other date-gated income sources.
-- **Throughout (`carats_throughout`)**: carats only, front-loaded across the event's own `start_date`..`end_date` span rather than granted in one lump or spread at a flat rate. More of the pool is earned early in the event's life, tapering off toward `end_date` (where it reaches exactly 100% earned, with no early cutoff — the event's `end_date` already trails the linked banner's resolved end by a flat 4 days, and that whole span earns continuously through to the last day). The decay curve blends a fast exponential leg with a slower linear leg; see `remainingThroughoutForRow` in `frontend/src/utils/incomeLedger.ts` for the exact formula. Independent of `start_date`.
+An event counts when its `in_income` tick is on and it has a resolved start
+(`predictions.resolve_event_dates`, the same dates the Timeline shows). It then pays:
+
+- **Day 1, at the event's start:** `first_day_carats` plus the first share of the rest
+  (`carat_amount - first_day_carats`), and every ticket and shard
+  (`uma_ticket_amount`, `support_ticket_amount`, `ssr_shard_amount`, `sr_shard_amount`).
+- **Days 2 to `payout_days`:** one share each, at the start's time of day on each following
+  day (`later_days_at = start_time`), or at each 15:00 UTC daily reset after the start
+  (`reset`, the way login gifts pay).
+- **Shares are whole numbers that add up exactly:** day k pays
+  `round(rest x k / days) - round(rest x (k - 1) / days)`, halves rounded up. 2,160 carats
+  over 4 days is 540 a day; 1,000 over 3 is 333, 334, 333. A login gift of 3,300 carats then
+  300 a day for nine more days is `carat_amount` 6,000, `first_day_carats` 3,000,
+  `payout_days` 10.
+- **A Legend Race event pays each race on its own:** that race's carats and shards at that
+  race's start (`predictions.legend_race_dates`: race 1 with the event, each later one three
+  days on).
+
+The ledger carries one row per event (one per race on a Legend Race event); a multi-day row
+lists its instants in `payouts` and the carats of each in `day_carats`. The client
+(`eventCaratsInWindow` in `frontend/src/utils/incomeLedger.ts`) counts a payout when
+`now <= instant <= the banner's end`, so a banner that ends two days into a four-day story
+event is credited the two days already paid, and income stays a function of the banner's
+end date alone. Tickets and shards count when the event's start is inside that window.
+
+Until 2026-12-02 event income came from `GameEvent`, one reward bucket per banner window with
+a "throughout" carat pool spread by a decay curve. Release 2 of the Carat Data Sheet rework
+dropped the model, the curve and its constants (migration `0163_drop_game_events`).
 
 ---
 

@@ -56,6 +56,8 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   race_links.json     jp only: each CM's and LoH's course id and race
                       conditions, by number, which the admin's "Link courses"
                       reads (see extract_race_links)
+  campaigns.json      every campaign: id, start, end (extract_campaigns), which
+                      ties a mission logo to its event
   story_events.json   every story event: name, start, end, claim deadline,
                       rewards and the free cards it gives (see
                       extract_story_events). Global's are the events it has
@@ -106,6 +108,8 @@ Run from backend/:
     python scripts/extract_master_snapshot.py --region jp --mdb /tmp/jp/master.mdb
     python scripts/extract_master_snapshot.py --region jp --mdb /tmp/jp/master.mdb \\
         --skill-icons /tmp/jp/skill_data_processed.csv   # a raw JP mdb: fill its blank icons
+    python scripts/extract_master_snapshot.py --region jp --cdn-token 10021500:TRxCkLAWpLLM \\
+        --keep-icons                                     # JP from its CDN (the daily check)
 """
 
 # One reader per concern in one file, so the run order and the meta counts live
@@ -312,6 +316,25 @@ def load_skill_icons(conn, csv_path):
         if not row["icon_id"] and int(theirs["icon_id"] or 0):
             icons[skill_id] = int(theirs["icon_id"])
     print(f"Filled {len(icons)} blank skill icon(s) from {csv_path}")
+    return icons
+
+
+def kept_icons(conn, skills_path):
+    """
+    {skill id: icon_id} for the skills whose icon the mdb leaves at 0, from the
+    COMMITTED skills.json: the icons an earlier refresh filled from the
+    teammate's CSV (load_skill_icons), carried forward. The daily check can't
+    reach that CSV (it lives in someone's Drive), so it keeps what was filled
+    before; a skill new since then stays at 0, and the check's PR says which.
+    Only a blank is ever filled, so the game's own icon always wins.
+    """
+    path = Path(skills_path)
+    if not path.is_file():
+        return {}
+    before = {skill["id"]: skill["icon_id"] for skill in json.loads(path.read_text(encoding="utf-8"))}
+    blank = [row["id"] for row in conn.execute("SELECT id FROM skill_data WHERE icon_id = 0")]
+    icons = {skill_id: before[skill_id] for skill_id in blank if before.get(skill_id)}
+    print(f"Kept {len(icons)} skill icon(s) from {path}; {len(blank) - len(icons)} still blank")
     return icons
 
 
@@ -1088,6 +1111,24 @@ def _fan_events(conn):
     return events
 
 
+def extract_campaigns(conn):
+    """
+    Every campaign the client knows (`campaign_data`): its id and its two
+    instants. A campaign's mission logo is named by this id
+    (`tex_campaign_mission_logo_<id>`), and the sheet's Missions and Race
+    Missions rows carry no id, so the import ties a row to the one logo
+    campaign that starts on its day (calculatorapi/campaign_import.py,
+    notes/carat-data-sheet-plan.md PR 10). The two regions share ids for the
+    same campaign (63 of 64 rows both date, checked 2026-12-02).
+    """
+    return [
+        {"id": campaign_id, "start": _iso(start), "end": _iso(end)}
+        for campaign_id, start, end in conn.execute(
+            "SELECT campaign_id, start_time, end_time FROM campaign_data ORDER BY campaign_id"
+        )
+    ]
+
+
 def extract_story_events(conn):
     """
     Every story event: its name, its three instants, what it pays and which
@@ -1253,11 +1294,16 @@ def merged_character_colours(snapshot_dirs):
 
 
 # One local per snapshot file, plus the options.
-def extract(mdb_path, region="global", skill_icons=None):  # pylint: disable=too-many-locals
+def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None):  # pylint: disable=too-many-locals
     conn = sqlite3.connect(f"file:{mdb_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row  # columns by name, so no positional unpacking
     try:
-        skills = extract_skills(conn, load_skill_icons(conn, skill_icons) if skill_icons else None)
+        # The teammate's CSV first (checked against this mdb); the committed
+        # icons fill whatever it didn't.
+        icons = load_skill_icons(conn, skill_icons) if skill_icons else {}
+        if keep_icons_from:
+            icons = {**kept_icons(conn, keep_icons_from), **icons}
+        skills = extract_skills(conn, icons)
         cards, card_skills = extract_cards(conn)
         support_cards, support_hints = extract_support_cards(conn, region)
         evolutions = extract_evolutions(conn)
@@ -1300,6 +1346,9 @@ def extract(mdb_path, region="global", skill_icons=None):  # pylint: disable=too
         # import's rate-up half (global's are the gachas it has run, JP's the
         # rest).
         region_only["support_gachas.json"] = extract_support_gachas(conn)
+        # Both clients: the campaign table, for the mission logos (PR 10).
+        if has_table(conn, "campaign_data"):
+            region_only["campaigns.json"] = extract_campaigns(conn)
     finally:
         conn.close()
 
@@ -1333,6 +1382,8 @@ def extract(mdb_path, region="global", skill_icons=None):  # pylint: disable=too
             counts["story_events"] = len(region_only["story_events.json"])
         counts["free_card_events"] = len(region_only["free_card_events.json"])
         counts["support_gachas"] = len(region_only["support_gachas.json"])
+        if "campaigns.json" in region_only:
+            counts["campaigns"] = len(region_only["campaigns.json"])
     else:
         counts.update({name.removesuffix(".json"): len(payload) for name, payload in region_only.items()})
     files.update(region_only)
@@ -1359,6 +1410,12 @@ def main():
     parser.add_argument("--skill-icons", type=Path, metavar="CSV",
                         help="a skill_data_processed.csv for this same mdb: fills the skill icons "
                              "the mdb leaves at 0 (a raw JP mdb); refused unless the rest matches")
+    parser.add_argument("--cdn-token", metavar="TOKEN",
+                        help="jp only: download this build's master.mdb from the JP CDN, a token "
+                             "like 10021500:TRxCkLAWpLLM (scripts/cdn_masterdata.py)")
+    parser.add_argument("--keep-icons", action="store_true",
+                        help="fill the skill icons the mdb leaves at 0 from the committed "
+                             "skills.json (what an earlier --skill-icons filled)")
     parser.add_argument("--out", type=Path, help="output directory (default: per region)")
     parser.add_argument("--dry-run", action="store_true", help="print counts, write nothing")
     parser.add_argument("--only", action="append", metavar="FILE",
@@ -1372,6 +1429,12 @@ def main():
         # is never kept, only the JSON (the point of the snapshot).
         with tempfile.TemporaryDirectory() as tmp:
             run(args, cdn_download(args.cdn_version, Path(tmp)))
+        return
+    if args.cdn_token is not None:
+        if args.region != "jp" or args.mdb is not None:
+            raise SystemExit("--cdn-token is jp only, and replaces --mdb")
+        with tempfile.TemporaryDirectory() as tmp:
+            run(args, cdn_download_jp(args.cdn_token, Path(tmp)))
         return
     run(args, None)
 
@@ -1392,6 +1455,21 @@ def cdn_download(version, folder):
     }
 
 
+def cdn_download_jp(token, folder):
+    """cdn_download() for a JP build token. The token is kept in meta.json: the
+    build number alone can't fetch the build again."""
+    import cdn_masterdata  # pylint: disable=import-outside-toplevel,import-error
+    path = folder / "master.mdb"
+    entry = cdn_masterdata.jp_download_mdb(token, path)
+    print(f"Downloaded JP {token}'s master.mdb from the CDN ({path.stat().st_size} bytes)")
+    return path, {
+        "cdn_version": entry["version"],
+        "cdn_token": entry["token"],
+        "cdn_master_size": entry["size"],
+        "cdn_master_hash": entry["hash"],
+    }
+
+
 def run(args, cdn):
     """Extract and write. `cdn` is (mdb path, meta fields) for a CDN download."""
     if cdn is not None:
@@ -1407,7 +1485,8 @@ def run(args, cdn):
 
     if args.skill_icons is not None and not args.skill_icons.is_file():
         raise SystemExit(f"skill icons CSV not found at {args.skill_icons}")
-    files = extract(args.mdb, args.region, args.skill_icons)
+    keep_from = args.out / "skills.json" if args.keep_icons else None
+    files = extract(args.mdb, args.region, args.skill_icons, keep_from)
     if cdn is not None:
         # A downloaded file's mtime is the moment of the download, which says
         # nothing about the game data; the version and hash say everything.

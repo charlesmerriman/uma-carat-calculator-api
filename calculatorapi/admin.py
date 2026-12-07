@@ -43,14 +43,18 @@ with the site. The two event admins here only link to it (pvp_guide_link).
 # admin_content.py is worth doing as its own change.
 # pylint: disable=too-many-lines
 
+import functools
 from datetime import timedelta
 
+from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.views.main import ORDER_VAR
 from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
 from django.db import models
-from django.db.models import Count, F, Min, Q
+from django.db.models import Case, Count, DateTimeField, F, Min, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Cast
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
@@ -65,7 +69,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from unfold.overrides import FORMFIELD_OVERRIDES_INLINE
-from unfold.widgets import UnfoldAdminExpandableTextareaWidget
+from unfold.widgets import UnfoldAdminExpandableTextareaWidget, UnfoldAdminSelectWidget
 
 from .admin_image_picker import SpacesImagePickerMixin
 # Importing admin_pvp registers the PvP guide admin; the mixin and fieldset
@@ -83,7 +87,8 @@ from .admin_patreon_import import (
     parse_patreon_csv,
 )
 from .global_release import card_is_released, uma_is_released
-from .predictions import GAME_EVENT_END_DATE_BUFFER
+from .predictions import build_effective_date_maps, resolve_event_dates
+from .site_admin.registry import SITE_TAB_CLASS
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
     CustomUser, Uma, UmaKind, Skill, SkillAlias, SkillEvolutionCondition, UmaSkill, SupportCardSkill,
@@ -94,8 +99,9 @@ from .models import (
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     ChampionsMeeting,
     SupportsOnSupportBanner, UmasOnUmaBanner,
-    GameEvent, LeagueOfHeroes, Scenario,
-    StoryEvent, StoryEventCard,
+    LeagueOfHeroes, Scenario,
+    StoryEvent, StoryEventCard, StoryEventKind,
+    EventKind, EventKindSchedule, LegendRaceEntry, event_kind_choices,
     DailyLegendRaceRelease, DailyLegendRaceUma,
     ChangelogEntry, ChangelogChange,
     SocialAccount,
@@ -279,6 +285,21 @@ class StoryEventCardInline(PicturePickersMixin, TabularInline):
     extra = 0
 
 
+class LegendRaceEntryInline(PicturePickersMixin, TabularInline):
+    """The races of a Legend Race event, edited on the event's page: the uma to
+    beat and what beating her pays. Shown in place of the free rewards when the
+    event's kind is a Legend Race kind (StoryEventAdmin.get_inlines).
+
+    No dates: a race's dates follow from the event's start and its place in
+    the order (models/story_event.py, LegendRaceEntry).
+    """
+    model = LegendRaceEntry
+    fields = ("uma", "order", "carat_amount", "ssr_shard_amount", "sr_shard_amount", "image")
+    autocomplete_fields = ("uma",)
+    ordering = ("order", "id")
+    extra = 0
+
+
 class AnniversaryEventProductInline(TabularInline):
     """The carat packs and selectors a campaign sells."""
     model = AnniversaryEventProduct
@@ -338,6 +359,114 @@ class GlobalDatesStatusMixin:  # pylint: disable=too-few-public-methods
         )
 
 
+class EffectiveDatesMixin:
+    """
+    Adds sortable "Starts" and "Ends" columns: the dates the SITE shows for a
+    row. A confirmed row's are its global dates; a predicted row's are worked
+    out from the JP schedule and every schedule offset (predictions.py), which
+    is why they are not a column of the table and the global date columns are
+    blank for most upcoming rows.
+
+    HOW A COMPUTED DATE BECOMES SORTABLE. The whole calendar is resolved once
+    per list (`build_effective_date_maps`, about 7 ms for 205 windows), then
+    handed to the database as one CASE expression keyed by primary key
+    (`WHEN id = 73 THEN '2026-12-01 22:00'`...). The database can then ORDER
+    BY and filter on it like a stored column, so the list's own sort and the
+    "when" filter below work with no query per row. The same shape as
+    PlannedByColumnMixin: an annotation, and `ordering=` on the column.
+
+    Always the plural `build_effective_date_maps`: resolving one model alone
+    reads the schedule offsets against an incomplete calendar.
+    """
+
+    def get_queryset(self, request):
+        entries = build_effective_date_maps()[self.model]
+        starts = [When(pk=pk, then=Value(entry["start_date"])) for pk, entry in entries.items()
+                  if entry["start_date"] is not None]
+        ends = [When(pk=pk, then=Value(entry["end_date"])) for pk, entry in entries.items()
+                if entry["end_date"] is not None]
+        # An empty table has no WHEN to write, and CASE needs at least one.
+        # Cast, so the column has a type on PostgreSQL too (a bare NULL has none there).
+        nothing = Cast(Value(None), DateTimeField())
+        return super().get_queryset(request).annotate(
+            effective_start=Case(*starts, output_field=DateTimeField()) if starts else nothing,
+            effective_end=Case(*ends, output_field=DateTimeField()) if ends else nothing,
+        )
+
+    def get_changelist(self, request, **kwargs):
+        return _effective_dates_changelist(super().get_changelist(request, **kwargs))
+
+    @admin.display(description="Starts", ordering="effective_start")
+    def starts(self, obj):
+        return obj.effective_start
+
+    @admin.display(description="Ends", ordering="effective_end")
+    def ends(self, obj):
+        return obj.effective_end
+
+
+@functools.lru_cache(maxsize=None)
+def _effective_dates_changelist(base):
+    """The list class for an admin with EffectiveDatesMixin: `base` (unfold's
+    ChangeList) opening newest first by the date the site shows, so the next
+    banner is at the top and not lost among the rows with no global date.
+
+    WHY THE LIST AND NOT THE ADMIN. The obvious place is `ordering` or
+    `get_ordering` on the admin, and both are wrong here. Django checks
+    `ordering` against the model's own fields, and this is an annotation.
+    `get_ordering` is also read by every OTHER admin page with a picker onto
+    this table (Django orders the related model's plain queryset by it), and a
+    plain queryset has no `effective_start`: every banner, event and scenario
+    page failed on it. The list is the one place that always holds the
+    annotated queryset. A sort the editor picks (`o=`) is untouched.
+
+    Cached per base class: the class is made once, not once per request."""
+
+    class EffectiveDatesChangeList(base):  # pylint: disable=too-few-public-methods
+        def _get_default_ordering(self):
+            return ["-effective_start"]
+
+        def get_ordering(self, request, queryset):
+            if ORDER_VAR in self.params:
+                return super().get_ordering(request, queryset)
+            return ["-effective_start", "-pk"]
+
+    return EffectiveDatesChangeList
+
+
+class EffectiveWhenFilter(admin.SimpleListFilter):
+    """
+    "When" on a list with EffectiveDatesMixin: the rows around today, by the
+    dates the site shows. The Django admin's own date drill-down reads
+    `global_start_date`, which is empty for a predicted row, so it can never
+    find the next banner; this one can.
+    """
+    title = "when"
+    parameter_name = "when"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("around", "Around today"),
+            ("running", "Running now"),
+            ("upcoming", "Upcoming"),
+            ("past", "Past"),
+        )
+
+    def queryset(self, request, queryset):
+        now = timezone.now()
+        if self.value() == "around":
+            # A month back and six weeks ahead: what an editor is working on.
+            return queryset.filter(
+                effective_start__gte=now - timedelta(days=30), effective_start__lte=now + timedelta(days=45))
+        if self.value() == "running":
+            return queryset.filter(effective_start__lte=now, effective_end__gte=now)
+        if self.value() == "upcoming":
+            return queryset.filter(effective_start__gt=now)
+        if self.value() == "past":
+            return queryset.filter(effective_end__lt=now)
+        return queryset
+
+
 class ScheduleOffsetFilter(admin.SimpleListFilter):
     """
     Sidebar filter: which rows are currently carrying a schedule offset? An
@@ -354,10 +483,15 @@ class ScheduleOffsetFilter(admin.SimpleListFilter):
         )
 
     def queryset(self, request, queryset):
+        # A banner's relative offset counts as an offset too; only banners
+        # carry one (BannerTimeline.offset_relative_to).
+        has_offset = ~Q(schedule_offset_days=0)
+        if queryset.model is BannerTimeline:
+            has_offset |= Q(offset_relative_to__isnull=False)
         if self.value() == "set":
-            return queryset.exclude(schedule_offset_days=0)
+            return queryset.filter(has_offset)
         if self.value() == "none":
-            return queryset.filter(schedule_offset_days=0)
+            return queryset.exclude(has_offset)
         return queryset
 
 
@@ -371,9 +505,15 @@ class ScheduleOffsetMixin:  # pylint: disable=too-few-public-methods
     @admin.display(description="Offset", ordering="schedule_offset_days")
     def schedule_offset_display(self, obj):
         days = obj.schedule_offset_days
-        if not days:
+        # A banner's relative offset, in words. Its worked-out number is on the
+        # banner's own page (it needs the whole calendar); the reference's name
+        # comes with the row (list_select_related), so no query per row.
+        if getattr(obj, "offset_relative_to_id", None) is not None:
+            label = relative_offset_words(obj)
+        elif not days:
             return "—"
-        label = f"{days:+d}d"
+        else:
+            label = f"{days:+d}d"
         if obj.global_start_date:
             # Confirmed rows ignore the offset entirely (predictions.py) — the
             # confirmed date already reflects reality.
@@ -384,6 +524,37 @@ class ScheduleOffsetMixin:  # pylint: disable=too-few-public-methods
             label,
         )
 
+
+def relative_offset_words(banner):
+    """A banner's relative offset as a sentence: "End 0 days after Banner A's
+    end", "Start 1 day before Banner A's end"."""
+    days = banner.offset_relative_days or 0
+    unit = "day" if abs(days) == 1 else "days"
+    when = "after" if days >= 0 else "before"
+    return (
+        f"{banner.offset_own_point.capitalize()} {abs(days)} {unit} {when} "
+        f"{banner.offset_relative_to}'s {banner.offset_reference_point}"
+    )
+
+
+# The banner page's relative offset. Its own fieldset, under the plain number,
+# because the two are used one or the other (BannerTimeline.clean).
+RELATIVE_OFFSET_FIELDSET = (
+    "Relative offset (advanced)", {
+        "fields": (
+            "offset_relative_to", "offset_own_point", "offset_relative_days",
+            "offset_reference_point", "relative_offset_now",
+        ),
+        "description": (
+            "Place this banner against an earlier one, for example \"end on the same "
+            "day as Banner A\": the site works out the offset that makes it true, "
+            "and every later banner, Champions Meeting and League of Heroes event "
+            "moves with it, like the plain offset above. It keeps working when the "
+            "predictions change. Use this or the plain offset, not both. It has no "
+            "effect once this banner's global dates are confirmed."
+        ),
+    },
+)
 
 # Shared so the three content admins can't drift apart on the wording of a
 # field whose blast radius is the entire calendar.
@@ -405,6 +576,8 @@ SCHEDULE_OFFSET_FIELDSET = (
 # Shared by the three admins that carry SourceNotes, so they can't drift.
 SOURCES_FIELDSET = (
     "Sources and notes", {
+        # Its own tab in the site's editor (site_admin/registry.py).
+        "classes": (SITE_TAB_CLASS,),
         "fields": ("jp_link", "global_link", "extra_links", "editor_notes"),
         "description": "For the team: never shown on the site.",
     },
@@ -421,25 +594,56 @@ class SourcesColumnMixin:  # pylint: disable=too-few-public-methods
 
 
 @admin.register(BannerTimeline)
-class BannerTimelineAdmin(SourcesColumnMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin, ImagePreviewMixin,
-                          SpacesImagePickerMixin, ModelAdmin):
-    list_display = ("name", "banner_category", "jp_start_date", "global_start_date",
-                    "global_end_date", "global_dates_status", "schedule_offset_display", "source_links")
-    list_filter = ("banner_category", GlobalDatesFilter, ScheduleOffsetFilter)
+class BannerTimelineAdmin(EffectiveDatesMixin, SourcesColumnMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin,
+                          ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
+    # THE FIRST THREE COLUMNS STAY WHERE THEY ARE: the site's Confirm dates tool
+    # sorts this list by position (o=3 is jp_start_date), so a column put in
+    # front of it would re-sort that tool without a word. After them the order
+    # is free. `starts` and `ends` took the place of the two global date
+    # columns: they say the same for a confirmed row, say when a predicted one
+    # is expected, and Status says which it is. Eleven columns wrapped every
+    # row to five lines.
+    list_display = ("name", "banner_category", "jp_start_date", "starts", "ends",
+                    "global_dates_status", "schedule_offset_display", "source_links", "image_preview")
+    list_filter = ("banner_category", GlobalDatesFilter, EffectiveWhenFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
     search_fields = ("name",)  # also powers the autocomplete on banner admins
-    readonly_fields = ("image_preview",)
+    readonly_fields = ("image_preview", "relative_offset_now")
+    autocomplete_fields = ("offset_relative_to",)
+    # The Offset column names a rule's reference banner.
+    list_select_related = ("offset_relative_to",)
     inlines = (BannerUmaInline, BannerSupportInline)
     # Editors always fill the JP dates; global dates only once the banner is
     # confirmed (they're left blank until then, and the app predicts them).
     fieldsets = (
         (None, {"fields": ("name", "banner_category", "image", "image_preview")}),
-        ("JP server dates (always known)", {"fields": ("jp_start_date", "jp_end_date")}),
+        # Global first: it is the pair an editor comes here to fill in. The JP
+        # dates are set once, when the row is made.
         ("Global server dates (fill when confirmed)", {"fields": ("global_start_date", "global_end_date")}),
+        ("JP server dates (always known)", {"fields": ("jp_start_date", "jp_end_date")}),
         SCHEDULE_OFFSET_FIELDSET,
+        RELATIVE_OFFSET_FIELDSET,
         SOURCES_FIELDSET,
     )
+
+    @admin.display(description="Worked out now")
+    def relative_offset_now(self, obj):
+        """The offset the site works out for this banner's rule today, from the
+        whole calendar (the same call /calculator-data makes), and whether the
+        dates obey it. Only on the banner's own page: a list would need it per
+        row."""
+        if obj is None or obj.pk is None or obj.offset_relative_to_id is None:
+            return "–"
+        entry = build_effective_date_maps()[BannerTimeline].get(obj.pk) or {}
+        if not entry.get("is_predicted"):
+            return "Inactive: this banner's global dates are confirmed."
+        days = entry.get("rule_offset_days")
+        if days is None:
+            return "Can't apply: the banner it's placed against has no date, or doesn't start earlier."
+        if not entry.get("rule_met"):
+            return f"{days:+} days, but the dates don't match it (another rule on the same day moves this one)."
+        return f"{days:+} days"
 
 
 class PlannedByColumnMixin:  # pylint: disable=too-few-public-methods
@@ -947,14 +1151,58 @@ STORY_EVENT_GAME_FIELDS = (
 )
 
 
+# The switch stores three values (models/story_event.py); these are their names.
+SHOW_ON_TIMELINE_CHOICES = (("unknown", "Automatic"), ("true", "Show"), ("false", "Hide"))
+SHOW_ON_TIMELINE_LABELS = {None: "Automatic", True: "Show", False: "Hide"}
+
+
+class EventKindFilter(admin.SimpleListFilter):
+    """The kind filter on the event list. `kind` is text with no choices on the
+    model, so Django's own filter would list raw slugs; this lists the four
+    built-in kinds and the Event kinds table by their labels. One query."""
+    title = "kind"
+    parameter_name = "kind"
+
+    def lookups(self, request, model_admin):
+        return event_kind_choices()
+
+    def queryset(self, request, queryset):
+        return queryset.filter(kind=self.value()) if self.value() else queryset
+
+
+class EventDatesFilter(admin.SimpleListFilter):
+    """Finds the events nothing can date: no Global start, no JP start and no
+    banner to borrow one from."""
+    title = "dates"
+    parameter_name = "dates"
+
+    def lookups(self, request, model_admin):
+        return (("none", "No date at all"),)
+
+    def queryset(self, request, queryset):
+        if self.value() == "none":
+            return queryset.filter(
+                global_start_at__isnull=True, jp_start_at__isnull=True, banner_timeline__isnull=True)
+        return queryset
+
+
+def _source_link(url, label):
+    """A source as a link that opens beside the admin, or an en dash for none
+    (.claude/rules/copy.md: an empty cell is an en dash, never an em dash)."""
+    if not url:
+        return "–"
+    return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', url, label)
+
+
 @admin.register(StoryEvent)
 class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
-    """An event and its free rewards: a row under a banner on the Timeline. A
-    story event, a main story chapter, an anniversary's missions or a special
-    event (`kind`).
+    """An event: a row under a banner on the Timeline. A story event, a main
+    story chapter, an anniversary's missions, a special event, or one of the
+    kinds in Event kinds (`kind`).
 
-    Display only, never income: the planner's numbers come from Game events.
-    notes/story-events-plan.md and notes/story-events-plan-2.md have the why.
+    The planner's event income comes from these rows (the "How it pays" block
+    and `in_income`); notes/carat-data-sheet-plan.md has the design, and
+    notes/story-events-plan.md and -plan-2.md the rest.
 
     The import's columns are read-only on an event it made (one with a game
     id), so an edit can't be quietly undone by the next deploy. An event an
@@ -962,10 +1210,10 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     describe) has no game id and stays editable throughout.
     """
     list_display = (
-        "__str__", "kind", "game_id", "banner_timeline", "global_start_at", "jp_start_at",
-        "carat_amount", "rewards_edited",
+        "__str__", "kind_label", "game_id", "banner_timeline", "resolved_start", "global_start_at",
+        "jp_start_at", "carat_amount", "rewards_edited", "timeline_switch", "jp_source", "global_source",
     )
-    list_filter = ("kind",)
+    list_filter = (EventKindFilter, EventDatesFilter, "in_income")
     list_select_related = ("banner_timeline",)
     search_fields = ("name", "working_name", "jp_name", "=game_id")
     autocomplete_fields = ("banner_timeline",)
@@ -976,18 +1224,149 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
             "kind", "game_id", "name", "working_name", "jp_name", "banner_timeline",
             "image", "image_preview",
         )}),
+        ("On the Timeline", {
+            "fields": ("show_on_timeline",),
+            "description": (
+                "Automatic shows story events, main story chapters, anniversary missions, "
+                "special events, Legend Race events and any event with a picture (its own or "
+                "its kind's). Show or Hide always wins."
+            ),
+        }),
         ("Dates from the game", {"fields": (
             "global_start_at", "global_end_at", "global_claim_end_at",
             "jp_start_at", "jp_end_at",
         )}),
         ("Rewards", {"fields": (*STORY_EVENT_REWARD_FIELDS, "rewards_edited")}),
+        ("How it pays", {
+            "fields": ("payout_days", "first_day_carats", "later_days_at", "start_hour", "in_income"),
+            "description": (
+                "How the planner pays this event. Day 1 pays the first-day carats plus the first "
+                "share of the rest, and every ticket and shard; each later day pays one share. "
+                "Untick the last box to leave the event out of the planner."
+            ),
+        }),
+        ("Other rewards", {"classes": ("collapse",), "fields": ("other_rewards", "sheet_key")}),
+        SOURCES_FIELDSET,
     )
 
+    # What "start from this one" copies from an event into a new one: the
+    # kind, the rewards and how they pay, never its dates, names, ids, links,
+    # picture or place on the calendar (Admin mode's extra c, built with the
+    # Carat Data Sheet rework: notes/carat-data-sheet-plan.md, PR 8).
+    START_FROM_FIELDS = (
+        "kind", *STORY_EVENT_REWARD_FIELDS, "payout_days", "first_day_carats", "later_days_at",
+        "start_hour", "other_rewards", "in_income", "show_on_timeline",
+    )
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        source_id = request.GET.get("from")
+        source = StoryEvent.objects.filter(pk=source_id).first() if source_id and source_id.isdigit() else None
+        if source is not None:
+            for name in self.START_FROM_FIELDS:
+                initial[name] = getattr(source, name)
+            initial.pop("from", None)
+        return initial
+
+    def get_queryset(self, request):
+        # The kind's label for a kind that lives in the Event kinds table, read
+        # with the rows: the list's Kind column asks nothing per row.
+        kind_name = EventKind.objects.filter(slug=OuterRef("kind")).values("name")[:1]
+        return super().get_queryset(request).annotate(kind_name=Subquery(kind_name))
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "kind":
+            # Text on the model, a list on the form: the four built-in kinds and
+            # the Event kinds table, read each time the form is built, so a
+            # kind added a moment ago is on offer with no restart.
+            return forms.ChoiceField(
+                choices=event_kind_choices, label="Kind", initial=db_field.default,
+                help_text=db_field.help_text, widget=UnfoldAdminSelectWidget,
+            )
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "show_on_timeline" and field is not None:
+            field.widget.choices = SHOW_ON_TIMELINE_CHOICES
+        return field
+
+    @staticmethod
+    def _import_locked(obj):
+        """Whether the import owns this row's game fields and kind: one of the
+        four built-in kinds with a game id. A Missions or Race Missions row
+        holds a campaign id (PR 10) and stays an editor's to change.
+
+        get_fieldsets and get_readonly_fields must both ask this: a fieldset
+        naming `kind_label` that isn't also read-only is an unknown form field,
+        and the change page (the admin's and Admin mode's) answers 500."""
+        return obj is not None and obj.game_id is not None and obj.kind in StoryEventKind.values
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if not self._import_locked(obj):
+            return fieldsets
+        # On an event the import made, the kind is not editable. Shown by its
+        # label, since a read-only text field would print the bare slug.
+        (title, first), *rest = fieldsets
+        fields = tuple("kind_label" if name == "kind" else name for name in first["fields"])
+        return ((title, {**first, "fields": fields}), *rest)
+
     def get_readonly_fields(self, request, obj=None):
-        readonly = ("image_preview",)
-        if obj is None or obj.game_id is None:
+        readonly = ("image_preview", "sheet_key")
+        if not self._import_locked(obj):
             return readonly
-        return readonly + ("kind",) + STORY_EVENT_GAME_FIELDS
+        return readonly + ("kind_label",) + STORY_EVENT_GAME_FIELDS
+
+    def get_inlines(self, request, obj=None):
+        # A Legend Race event has races where another event has free rewards.
+        if obj is not None and obj.kind not in StoryEventKind.values and EventKind.objects.filter(
+                slug=obj.kind, schedule=EventKindSchedule.LEGEND_RACE).exists():
+            return (LegendRaceEntryInline,)
+        return self.inlines
+
+    def get_changelist_instance(self, request):
+        # "Starts" is each event's resolved start: Global's own date, its
+        # banner's, or one predicted from its JP dates. Worked out once for the
+        # page's rows (a fixed handful of queries), never per row: the page's
+        # rows are swapped for a list carrying their dates, as the skill list
+        # does for its versions.
+        changelist = super().get_changelist_instance(request)
+        rows = list(changelist.result_list)
+        dates = resolve_event_dates(rows)
+        for row in rows:
+            row.resolved_dates = dates.get(row.pk)
+        changelist.result_list = rows
+        return changelist
+
+    @admin.display(description="Starts")
+    def resolved_start(self, obj):
+        if not hasattr(obj, "resolved_dates"):
+            # Not a list page (the lookup above did not run): say nothing,
+            # never "No date", which is a statement about the event.
+            return "–"
+        dates = obj.resolved_dates
+        if not dates or dates["start_date"] is None:
+            return "No date"
+        day = dates["start_date"].date().isoformat()
+        return f"{day}, predicted" if dates["is_predicted"] else day
+
+    @admin.display(description="Kind", ordering="kind")
+    def kind_label(self, obj):
+        if obj.kind in StoryEventKind.values:
+            return StoryEventKind(obj.kind).label
+        # `kind_name` is the annotation from get_queryset; a kind whose row
+        # was deleted under its events still reads as its slug.
+        return getattr(obj, "kind_name", None) or obj.kind
+
+    @admin.display(description="On the Timeline", ordering="show_on_timeline")
+    def timeline_switch(self, obj):
+        return SHOW_ON_TIMELINE_LABELS[obj.show_on_timeline]
+
+    @admin.display(description="JP")
+    def jp_source(self, obj):
+        return _source_link(obj.jp_link, "JP")
+
+    @admin.display(description="Global")
+    def global_source(self, obj):
+        return _source_link(obj.global_link, "Global")
 
     def save_model(self, request, obj, form, change):
         # A reward an editor changes is theirs from now on: the import stops
@@ -998,42 +1377,54 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         super().save_model(request, obj, form, change)
 
 
-@admin.register(GameEvent)
-class GameEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
-    list_display = (
-        "name", "banner_timeline", "confirmed_start_date", "confirmed_end_date",
-        "carat_amount", "carats_throughout",
-    )
-    date_hierarchy = "banner_timeline__global_start_date"
-    ordering = ("-banner_timeline__global_start_date",)
-    search_fields = ("name",)
-    autocomplete_fields = ("banner_timeline",)
-    list_select_related = ("banner_timeline",)
-    readonly_fields = ("image_preview",)
+@admin.register(EventKind)
+class EventKindAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
+    """The kinds of event beyond the four built in: a label, an order, one
+    picture for the whole kind, and the rules its events' dates follow
+    (models/event_kind.py). A new kind of event is a row here, never a deploy.
+
+    A kind's short name can't change once saved, and a kind that events still
+    use can't be deleted: `StoryEvent.kind` is text, so nothing else would
+    stop either from stranding those events.
+    """
+    list_display = ("name", "slug", "order", "date_source", "prediction_anchor", "schedule", "event_count")
+    search_fields = ("name", "slug")
+    ordering = ("order", "name")
     fieldsets = (
-        (None, {"fields": ("name", "banner_timeline", "image", "image_preview")}),
-        ("Rewards", {"fields": (
-            "carat_amount", "carats_throughout",
-            "uma_ticket_amount", "support_ticket_amount",
-            "ssr_shard_amount", "sr_shard_amount",
-            "ssr_crystal_amount", "sr_crystal_amount",
-        )}),
+        (None, {"fields": ("name", "slug", "order", "image", "image_preview", "pictures_show")}),
+        ("Rules", {
+            "fields": ("date_source", "prediction_anchor", "schedule"),
+            "description": "How this kind's events are dated. Nothing reads these yet.",
+        }),
     )
 
-    @admin.display(description="Start date")
-    def confirmed_start_date(self, obj):
-        # Admin-display only, no prediction math -- just the linked banner's
-        # own confirmed date, same rule GameEventSerializer's confirmed-only
-        # variant uses for the standalone /events route.
-        if obj.banner_timeline_id is None:
-            return "—"
-        return obj.banner_timeline.global_start_date or "—"
+    def get_queryset(self, request):
+        # How many events are of each kind, counted with the rows. A subquery,
+        # because `kind` on an event is text and there is no join to count over.
+        events = (
+            StoryEvent.objects.filter(kind=OuterRef("slug")).order_by()
+            .values("kind").annotate(total=Count("pk")).values("total")
+        )
+        return super().get_queryset(request).annotate(event_total=Subquery(events))
 
-    @admin.display(description="End date")
-    def confirmed_end_date(self, obj):
-        if obj.banner_timeline_id is None or obj.banner_timeline.global_end_date is None:
-            return "—"
-        return obj.banner_timeline.global_end_date + GAME_EVENT_END_DATE_BUFFER
+    def get_readonly_fields(self, request, obj=None):
+        return ("image_preview", "slug") if obj is not None else ("image_preview",)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.events_in_use().exists():
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def get_actions(self, request):
+        # "Delete selected" deletes through the queryset, which would skip the
+        # model's own guard on a kind that is in use. One at a time only.
+        actions = super().get_actions(request)
+        actions.pop("delete_selected", None)
+        return actions
+
+    @admin.display(description="Events", ordering="event_total")
+    def event_count(self, obj):
+        return getattr(obj, "event_total", None) or 0
 
 
 @admin.register(Scenario)
@@ -1043,8 +1434,7 @@ class ScenarioAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     No date fields to edit, and no end date to edit anywhere: a scenario takes
     its start from its launch banner and never ends. It stays available forever
     once released, so there is nothing for an end date to mean. The list column
-    shows the banner's confirmed start with no prediction math — same rule
-    GameEventAdmin uses.
+    shows the banner's confirmed start with no prediction math.
 
     No inline: this is a single FK, not a parts table like a campaign's.
     """
@@ -1160,7 +1550,7 @@ class AnniversaryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmi
 
     No date fields to edit: a campaign's dates come from the banner parts on the
     inline below. The list columns show the confirmed span of those parts, with
-    no prediction math — same rule GameEventAdmin uses.
+    no prediction math.
     """
     list_display = (
         "name", "event_type", "part_count", "confirmed_start_date",
@@ -1206,12 +1596,13 @@ class AnniversaryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmi
 
 
 @admin.register(ChampionsMeeting)
-class ChampionsMeetingAdmin(SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin,
-                            ImagePreviewMixin,
+class ChampionsMeetingAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin,
+                            ScheduleOffsetMixin, ImagePreviewMixin,
                             SpacesImagePickerMixin, ModelAdmin):
-    list_display = ("name", "cm_number", "jp_start_date", "global_start_date",
-                    "global_end_date", "global_dates_status", "schedule_offset_display", "source_links")
-    list_filter = (GlobalDatesFilter, ScheduleOffsetFilter)
+    # The first three columns stay where they are (see BannerTimelineAdmin).
+    list_display = ("name", "cm_number", "jp_start_date", "starts", "ends",
+                    "global_dates_status", "schedule_offset_display", "source_links", "image_preview")
+    list_filter = (GlobalDatesFilter, EffectiveWhenFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
     search_fields = ("name",)
@@ -1223,11 +1614,11 @@ class ChampionsMeetingAdmin(SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesSt
         (None, {
             "fields": ("name", "cm_number", "image", "image_preview"),
         }),
-        ("JP server dates (always known)", {
-            "fields": ("jp_start_date", "jp_end_date"),
-        }),
         ("Global server dates (fill when confirmed)", {
             "fields": ("global_start_date", "global_end_date"),
+        }),
+        ("JP server dates (always known)", {
+            "fields": ("jp_start_date", "jp_end_date"),
         }),
         SCHEDULE_OFFSET_FIELDSET,
         ("Track details", {
@@ -1273,12 +1664,13 @@ class ChangelogEntryAdmin(ModelAdmin):
 
 
 @admin.register(LeagueOfHeroes)
-class LeagueOfHeroesAdmin(SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin,
-                          ImagePreviewMixin,
+class LeagueOfHeroesAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin,
+                          ScheduleOffsetMixin, ImagePreviewMixin,
                           SpacesImagePickerMixin, ModelAdmin):
-    list_display = ("name", "loh_number", "jp_start_date", "global_start_date",
-                    "global_end_date", "global_dates_status", "schedule_offset_display", "source_links")
-    list_filter = (GlobalDatesFilter, ScheduleOffsetFilter)
+    # The first three columns stay where they are (see BannerTimelineAdmin).
+    list_display = ("name", "loh_number", "jp_start_date", "starts", "ends",
+                    "global_dates_status", "schedule_offset_display", "source_links", "image_preview")
+    list_filter = (GlobalDatesFilter, EffectiveWhenFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
     search_fields = ("name",)
@@ -1296,11 +1688,11 @@ class LeagueOfHeroesAdmin(SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStat
         (None, {
             "fields": ("name", "loh_number", "image", "image_preview"),
         }),
-        ("JP server dates (always known)", {
-            "fields": ("jp_start_date", "jp_end_date"),
-        }),
         ("Global server dates (fill when confirmed)", {
             "fields": ("global_start_date", "global_end_date"),
+        }),
+        ("JP server dates (always known)", {
+            "fields": ("jp_start_date", "jp_end_date"),
         }),
         SCHEDULE_OFFSET_FIELDSET,
         ("Track details", {
@@ -1803,25 +2195,12 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "support_rate_up_pool_1",
             ),
         }),
-        ("Event carat decay curve", {
-            "description": (
-                "Governs how an event's 'carats throughout' pool is front-loaded "
-                "across its run. Changing these moves every event's contribution "
-                "at once — retune against the parity harness, not by eye."
-            ),
-            "fields": (
-                "throughout_end_offset_days",
-                "throughout_filter_grace_days",
-                "throughout_decay_k",
-                "throughout_decay_linear_slope",
-            ),
-        }),
         ("Global date prediction", {
             "description": (
                 "How unconfirmed Global dates are predicted from the JP schedule. "
                 "These move BANNER DATES, not just income."
             ),
-            "fields": ("prediction_factor", "game_event_end_buffer_days"),
+            "fields": ("prediction_factor",),
         }),
         ("PvP milestones", {
             "description": (

@@ -56,7 +56,6 @@ class AdminSmokeTests(CalculatorTestCase):
         'admin:calculatorapi_uma',
         'admin:calculatorapi_supportcard',
         'admin:calculatorapi_skill',
-        'admin:calculatorapi_gameevent',
         'admin:calculatorapi_championsmeeting',
         'admin:calculatorapi_leagueofheroes',
         'admin:calculatorapi_pvpguide',
@@ -329,11 +328,12 @@ class ImageLibraryTests(CalculatorTestCase):
             image_prefixes(),
             frozenset({
                 'umas/', 'support_cards/', 'banner_timelines/',
-                'game_events/', 'champions_meetings/', 'league_of_heroes/',
+                'champions_meetings/', 'league_of_heroes/',
                 'anniversary_events/', 'step_up_banners/', 'scenarios/',
                 'skills/', 'umas_borderless/', 'umas_layered/base/', 'umas_layered/foreground/',
                 'daily_legend_races/',
                 'support_cards_borderless/', 'story_events/',
+                'event_kinds/', 'legend_races/',
             }),
         )
 
@@ -555,7 +555,7 @@ class SpacesImagePickerFormTests(CalculatorTestCase):
         self.assertEqual(uma.image.name, 'umas/Keeper.png')
 
     def test_change_form_renders_the_picker_for_every_image_admin(self):
-        for base in ['bannertimeline', 'uma', 'supportcard', 'gameevent',
+        for base in ['bannertimeline', 'uma', 'supportcard',
                      'championsmeeting', 'leagueofheroes']:
             with self.subTest(model=base):
                 res = self.client.get(reverse(f'admin:calculatorapi_{base}_add'))

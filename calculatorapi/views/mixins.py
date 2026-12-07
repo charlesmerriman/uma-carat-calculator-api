@@ -15,7 +15,7 @@ class _ResolvedDateMixin(serializers.Serializer):
     a given row.
 
     `applied_offset_days` reports how many days of accumulated schedule offset
-    are already baked into the dates above (see predictions.apply_schedule_offsets).
+    are already baked into the dates above (see schedule_offsets.apply_schedule_offsets).
     It's diagnostic only — the dates are complete without it — but a cascading
     rule is near-impossible to debug from the outside without it.
 
@@ -69,6 +69,24 @@ class EffectiveDateMixin(_ResolvedDateMixin):
             "is_predicted": False,
             "applied_offset_days": 0,
         }
+
+
+class RelativeOffsetMixin(serializers.Serializer):
+    """A banner's relative offset, as the offset pass worked it out
+    (notes/relative-offsets-plan.md): `rule_offset_days` is the number it
+    found (a decimal, or None when the banner has no rule or the rule can't
+    apply), `rule_met` whether the final dates obey the rule (None without a
+    rule). Read from the same map as the dates; serialized without one, a
+    banner shows no worked-out number."""
+
+    rule_offset_days = serializers.SerializerMethodField()
+    rule_met = serializers.SerializerMethodField()
+
+    def get_rule_offset_days(self, obj):
+        return self._entry(obj).get("rule_offset_days")
+
+    def get_rule_met(self, obj):
+        return self._entry(obj).get("rule_met")
 
 
 class EventTypeMixin(serializers.Serializer):
@@ -127,13 +145,14 @@ class FirstJpDateMixin(serializers.Serializer):
         return _DT.to_representation(value) if value is not None else None
 
 
-class GameEventDateMixin(_ResolvedDateMixin):
+class BorrowedDatesMixin(_ResolvedDateMixin):
     """
-    GameEvent has no global_start_date/global_end_date of its own — its dates
-    come entirely from its linked BannerTimeline via a context map built by
-    build_game_event_date_map/build_game_event_confirmed_date_map. If ever
-    serialized without that context, fail safe to unresolved dates rather
-    than raising (there's no meaningful per-object fallback to compute here).
+    For a row with no global_start_date/global_end_date of its own: its dates
+    come entirely from a context map the view built (from the banners it links
+    to, or its own resolved dates). If ever serialized without that context,
+    fail safe to unresolved dates rather than raising (there's no meaningful
+    per-object fallback to compute here). It was GameEventDateMixin until
+    GameEvent was dropped (2026-12-02).
     """
 
     def _fallback(self, obj):
@@ -141,9 +160,9 @@ class GameEventDateMixin(_ResolvedDateMixin):
                 "applied_offset_days": 0}
 
 
-class StoryEventDateMixin(GameEventDateMixin):
+class StoryEventDateMixin(BorrowedDatesMixin):
     """
-    GameEventDateMixin plus `claim_end_date`: the last moment to claim a story
+    BorrowedDatesMixin plus `claim_end_date`: the last moment to claim a story
     event's rewards, a few days after the event (and its banner) ends. Resolved
     by predictions.story_event_dates; the Timeline row shows it and nothing else
     about the dates, since the event runs with its banner.
@@ -159,9 +178,9 @@ class StoryEventDateMixin(GameEventDateMixin):
         return {**super()._fallback(obj), "claim_end_date": None}
 
 
-class AnniversaryEventDateMixin(GameEventDateMixin):
+class AnniversaryEventDateMixin(BorrowedDatesMixin):
     """
-    GameEventDateMixin plus `main_start_date` — the start of the part that IS the
+    BorrowedDatesMixin plus `main_start_date` — the start of the part that IS the
     campaign's event, as opposed to `start_date`, which is when the campaign
     first opens.
 
@@ -203,7 +222,7 @@ class StartInstantDateMixin(_ResolvedDateMixin):
     it stays on _ResolvedDateMixin.
 
     Fails safe to unresolved dates when serialized with no context map, as
-    GameEventDateMixin does — there's no per-object fallback to compute.
+    BorrowedDatesMixin does — there's no per-object fallback to compute.
     """
 
     end_date = None

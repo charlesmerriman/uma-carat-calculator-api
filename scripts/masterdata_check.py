@@ -26,6 +26,16 @@ ONE RUN, IN ORDER
      the version and hash. If that branch already exists, the PR is already
      open, so nothing is done. A staged version never becomes a PR.
 
+JP, ALONGSIDE (add-on C, 2026-12-01). JP can't be scanned: a build is named by
+a token whose checksum can't be guessed (cdn_masterdata.py, "JP"). So step 2
+also reads JP's CURRENT token from uma.moe and walks the JP CDN to its master
+entry; step 3 posts it with Global's; and step 4 opens a JP snapshot PR when
+that build differs from jp_snapshot/meta.json. No "mark live" for JP: the
+token is the build the JP game runs, and everything JP is shown as JP-only
+anyway. The JP PR keeps the icons an earlier refresh filled (--keep-icons) and
+names any skill still without one. A JP failure (uma.moe down, say) never
+stops Global's part: Global runs to the end, then the run fails red for JP.
+
 The PR is the review: game data still reaches production only as a committed
 snapshot that a deploy imports (CLAUDE.md, "nothing loads content INTO prod").
 
@@ -52,6 +62,11 @@ import cdn_masterdata  # noqa: E402  pylint: disable=wrong-import-position,impor
 
 BACKEND = Path(__file__).resolve().parent.parent
 META = BACKEND / "scripts" / "data" / "master_snapshot" / "meta.json"
+JP_META = BACKEND / "scripts" / "data" / "jp_snapshot" / "meta.json"
+JP_SKILLS = BACKEND / "scripts" / "data" / "jp_snapshot" / "skills.json"
+# A JP snapshot PR also refreshes UmaTL's slice: its ids follow the JP snapshot.
+JP_SNAPSHOT_PATHS = ["scripts/data/jp_snapshot", "scripts/data/umatl",
+                     "calculatorapi/data/character_colours.json"]
 # What a snapshot PR may change: the snapshot, and the colours the extractor
 # refreshes alongside characters.json.
 SNAPSHOT_PATHS = ["scripts/data/master_snapshot", "calculatorapi/data/character_colours.json"]
@@ -131,8 +146,37 @@ def snapshot_needed(versions, meta):
     return None if committed == (live["version"], live["master_hash"]) else live
 
 
-def branch_name(live):
-    return f"data/global-masterdata-{live['version']}-{live['master_hash'][:8]}"
+def branch_name(live, region=REGION):
+    return f"data/{region}-masterdata-{live['version']}-{live['master_hash'][:8]}"
+
+
+def collect_jp(cdn=cdn_masterdata, session=None):
+    """JP's current build: (its finding to post, its token). Raises CdnError
+    when uma.moe or the JP CDN can't be read."""
+    token = cdn.fetch_jp_token(session)
+    entry = cdn.jp_master_entry(token, session)
+    return ({"region": "jp", "version": entry["version"], "master_size": entry["size"],
+             "master_hash": entry["hash"]}, token)
+
+
+def jp_snapshot_needed(finding, jp_meta):
+    """True when JP's current build differs from the committed JP snapshot."""
+    return (jp_meta.get("cdn_version"), jp_meta.get("cdn_master_hash")) != (
+        finding["version"], finding["master_hash"])
+
+
+def blank_icons(skills_path=JP_SKILLS):
+    """The skills a snapshot left without an icon (the teammate's CSV fills them)."""
+    return [s["id"] for s in json.loads(Path(skills_path).read_text(encoding="utf-8")) if not s["icon_id"]]
+
+
+def icon_note(ids):
+    if not ids:
+        return "Every skill has an icon (the blanks were kept from the committed snapshot)."
+    shown = ", ".join(map(str, ids[:20])) + (" and more" if len(ids) > 20 else "")
+    return (f"**{len(ids)} skill(s) have no icon** (the game leaves them blank): {shown}. "
+            "Before merging, re-run the extract with Daptrius's `skill_data_processed.csv` "
+            "for this build (`--skill-icons <csv>`) and push it to this branch.")
 
 
 def count_changes(old_meta, new_meta):
@@ -151,12 +195,35 @@ def run(*command, check=True):
     return subprocess.run(command, cwd=BACKEND, check=check, capture_output=True, text=True)
 
 
+def branch_exists(branch):
+    if run("git", "ls-remote", "--exit-code", "--heads", "origin", branch, check=False).returncode == 0:
+        print(f"{branch} already exists: its PR is open, nothing to do")
+        return True
+    return False
+
+
+def commit_and_open(branch, paths, title, body):
+    """Commit `paths` on a new branch, push it, open the PR, and come back to
+    the branch the run started on, so a second PR starts clean. Returns the
+    PR's URL."""
+    start = run("git", "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    run("git", "switch", "-c", branch)
+    run("git", "add", "--", *paths)
+    run("git", "-c", "user.name=github-actions[bot]",
+        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+        "commit", "-m", title)
+    run("git", "push", "-u", "origin", branch)
+    url = run("gh", "pr", "create", "--head", branch, "--base", "develop",
+              "--title", title, "--body", body).stdout.strip()
+    run("git", "switch", start)
+    return url
+
+
 def open_snapshot_pr(live, old_meta):
     """Extract the live version and open the PR. Returns the PR's URL, or None
     when there was nothing to do."""
     branch = branch_name(live)
-    if run("git", "ls-remote", "--exit-code", "--heads", "origin", branch, check=False).returncode == 0:
-        print(f"{branch} already exists: its PR is open, nothing to do")
+    if branch_exists(branch):
         return None
 
     run(sys.executable, "scripts/extract_master_snapshot.py", "--cdn-version", str(live["version"]))
@@ -167,14 +234,7 @@ def open_snapshot_pr(live, old_meta):
         # would be the wrong one.
         raise CheckError(f"{live['version']} changed on the CDN during this run; it will be retried")
 
-    run("git", "switch", "-c", branch)
-    run("git", "add", "--", *SNAPSHOT_PATHS)
-    title = f"chore(game-data): Global masterdata {live['version']}"
     before = old_meta.get("cdn_version") or "the Steam client's mdb"
-    run("git", "-c", "user.name=github-actions[bot]",
-        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-        "commit", "-m", title)
-    run("git", "push", "-u", "origin", branch)
     body = (
         f"The daily masterdata check: version {live['version']} is marked live and differs "
         f"from the committed snapshot ({before}). Hash `{live['master_hash']}`.\n\n"
@@ -182,11 +242,53 @@ def open_snapshot_pr(live, old_meta):
         "Before merging: `python manage.py import_game_data --dry-run` on this branch. "
         "Ships with the next release."
     )
-    return run("gh", "pr", "create", "--head", branch, "--base", "develop",
-               "--title", title, "--body", body).stdout.strip()
+    return commit_and_open(branch, SNAPSHOT_PATHS,
+                           f"chore(game-data): Global masterdata {live['version']}", body)
+
+
+def open_jp_snapshot_pr(finding, token, old_meta):
+    """The JP twin of open_snapshot_pr: extract JP's current build from its
+    CDN, refresh UmaTL's slice, and open the PR. None when it is already open."""
+    branch = branch_name(finding, "jp")
+    if branch_exists(branch):
+        return None
+
+    run(sys.executable, "scripts/extract_master_snapshot.py", "--region", "jp",
+        "--cdn-token", token, "--keep-icons")
+    new_meta = load_meta(JP_META)
+    if new_meta.get("cdn_master_hash") != finding["master_hash"]:
+        raise CheckError(f"JP {token} changed on the CDN during this run; it will be retried")
+    run(sys.executable, "scripts/fetch_umatl.py")
+
+    before = old_meta.get("cdn_token") or "a teammate's file"
+    body = (
+        f"The daily masterdata check: JP's current build is `{token}` (from uma.moe), which "
+        f"differs from the committed JP snapshot ({before}). Hash `{finding['master_hash']}`.\n\n"
+        f"{count_changes(old_meta, new_meta)}\n\n"
+        f"{icon_note(blank_icons())}\n\n"
+        "UmaTL's English slice is refreshed with it. Before merging: "
+        "`python manage.py import_game_data --dry-run` on this branch. "
+        "Ships with the next release."
+    )
+    return commit_and_open(branch, JP_SNAPSHOT_PATHS,
+                           f"chore(game-data): JP masterdata {finding['version']}", body)
 
 
 # ---------------------------------------------------------------- main
+
+def jp_step(jp, report_only):
+    """Step 4 for JP: a PR when JP's current build differs from the snapshot."""
+    finding, token = jp
+    jp_meta = load_meta(JP_META)
+    if not jp_snapshot_needed(finding, jp_meta):
+        print("The committed JP snapshot matches JP's current build.")
+    elif report_only:
+        print(f"JP {token} differs from the JP snapshot; --report-only, no PR")
+    else:
+        pr = open_jp_snapshot_pr(finding, token, jp_meta)
+        if pr:
+            print(f"Opened {pr}")
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", maxsplit=1)[0])
@@ -198,10 +300,18 @@ def main(argv=None):
     if not url or not secret:
         print("GAME_DATA_URL and GAME_DATA_SYNC_SECRET must both be set.")
         return 1
+    jp_error = None
+    jp = None
     try:
         meta = load_meta()
         versions = api("GET", url, secret)["versions"]
         findings = collect(versions, meta)
+        try:
+            jp = collect_jp()
+            findings.append(jp[0])
+        except (cdn_masterdata.CdnError, requests.RequestException) as exc:
+            # Global carries on; the run still ends red (below).
+            jp_error = exc
         answer = api("POST", url, secret, {"findings": findings})
         for change in answer["changes"]:
             print(f"{change['region']} {change['version']}: {change['change']}")
@@ -214,11 +324,16 @@ def main(argv=None):
             pr = open_snapshot_pr(live, meta)
             if pr:
                 print(f"Opened {pr}")
+        if jp is not None:
+            jp_step(jp, args.report_only)
     except (CheckError, cdn_masterdata.CdnError, requests.RequestException) as exc:
         print(f"::error::{exc}")
         return 1
     except subprocess.CalledProcessError as exc:
         print(f"::error::{' '.join(exc.cmd)} failed:\n{exc.stdout}\n{exc.stderr}")
+        return 1
+    if jp_error is not None:
+        print(f"::error::JP skipped: {jp_error}")
         return 1
     return 0
 

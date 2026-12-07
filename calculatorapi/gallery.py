@@ -44,7 +44,7 @@ from calculatorapi.models import (
     Uma,
 )
 from calculatorapi.public_ids import generate_public_id
-from calculatorapi.site_admin import trail as site_admin_trail
+from calculatorapi.site_admin import lab_scripts, trail as site_admin_trail
 
 # How long one viewer's view of one post is remembered, so opening it again
 # the same day is not a second view.
@@ -675,7 +675,9 @@ def erase_users(users):
       * their reports stay, with the reporter cleared: the moderation record;
       * what the bell told them (comment-notifications-plan.md);
       * what the admins' change trail says about their account
-        (site_admin/trail.py): the rows stay, blanked down to the account id.
+        (site_admin/trail.py): the rows stay, blanked down to the account id;
+      * their name on the Lab scripts they saved (site_admin/lab_scripts.py):
+        the scripts stay, with no saver.
     Any moderation card in Discord drops their text and name to match.
 
     ONE function for both paths, so an account deletion and a purge cannot
@@ -683,6 +685,8 @@ def erase_users(users):
     """
     ids = [user.pk for user in users]
     site_admin_trail.forget_accounts(ids)
+    # The scripts they saved in the Lab stay (the team's tooling); their name comes off.
+    lab_scripts.forget_accounts(ids)
     # What the bell told them. The purge keeps the account row, so the
     # CASCADE on the recipient alone would leave these behind. Rows about
     # THEIR comments go with the comments below, or drop out on read once

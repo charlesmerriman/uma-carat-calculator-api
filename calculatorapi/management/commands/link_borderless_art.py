@@ -41,7 +41,7 @@ from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from calculatorapi import pvp_catalogue_cache
+from calculatorapi import pvp_catalogue_cache, pvp_guide_cache
 from calculatorapi.models import SupportCard, Uma
 
 # A deploy log should stay readable while a whole set waits for its upload.
@@ -143,6 +143,7 @@ def link(kind_name, dry_run, stdout, style):
     # feeds itself, so a later switch to bulk_update cannot go stale (the rule
     # link_skill_images follows).
     pvp_catalogue_cache.invalidate()
+    pvp_guide_cache.invalidate()
     stdout.write(style.SUCCESS(f"Linked {len(planned)} {kind.noun}(s)."))
 
 
@@ -198,6 +199,7 @@ def link_layers(dry_run, stdout, style):
             row.image_layer_foreground = foreground
             row.save(update_fields=["image_layer_base", "image_layer_foreground"])
     pvp_catalogue_cache.invalidate()
+    pvp_guide_cache.invalidate()
     stdout.write(style.SUCCESS(f"Linked {len(planned)} uma(s)."))
 
 

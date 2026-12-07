@@ -231,4 +231,6 @@ class ChangeTrailMixin:
             **common, action=context.get("action") or action, before=before, after=after,
             rows=rows, reverts=context.get("reverts"),
             undo_blocked=context.get("undo_blocked", ""),
+            # Where a batch came from (the Lab's publish), when it says.
+            note=context.get("note") or "",
         ).pk

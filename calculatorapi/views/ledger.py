@@ -10,10 +10,7 @@ class IncomeLedgerRowSerializer(serializers.Serializer):
     them. Declaring the shape explicitly is also what makes the contract with
     `frontend/src/types/ledger.ts` reviewable in one place.
 
-    `date` is the instant the reward lands. `throughout_end` is the end of the
-    curve a `carats_throughout` pool decays over (null on rows that carry none);
-    the buffer between an event's end and its banner's end is already removed —
-    see calculatorapi/ledger.py.
+    `date` is the instant the reward lands.
 
     The amount columns are always present and always integers, on every row and
     every kind, so the client never guards on shape. Race rows carry zeros: what
@@ -26,7 +23,6 @@ class IncomeLedgerRowSerializer(serializers.Serializer):
     source_id = serializers.IntegerField()
     name = serializers.CharField()
     is_predicted = serializers.BooleanField()
-    throughout_end = serializers.DateTimeField(allow_null=True)
     # cm_number / loh_number on race rows, null on event rows. Picks which
     # "from event #N" row a rank pays (frontend raceRewardAmount).
     event_number = serializers.IntegerField(allow_null=True)
@@ -37,9 +33,12 @@ class IncomeLedgerRowSerializer(serializers.Serializer):
     # `payouts` (race_payouts.ITEM_PAYOUT_DAYS). Null on event rows.
     tickets_at = serializers.DateTimeField(allow_null=True)
     shards_at = serializers.DateTimeField(allow_null=True)
+    # Rows from the events: the event's kind, and on a multi-day event the carats each of
+    # `payouts` brings (reward_schedule.py). Null and [] everywhere else.
+    event_kind = serializers.CharField(allow_null=True)
+    day_carats = serializers.ListField(child=serializers.IntegerField())
 
     carats = serializers.IntegerField()
-    carats_throughout = serializers.IntegerField()
     uma_tickets = serializers.IntegerField()
     support_tickets = serializers.IntegerField()
     ssr_shards = serializers.IntegerField()

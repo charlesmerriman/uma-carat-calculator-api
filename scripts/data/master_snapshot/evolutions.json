@@ -1,5 +1,7158 @@
 {
- "outfit": [],
+ "outfit": [
+  {
+   "skill_id": 100101111,
+   "card_id": 100101,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10010101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10010102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 100101211,
+   "card_id": 100101,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10010103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japan Cup"
+    },
+    {
+     "id": 10010104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races"
+    },
+    {
+     "id": 10010105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 100102111,
+   "card_id": 100102,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10010201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded races as a Late Surger"
+    },
+    {
+     "id": 10010202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    }
+   ]
+  },
+  {
+   "skill_id": 100102211,
+   "card_id": 100102,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10010203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Derby"
+    },
+    {
+     "id": 10010204,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded medium races"
+    },
+    {
+     "id": 10010205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    }
+   ]
+  },
+  {
+   "skill_id": 100103111,
+   "card_id": 100103,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10010301,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japan Cup"
+    },
+    {
+     "id": 10010302,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded long races"
+    },
+    {
+     "id": 10010303,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 100103211,
+   "card_id": 100103,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10010304,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10010305,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    }
+   ]
+  },
+  {
+   "skill_id": 100201111,
+   "card_id": 100201,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10020101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Takarazuka Kinen"
+    },
+    {
+     "id": 10020102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G2 or above races as a Front Runner"
+    },
+    {
+     "id": 10020103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 100201211,
+   "card_id": 100201,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10020104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain the skill \"Runaway\""
+    },
+    {
+     "id": 10020105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 Front Runner skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 100301111,
+   "card_id": 100301,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10030101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Satsuki Sho and Japanese Derby"
+    },
+    {
+     "id": 10030102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10030103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 100301211,
+   "card_id": 100301,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10030104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase navigation"
+    },
+    {
+     "id": 10030105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 100302111,
+   "card_id": 100302,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10030201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Tenno Sho (Spring)"
+    },
+    {
+     "id": 10030202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded long races"
+    },
+    {
+     "id": 10030203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    }
+   ]
+  },
+  {
+   "skill_id": 100302211,
+   "card_id": 100302,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10030204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded medium races"
+    },
+    {
+     "id": 10030205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase navigation"
+    }
+   ]
+  },
+  {
+   "skill_id": 100401111,
+   "card_id": 100401,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10040101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Asahi Hai Futurity Stakes"
+    },
+    {
+     "id": 10040102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    },
+    {
+     "id": 10040103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 100401211,
+   "card_id": 100401,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10040104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 4 G1 races"
+    }
+   ]
+  },
+  {
+   "skill_id": 100402111,
+   "card_id": 100402,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10040201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Derby"
+    },
+    {
+     "id": 10040202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G2 or above races as a Front Runner"
+    },
+    {
+     "id": 10040203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 100402211,
+   "card_id": 100402,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10040204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded mile races"
+    },
+    {
+     "id": 10040205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 100501111,
+   "card_id": 100501,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10050101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Mile Championship"
+    },
+    {
+     "id": 10050102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    },
+    {
+     "id": 10050103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    }
+   ]
+  },
+  {
+   "skill_id": 100501211,
+   "card_id": 100501,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10050104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Run in the Kikuka Sho"
+    },
+    {
+     "id": 10050105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    },
+    {
+     "id": 10050106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 100502111,
+   "card_id": 100502,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10050201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10050202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10050203,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 100502211,
+   "card_id": 100502,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10050204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Takamatsunomiya Kinen and Yasuda Kinen (Senior Year)"
+    },
+    {
+     "id": 10050205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races as a Pace Chaser"
+    },
+    {
+     "id": 10050206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 100601111,
+   "card_id": 100601,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10060101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Cheer Oguri on by selecting \"Wipe that plate clean!\" in the Career event \"Oguri's Gluttony Championship\""
+    },
+    {
+     "id": 10060102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Arima Kinen 2 years in a row"
+    }
+   ]
+  },
+  {
+   "skill_id": 100601211,
+   "card_id": 100601,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10060103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Mile Championship and Yasuda Kinen"
+    },
+    {
+     "id": 10060104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win a sprint race"
+    },
+    {
+     "id": 10060105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    }
+   ]
+  },
+  {
+   "skill_id": 100602111,
+   "card_id": 100602,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10060201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Cheer Oguri on by selecting \"Wipe that plate clean!\" in the Career event \"Oguri's Gluttony Championship\""
+    },
+    {
+     "id": 10060202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Acquire the Slow Metabolism condition at least 1 time in Career"
+    },
+    {
+     "id": 10060203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 100602211,
+   "card_id": 100602,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10060204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Arima Kinen 2 years in a row"
+    },
+    {
+     "id": 10060205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10060206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    }
+   ]
+  },
+  {
+   "skill_id": 100701111,
+   "card_id": 100701,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10070101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Have Gold Ship beat Nakayama Festa in the Career event \"This One's For Keeps!\""
+    },
+    {
+     "id": 10070102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    },
+    {
+     "id": 10070103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    }
+   ]
+  },
+  {
+   "skill_id": 100701211,
+   "card_id": 100701,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10070104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Train as requested by Gold Ship in the Career event \"Golshi the Fickle Maiden ☆\""
+    },
+    {
+     "id": 10070105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 End Closer skills"
+    },
+    {
+     "id": 10070106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 long races"
+    }
+   ]
+  },
+  {
+   "skill_id": 100702111,
+   "card_id": 100702,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10070201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 564 Speed"
+    },
+    {
+     "id": 10070202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 564 Power"
+    },
+    {
+     "id": 10070203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 564 Stamina"
+    },
+    {
+     "id": 10070204,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 564 Guts"
+    }
+   ]
+  },
+  {
+   "skill_id": 100702211,
+   "card_id": 100702,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10070205,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 End Closer skills"
+    },
+    {
+     "id": 10070206,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 medium race skills"
+    },
+    {
+     "id": 10070207,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 564 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 100801111,
+   "card_id": 100801,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10080101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Derby"
+    },
+    {
+     "id": 10080102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10080103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 100801211,
+   "card_id": 100801,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10080104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Hanshin Juvenile Fillies and Yasuda Kinen"
+    },
+    {
+     "id": 10080105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    },
+    {
+     "id": 10080106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    }
+   ]
+  },
+  {
+   "skill_id": 100802111,
+   "card_id": 100802,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10080201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 4 G1 races"
+    }
+   ]
+  },
+  {
+   "skill_id": 100802211,
+   "card_id": 100802,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10080202,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10080203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 100901111,
+   "card_id": 100901,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10090101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Oka Sho, Japanese Oaks, and Shuka Sho"
+    },
+    {
+     "id": 10090102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 medium races"
+    },
+    {
+     "id": 10090103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 100901211,
+   "card_id": 100901,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10090104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Place top 2 in at least 6 graded races"
+    },
+    {
+     "id": 10090105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 100902111,
+   "card_id": 100902,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10090201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Front Runner skills"
+    },
+    {
+     "id": 10090202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10090203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    },
+    {
+     "id": 10090204,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 100902211,
+   "card_id": 100902,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10090205,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 races as a Front Runner"
+    },
+    {
+     "id": 10090206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 101001111,
+   "card_id": 101001,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10100101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10100102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101001211,
+   "card_id": 101001,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10100103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Mile Championship 2 years in a row"
+    },
+    {
+     "id": 10100104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 1,600-meter G1 races"
+    },
+    {
+     "id": 10100105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101002111,
+   "card_id": 101002,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10100201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 4 G1 mile races as a Pace Chaser and favorite"
+    }
+   ]
+  },
+  {
+   "skill_id": 101002211,
+   "card_id": 101002,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10100202,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with your trainee at least 1 time"
+    },
+    {
+     "id": 10100203,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with a pal or group at least 1 time"
+    },
+    {
+     "id": 10100204,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    }
+   ]
+  },
+  {
+   "skill_id": 101101111,
+   "card_id": 101101,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10110101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10110102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 101101211,
+   "card_id": 101101,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10110103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 1 G1 mile race"
+    },
+    {
+     "id": 10110104,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 1 G1 medium race"
+    },
+    {
+     "id": 10110105,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 long races"
+    }
+   ]
+  },
+  {
+   "skill_id": 101102111,
+   "card_id": 101102,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10110201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 skills that recover endurance"
+    },
+    {
+     "id": 10110202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10110203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    }
+   ]
+  },
+  {
+   "skill_id": 101102211,
+   "card_id": 101102,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10110204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races as a Late Surger"
+    },
+    {
+     "id": 10110205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    },
+    {
+     "id": 10110206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 101201111,
+   "card_id": 101201,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10120101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Hanshin Juvenile Fillies and Shuka Sho"
+    },
+    {
+     "id": 10120102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10120103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101201211,
+   "card_id": 101201,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10120104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 6 graded races as an End Closer and favorite"
+    }
+   ]
+  },
+  {
+   "skill_id": 101301111,
+   "card_id": 101301,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10130101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Kikuka Sho"
+    },
+    {
+     "id": 10130102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10130103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101301211,
+   "card_id": 101301,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10130104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Encourage McQueen to go ham in the Career event \"The Allure of Racecourse Food\""
+    },
+    {
+     "id": 10130105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10130106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101302111,
+   "card_id": 101302,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10130201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded long races"
+    },
+    {
+     "id": 10130202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101302211,
+   "card_id": 101302,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10130203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10130204,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 101303111,
+   "card_id": 101303,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10130301,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded long races"
+    },
+    {
+     "id": 10130302,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for Rest & Recreation during summer camp at least 1 time"
+    },
+    {
+     "id": 10130303,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 101303211,
+   "card_id": 101303,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10130304,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10130305,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for Rest & Recreation during summer camp at least 1 time"
+    },
+    {
+     "id": 10130306,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 101401111,
+   "card_id": 101401,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10140101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 medium races"
+    },
+    {
+     "id": 10140102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 101401211,
+   "card_id": 101401,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10140103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Place top 2 in graded races at least 5 times"
+    },
+    {
+     "id": 10140104,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101402111,
+   "card_id": 101402,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10140201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Mainichi Okan"
+    },
+    {
+     "id": 10140202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded mile races"
+    },
+    {
+     "id": 10140203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101402211,
+   "card_id": 101402,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10140204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded races as a Late Surger"
+    },
+    {
+     "id": 10140205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101501111,
+   "card_id": 101501,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10150101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Witness a confession of criminally good looks in the Career event \"Mirror, Mirror\""
+    },
+    {
+     "id": 10150102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10150103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101501211,
+   "card_id": 101501,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10150104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 medium races"
+    },
+    {
+     "id": 10150105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101502111,
+   "card_id": 101502,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10150201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Become a lucky Umamusume in the Career event \"Sprint! The Lucky Umamusume Race!\""
+    },
+    {
+     "id": 10150202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10150203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 101502211,
+   "card_id": 101502,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10150204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 long races"
+    },
+    {
+     "id": 10150205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    },
+    {
+     "id": 10150206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 101601111,
+   "card_id": 101601,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10160101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Satsuki Sho, Japanese Derby, and Kikuka Sho"
+    },
+    {
+     "id": 10160102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10160103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 101601211,
+   "card_id": 101601,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10160104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Choose to face the powerhouses in the Career event \"Branch\""
+    },
+    {
+     "id": 10160105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10160106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    }
+   ]
+  },
+  {
+   "skill_id": 101602111,
+   "card_id": 101602,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10160201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Win the steak in the Career event \"Starving Warriors\""
+    },
+    {
+     "id": 10160202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10160203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    },
+    {
+     "id": 10160204,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101602211,
+   "card_id": 101602,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10160205,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 long races"
+    },
+    {
+     "id": 10160206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    },
+    {
+     "id": 10160207,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 101701111,
+   "card_id": 101701,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10170101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Earn Director Akikawa's approval in at least one of the Career events \"At Any Time,\" \"Sudden Kindness,\" or \"As Good as My Word\""
+    },
+    {
+     "id": 10170102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10170103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    },
+    {
+     "id": 10170104,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 101701211,
+   "card_id": 101701,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10170105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Satsuki Sho, Japanese Derby, and Kikuka Sho"
+    },
+    {
+     "id": 10170106,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10170107,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10170108,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 101702111,
+   "card_id": 101702,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10170201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japan Cup"
+    },
+    {
+     "id": 10170202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 medium races"
+    },
+    {
+     "id": 10170203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101702211,
+   "card_id": 101702,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10170204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10170205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10170206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 passive skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101801111,
+   "card_id": 101801,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10180101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Oaks"
+    },
+    {
+     "id": 10180102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10180103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101801211,
+   "card_id": 101801,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10180104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10180105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10180106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 101802111,
+   "card_id": 101802,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10180201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 mile races"
+    },
+    {
+     "id": 10180202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10180203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101802211,
+   "card_id": 101802,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10180204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Charming ○ condition"
+    },
+    {
+     "id": 10180205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10180206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 101901111,
+   "card_id": 101901,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10190101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 turf races"
+    },
+    {
+     "id": 10190102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 dirt races"
+    },
+    {
+     "id": 10190103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 101901211,
+   "card_id": 101901,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10190104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10190105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10190106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10190107,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10190108,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 dirt race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 101902111,
+   "card_id": 101902,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10190201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Hear Agnes Digital recount a dream where she rose from the dead twice in the Career event \"The Tragic Tale of the Otaku Jiangshi\""
+    },
+    {
+     "id": 10190202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    },
+    {
+     "id": 10190203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 101902211,
+   "card_id": 101902,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10190204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 dirt races"
+    },
+    {
+     "id": 10190205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10190206,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    }
+   ]
+  },
+  {
+   "skill_id": 102001111,
+   "card_id": 102001,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10200101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Kikuka Sho"
+    },
+    {
+     "id": 10200102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 long races"
+    },
+    {
+     "id": 10200103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    },
+    {
+     "id": 10200104,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Acquire the Slacker condition at least 1 time in Career"
+    }
+   ]
+  },
+  {
+   "skill_id": 102001211,
+   "card_id": 102001,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10200105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10200106,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10200107,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Front Runner skills"
+    },
+    {
+     "id": 10200108,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 102002111,
+   "card_id": 102002,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10200201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Satsuki Sho"
+    },
+    {
+     "id": 10200202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 races as a Front Runner"
+    },
+    {
+     "id": 10200203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 102002211,
+   "card_id": 102002,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10200204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10200205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    },
+    {
+     "id": 10200206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    },
+    {
+     "id": 10200207,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102101111,
+   "card_id": 102101,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10210101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Fast Learner condition"
+    },
+    {
+     "id": 10210102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10210103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 102101211,
+   "card_id": 102101,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10210104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Fast Learner condition"
+    },
+    {
+     "id": 10210105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10210106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Tenno Sho (Spring)"
+    }
+   ]
+  },
+  {
+   "skill_id": 102102111,
+   "card_id": 102102,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10210201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10210202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102102211,
+   "card_id": 102102,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10210203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 8 graded races"
+    },
+    {
+     "id": 10210204,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 102201111,
+   "card_id": 102201,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10220101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Give in to Fine Motion's whims in the Career event \"It'll Be More Fun!\""
+    },
+    {
+     "id": 10220102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10220103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102201211,
+   "card_id": 102201,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10220104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Queen Elizabeth II Cup"
+    },
+    {
+     "id": 10220105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10220106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 102202111,
+   "card_id": 102202,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10220201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Mile Championship"
+    },
+    {
+     "id": 10220202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10220203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102202211,
+   "card_id": 102202,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10220204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Give in to Fine Motion's whims in the Career event \"It'll Be More Fun!\""
+    },
+    {
+     "id": 10220205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races"
+    },
+    {
+     "id": 10220206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 102301111,
+   "card_id": 102301,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10230101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Kikuka Sho"
+    },
+    {
+     "id": 10230102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10230103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 102301211,
+   "card_id": 102301,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10230104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Tenno Sho (Spring)"
+    },
+    {
+     "id": 10230105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Place top 2 in graded races at least 5 times"
+    },
+    {
+     "id": 10230106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102302111,
+   "card_id": 102302,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10230201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 races"
+    },
+    {
+     "id": 10230202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 102302211,
+   "card_id": 102302,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10230203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10230204,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    }
+   ]
+  },
+  {
+   "skill_id": 102401111,
+   "card_id": 102401,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10240101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 medium race skills"
+    },
+    {
+     "id": 10240102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102401211,
+   "card_id": 102401,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10240103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Arima Kinen (Classic Year)"
+    },
+    {
+     "id": 10240104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 races"
+    },
+    {
+     "id": 10240105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 102402111,
+   "card_id": 102402,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10240201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 2 G1 medium races"
+    },
+    {
+     "id": 10240202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 102402211,
+   "card_id": 102402,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10240203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Fast Learner condition"
+    },
+    {
+     "id": 10240204,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10240205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    },
+    {
+     "id": 10240206,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102501111,
+   "card_id": 102501,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10250101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded long races"
+    },
+    {
+     "id": 10250102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 102501211,
+   "card_id": 102501,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10250103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 skills that recover endurance"
+    },
+    {
+     "id": 10250104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102601111,
+   "card_id": 102601,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10260101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Derby"
+    },
+    {
+     "id": 10260102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races"
+    },
+    {
+     "id": 10260103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 102601211,
+   "card_id": 102601,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10260104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Appreciate Mihono Bourbon's dedication and success in the Career event \"Demonic Training\""
+    },
+    {
+     "id": 10260105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10260106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 102602111,
+   "card_id": 102602,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10260201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10260202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10260203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 102602211,
+   "card_id": 102602,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10260204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Eat cake with Eishin Flash in the Career event \"Valentine's Day Mission\""
+    },
+    {
+     "id": 10260205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10260206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    }
+   ]
+  },
+  {
+   "skill_id": 102701111,
+   "card_id": 102701,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10270101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded medium races"
+    },
+    {
+     "id": 10270102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    }
+   ]
+  },
+  {
+   "skill_id": 102701211,
+   "card_id": 102701,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10270103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Impress Mejiro Bright and Mejiro Dober in the Career event \"Muscles Can't Do That?!\""
+    },
+    {
+     "id": 10270104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10270105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102702111,
+   "card_id": 102702,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10270201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Engage in some lively girls' talk with Mejiro McQueen in the Career event \"A Heartfelt White Day\""
+    },
+    {
+     "id": 10270202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10270203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102702211,
+   "card_id": 102702,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10270204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 medium races"
+    },
+    {
+     "id": 10270205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 102801111,
+   "card_id": 102801,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10280101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 4 G1 races"
+    },
+    {
+     "id": 10280102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 sprint race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 102801211,
+   "card_id": 102801,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10280103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Eat some dream-filled chanko in the Career event \"The Benefits of Late-Night Chanko\""
+    },
+    {
+     "id": 10280104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10280105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 102901111,
+   "card_id": 102901,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10290101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Oka Sho"
+    },
+    {
+     "id": 10290102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10290103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Oaks"
+    },
+    {
+     "id": 10290104,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10290105,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Shuka Sho"
+    },
+    {
+     "id": 10290106,
+     "num": 3,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 102901211,
+   "card_id": 102901,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10290107,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    },
+    {
+     "id": 10290108,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 103001111,
+   "card_id": 103001,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10300101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    },
+    {
+     "id": 10300102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    }
+   ]
+  },
+  {
+   "skill_id": 103001211,
+   "card_id": 103001,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10300103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Kikuka Sho"
+    },
+    {
+     "id": 10300104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    },
+    {
+     "id": 10300105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103002111,
+   "card_id": 103002,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10300201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10300202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10300203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103002211,
+   "card_id": 103002,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10300204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 2 races at Kyoto Racecourse"
+    },
+    {
+     "id": 10300205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 103101111,
+   "card_id": 103101,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10310101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Derby"
+    },
+    {
+     "id": 10310102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded races as a Front Runner"
+    },
+    {
+     "id": 10310103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103101211,
+   "card_id": 103101,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10310104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    },
+    {
+     "id": 10310105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 103102111,
+   "card_id": 103102,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10310201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 graded races as a Front Runner"
+    },
+    {
+     "id": 10310202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 Front Runner skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 103102211,
+   "card_id": 103102,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10310203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Make a promise with Ines Fujin to go on another outing with just the two of you in the Career event \"Thanks for Dinner\""
+    },
+    {
+     "id": 10310204,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10310205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 103201111,
+   "card_id": 103201,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10320101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 medium race skills"
+    },
+    {
+     "id": 10320102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103201211,
+   "card_id": 103201,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10320103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Hopeful Stakes"
+    },
+    {
+     "id": 10320104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10320105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 103301111,
+   "card_id": 103301,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10330101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Derby"
+    },
+    {
+     "id": 10330102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded races as an End Closer"
+    },
+    {
+     "id": 10330103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103301211,
+   "card_id": 103301,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10330104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 End Closer skills"
+    },
+    {
+     "id": 10330105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    }
+   ]
+  },
+  {
+   "skill_id": 103401111,
+   "card_id": 103401,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10340101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Suggest that you and Inari One stuff your faces as fast as possible in the Career event \"A Rush of Good Karma\""
+    },
+    {
+     "id": 10340102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10340103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded turf races"
+    },
+    {
+     "id": 10340104,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded dirt races"
+    }
+   ]
+  },
+  {
+   "skill_id": 103401211,
+   "card_id": 103401,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10340105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10340106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 103402111,
+   "card_id": 103402,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10340201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Suggest that you and Inari One stuff your faces as fast as possible in the Career event \"A Rush of Good Karma\""
+    },
+    {
+     "id": 10340202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10340203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 103402211,
+   "card_id": 103402,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10340204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Tenno Sho (Autumn)"
+    },
+    {
+     "id": 10340205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 3 G1 races as an End Closer"
+    },
+    {
+     "id": 10340206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 End Closer skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 103501111,
+   "card_id": 103501,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10350101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Derby"
+    },
+    {
+     "id": 10350102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10350103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103501211,
+   "card_id": 103501,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10350104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10350105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10350106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 103502111,
+   "card_id": 103502,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10350201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 Late Surger skills"
+    },
+    {
+     "id": 10350202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103502211,
+   "card_id": 103502,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10350203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded medium races"
+    },
+    {
+     "id": 10350204,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    }
+   ]
+  },
+  {
+   "skill_id": 103601111,
+   "card_id": 103601,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10360101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Derby"
+    },
+    {
+     "id": 10360102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10360103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 103601211,
+   "card_id": 103601,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10360104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Satsuki Sho"
+    },
+    {
+     "id": 10360105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 End Closer skills"
+    },
+    {
+     "id": 10360106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Kikuka Sho"
+    },
+    {
+     "id": 10360107,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 103701111,
+   "card_id": 103701,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10370101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Let Eishin Flash do the planning in the Career event \"Experiment: Flash Plan\""
+    },
+    {
+     "id": 10370102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase navigation"
+    },
+    {
+     "id": 10370103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 103701211,
+   "card_id": 103701,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10370104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 races at Tokyo Racecourse"
+    },
+    {
+     "id": 10370105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10370106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103702111,
+   "card_id": 103702,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10370201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 skills that increase acceleration"
+    },
+    {
+     "id": 10370202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 103702211,
+   "card_id": 103702,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10370203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Enjoy the sweet smell of Eishin Flash's pastries in the Career event \"The Pride of a Patissier\""
+    },
+    {
+     "id": 10370204,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10370205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    }
+   ]
+  },
+  {
+   "skill_id": 103801111,
+   "card_id": 103801,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10380101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Hakodate Sprint Stakes"
+    },
+    {
+     "id": 10380102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10380103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Keeneland Cup"
+    },
+    {
+     "id": 10380104,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    },
+    {
+     "id": 10380105,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Centaur Stakes"
+    },
+    {
+     "id": 10380106,
+     "num": 3,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103801211,
+   "card_id": 103801,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10380107,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Charming ○ condition"
+    },
+    {
+     "id": 10380108,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10380109,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 races"
+    }
+   ]
+  },
+  {
+   "skill_id": 103802111,
+   "card_id": 103802,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10380201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Charming ○ condition"
+    },
+    {
+     "id": 10380202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10380203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 103802211,
+   "card_id": 103802,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10380204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Fast Learner condition"
+    },
+    {
+     "id": 10380205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10380206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10380207,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 103901111,
+   "card_id": 103901,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10390101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Oaks"
+    },
+    {
+     "id": 10390102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    },
+    {
+     "id": 10390103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Shuka Sho"
+    },
+    {
+     "id": 10390104,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    }
+   ]
+  },
+  {
+   "skill_id": 103901211,
+   "card_id": 103901,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10390105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Pull off the Final Form with Kawakami Princess and impress the children in the Career event \"Completion! The Ultimate Form!\""
+    },
+    {
+     "id": 10390106,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104001111,
+   "card_id": 104001,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10400101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Find a way to train with Gold City in the Career event \"I Overslept!\""
+    },
+    {
+     "id": 10400102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    },
+    {
+     "id": 10400103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 104001211,
+   "card_id": 104001,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10400104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"The Work of a Model\" at least 1 time"
+    },
+    {
+     "id": 10400105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races"
+    },
+    {
+     "id": 10400106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104002111,
+   "card_id": 104002,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10400201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10400202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    },
+    {
+     "id": 10400203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 104002211,
+   "card_id": 104002,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10400204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Find a way to train with Gold City in the Career event \"I Overslept!\""
+    },
+    {
+     "id": 10400205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races"
+    },
+    {
+     "id": 10400206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 104101111,
+   "card_id": 104101,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10410101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Sprinters Stakes 2 years in a row"
+    },
+    {
+     "id": 10410102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 104101211,
+   "card_id": 104101,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10410103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Win the students' hearts with bakushin befitting a class rep in the Career event \"On My Name!\""
+    },
+    {
+     "id": 10410104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10410105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Get a heaping helping of yakisoba in the Career event \"Class Rep Showdown!\""
+    },
+    {
+     "id": 10410106,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 104201111,
+   "card_id": 104201,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10420101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 sprint races"
+    },
+    {
+     "id": 10420102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 mile races"
+    },
+    {
+     "id": 10420103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 104201211,
+   "card_id": 104201,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10420104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Undertake training with infinite potential in the Career event \"Drawing Out the Greatest Potential!\""
+    },
+    {
+     "id": 10420105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10420106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 sprint race skills"
+    },
+    {
+     "id": 10420107,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104301111,
+   "card_id": 104301,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10430101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Watch Shinko Windy make a daring escape with a great big smile in the Career event \"The Academy Is Ours!\""
+    },
+    {
+     "id": 10430102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 graded dirt races"
+    },
+    {
+     "id": 10430103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 104301211,
+   "card_id": 104301,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10430104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10430105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    },
+    {
+     "id": 10430106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 passive skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104401111,
+   "card_id": 104401,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10440101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Do the training that Sweep Tosho demands to do in the Career event \"Doing Things My Way!\""
+    },
+    {
+     "id": 10440102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 104401211,
+   "card_id": 104401,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10440103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Oka Sho"
+    },
+    {
+     "id": 10440104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10440105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Oaks"
+    },
+    {
+     "id": 10440106,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 104501111,
+   "card_id": 104501,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10450101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Eat the sweets in the Career event \"Sweet Nighttime Temptation\""
+    },
+    {
+     "id": 10450102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10450103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104501211,
+   "card_id": 104501,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10450104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 long races"
+    },
+    {
+     "id": 10450105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 104502111,
+   "card_id": 104502,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10450201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 races"
+    },
+    {
+     "id": 10450202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10450203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10450204,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 104502211,
+   "card_id": 104502,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10450205,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Suggest giving the leftovers to someone else in the Career event \"Sweet Nighttime Temptation\""
+    },
+    {
+     "id": 10450206,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    },
+    {
+     "id": 10450207,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 104601111,
+   "card_id": 104601,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10460101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Fulfill an idol's promise in the Career event \"Connect Live ☆ And Then...\""
+    },
+    {
+     "id": 10460102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 7 G1 dirt races"
+    }
+   ]
+  },
+  {
+   "skill_id": 104601211,
+   "card_id": 104601,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10460103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10460104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 dirt race skills"
+    },
+    {
+     "id": 10460105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 104602111,
+   "card_id": 104602,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10460201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Watch Smart Falcon hop off to practice with childlike delight in the Career event \"My First Concert\""
+    },
+    {
+     "id": 10460202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    },
+    {
+     "id": 10460203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 dirt race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104602211,
+   "card_id": 104602,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10460204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Fulfill an idol's promise in the Career event \"Connect Live ☆ And Then...\""
+    },
+    {
+     "id": 10460205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    },
+    {
+     "id": 10460206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Kawasaki Kinen"
+    },
+    {
+     "id": 10460207,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 104701111,
+   "card_id": 104701,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10470101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Fast Learner condition"
+    },
+    {
+     "id": 10470102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10470103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    },
+    {
+     "id": 10470104,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104701211,
+   "card_id": 104701,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10470105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 4 G1 races in senior year"
+    },
+    {
+     "id": 10470106,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104801111,
+   "card_id": 104801,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10480101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    },
+    {
+     "id": 10480102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    },
+    {
+     "id": 10480103,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104801211,
+   "card_id": 104801,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10480104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Arima Kinen"
+    },
+    {
+     "id": 10480105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races"
+    },
+    {
+     "id": 10480106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    },
+    {
+     "id": 10480107,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 104901111,
+   "card_id": 104901,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10490101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Beat Sirius Symboli in the Career event \"A Silly Game\""
+    },
+    {
+     "id": 10490102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10490103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 104901211,
+   "card_id": 104901,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10490104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Beat Sirius Symboli in the Career event \"A Silly Game\""
+    },
+    {
+     "id": 10490105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 passive skills"
+    },
+    {
+     "id": 10490106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 105001111,
+   "card_id": 105001,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10500101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 End Closer skills"
+    },
+    {
+     "id": 10500102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 105001211,
+   "card_id": 105001,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10500103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Tenno Sho (Spring)"
+    },
+    {
+     "id": 10500104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 races"
+    },
+    {
+     "id": 10500105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    }
+   ]
+  },
+  {
+   "skill_id": 105002111,
+   "card_id": 105002,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10500201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 End Closer skills"
+    },
+    {
+     "id": 10500202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 105002211,
+   "card_id": 105002,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10500203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    },
+    {
+     "id": 10500204,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 105101111,
+   "card_id": 105101,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10510101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 5 G1 races"
+    }
+   ]
+  },
+  {
+   "skill_id": 105101211,
+   "card_id": 105101,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10510102,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10510103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10510104,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 105201111,
+   "card_id": 105201,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10520101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Charming ○ condition"
+    },
+    {
+     "id": 10520102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase navigation"
+    },
+    {
+     "id": 10520103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    }
+   ]
+  },
+  {
+   "skill_id": 105201211,
+   "card_id": 105201,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10520104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    },
+    {
+     "id": 10520105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 105202111,
+   "card_id": 105202,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10520201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Complete the playthrough with the Charming ○ condition"
+    },
+    {
+     "id": 10520202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 10 dirt races"
+    },
+    {
+     "id": 10520203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 105202211,
+   "card_id": 105202,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10520204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10520205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 105301111,
+   "card_id": 105301,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10530101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Place top 2 in the Yasuda Kinen"
+    },
+    {
+     "id": 10530102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10530103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 105301211,
+   "card_id": 105301,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10530104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 105601111,
+   "card_id": 105601,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10560101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    },
+    {
+     "id": 10560102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    }
+   ]
+  },
+  {
+   "skill_id": 105601211,
+   "card_id": 105601,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10560103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Hakodate Kinen"
+    },
+    {
+     "id": 10560104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10560105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Kokura Kinen"
+    },
+    {
+     "id": 10560106,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    },
+    {
+     "id": 10560107,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Sapporo Kinen"
+    },
+    {
+     "id": 10560108,
+     "num": 3,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 passive skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 105602111,
+   "card_id": 105602,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10560201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with your trainee at least 1 time"
+    },
+    {
+     "id": 10560202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with a pal or group at least 1 time"
+    },
+    {
+     "id": 10560203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 105602211,
+   "card_id": 105602,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10560204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with your trainee at least 1 time"
+    },
+    {
+     "id": 10560205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with a pal or group at least 1 time"
+    },
+    {
+     "id": 10560206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 105701111,
+   "card_id": 105701,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10570101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Satsuki Sho, Japanese Derby, and Kikuka Sho"
+    },
+    {
+     "id": 10570102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    },
+    {
+     "id": 10570103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Earn at least 150,000 fans"
+    }
+   ]
+  },
+  {
+   "skill_id": 105701211,
+   "card_id": 105701,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10570104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 End Closer skills"
+    },
+    {
+     "id": 10570105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 105801111,
+   "card_id": 105801,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10580101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win the Tenno Sho (Autumn) and Japan Cup"
+    },
+    {
+     "id": 10580102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10580103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 105801211,
+   "card_id": 105801,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10580104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"The Other Side of Awakening\""
+    },
+    {
+     "id": 10580105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 105802111,
+   "card_id": 105802,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10580201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 105802211,
+   "card_id": 105802,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10580202,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races"
+    },
+    {
+     "id": 10580203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10580204,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 105901111,
+   "card_id": 105901,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10590101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Run in the Tenno Sho (Spring)"
+    },
+    {
+     "id": 10590102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    },
+    {
+     "id": 10590103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 105901211,
+   "card_id": 105901,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10590104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 races at Kyoto Racecourse"
+    },
+    {
+     "id": 10590105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 passive skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 105902111,
+   "card_id": 105902,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10590201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with your trainee at least 1 time"
+    },
+    {
+     "id": 10590202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with a pal or group at least 1 time"
+    },
+    {
+     "id": 10590203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 105902211,
+   "card_id": 105902,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10590204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with your trainee at least 1 time"
+    },
+    {
+     "id": 10590205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with a pal or group at least 1 time"
+    },
+    {
+     "id": 10590206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106001111,
+   "card_id": 106001,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10600101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Place third in a race at least 1 time"
+    },
+    {
+     "id": 10600102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    },
+    {
+     "id": 10600103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"Care for Some Squid?\""
+    },
+    {
+     "id": 10600104,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 106001211,
+   "card_id": 106001,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10600105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Place third in a race at least 1 time"
+    },
+    {
+     "id": 10600106,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    },
+    {
+     "id": 10600107,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"Care for Some Squid?\""
+    },
+    {
+     "id": 10600108,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 106002111,
+   "card_id": 106002,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10600201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"Cheers on Video!\" with a Mood of Good or better"
+    },
+    {
+     "id": 10600202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with your trainee at least 1 time"
+    },
+    {
+     "id": 10600203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 106002211,
+   "card_id": 106002,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10600204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"Cheers on Video!\" with a Mood of Good or better"
+    },
+    {
+     "id": 10600205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with your trainee at least 1 time"
+    },
+    {
+     "id": 10600206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 106101111,
+   "card_id": 106101,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10610101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 5 G1 races"
+    },
+    {
+     "id": 10610102,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 sprint race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106101211,
+   "card_id": 106101,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10610103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 5 G1 races"
+    },
+    {
+     "id": 10610104,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 106102111,
+   "card_id": 106102,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10610201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"Encouragement on Demand\" with a Mood of Good or better"
+    },
+    {
+     "id": 10610202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with your trainee at least 1 time"
+    },
+    {
+     "id": 10610203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106102211,
+   "card_id": 106102,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10610204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"Encouragement on Demand\" with a Mood of Good or better"
+    },
+    {
+     "id": 10610205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Go for recreation with your trainee at least 1 time"
+    },
+    {
+     "id": 10610206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 passive skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106201111,
+   "card_id": 106201,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10620101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Get a Mood boost in the Career event \"Machitan's Mun Mun Day\""
+    },
+    {
+     "id": 10620102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 106201211,
+   "card_id": 106201,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10620103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded long races"
+    },
+    {
+     "id": 10620104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10620105,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106401111,
+   "card_id": 106401,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10640101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain the skill \"Runaway\""
+    },
+    {
+     "id": 10640102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10640103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 106401211,
+   "card_id": 106401,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10640104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain the skill \"Runaway\""
+    },
+    {
+     "id": 10640105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10640106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106501111,
+   "card_id": 106501,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10650101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Sell out of fruit sandwiches and go to karaoke in the Career event \"Fruit Sandwich Party Day ★\""
+    },
+    {
+     "id": 10650102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10650103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10650104,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    }
+   ]
+  },
+  {
+   "skill_id": 106501211,
+   "card_id": 106501,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10650105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races as a Front Runner"
+    },
+    {
+     "id": 10650106,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races as a Pace Chaser"
+    },
+    {
+     "id": 10650107,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106601111,
+   "card_id": 106601,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10660101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Train until Twin Turbo blazes through her limits in the Career event \"Turbo Engines Know No Limits!\""
+    },
+    {
+     "id": 10660102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10660103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain the skill \"Runaway\""
+    },
+    {
+     "id": 10660104,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Front Runner skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106601211,
+   "card_id": 106601,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10660105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 graded races as a Front Runner"
+    },
+    {
+     "id": 10660106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that increase acceleration"
+    }
+   ]
+  },
+  {
+   "skill_id": 106701111,
+   "card_id": 106701,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10670101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 3 G1 races"
+    },
+    {
+     "id": 10670102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10670103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 106701211,
+   "card_id": 106701,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10670104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 graded races in classic year"
+    },
+    {
+     "id": 10670105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10670106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 passive skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106702111,
+   "card_id": 106702,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10670201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Arima Kinen 2 years in a row"
+    },
+    {
+     "id": 10670202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10670203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106702211,
+   "card_id": 106702,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10670204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Be helpful with the power of robotics in the Career event \"Year-End Cleaning Detail\""
+    },
+    {
+     "id": 10670205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10670206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 106801111,
+   "card_id": 106801,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10680101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"Kitasan the Traveling Masseuse!\""
+    },
+    {
+     "id": 10680102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Front Runner skills"
+    },
+    {
+     "id": 10680103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 106801211,
+   "card_id": 106801,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10680104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Arima Kinen 2 years in a row"
+    },
+    {
+     "id": 10680105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10680106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106802111,
+   "card_id": 106802,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10680201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Watch Kitasan Black rally the film crew with her jovial shouts in the Career event \"Our Differences Bring Us Closer\""
+    },
+    {
+     "id": 10680202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    },
+    {
+     "id": 10680203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 Front Runner skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 106802211,
+   "card_id": 106802,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10680204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races"
+    },
+    {
+     "id": 10680205,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10680206,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 106901111,
+   "card_id": 106901,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10690101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japan Cup"
+    },
+    {
+     "id": 10690102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 106901211,
+   "card_id": 106901,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10690103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Satsuki Sho and Japanese Derby"
+    },
+    {
+     "id": 10690104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 passive skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 107101111,
+   "card_id": 107101,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10710101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Run in the Kikuka Sho"
+    },
+    {
+     "id": 10710102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 107101211,
+   "card_id": 107101,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10710103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Run in the Tenno Sho (Autumn) in classic year"
+    },
+    {
+     "id": 10710104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 107201111,
+   "card_id": 107201,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10720101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Let Yaeno Muteki train successfully with a safety rope in the Career event \"Training to the Limit\""
+    },
+    {
+     "id": 10720102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 5 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 107201211,
+   "card_id": 107201,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10720103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Satsuki Sho and Japanese Derby"
+    },
+    {
+     "id": 10720104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 107401111,
+   "card_id": 107401,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10740101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 4 long races"
+    },
+    {
+     "id": 10740102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 skills that recover endurance"
+    }
+   ]
+  },
+  {
+   "skill_id": 107401211,
+   "card_id": 107401,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10740103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    },
+    {
+     "id": 10740104,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10740105,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    },
+    {
+     "id": 10740106,
+     "num": 3,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 End Closer skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 107801111,
+   "card_id": 107801,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10780101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Mile Championship"
+    },
+    {
+     "id": 10780102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    },
+    {
+     "id": 10780103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 107801211,
+   "card_id": 107801,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10780104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"A Shining Place\""
+    },
+    {
+     "id": 10780105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    },
+    {
+     "id": 10780106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Wit"
+    }
+   ]
+  },
+  {
+   "skill_id": 108701111,
+   "card_id": 108701,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10870101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Challenge and beat Twin Turbo in the Career event \"All Sorts of Yumminess\""
+    },
+    {
+     "id": 10870102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Front Runner skills"
+    },
+    {
+     "id": 10870103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 108701211,
+   "card_id": 108701,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10870104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 5 G1 races"
+    },
+    {
+     "id": 10870105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 sprint race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 109801111,
+   "card_id": 109801,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10980101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "See at least 5 Career events that boost Mood"
+    },
+    {
+     "id": 10980102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 dirt race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 109801211,
+   "card_id": 109801,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10980103,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 4 G1 dirt races"
+    },
+    {
+     "id": 10980104,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 passive skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 109901111,
+   "card_id": 109901,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10990101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "See the Career event \"Tarumae's Tour Rehearsal\""
+    },
+    {
+     "id": 10990102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    },
+    {
+     "id": 10990103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 109901211,
+   "card_id": 109901,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 10990104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 4 G1 dirt races"
+    },
+    {
+     "id": 10990105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 dirt race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 110001111,
+   "card_id": 110001,
+   "rank": 3,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 11000101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Train until the precipice of exhaustion without losing Energy in the Career event \"Standing My Ground\""
+    },
+    {
+     "id": 11000102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    },
+    {
+     "id": 11000103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Attain at least 600 Guts"
+    }
+   ]
+  },
+  {
+   "skill_id": 110001211,
+   "card_id": 110001,
+   "rank": 5,
+   "start_date": 1796162400,
+   "conditions": [
+    {
+     "id": 11000104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Win at least 4 G1 dirt races"
+    },
+    {
+     "id": 11000105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 dirt race skills"
+    }
+   ]
+  }
+ ],
  "scenario": [],
  "succession": []
 }

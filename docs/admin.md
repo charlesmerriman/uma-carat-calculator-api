@@ -100,15 +100,28 @@ section "Uma Musume Data"), inlines (timeline → banners; banner → featured u
 PvP guide → its sections, one tab per running style), autocomplete pickers, image previews, and
 `CustomUser` mounted on Django's `UserAdmin`.
 
-- `GameEvent`'s reward amounts are plain fields on its own edit page (a "Rewards"
-  fieldset), **not** an inline — a `GameEvent` carries at most one reward package.
+- `EventKind` ("Event kinds") is the list of kinds beyond the four built in. Its `slug` is
+  read-only once saved, a kind that events still use offers no delete, and the page has no
+  "delete selected" action (a queryset delete would skip the model's guard). The Events
+  column is a subquery count, since an event names its kind by text.
 - `StoryEvent` ("Free card events") edits its rewards through `StoryEventCardInline`
-  (a support card OR an uma per row, autocomplete, `must_get`, `note`, `order`), and filters by
-  `kind`. The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
+  (a support card OR an uma per row, autocomplete, `must_get`, `note`, `order`), or, on an
+  event of a Legend Race kind, its races through `LegendRaceEntryInline`
+  (`get_inlines`). `kind` is text on the model and a list on the form
+  (`formfield_for_dbfield` builds it from `event_kind_choices()` each time), the list filters by
+  kind through `EventKindFilter`, the **Starts** column is each event's resolved start
+  (`resolve_event_dates` once for the page's rows, in `get_changelist_instance`), and the Kind
+  column reads an annotation, so the list asks
+  nothing per row. **On the Timeline** is `show_on_timeline` as Automatic / Show / Hide.
+  **How it pays** (with the `in_income` tick, "counts in the planner"), **Other rewards** and
+  **Sources and notes** hold the columns the Carat Data Sheet rework added; How it pays and the
+  tick drive the planner's event income (`income-calculation.md`, "Event Rewards"). The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
   read-only on an event the import made (one with a `game_id`), so an edit can't be undone by
   the next deploy; an event made by hand has no `game_id` and stays editable throughout. `save_model` ticks `rewards_edited` whenever a reward field changes, which is what
-  stops the import writing rewards (the team's figures win). Display only: nothing here feeds
-  the projection. `notes/story-events-plan.md`.
+  stops the import writing rewards (the team's figures win). The rewards of an event with the
+  tick on are players' event income, so a change here moves projections on the next page
+  load. `notes/story-events-plan.md`, `notes/carat-data-sheet-plan.md`. (The old **Game
+  events** page went with `GameEvent` on 2026-12-02.)
 - The three M2M join models are edited only via inlines; they are not registered
   top-level.
 - `DailyLegendRaceRelease` edits its umas through `DailyLegendRaceUmaInline`
@@ -165,6 +178,28 @@ Two deliberate behaviours:
 ---
 
 ## Changelist extras
+
+### Starts and Ends: the dates the site shows, as sortable columns
+
+The banner window, Champions Meeting and League of Heroes lists carry `starts` and `ends`
+(`EffectiveDatesMixin`): a confirmed row's global dates, a predicted row's dates as the
+site works them out. They are not columns of the table, so the whole calendar is resolved
+once per list (`build_effective_date_maps`, about 7 ms) and handed to the database as one
+`CASE` annotation keyed by primary key. That makes them sortable and backs the `when`
+filter (`EffectiveWhenFilter`) with no query per row.
+
+Two things that are easy to get wrong:
+
+- **The default sort lives on the list class, not on the admin.** `ordering` is checked
+  against the model's own fields, and `get_ordering` is also read by every other admin page
+  with a picker onto the table, on a plain queryset that has no annotation (the every-page
+  render test fails on it). `_effective_dates_changelist` wraps unfold's list class and
+  answers the default there.
+- **The first three list columns on these three pages keep their places.** The site's
+  Confirm dates tool sorts by position (`o=3`), so a column inserted ahead of the JP start
+  re-sorts it. `starts` and `ends` took the place of the two global date columns (eleven
+  columns wrapped every row to five lines); the global dates are still on the form.
+
 
 - Banner lists carry a sortable **SQL-annotated "Planned by" column** (count of users
   planning each banner).
@@ -535,13 +570,10 @@ child are inline-only (`test_join_models_not_registered_top_level`).
   "Copy from another guide" (an unfold dialog; `pvp_guides.copy_guide` adds the chosen
   sections, skipping rows the unique constraints already hold, filling only blank overview
   fields; the dialog posts with htmx, so the action answers 200 with `HX-Redirect` rather
-  than a 302 the dialog would follow inside itself) and "Load from the sheet" (a page,
-  `pvp_sheet.load_guide_from_sheet`, preview first; see "Safety & data" in CLAUDE.md for
-  why an editor's one-event import is an admin edit and not a seed path), and "Fill track
+  than a 302 the dialog would follow inside itself), and "Fill track
   green skills" (a page, `pvp_track_skills.suggest` then `.fill`: evaluates each skill's
   raw game `condition` against the event's track fields and adds the ○ of every matching
-  ○/◎ family to Everyone / Green (the ○ since 2026-10-18, owner's call; the sheet importer
-  resolves "○/◎" and bare names to the ○ too, so the two paths agree; guides filled
+  ○/◎ family to Everyone / Green (the ○ since 2026-10-18, owner's call; guides filled
   earlier keep their ◎ rows until an editor swaps them); additive, skips a family the
   guide names in any version,
   reports event fields it can't read instead of guessing; racecourse ids come from the
@@ -570,8 +602,8 @@ child are inline-only (`test_join_models_not_registered_top_level`).
 
 One singleton row holding every tunable number the carat projection uses, at
 **Configuration → Calculation constants** in the sidebar. Grouped into fieldsets
-(daily income, packs & passes, login campaigns & gifts, pull costs & uncap, the
-event carat decay curve, global date prediction, PvP milestones); each field's help
+(daily income, packs & passes, login campaigns & gifts, pull costs & uncap, global
+date prediction, PvP milestones); each field's help
 text names the source spreadsheet cell it corresponds to. The PvP milestones are hours
 after a CM / LoH start date; only an owner account can change them.
 
@@ -588,8 +620,7 @@ makes no sense for a single row:
 `CONTENT_MODELS` (see `management/commands/create_content_editor_group.py`), so
 the group gets no permission on it and unfold hides the whole Configuration
 section for them. That is intentional: these numbers change every user's
-projection, and `prediction_factor` / `game_event_end_buffer_days` change banner
-*dates* too.
+projection, and `prediction_factor` changes banner *dates* too.
 
 Model validators catch the obviously wrong (negatives, an out-of-range
 prediction factor). Nothing catches a plausible-but-wrong figure, so treat the
@@ -603,6 +634,73 @@ version: from then on the check makes a snapshot PR from it whenever it changes,
 never from a staged version, and the skills it first defined turn from "Coming to global" to
 on Global (the message says how many). **Ignore** sets a version aside. The check posts new
 versions and revisions to #calc-ops with a link here.
+
+## The Lab's snapshot (for Admin mode on the site)
+
+The Lab is a page of the site's Admin panel (`registry.PAGES`, key `lab`, open with the
+content section) for work that spans records: a table as a sheet, every date and where it
+comes from, checks, and later scripts. Plan: `notes/data-lab-plan.md`.
+
+It reads the content ONCE, through `GET /site-admin/lab/snapshot` (`site_admin/lab.py`), and
+works on that copy in the editor's browser. What the snapshot holds:
+
+- **Tier A tables the caller may view, and nothing else.** Each table is asked for through
+  `access.can`; accounts, plans, supporters and the calculation constants are never in it,
+  even when named. A script works on the snapshot, so this is also what keeps a script from
+  ever reading a person.
+- **Stored values in the change trail's format**, so a value read here can be sent back
+  through a save unchanged.
+- **The dates the site works out**, beside the stored ones, under `computed`. They come from
+  `predictions.build_effective_date_maps`, the function `/calculator-data` reads, so the Lab
+  can never show a date the site would not.
+- **A `translated` mark on UmaTL's columns** (`translated_*`), which the Lab's "brief for my
+  AI" leaves out. A test pins the mark to the models.
+
+**Why this date** is `GET /site-admin/lab/dates`: every dated row with the working behind
+its predicted date (the anchor, the JP days, the factor, the raw time, each offset on the way
+and the row it came from, a rule's two instants). The working is not a second calculation:
+`predictions.compute_effective_dates` and `schedule_offsets.apply_schedule_offsets` take an
+optional `steps` and file the values they compute as they go. `/calculator-data` never asks
+for it. `test_prediction_steps` runs every fixture of the prediction tests again with the
+working on, and fails if a date differs by a second or if a row's working does not end on
+its date. A change to either function keeps both promises, or that module fails.
+
+**A past day** (`site_admin/lab_replay.py`, `?as_of=YYYY-MM-DD` on the snapshot and the
+dates) is today's data with every change-trail row since the end of that day undone, newest
+first, and the dates worked out again by the same functions. It is what the trail knows,
+never a backup. What leaves no trail row cannot be undone: each deploy's game import and art
+linkers, a data migration, a fix run on the server, the rows a delete's cascade took. A list
+action leaves a row with no values, a delete's row holds the editable columns only, and the
+constants are tier B, so the dates use today's prediction factor. The answer lists what it
+found of each under `replay.gaps`; a write with no trail row is caught when a later trailed
+change is undone and the field does not hold what that change set. The first day that can be
+shown is the day of the oldest trail row. Measured on a copy of the content on 2026-12-03: a
+replay costs what the live snapshot costs (44 MB of Python memory at its peak with the three
+big tables in, about a second), since it is the same read plus a few trail rows.
+
+**Shared scripts** (`site_admin/lab_scripts.py`, the `LabScript` table) are the editors' own
+tooling, kept the way a "Mark as fine" is: a private table behind its own routes under the
+Lab's gate, with no Django admin page, no tier A, no trail row. The server stores a script's
+text and never runs it. The caller is always recorded as the saver, and only the saver or a
+superuser may change or remove one, because a script saved as a check runs in every editor's
+browser when Checks opens.
+
+**Changes made in the Lab** (release B) are saved in one place, `site_admin/lab_changes.py`.
+`POST /site-admin/lab/dry-run` checks a staged set and writes nothing: each write goes through
+the engine's `_Save` as far as `validate()` and stops, so the rules are the admin form's own.
+What moves is worked out by laying the validated records over the three calendars
+(`build_effective_date_maps(..., overlay=)`) and resolving them with the function that dates
+the site, so the answer is the calendar as it would be. `POST /site-admin/lab/publish` saves
+the set through `engine.run_batch`. Both routes pass ONE guard first: create and update only,
+tier A tables from the snapshot only, no inline row removed, and `CAP` records at most (100,
+measured; the numbers are beside the constant). `lab.IMPORT_OWNED` lists, per table, the
+columns a deploy's game-file import sets again; it is built from the importers' own column
+lists and pinned by tests, so a new imported column shows up there or fails a test.
+
+It is not cached. Measured 2026-12-03 on a copy of the content: 21 tables, 0.5 MB and about
+120 ms without the three big tables (`lab.HEAVY`: skills, support cards, umas, 4.5 MB more),
+which are sent only when asked for by name. The `site-admin` cache has eight slots in a
+0.5 GB container, so megabytes are not kept there to save a tenth of a second.
 
 ## The change trail (for Admin mode on the site)
 

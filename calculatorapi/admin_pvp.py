@@ -97,7 +97,7 @@ from unfold.widgets import (
     UnfoldAdminSelectWidget,
 )
 
-from . import public_payload_cache, pvp_guide_editing, pvp_guide_revisions, pvp_sheet, pvp_track_skills
+from . import public_payload_cache, pvp_guide_editing, pvp_guide_revisions, pvp_track_skills
 from .models import (
     ChampionsMeeting,
     LeagueOfHeroes,
@@ -906,7 +906,7 @@ class PvpGuideAdmin(ModelAdmin):
     search_fields = ("champions_meeting__name", "league_of_heroes__name")
     autocomplete_fields = ("scenario",)
     actions = ("make_public_selected", "make_supporters_selected", "make_private_selected")
-    actions_detail = ("open_on_site", "copy_from_guide", "load_from_sheet", "fill_track_greens")
+    actions_detail = ("open_on_site", "copy_from_guide", "fill_track_greens")
     readonly_fields = ("site_link", "updated_at")
     fieldsets = (
         (None, {
@@ -1133,56 +1133,6 @@ class PvpGuideAdmin(ModelAdmin):
         # the dialog. HX-Redirect sends the whole page instead.
         url = reverse("admin:calculatorapi_pvpguide_change", args=(target.pk,))
         return HttpResponse(status=200, headers={"HX-Redirect": url})
-
-    @action(
-        description="Load from the sheet",
-        url_path="load-from-sheet",
-        icon="cloud_download",
-        permissions=["change"],
-    )
-    def load_from_sheet(self, request, object_id):
-        """Fill this guide from the community sheet's block for its event.
-
-        Preview first, then apply. See pvp_sheet.py for what is read; this
-        is an editor's action through the admin for one event, the same
-        standing as typing the rows in, not a seed path.
-        """
-        guide = get_object_or_404(PvpGuide, pk=object_id)
-        summary = None
-        was_preview = True
-        if request.method == "POST":
-            form = pvp_sheet.LoadFromSheetForm(request.POST)
-            if form.is_valid():
-                was_preview = form.cleaned_data["preview"]
-                try:
-                    summary = pvp_sheet.load_guide_from_sheet(guide, preview=was_preview)
-                except pvp_sheet.SheetError as exc:
-                    form.add_error(None, str(exc))
-                else:
-                    if not was_preview:
-                        pvp_guide_revisions.record(guide, request.user, PvpGuideRevisionSource.SHEET)
-                        public_payload_cache.invalidate()
-                        self.log_change(request, guide, "Loaded from the sheet.")
-                        self.message_user(
-                            request,
-                            f"Loaded the sheet's \"{summary['source']}\" into {guide}. "
-                            "Check each tab.",
-                            messages.SUCCESS,
-                        )
-        else:
-            form = pvp_sheet.LoadFromSheetForm()
-        context = {
-            **self.admin_site.each_context(request),
-            "title": f"Load from the sheet: {guide}",
-            "opts": self.model._meta,  # pylint: disable=protected-access
-            "original": guide,
-            "form": form,
-            "summary": summary,
-            "was_preview": was_preview,
-        }
-        return TemplateResponse(
-            request, "admin/calculatorapi/pvpguide/load_from_sheet.html", context,
-        )
 
     @action(
         description="Fill track green skills",

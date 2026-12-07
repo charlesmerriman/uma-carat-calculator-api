@@ -22,8 +22,7 @@ pair rule is what leaves out the one-off skills that happen to share a
 condition (scenario skills like "Medium Race Enthusiast", event rewards like
 "Unquenched Thirst", the penalty "♡ 3D Nail Art"); every general family has
 both versions. The ○ is the one added (owner, 2026-10-17; it used to be the
-◎), and the sheet importer resolves "○/◎" to the ○ too, so every path that
-names a green skill names the same version. The ◎ and the gold come along on
+◎). The ◎ and the gold come along on
 the site through `skill_families()`, and a team holding the ◎ still covers it.
 
 THE RACECOURSE IDS ARE READ OFF THE SKILL NAMES ("Tokyo Racecourse ◎" has

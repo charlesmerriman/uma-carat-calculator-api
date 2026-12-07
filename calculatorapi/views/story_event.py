@@ -2,8 +2,8 @@
 story events, main story chapters, anniversary missions and special events,
 told apart by `kind`.
 
-Display only: the income ledger never reads these (it reads GameEvent), and
-the cards and umas here never reach selector eligibility, which is built from
+The income ledger reads the same rows (ledger._event_rows); the cards and
+umas here never reach selector eligibility, which is built from
 banner links alone (eligibility.build_first_jp_date_maps). See
 notes/story-events-plan.md and notes/story-events-plan-2.md.
 
@@ -16,6 +16,7 @@ only, and a reader that wants umas asks for them by name.
 from django.db.models import Prefetch
 from rest_framework import serializers
 
+from calculatorapi import timeline_visibility
 from calculatorapi.models import StoryEvent, StoryEventCard
 from calculatorapi.views.mixins import StoryEventDateMixin
 
@@ -95,11 +96,21 @@ class StoryEventSerializer(StoryEventDateMixin, serializers.ModelSerializer):
     name = serializers.CharField(source="shown_name")
     cards = serializers.SerializerMethodField()
     umas = serializers.SerializerMethodField()
+    # A kind from the EventKind table brings its label, its place among a
+    # banner's events and its picture (the event's own wins). Null for the four
+    # built-in kinds, whose words live in the client (utils/storyEvents.ts).
+    kind_label = serializers.SerializerMethodField()
+    kind_order = serializers.SerializerMethodField()
+    image = serializers.SerializerMethodField()
+    # The banner card the event sits under: its own link, else the banner
+    # running at its start (timeline_visibility.banner_placements, from the
+    # context's `placements`).
+    banner_timeline = serializers.SerializerMethodField()
 
     class Meta:
         model = StoryEvent
         fields = (
-            "id", "kind", "game_id", "name", "image", "banner_timeline",
+            "id", "kind", "kind_label", "kind_order", "game_id", "name", "image", "banner_timeline",
             "start_date", "end_date", "claim_end_date", "is_predicted", "applied_offset_days",
             "carat_amount", "uma_ticket_amount", "support_ticket_amount",
             "ssr_shard_amount", "sr_shard_amount",
@@ -118,11 +129,35 @@ class StoryEventSerializer(StoryEventDateMixin, serializers.ModelSerializer):
         rows = [row for row in obj.cards.all() if row.uma_id is not None]
         return StoryEventUmaSerializer(rows, many=True).data
 
+    def _kind(self, obj):
+        return (self.context.get("kinds") or {}).get(obj.kind)
+
+    def get_kind_label(self, obj):
+        kind = self._kind(obj)
+        return kind.name if kind else None
+
+    def get_kind_order(self, obj):
+        kind = self._kind(obj)
+        return kind.order if kind else None
+
+    def get_image(self, obj):
+        picture = obj.image or getattr(self._kind(obj), "image", None)
+        if not picture:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(picture.url) if request else picture.url
+
+    def get_banner_timeline(self, obj):
+        placements = self.context.get("placements")
+        return placements.get(obj.id) if placements is not None else obj.banner_timeline_id
+
 
 def story_event_queryset():
-    """Every event the Timeline can place (it has a banner), with its rewards in
-    their order, the card or uma joined: two queries in all."""
-    return StoryEvent.objects.filter(banner_timeline__isnull=False).prefetch_related(
+    """Every event the Timeline shows (timeline_visibility.shown_events: its
+    switch, else a built-in kind or a picture), with its rewards in their
+    order, the card or uma joined. Placed under a banner by the view
+    (`placements`); one that cannot be placed is not sent."""
+    return timeline_visibility.shown_events().prefetch_related(
         Prefetch(
             "cards",
             queryset=StoryEventCard.objects.select_related("support_card", "uma").order_by(
