@@ -17,7 +17,7 @@ WHAT IT HOLDS, AND WHY NOTHING ELSE
     favorites  every favorite uma their tier covers (public_identity)
     posts      their visible gallery posts, teams and Community plans, newest
                POSTS_SHOWN; a team says its event, a plan its totals
-    plans      their shared plans' totals, only if they turned that on
+    plans      always [] since 2026-12-01 (the old share links are listed nowhere)
 
 The name, picture and tier aren't here: the card opens from a post or comment
 that already shows them, so the client has them. A plan's name and id never
@@ -31,17 +31,14 @@ lists no posts of that kind: nothing links to a page they can't open (early
 access first, Design 8 of notes/pull-plan-database-plan.md).
 """
 
-from collections import defaultdict
-
 from rest_framework import permissions
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import gallery, gallery_access, gallery_ranking, plan_gallery, public_identity
-from calculatorapi.models import GalleryComment, GalleryPost, GalleryPostKind, Plan, UserPlannedBanner
+from calculatorapi.models import GalleryComment, GalleryPost, GalleryPostKind
 from calculatorapi.views.gallery import vote_fields
-from calculatorapi.views.plan_public import plan_totals
 
 POSTS_SHOWN = 10
 
@@ -92,32 +89,16 @@ def _posts(user, viewer):
     return [_post_row(post, known) for post in posts]
 
 
-def _plans(user):
-    """Shared plans' totals, for an account that opted in. Sharing a plan only
-    says "anyone with the link", so listing it takes its own yes."""
-    if not user.show_shared_plans_on_card:
-        return []
-    public_ids = dict(Plan.objects.filter(user=user, is_shared=True).values_list("id", "public_id"))
-    rows = defaultdict(list)
-    for row in UserPlannedBanner.objects.filter(plan_id__in=public_ids):
-        rows[row.plan_id].append(row)
-    cards = []
-    for plan_id, public_id in sorted(public_ids.items()):
-        pulls, steps = plan_totals(rows[plan_id])
-        cards.append({
-            "public_id": public_id,
-            "row_count": len(rows[plan_id]),
-            "pull_count": pulls,
-            "step_count": steps,
-        })
-    return cards
-
-
 def _card(user, viewer):
     return Response({
         "favorites": public_identity.favorite_umas(user),
         "posts": _posts(user, viewer),
-        "plans": _plans(user),
+        # Always empty since 2026-12-01: the old share links are listed
+        # nowhere, and a plan in the Library is already in `posts`
+        # (notes/pull-plan-database-plan-3.md; the owner retired the
+        # "shared plans on my card" switch). Kept as a key until the web that
+        # reads it is gone, then dropped with the column.
+        "plans": [],
     })
 
 
