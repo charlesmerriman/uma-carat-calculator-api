@@ -80,18 +80,22 @@ THE RULES (each a test in tests/test_skill_verdicts.py):
    (`paths`), and a skill set off by other skills with no place of its own
    fires from the phase those skills live in (`activate_count_middle` from the
    mid-race start).
-8. `all_corner_random` places four points, each picking a corner (equal) then
-   a metre along it; a once-a-race skill fires at the first point reached, a
-   short-cooldown one at the first and then at the next point it reaches once
-   its stretched cooldown has run out (Daptrius, 2026-11-03). Its points
-   inside the cooldown are spent: on Funabashi 1,600 m (CM 26) Professor of
-   Curvature's 30 s becomes 973 m, so a firing in corner 1 or 2 locks it out
-   of the carry window in corner 3, and its carry share is 3%, not the 34%
-   that counting any of its four points gave (Henry, board, 2026-12-02).
+8. `all_corner_random` places four 10 m points one after another, as
+   uma-skill-tools' AllCornerRandomPolicy does: each picks a stretch at random
+   from those still ahead (the rest of the corner it's in, then the later
+   corners; each as likely), then a metre along it. So the first point is one
+   random corner, then a random metre in it. A once-a-race skill fires there;
+   a short-cooldown one fires there, then at the next point it reaches once
+   its stretched cooldown has run out, the points in between spent (the game
+   fires a cooldown skill again; uma-skill-tools leaves that as a TODO).
+   On Funabashi 1,600 m (CM 26) Crescent Gale carries 13% and Professor of
+   Curvature 10% (Henry, board, 2026-12-02: Gale runs longer, so more often).
+   The four points used to be independent draws with the first of them
+   firing, which gave 4% and, counting any point for Professor, 34%.
 9. A speed skill ranks by the speed it adds, times how many times it fires
    here (once, or for a short-cooldown corner skill its average count from
    rule 8's walk: Professor of Curvature on Funabashi 1,600 m can fire twice
-   but does in 4% of races, so 1.04, not its `repeats` of 2), times the
+   but does in 3% of races, so 1.03, not its `repeats` of 2), times the
    share of its trigger NOT landing while the runner is still speeding up,
    plus the carry part an accel gets (the owner, 2026-11-06, verbatim in
    notes/course-map-feedback-plan.md: a target speed raise "doesn't matter if
@@ -125,7 +129,7 @@ ACCEL_LEFT_AT_SPURT = 0.5
 # zone is pretty useless ... ideally within 50 meters of the late race").
 PROC_LATE_EDGE = 50
 # How many trigger points each multi-point variable places: all_corner_random
-# places 4, each choosing its corner on its own; straight_random can fire
+# places 4, one after another (rule 8); straight_random can fire
 # again over several laps, but how many points it places is unknown, so None.
 TRIGGER_POINTS = {"all_corner_random": 4, "straight_random": None}
 # Not-a-place clauses settled before the race or by the start (rule 1): the
@@ -342,81 +346,102 @@ def _overlap(start, end, low, high):
     return max(0.0, min(end, high) - max(start, low))
 
 
-def _corner_point_cdf(zones, metre):
-    """The share of one all_corner_random point before `metre`: a corner
-    picked at random, then a metre along it (rule 8)."""
-    return sum(min(1.0, max(0.0, (metre - start) / (end - start))) for start, end in zones) / len(zones)
+# A trigger point is a 10 m stretch (uma-skill-tools' Region(start, start + 10)).
+POINT_METRES = 10
+
+
+def _corner_candidates(zones):
+    """The corner stretches rule 8 picks from, in course order: [first, last)
+    metres a point can START at (a point is POINT_METRES long, so a stretch
+    ends that much before its zone does). A stretch too short for a point is
+    left out, as uma-skill-tools drops it."""
+    return tuple((start, end - POINT_METRES) for start, end in sorted(zones) if end - start > POINT_METRES)
+
+
+def _first_point_share(candidates, low, high):
+    """Rule 8's first point landing in [low, high): a stretch picked at random
+    (each as likely), then a metre along it. Where a once-a-race skill fires,
+    and a short-cooldown one first."""
+    return sum(_overlap(start, end, low, high) / (end - start) for start, end in candidates) / len(candidates)
+
+
+def _spread(candidate, mass, rows, row):
+    """Add `mass`, spread evenly over [first, last) metres, to the 10 m bins of
+    `rows[row]` (a dict bin -> mass)."""
+    first, last = candidate
+    bins = rows.setdefault(row, {})
+    for index in range(math.floor(first / POINT_METRES), math.ceil(last / POINT_METRES)):
+        part = _overlap(index * POINT_METRES, (index + 1) * POINT_METRES, first, last) / (last - first)
+        if part > 0:
+            bins[index] = bins.get(index, 0.0) + mass * part
 
 
 @functools.lru_cache(maxsize=1024)
-def _corner_firings(corners, gap, points):  # pylint: disable=too-many-locals
-    """{metre: the chance a short-cooldown all_corner_random skill fires in
-    [metre, metre + 1)}, by rule 8: `points` points, each a corner picked at
-    random then a metre along it; it fires at the first point it reaches, and
-    then at the first point it reaches `gap` metres (its cooldown) or more
-    after its last firing. The points in between are spent.
+def _later_firings(candidates, gap):  # pylint: disable=too-many-locals
+    """{10 m bin: the chance a short-cooldown all_corner_random skill fires
+    there AFTER its first firing}, by rule 8 (bin b is metres [10b, 10b + 10)).
 
-    A walk along the course a metre at a time, deterministic so the cached map
-    and the tests agree, carrying the chance of each "ready, with k points
-    still ahead" state. Of the k points ahead of metre x, each lands in it
-    with chance (the share of a point in [x, x + 1)) / (the share at x or
-    later). None landing: still ready with k ahead. Any landing: it fires at
-    x, and of the points left, those landing before x + gap are spent; the
-    rest (each with chance (share at x + gap or later) / (share past x)) wait
-    at x + gap, where the skill is ready again.
+    The points come one after another, as uma-skill-tools places them: each
+    picks a stretch at random from those still ahead (each as likely: the rest
+    of the current corner after the last point, then the corners after it),
+    then a metre along it. The skill fires at the first point, then at the
+    first point `gap` metres (its stretched cooldown) or more after its last
+    firing; the points in between are spent.
 
-    The firings land a cooldown apart, and every window asked about (carry,
-    accel, the spurt's ramp) is shorter than any cooldown, so at most one
-    firing falls in a window and the chance of one there is the sum over its
-    metres. With a gap longer than the course this is the once-a-race share.
-    Cached by corners and gap: every window of one skill on one course reads
-    the same walk."""
-    def ahead(metre):
-        return 1 - _corner_point_cdf(corners, metre)
+    A walk over the four points in 10 m bins (a point's own size), carrying
+    the chance of each (bin of the last firing, bin of the last point) pair.
+    A firing too late for the cooldown to end on a corner is dropped, its
+    future holding no firing: a 30 s cooldown is over half the course, so
+    that is every second firing, and the walk stays small. The first firing
+    itself is _first_point_share's, exactly. Cached by stretches and gap:
+    every window of one skill on one course reads the same walk."""
+    last_metre = max(end for _, end in candidates)
 
-    ready = [0.0] * (points + 1)
-    ready[points] = 1.0
-    waiting = {}  # metre -> [chance ready there with k points ahead]
-    firings = {}
-    for metre in range(math.floor(min(start for start, _ in corners)), math.ceil(max(end for _, end in corners))):
-        for k, chance in enumerate(waiting.pop(metre, ())):
-            ready[k] += chance
-        here, past = ahead(metre), ahead(metre + 1)
-        if here <= 0:
-            break
-        land = (here - past) / here
-        if land <= 0:
-            continue
-        fired, still = 0.0, [0.0] * (points + 1)
-        for k in range(1, points + 1):
-            if ready[k] == 0:
-                continue
-            for landed in range(k + 1):
-                chance = ready[k] * math.comb(k, landed) * land ** landed * (1 - land) ** (k - landed)
-                if landed == 0:
-                    still[k] += chance
-                    continue
-                fired += chance
-                left, back = k - landed, metre + gap
-                if left == 0 or past <= 0 or ahead(back) <= 0:
-                    continue
-                keep = ahead(back) / past
-                slot = waiting.setdefault(back, [0.0] * (points + 1))
-                for kept in range(1, left + 1):
-                    slot[kept] += chance * math.comb(left, kept) * keep ** kept * (1 - keep) ** (left - kept)
-        ready = still
-        if fired:
-            firings[metre] = fired
-    return firings
+    def metre(index):  # a bin's middle
+        return (index + 0.5) * POINT_METRES
+
+    def ahead_of(index):
+        """The stretches the next point picks from, after a point in bin `index`."""
+        point = metre(index)
+        for position, (start, end) in enumerate(candidates):
+            if start <= point < end + POINT_METRES:
+                rest = [(point + POINT_METRES, end)] if point + POINT_METRES < end else []
+                return rest + list(candidates[position + 1:])
+        return [candidate for candidate in candidates if candidate[0] > point]
+
+    # The first point (it always fires): rows[fired bin] = {point bin: chance}.
+    rows = {}
+    for candidate in candidates:
+        _spread(candidate, 1 / len(candidates), rows, "first")
+    rows = {index: {index: chance} for index, chance in rows["first"].items() if metre(index) + gap <= last_metre}
+    later = {}
+    for _ in range(TRIGGER_POINTS["all_corner_random"] - 1):
+        moved = {}
+        for fired, points in rows.items():
+            for index, chance in points.items():
+                stretches = ahead_of(index)
+                for stretch_ in stretches:
+                    _spread(stretch_, chance / len(stretches), moved, fired)
+        rows = {}
+        for fired, points in moved.items():
+            for index, chance in points.items():
+                if metre(index) >= metre(fired) + gap:
+                    later[index] = later.get(index, 0.0) + chance
+                    if metre(index) + gap <= last_metre:
+                        rows.setdefault(index, {})[index] = rows.get(index, {}).get(index, 0.0) + chance
+                else:
+                    rows.setdefault(fired, {})[index] = rows.get(fired, {}).get(index, 0.0) + chance
+    return later
 
 
 def _expected_firings(entry, gap):
     """How many times a short-cooldown all_corner_random skill fires here on
-    average (rule 9's count): the sum of rule 8's walk. None off the corners."""
-    corners = tuple((zone["start"], zone["end"]) for zone in entry["zones"] if zone["end"] > zone["start"])
-    if not corners:
+    average (rule 9's count): its first firing, plus rule 8's later ones. None
+    off the corners."""
+    candidates = _corner_candidates((zone["start"], zone["end"]) for zone in entry["zones"])
+    if not candidates:
         return None
-    return sum(_corner_firings(corners, max(1, round(gap)), TRIGGER_POINTS["all_corner_random"]).values())
+    return 1 + sum(_later_firings(candidates, max(1, round(gap))).values())
 
 
 def share_between(entry, variable, facts, low, high, gap=None):  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals,too-many-return-statements
@@ -427,21 +452,22 @@ def share_between(entry, variable, facts, low, high, gap=None):  # pylint: disab
     if variable == "corner_random" and len(zones) > 1:
         return None  # several corners, one point each: not one stretch by length
     if variable == "all_corner_random":
-        corners = [(zone["start"], zone["end"]) for zone in zones if zone["end"] > zone["start"]]
-        if not corners:
+        candidates = _corner_candidates((zone["start"], zone["end"]) for zone in zones)
+        if not candidates:
             return None
-        points = TRIGGER_POINTS[variable]
-        if gap is None or low <= min(start for start, _ in corners):
-            # The first of the four points: none may fall before `low`, and at
-            # least one before `high`. Also a short cooldown's share of a
-            # window from the course's first corner on (a heal's before the
-            # spurt): its first firing is its first point, so it fires in the
-            # window when that point is.
-            return (1 - _corner_point_cdf(corners, low)) ** points - (1 - _corner_point_cdf(corners, high)) ** points
-        # A short cooldown: the share of its firings in the window, each
-        # point it reaches while cooling down spent (rule 8).
-        firings = _corner_firings(tuple(corners), max(1, round(gap)), points)
-        return sum(chance * _overlap(metre, metre + 1, low, high) for metre, chance in firings.items())
+        # The first point: where a once-a-race skill fires, and where a
+        # short-cooldown one first does (rule 8).
+        first = _first_point_share(candidates, low, high)
+        if gap is None or low <= candidates[0][0]:
+            # A window from the first corner on (a heal's before the spurt)
+            # holds a firing exactly when it holds the first.
+            return first
+        # A short cooldown fires again a cooldown later. Every window asked
+        # about is shorter than a cooldown, so it holds one firing at most,
+        # and the shares add.
+        later = _later_firings(candidates, max(1, round(gap)))
+        return first + sum(chance * _overlap(index * POINT_METRES, (index + 1) * POINT_METRES, low, high) / POINT_METRES
+                           for index, chance in later.items())
     if variable in BY_LENGTH:
         total = sum(zone["end"] - zone["start"] for zone in zones)
         if total <= 0:
