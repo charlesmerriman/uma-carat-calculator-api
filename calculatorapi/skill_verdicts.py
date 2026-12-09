@@ -927,7 +927,8 @@ def _timing(parsed, kinds, effects, course, entry):  # pylint: disable=too-many-
             out["spurt"]["accel"] = round(accel_part, 3)
             out["spurt"]["carry"] = round(carry_part, 3)
     if "speed" in kinds:
-        out["speed_rank"] = _speed_rank(effects, course.distance, styles, landing_share, carry_rank, repeats if times is None else times)
+        count = repeats if times is None else times
+        out["speed_rank"] = _speed_rank(effects, course.distance, styles, landing_share, carry_rank, count)
     if "heal" in kinds and share((0, late)) is not None:
         out["before_spurt"] = round(share((0, late)), 2)
     return out
