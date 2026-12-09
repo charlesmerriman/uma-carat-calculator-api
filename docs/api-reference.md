@@ -1241,7 +1241,8 @@ the same rules (`rankings_guides.py`, kept in step by `tests/fixtures/guide_rank
 under the reader's query string, `events` (the client's calendar order, refs like `cm-21`),
 `kinds`, `scenarios` (ids and `none`), `styles`, `tiers`, `types` (each absent = every box,
 present = exactly those), `window` (3, 5 or 10) with `from`, and `lens` (`overall`, a card
-type, `umas`). The answer: `scenarios`, `guided` and `unset` (event refs), `menu_counts` (the
+type, `umas`). The answer: `scenarios`, `guided` and `unset` (event refs), `guide_scenarios` (each guided
+event's scenario id, `null` when unset: the page's opening scenario boxes), `menu_counts` (the
 filter menus' counts over every guide), `counted_events`, `decks`, `scenario_count`,
 `lens_counts`, the top 10 `cards` (overall, for the search's places), `lens_cards` (under the
 lens) and `umas`, each with its totals by

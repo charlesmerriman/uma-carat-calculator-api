@@ -140,6 +140,13 @@ class RouteTests(RankingsFixture):
         # Strategy picks decks, not guides: both named scenarios are counted.
         self.assertEqual(body["scenario_count"], 2)
 
+    def test_each_guided_event_names_its_scenario(self):
+        # The page's opening scenario boxes need it; whatever the filters.
+        body = self.get(styles="pace")
+        self.assertEqual(body["guide_scenarios"], {
+            f"cm-{self.cm.id}": self.newer.id, f"loh-{self.loh.id}": self.older.id, f"cm-{self.paid_cm.id}": None,
+        })
+
     def test_early_access_gets_the_rows(self):
         client, _ = auth_client(make_user("staff", is_staff=True))
         self.assertIn("guides", client.get("/rankings/guides").json())
