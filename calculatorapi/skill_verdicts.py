@@ -82,8 +82,16 @@ THE RULES (each a test in tests/test_skill_verdicts.py):
    mid-race start).
 8. `all_corner_random` places four points, each picking a corner (equal) then
    a metre along it; a once-a-race skill fires at the first point reached, a
-   short-cooldown one at any of them (Daptrius, 2026-11-03).
-9. A speed skill ranks by the speed it adds, times its repeats, times the
+   short-cooldown one at the first and then at the next point it reaches once
+   its stretched cooldown has run out (Daptrius, 2026-11-03). Its points
+   inside the cooldown are spent: on Funabashi 1,600 m (CM 26) Professor of
+   Curvature's 30 s becomes 973 m, so a firing in corner 1 or 2 locks it out
+   of the carry window in corner 3, and its carry share is 3%, not the 34%
+   that counting any of its four points gave (Henry, board, 2026-12-02).
+9. A speed skill ranks by the speed it adds, times how many times it fires
+   here (once, or for a short-cooldown corner skill its average count from
+   rule 8's walk: Professor of Curvature on Funabashi 1,600 m can fire twice
+   but does in 4% of races, so 1.04, not its `repeats` of 2), times the
    share of its trigger NOT landing while the runner is still speeding up,
    plus the carry part an accel gets (the owner, 2026-11-06, verbatim in
    notes/course-map-feedback-plan.md: a target speed raise "doesn't matter if
@@ -97,6 +105,7 @@ THE RULES (each a test in tests/test_skill_verdicts.py):
    Ease of firing (fewer `needs`) is the client's tie-break, no weight here.
 """
 
+import functools
 import math
 import re
 
@@ -339,8 +348,81 @@ def _corner_point_cdf(zones, metre):
     return sum(min(1.0, max(0.0, (metre - start) / (end - start))) for start, end in zones) / len(zones)
 
 
-def share_between(entry, variable, facts, low, high, once=True):  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals,too-many-return-statements
-    """The share of a random trigger landing in [low, high), by rule 2, or None."""
+@functools.lru_cache(maxsize=1024)
+def _corner_firings(corners, gap, points):  # pylint: disable=too-many-locals
+    """{metre: the chance a short-cooldown all_corner_random skill fires in
+    [metre, metre + 1)}, by rule 8: `points` points, each a corner picked at
+    random then a metre along it; it fires at the first point it reaches, and
+    then at the first point it reaches `gap` metres (its cooldown) or more
+    after its last firing. The points in between are spent.
+
+    A walk along the course a metre at a time, deterministic so the cached map
+    and the tests agree, carrying the chance of each "ready, with k points
+    still ahead" state. Of the k points ahead of metre x, each lands in it
+    with chance (the share of a point in [x, x + 1)) / (the share at x or
+    later). None landing: still ready with k ahead. Any landing: it fires at
+    x, and of the points left, those landing before x + gap are spent; the
+    rest (each with chance (share at x + gap or later) / (share past x)) wait
+    at x + gap, where the skill is ready again.
+
+    The firings land a cooldown apart, and every window asked about (carry,
+    accel, the spurt's ramp) is shorter than any cooldown, so at most one
+    firing falls in a window and the chance of one there is the sum over its
+    metres. With a gap longer than the course this is the once-a-race share.
+    Cached by corners and gap: every window of one skill on one course reads
+    the same walk."""
+    def ahead(metre):
+        return 1 - _corner_point_cdf(corners, metre)
+
+    ready = [0.0] * (points + 1)
+    ready[points] = 1.0
+    waiting = {}  # metre -> [chance ready there with k points ahead]
+    firings = {}
+    for metre in range(math.floor(min(start for start, _ in corners)), math.ceil(max(end for _, end in corners))):
+        for k, chance in enumerate(waiting.pop(metre, ())):
+            ready[k] += chance
+        here, past = ahead(metre), ahead(metre + 1)
+        if here <= 0:
+            break
+        land = (here - past) / here
+        if land <= 0:
+            continue
+        fired, still = 0.0, [0.0] * (points + 1)
+        for k in range(1, points + 1):
+            if ready[k] == 0:
+                continue
+            for landed in range(k + 1):
+                chance = ready[k] * math.comb(k, landed) * land ** landed * (1 - land) ** (k - landed)
+                if landed == 0:
+                    still[k] += chance
+                    continue
+                fired += chance
+                left, back = k - landed, metre + gap
+                if left == 0 or past <= 0 or ahead(back) <= 0:
+                    continue
+                keep = ahead(back) / past
+                slot = waiting.setdefault(back, [0.0] * (points + 1))
+                for kept in range(1, left + 1):
+                    slot[kept] += chance * math.comb(left, kept) * keep ** kept * (1 - keep) ** (left - kept)
+        ready = still
+        if fired:
+            firings[metre] = fired
+    return firings
+
+
+def _expected_firings(entry, gap):
+    """How many times a short-cooldown all_corner_random skill fires here on
+    average (rule 9's count): the sum of rule 8's walk. None off the corners."""
+    corners = tuple((zone["start"], zone["end"]) for zone in entry["zones"] if zone["end"] > zone["start"])
+    if not corners:
+        return None
+    return sum(_corner_firings(corners, max(1, round(gap)), TRIGGER_POINTS["all_corner_random"]).values())
+
+
+def share_between(entry, variable, facts, low, high, gap=None):  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals,too-many-return-statements
+    """The share of a random trigger landing in [low, high), by rule 2, or None.
+    `gap` is a short-cooldown skill's cooldown in metres (cooldown_metres);
+    None for a once-a-race skill."""
     zones = entry["zones"]
     if variable == "corner_random" and len(zones) > 1:
         return None  # several corners, one point each: not one stretch by length
@@ -349,12 +431,17 @@ def share_between(entry, variable, facts, low, high, once=True):  # pylint: disa
         if not corners:
             return None
         points = TRIGGER_POINTS[variable]
-        if once:
+        if gap is None or low <= min(start for start, _ in corners):
             # The first of the four points: none may fall before `low`, and at
-            # least one before `high`.
+            # least one before `high`. Also a short cooldown's share of a
+            # window from the course's first corner on (a heal's before the
+            # spurt): its first firing is its first point, so it fires in the
+            # window when that point is.
             return (1 - _corner_point_cdf(corners, low)) ** points - (1 - _corner_point_cdf(corners, high)) ** points
-        one = _corner_point_cdf(corners, high) - _corner_point_cdf(corners, low)
-        return 1 - (1 - one) ** points
+        # A short cooldown: the share of its firings in the window, each
+        # point it reaches while cooling down spent (rule 8).
+        firings = _corner_firings(tuple(corners), max(1, round(gap)), points)
+        return sum(chance * _overlap(metre, metre + 1, low, high) for metre, chance in firings.items())
     if variable in BY_LENGTH:
         total = sum(zone["end"] - zone["start"] for zone in zones)
         if total <= 0:
@@ -374,12 +461,12 @@ def share_between(entry, variable, facts, low, high, once=True):  # pylint: disa
     return None
 
 
-def _share(entry, fires_at, variable, facts, window, once=True):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+def _share(entry, fires_at, variable, facts, window, gap=None):  # pylint: disable=too-many-arguments,too-many-positional-arguments
     """A fixed trigger's share of [low, high) is 1 or 0; a random one's by rule 2."""
     low, high = window
     if fires_at is not None:
         return 1.0 if low <= fires_at < high else 0.0
-    return share_between(entry, variable, facts, low, high, once) if variable else None
+    return share_between(entry, variable, facts, low, high, gap) if variable else None
 
 
 def is_settled(variable, op, value, zone_start, distance, styles):  # pylint: disable=too-many-arguments,too-many-positional-arguments
@@ -633,6 +720,13 @@ def proc_window(effects, distance, styles=None):
     return late - before, late + PROC_LATE_EDGE
 
 
+def cooldown_metres(effects, distance, styles=None):
+    """The metres a runner covers while a skill cools down: its cooldown,
+    stretched by the course, at the mid-race speed of its styles (rule 5)."""
+    seconds = (effects or [{}])[0].get("cooldown", ONCE_PER_RACE) / TENTHS_OF_A_MS
+    return seconds * stretch(distance) * mid_race_speed(distance, styles)
+
+
 def repeats_for(parsed, effects, facts, styles=None):
     """How many times a short-cooldown skill on several random points can fire
     here: the most points that sit a cooldown apart on its stretches. None
@@ -644,8 +738,7 @@ def repeats_for(parsed, effects, facts, styles=None):
     points = TRIGGER_POINTS.get(variable) if variable else None
     if not points:
         return None
-    seconds = effects[0]["cooldown"] / TENTHS_OF_A_MS
-    gap = seconds * stretch(facts.distance) * mid_race_speed(facts.distance, styles)
+    gap = cooldown_metres(effects, facts.distance, styles)
     stretches = ([(start, end) for start, end, _ in facts.corners] if variable == "all_corner_random"
                  else facts.straights)
     count, earliest = 0, 0.0
@@ -774,12 +867,13 @@ def _timing(parsed, kinds, effects, course, entry):  # pylint: disable=too-many-
     facts = CourseFacts(course)
     late = late_race_start(course.distance)
     variable = _random_variable(parsed)
-    once = is_once_per_race(effects)
     styles = entry.get("styles")
+    # Rule 8: a short cooldown's points are spent while it cools down.
+    gap = None if is_once_per_race(effects) else cooldown_metres(effects, course.distance, styles)
     gated = fires_at is not None and is_gated(parsed, fires_at, course.distance, styles)
 
     def share(window):
-        return _share(entry, fires_at, variable, facts, window, once)
+        return _share(entry, fires_at, variable, facts, window, gap)
 
     def landing_share(window):
         """The share of the trigger landing in a window, for ranking: a gated
@@ -793,6 +887,9 @@ def _timing(parsed, kinds, effects, course, entry):  # pylint: disable=too-many-
     repeats = repeats_for(parsed, effects, facts, styles)
     if repeats and repeats > 1:
         out["repeats"] = repeats
+    # Rule 9's count: the most it can fire (`repeats`, the words) is not how
+    # often it does; rule 8's walk gives the average where it's known.
+    times = _expected_firings(entry, gap) if gap is not None and variable == "all_corner_random" else None
     carry_rank = 0.0
     window = carry_window(effects, course.distance, styles) if "speed" in kinds else None
     first_metre = fires_at if fires_at is not None else spread[0]
@@ -830,21 +927,21 @@ def _timing(parsed, kinds, effects, course, entry):  # pylint: disable=too-many-
             out["spurt"]["accel"] = round(accel_part, 3)
             out["spurt"]["carry"] = round(carry_part, 3)
     if "speed" in kinds:
-        out["speed_rank"] = _speed_rank(effects, course.distance, styles, landing_share, carry_rank, repeats)
+        out["speed_rank"] = _speed_rank(effects, course.distance, styles, landing_share, carry_rank, repeats if times is None else times)
     if "heal" in kinds and share((0, late)) is not None:
         out["before_spurt"] = round(share((0, late)), 2)
     return out
 
 
-def _speed_rank(effects, distance, styles, landing_share, carry_rank, repeats):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+def _speed_rank(effects, distance, styles, landing_share, carry_rank, times):  # pylint: disable=too-many-arguments,too-many-positional-arguments
     """Rule 9's score and its parts. The speed part is the speed added, times
-    its repeats, cut by the share landing while the runner is speeding up (a
+    how often it fires (`times`), cut by the share landing while the runner is speeding up (a
     target-speed skill only); the carry part is the accel's, uncut, since a
     trigger in the carry window lies before the late race's ramp."""
     accelerating = 0.0
     if speed_kind(effects) == "target":
         accelerating = min(1.0, sum(landing_share(window) or 0 for window in accelerating_windows(distance, styles)))
-    speed_part = speed_strength(effects) * (repeats or 1) * (1 - accelerating)
+    speed_part = speed_strength(effects) * (1 if times is None else times) * (1 - accelerating)
     carry_part = carry_rank * speed_added(effects)
     out = {"useful": round(speed_part + carry_part, 3), "speed": round(speed_part, 3), "carry": round(carry_part, 3)}
     if accelerating > 0:
