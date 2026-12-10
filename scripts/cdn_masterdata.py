@@ -56,6 +56,7 @@ CLI, from backend/ (needs `lz4`, in requirements-dev.txt; never in production):
     python scripts/cdn_masterdata.py check 10008795       # size and hash
     python scripts/cdn_masterdata.py fetch 10008795 /tmp/mdb   # writes master.mdb
     python scripts/cdn_masterdata.py scan 10008790 20     # which numbers exist
+    python scripts/cdn_masterdata.py scan 10008900 200 --step 5   # 1,000 ahead
     python scripts/cdn_masterdata.py jp-check             # JP's current build, from uma.moe
     python scripts/cdn_masterdata.py jp-fetch /tmp/jp [--token T]
 """
@@ -343,11 +344,18 @@ def version_exists(version, session=None):
     return _get(root_manifest_url(version), session or requests.Session()) is not None
 
 
-def scan(start, count, session=None):
-    """The versions in [start, start + count) that exist. Tries EVERY number:
-    they went up in steps of 5 in November 2026, but nothing promises that."""
+def scan(start, count, session=None, step=1):
+    """The versions that exist among `count` numbers from `start`, `step` apart.
+
+    The default tries EVERY number, which is what a person checking a range by
+    hand wants. The daily check passes step=5: Global's versions end in 0 or,
+    rarely, 5 (Daptrius, 2026-12-10; every number from 10008781 to 10009010 has
+    been tried and nothing else answered), so the same number of requests looks
+    five times further ahead. With a step, `start` must itself be a number that
+    can exist, or every probe lands between versions and finds nothing."""
     session = session or requests.Session()
-    return [v for v in range(int(start), int(start) + int(count)) if version_exists(v, session)]
+    start, step = int(start), int(step)
+    return [v for v in range(start, start + int(count) * step, step) if version_exists(v, session)]
 
 
 # ---------------------------------------------------------------- the CLI
@@ -363,6 +371,8 @@ def main(argv=None):
     scan_cmd = commands.add_parser("scan", help="list which version numbers exist")
     scan_cmd.add_argument("start", type=int)
     scan_cmd.add_argument("count", type=int)
+    scan_cmd.add_argument("--step", type=int, default=1,
+                          help="try every Nth number (5 reaches far ahead: Global's versions end in 0 or 5)")
     commands.add_parser("jp-check", help="JP's current build token (from uma.moe), size and hash")
     jp_fetch = commands.add_parser("jp-fetch", help="download a JP build's master.mdb")
     jp_fetch.add_argument("out_dir", type=Path)
@@ -390,7 +400,7 @@ def main(argv=None):
         entry = download_mdb(args.version, out)
         print(f"wrote {out} ({out.stat().st_size} bytes) from {entry['version']}, hash {entry['hash']}")
     else:
-        found = scan(args.start, args.count)
+        found = scan(args.start, args.count, step=args.step)
         print("found:", ", ".join(map(str, found)) if found else "nothing")
     return 0
 

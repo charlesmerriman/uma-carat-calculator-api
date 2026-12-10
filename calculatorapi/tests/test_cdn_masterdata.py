@@ -250,6 +250,13 @@ class CdnWalkTests(CalculatorTestCase):
         self.assertEqual(cdn.scan(10008794, 5, session), [10008795, 10008797])
         self.assertEqual(len(session.asked), 5)
 
+    def test_scan_with_a_step_tries_count_numbers_that_far_apart(self):
+        routes = {cdn.root_manifest_url(v): (200, b"x") for v in (10008812, 10008900)}
+        session = FakeSession(routes)
+        # 10008815, 10008820 ... 10008910: twenty requests, 10008812 never asked for.
+        self.assertEqual(cdn.scan(10008815, 20, session, step=5), [10008900])
+        self.assertEqual(len(session.asked), 20)
+
     def test_any_other_error_is_raised_not_read_as_missing(self):
         session = FakeSession({cdn.root_manifest_url(1): (500, b"")})
         with self.assertRaises(RuntimeError):
@@ -264,17 +271,24 @@ class FakeCdn:  # pylint: disable=too-few-public-methods
 
     CdnError = cdn.CdnError
 
-    def __init__(self, entries):
+    def __init__(self, entries, refuses_after_scan=False):
         self.entries = entries
         self.read = []
+        self.scanned = None
+        self.refuses_after_scan = refuses_after_scan
 
     def master_entry(self, version, session=None):  # pylint: disable=unused-argument
         self.read.append(version)
         digest = self.entries.get(version)
         return None if digest is None else {"version": version, "size": 5, "hash": digest}
 
-    def scan(self, start, count, session=None):  # pylint: disable=unused-argument
-        return [v for v in range(start, start + count) if v in self.entries]
+    def scan(self, start, count, session=None, step=1):  # pylint: disable=unused-argument
+        self.scanned = range(start, start + count * step, step)
+        return [v for v in self.scanned if v in self.entries]
+
+    def version_exists(self, version, session=None):  # pylint: disable=unused-argument
+        # The real CDN answers a refused request like a missing version.
+        return version in self.entries and not self.refuses_after_scan
 
 
 def known(version, status, digest="aa" * 16):
@@ -313,11 +327,32 @@ class DailyCheckTests(CalculatorTestCase):
             check.collect([], {"counts": {}}, FakeCdn({}))
 
     def test_the_scan_starts_above_the_newest_known_version(self):
-        fake = FakeCdn({10008795: "aa" * 16, 10008800: "bb" * 16, 10008841: "cc" * 16})
+        fake = FakeCdn({10008795: "aa" * 16, 10008800: "bb" * 16, 10009805: "cc" * 16})
         versions = [known(10008795, "live"), known(10008800, "ignored")]
         findings = check.collect(versions, self.META, fake)
-        # 10008800 is ignored, so not re-read; the scan covers 10008801..10008840.
+        # 10008800 is ignored, so not re-read; the scan covers 10008805..10009800.
         self.assertEqual([f["version"] for f in findings], [10008795])
+        self.assertEqual((fake.scanned[0], fake.scanned[-1]), (10008805, 10009800))
+
+    def test_a_version_ninety_numbers_ahead_is_found(self):
+        # 2026-12-10: 10008900 followed 10008810, and a scan of the next 40
+        # numbers never reached it.
+        fake = FakeCdn({10008810: "aa" * 16, 10008900: "dd" * 16})
+        findings = check.collect([known(10008810, "live")], self.META, fake)
+        self.assertEqual([f["version"] for f in findings], [10008810, 10008900])
+
+    def test_the_scan_only_asks_for_multiples_of_five(self):
+        # From a newest version that isn't one, too: 10008812 starts at 10008815.
+        for newest, first in ((10008810, 10008815), (10008812, 10008815), (10008814, 10008815)):
+            fake = FakeCdn({newest: "aa" * 16})
+            check.collect([known(newest, "live")], self.META, fake)
+            self.assertEqual(fake.scanned[0], first)
+            self.assertTrue(all(v % 5 == 0 for v in fake.scanned))
+
+    def test_a_cdn_that_starts_refusing_during_the_scan_fails_the_run(self):
+        fake = FakeCdn({10008810: "aa" * 16}, refuses_after_scan=True)
+        with self.assertRaisesRegex(check.CheckError, "during the scan"):
+            check.collect([known(10008810, "live")], self.META, fake)
 
     def test_only_a_live_version_that_differs_needs_a_snapshot(self):
         self.assertIsNone(check.snapshot_needed([known(10008800, "new", "bb" * 16)], self.META))
