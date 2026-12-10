@@ -121,6 +121,7 @@ then, from `backend/`:
 
 ```bash
 python scripts/cdn_masterdata.py scan 10008790 20       # which version numbers exist
+python scripts/cdn_masterdata.py scan 10008900 200 --step 5   # 1,000 ahead, multiples of 5
 python scripts/cdn_masterdata.py check 10008795         # one version's mdb size and hash
 python scripts/extract_master_snapshot.py --cdn-version 10008795 --dry-run   # counts first
 python scripts/extract_master_snapshot.py --cdn-version 10008795
@@ -135,7 +136,9 @@ can't say which version is live; whoever marks it decides. Writing `characters.j
 which belongs in the same commit.
 
 **The daily masterdata check does this by itself** (`.github/workflows/masterdata-check.yml`,
-06:47 UTC, `scripts/masterdata_check.py`). It reads the CDN, posts what it saw to
+06:47 UTC, `scripts/masterdata_check.py`). It reads the CDN (the versions it knows, then
+every multiple of 5 for 1,000 numbers past the newest: Global's versions end in 0 or,
+rarely, 5, and a bigger jump than that would be missed without an error), posts what it saw to
 `/game-data/versions` (new versions and revisions go to #calc-ops), and when the version
 marked **live** in the admin (Site content → Game data versions) differs from the committed
 snapshot, opens a PR into `develop` on `data/global-masterdata-<version>-<hash8>`. Staged

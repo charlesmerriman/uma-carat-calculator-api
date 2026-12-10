@@ -16,8 +16,11 @@ ONE RUN, IN ORDER
      - every known version still in play (new or live), for a revision. A
        known version that stops answering also fails the run: it was withdrawn,
        or the CDN is refusing us, and either way a person should look.
-     - the SCAN_AHEAD numbers above the newest known one. Every number, not
-       steps of 5: nothing promises the pattern.
+     - the multiples of 5 above the newest known one, 1,000 numbers ahead
+       (SCAN_STEP, SCAN_PROBES: Global's versions end in 0 or, rarely, 5).
+     - LAST, the first version once more. The scan is a burst of requests, and
+       a CDN that starts refusing partway through looks exactly like "no more
+       versions"; if the known version no longer answers, the run fails red.
   3. POST what it saw. The site records it and tells #calc-ops about anything
      new or revised, once per version and hash.
   4. If a version is LIVE and differs from the committed snapshot
@@ -70,7 +73,15 @@ JP_SNAPSHOT_PATHS = ["scripts/data/jp_snapshot", "scripts/data/umatl",
 # What a snapshot PR may change: the snapshot, and the colours the extractor
 # refreshes alongside characters.json.
 SNAPSHOT_PATHS = ["scripts/data/master_snapshot", "calculatorapi/data/character_colours.json"]
-SCAN_AHEAD = 40
+# How far past the newest known version the scan looks. Global's versions end
+# in 0 or, rarely, 5 (Daptrius, 2026-12-10), so only multiples of 5 are tried,
+# and 200 of them reach 1,000 numbers ahead: from anywhere, past the next round
+# thousand. Until then the scan tried every one of the next 40 numbers, and
+# when 10008810 was followed by 10008900 (a jump of 90) it never got there,
+# while the run stayed green. Nothing on the CDN lists versions, so a jump past
+# this window is missed the same silent way: widen it if that ever happens.
+SCAN_STEP = 5
+SCAN_PROBES = 200
 REGION = "global"
 SYNC_HEADER = "X-Game-Data-Sync-Key"
 TIMEOUT = 30
@@ -127,10 +138,20 @@ def collect(versions, meta, cdn=cdn_masterdata, session=None):
         findings[row["version"]] = entry
 
     newest = max([v["version"] for v in known] + [anchor])
-    for number in cdn.scan(newest + 1, SCAN_AHEAD, session):
+    # The first multiple of SCAN_STEP above `newest`. Stepping from newest + 1
+    # would try 811, 816, 821... and find nothing, without any error.
+    start = (newest // SCAN_STEP + 1) * SCAN_STEP
+    for number in cdn.scan(start, SCAN_PROBES, session, step=SCAN_STEP):
         entry = cdn.master_entry(number, session)
         if entry is not None:
             findings[number] = entry
+
+    # A miss is only trusted between two hits. The anchor answered before the
+    # scan; if it doesn't now, the CDN began refusing this machine somewhere in
+    # those requests, and the misses after that point say nothing.
+    if not cdn.version_exists(anchor, session):
+        raise CheckError(f"{anchor} stopped answering during the scan: the CDN is refusing "
+                         "this machine, so the scan can't be trusted. Nothing was recorded.")
 
     return [{"region": REGION, "version": e["version"], "master_size": e["size"],
              "master_hash": e["hash"]} for _, e in sorted(findings.items())]
