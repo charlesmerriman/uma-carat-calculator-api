@@ -1232,9 +1232,12 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
                 "its kind's). Show or Hide always wins."
             ),
         }),
+        # Two rows, so each start sits over the other and each end beside its
+        # start (Daptrius, 2026-12-04); the site's editor draws the rows too
+        # (site_admin/engine.py, "row_starts").
         ("Dates from the game", {"fields": (
-            "global_start_at", "global_end_at", "global_claim_end_at",
-            "jp_start_at", "jp_end_at",
+            ("global_start_at", "global_end_at", "global_claim_end_at"),
+            ("jp_start_at", "jp_end_at"),
         )}),
         ("Rewards", {"fields": (*STORY_EVENT_REWARD_FIELDS, "rewards_edited")}),
         ("How it pays", {

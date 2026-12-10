@@ -873,6 +873,15 @@ class LayoutTests(EngineTestCase):
             titles.index("Global server dates (fill when confirmed)"), titles.index("JP server dates (always known)"))
         self.assertEqual([section["title"] for section in layout if section["tab"]], ["Sources and notes"])
 
+    def test_a_fieldset_row_says_where_it_starts(self):
+        # Each Django admin row's first field, so the site's editor can put JP's
+        # start under Global's (Daptrius, 2026-12-04). A bare field opens nothing.
+        layout = self.api.get("/site-admin/storyevent/new").json()["layout"]
+        dates = next(section for section in layout if section["title"] == "Dates from the game")
+        self.assertEqual(dates["row_starts"], ["global_start_at", "jp_start_at"])
+        self.assertEqual(dates["fields"][-2:], ["jp_start_at", "jp_end_at"])
+        self.assertEqual(layout[0]["row_starts"], [])
+
     def test_a_table_with_no_marked_fieldset_has_no_tab(self):
         uma = Uma.objects.create(name="Kitasan Black", game_id=106801)
         self.assertFalse(any(section["tab"] for section in self.read("uma", uma.pk)["layout"]))
