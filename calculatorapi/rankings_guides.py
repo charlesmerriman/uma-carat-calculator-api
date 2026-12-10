@@ -78,7 +78,8 @@ def _set(params, name):
 
 def parse(params):
     """The reader's filters, window and lens from the query string; anything
-    unknown is the page's default (every box ticked, every guide, Overall)."""
+    absent or unknown means every box ticked, every guide, Overall. (The page
+    opens on narrower filters, Next 5 without Beginner, and sends them.)"""
     scenarios = _set(params, "scenarios")
     size = params.get("window")
     size = int(size) if size and size.isdigit() and int(size) in WINDOW_SIZES else None
@@ -234,6 +235,11 @@ def limited(payload, params):
         # page's event picker and its "no scenario" note.
         "guided": sorted({ref(guide["kind"], guide["event"]) for guide in guides}),
         "unset": sorted({ref(guide["kind"], guide["event"]) for guide in guides if guide["scenario"] is None}),
+        # Each guided event's scenario (None when unset): the page's opening
+        # scenario boxes leave out a scenario whose every guide's event has
+        # ended (GuideRankings.tsx, startingFilters). Data only: the rule is
+        # the client's, so there's no second copy of it here.
+        "guide_scenarios": {ref(guide["kind"], guide["event"]): guide["scenario"] for guide in guides},
         "menu_counts": menu_counts(guides),
         "counted_events": events,
         "decks": decks,

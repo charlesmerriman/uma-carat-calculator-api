@@ -37,6 +37,18 @@ KYOTO_3200 = RaceCourse(
 )
 
 
+# Funabashi dirt 1600 m (CM 26), from the live course.
+FUNABASHI_1600 = RaceCourse(
+    region="jp", game_id=11402, racecourse="Funabashi", track_id=11402, surface="dirt", distance=1600,
+    direction="left",
+    corners=[{"start": 260, "length": 180, "number": 1}, {"start": 440, "length": 160, "number": 2},
+             {"start": 970, "length": 170, "number": 3}, {"start": 1140, "length": 152, "number": 4}],
+    straights=[{"start": 0, "length": 260, "front": 1}, {"start": 600, "length": 370, "front": 2},
+               {"start": 1292, "length": 308, "front": 1}],
+    slopes=[],
+)
+
+
 def slot(kind, value=2000, duration=30000, cooldown=5_000_000, target=1):
     return {"duration": duration, "cooldown": cooldown,
             "abilities": [{"type": kind, "value": value, "target_type": target}]}
@@ -340,22 +352,62 @@ class ChainBoundTests(CalculatorTestCase):
 
 
 class CornerPointTests(CalculatorTestCase):
-    """Rule 8: all_corner_random's four points."""
+    """Rule 8: all_corner_random's four points, one after another, the first a
+    random corner then a random metre in it (uma-skill-tools' policy). Each
+    case's numbers agree with a brute-force copy of that policy (300,000
+    races) to within 0.1 point."""
 
-    def test_a_short_cooldown_accel_lands_at_any_of_its_points(self):
-        # Corner Connoisseur on Chukyo: one corner, 300 to 788 m; 52 of its 488 m
-        # land in the window, so one point lands 10.7% of the time, four 36%.
-        gold = [slot(31, value=4000, duration=30000, cooldown=300000)]
-        connoisseur = verdict("all_corner_random==1", gold)
-        self.assertEqual(connoisseur["spurt"]["odds"], 0.36)
-        self.assertAlmostEqual(connoisseur["spurt"]["useful"], 0.363 * 1.44, places=2)
-
-    def test_a_once_a_race_speed_skill_fires_at_its_first_point(self):
-        # Sprint Corners: the first of four points is almost never in the last
-        # 50 m of the corner, so the carry share is nil.
+    def test_a_once_a_race_skill_fires_at_one_random_corner_point(self):
+        # Sprint Corners on Chukyo 1200: one corner stretch, 300 to 788 m, so
+        # its first point starts anywhere in 300 to 778 m (a point is 10 m).
+        # 38 of those 478 m are in the carry window (740 to 791 m): 8%. As the
+        # first of four independent draws it was nil.
         corners = verdict("distance_type==1&all_corner_random==1", SPEED)
-        self.assertLess(corners["carry"], 0.01)
         self.assertEqual(corners["carry_window"], [740, 791])
+        self.assertEqual(corners["carry"], 0.08)
+
+    def test_a_short_cooldown_spends_the_points_inside_its_cooldown(self):
+        # Corner Connoisseur on Chukyo: a 30 s cooldown stretched to 36 s,
+        # about 745 m, longer than the corner: once it fires at its first point
+        # it can't fire again here. So it lands well exactly as often as a
+        # once-a-race skill: 42 of 478 m, 9% (it read 36% counting any point).
+        gold = [slot(31, value=4000, duration=30000, cooldown=300000)]
+        once = [slot(31, value=4000, duration=30000)]
+        connoisseur = verdict("all_corner_random==1", gold)
+        self.assertEqual(connoisseur["spurt"]["odds"], 0.09)
+        self.assertEqual(connoisseur["spurt"]["odds"], verdict("all_corner_random==1", once)["spurt"]["odds"])
+
+    def test_a_cooldown_longer_than_the_course_is_the_once_a_race_share(self):
+        corners = ((458.0, 958.0), (1450.0, 1850.0), (2300.0, 2797.0))
+        entry = {"zones": [{"start": start, "end": end, "kind": "random"} for start, end in corners]}
+        facts = CourseFacts(KYOTO_3200)
+        for low, high in ((500, 600), (1990, 2125), (2700, 2797)):
+            self.assertAlmostEqual(
+                skill_verdicts.share_between(entry, "all_corner_random", facts, low, high, gap=10_000),
+                skill_verdicts.share_between(entry, "all_corner_random", facts, low, high),
+                places=4,
+            )
+
+    def test_henrys_cm_26_carry_over(self):
+        # Board, 2026-12-02: on Funabashi dirt 1,600 m both fire at a random
+        # corner, and Crescent Gale (once a race, 3 s) should carry more often
+        # than Professor of Curvature (2.4 s). The first point is corners 1-2
+        # or corners 3-4, each half the time, then a metre along it: Gale's
+        # window (971 to 1,052 m) is 81 of the second stretch's 312 m, so
+        # 0.5 x 81/312 = 13%; Professor's (989 to 1,051 m) 62 m, 10%. Its 30 s
+        # cooldown is 973 m here, so a firing in corner 1 or 2 locks it out of
+        # its window. It read 34% (any of four points), then 3% and Gale 4%
+        # (the first of four independent points).
+        professor_effects = [slot(27, value=3500, duration=24000, cooldown=300000)]
+        professor = verdict("all_corner_random==1", professor_effects, FUNABASHI_1600)
+        gale = verdict("running_style==1&all_corner_random==1", [slot(27, value=3500, duration=30000)], FUNABASHI_1600)
+        self.assertEqual((gale["carry"], professor["carry"]), (0.13, 0.1))
+        self.assertEqual(professor["repeats"], 2)
+        # It can fire twice but does in about 3% of races: 1.03 firings on
+        # average, so rule 9 counts 0.35 x 1.03, less the 20% landing in the
+        # spurt's ramp; Gale's carry still ranks it higher.
+        self.assertEqual(professor["speed_rank"]["speed"], 0.288)
+        self.assertGreater(gale["speed_rank"]["useful"], professor["speed_rank"]["useful"])
 
 
 class FirstPointWinsTests(CalculatorTestCase):
@@ -502,9 +554,14 @@ class SpeedRankTests(CalculatorTestCase):
         self.assertEqual(verdict("remain_distance<=455&remain_distance>=445", SPEED)["speed_rank"],
                          {"useful": 0.4, "speed": 0.2, "carry": 0.2})
 
-    def test_repeats_multiply_the_speed(self):
+    def test_how_often_it_fires_multiplies_the_speed(self):
+        # Kyoto 3200: three corner stretches and a 1,793 m cooldown. It can fire
+        # twice (`repeats`), and does on average 1.22 times (rule 8's walk; a
+        # brute-force run of 300,000 races gave 1.221), so 0.2 x 1.22.
         corner_speed = [slot(27, duration=24000, cooldown=300000)]
-        self.assertEqual(verdict("all_corner_random==1", corner_speed, KYOTO_3200)["speed_rank"]["speed"], 0.4)
+        corners = verdict("all_corner_random==1", corner_speed, KYOTO_3200)
+        self.assertEqual(corners["repeats"], 2)
+        self.assertEqual(corners["speed_rank"]["speed"], 0.244)
 
     def test_a_skill_with_no_place_ranks_at_full_strength(self):
         # Uma Stan: near 3 runners after 5 s. The map can't place it.

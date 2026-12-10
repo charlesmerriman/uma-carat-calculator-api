@@ -32,6 +32,24 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: sharing-levels-and-december-data
+  date: 2026-12-10
+  title: "December's umas, cards and skills, one way to share a plan, and Stick to top on phones"
+  version: "v2.34"
+  changes:
+    - added: "Skills, umas and support cards from the December Global update are in, evolved skills included."
+    - changed: "Sharing a plan and posting it are one step now. Open Share or post this plan and pick who sees it: Only me, Anyone with the link, or In the Library. Links you shared before still work."
+    - added: "The course map's Stick to top now works on tablets, and phones get it too, pinning a small track while you read the guide."
+    - changed: "Guide rankings now open on the next five events, without Beginner decks or past scenarios. Reset still counts every guide."
+    - fixed: "Corner skills on the course map show the right carry-over chance and odds now. Some went up, some went down."
+    - changed: "Odds that can't happen at your pull count show a dash now. They used to read 0.0%."
+    - added: "Legend Race lists fold back up with Show fewer."
+    - changed: "Senior and Classic Class supporters have their own colours on the home page."
+    - fixed: "A support card's hover card says what its unique effect needs, like Friendship Gauge 80+."
+    - fixed: "The bell's Settings link goes straight to your notification switches."
+    - fixed: "Uma pictures only link to Encyclopedia pages that exist."
+    - fixed: "The home page's carat icon has its corners back."
+
 - key: pvp-for-everyone
   date: 2026-12-04
   title: "PvP tools for everyone, and goodbye to the Google Sheet"

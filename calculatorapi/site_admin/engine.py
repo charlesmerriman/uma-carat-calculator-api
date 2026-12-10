@@ -281,6 +281,13 @@ def _form_schema(form, model, model_admin_, fieldsets):
             "title": str(title) if title else "",
             "description": unescape(strip_tags(str(options.get("description") or ""))).strip(),
             "fields": flatten_fieldsets([(title, options)]),
+            # The fields that open a row: a tuple in the fieldset's fields is
+            # one row in the Django admin, and the site's editor, which packs
+            # fields two to a line, starts a new line at its first field. A
+            # bare field still packs.
+            "row_starts": [
+                entry[0] for entry in options.get("fields", ()) if isinstance(entry, (list, tuple)) and entry
+            ],
             # Its own tab in the site's editor: the Django admin's fieldset says
             # so with a class (registry.SITE_TAB_CLASS).
             "tab": registry.SITE_TAB_CLASS in (options.get("classes") or ()),

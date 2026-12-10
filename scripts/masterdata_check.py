@@ -16,8 +16,15 @@ ONE RUN, IN ORDER
      - every known version still in play (new or live), for a revision. A
        known version that stops answering also fails the run: it was withdrawn,
        or the CDN is refusing us, and either way a person should look.
-     - the SCAN_AHEAD numbers above the newest known one. Every number, not
-       steps of 5: nothing promises the pattern.
+     - the multiples of 5 above the newest known one, 1,000 numbers ahead
+       (SCAN_STEP, SCAN_PROBES: Global's versions end in 0 or, rarely, 5).
+     - LAST, the first version once more. The scan is a burst of requests, and
+       a CDN that starts refusing partway through looks exactly like "no more
+       versions"; if the known version no longer answers, the run fails red.
+     - any version a person named (--also-check, the workflow's "versions"
+       box): the way in for one beyond the scan's reach, since nothing lists
+       the CDN and a row can't be added in the admin. A named number that
+       doesn't answer fails the run, so a typo can't pass as "nothing new".
   3. POST what it saw. The site records it and tells #calc-ops about anything
      new or revised, once per version and hash.
   4. If a version is LIVE and differs from the committed snapshot
@@ -44,12 +51,14 @@ ENVIRONMENT
   GAME_DATA_SYNC_SECRET   must equal the API's, byte for byte
   GH_TOKEN                for `gh pr create` (the workflow's own token)
 
-Run by hand from backend/ with the same variables; `--report-only` skips step 4.
+Run by hand from backend/ with the same variables; `--report-only` skips step 4,
+and `--also-check "10010500, 10010505"` reads those versions too.
 """
 
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -70,7 +79,19 @@ JP_SNAPSHOT_PATHS = ["scripts/data/jp_snapshot", "scripts/data/umatl",
 # What a snapshot PR may change: the snapshot, and the colours the extractor
 # refreshes alongside characters.json.
 SNAPSHOT_PATHS = ["scripts/data/master_snapshot", "calculatorapi/data/character_colours.json"]
-SCAN_AHEAD = 40
+# How far past the newest known version the scan looks. Global's versions end
+# in 0 or, rarely, 5 (Daptrius, 2026-12-10), so only multiples of 5 are tried,
+# and 200 of them reach 1,000 numbers ahead: from anywhere, past the next round
+# thousand. Until then the scan tried every one of the next 40 numbers, and
+# when 10008810 was followed by 10008900 (a jump of 90) it never got there,
+# while the run stayed green. Nothing on the CDN lists versions, so a jump past
+# this window is missed the same silent way: --also-check hands the run that
+# version by number, and the next scan starts above it.
+SCAN_STEP = 5
+SCAN_PROBES = 200
+# The most versions one run takes by hand. A person types these, and the API
+# takes 50 findings a call (views/game_data_versions.py, MAX_FINDINGS).
+ALSO_CHECK_MAX = 10
 REGION = "global"
 SYNC_HEADER = "X-Game-Data-Sync-Key"
 TIMEOUT = 30
@@ -102,9 +123,23 @@ def load_meta(path=META):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def collect(versions, meta, cdn=cdn_masterdata, session=None):
-    """Step 2: read the CDN and return the findings to post. Raises CheckError
-    when the CDN's answers can't be trusted."""
+def parse_versions(text):
+    """--also-check's value: version numbers with commas or spaces between
+    them. Digits only, so the workflow's free-text box can't carry anything
+    else into the run."""
+    parts = [part for part in re.split(r"[,\s]+", text.strip()) if part]
+    bad = [part for part in parts if not re.fullmatch(r"[0-9]{1,12}", part)]
+    if bad:
+        raise argparse.ArgumentTypeError(f"not a version number: {', '.join(bad)}")
+    if len(parts) > ALSO_CHECK_MAX:
+        raise argparse.ArgumentTypeError(f"at most {ALSO_CHECK_MAX} versions in one run")
+    return [int(part) for part in parts]
+
+
+def collect(versions, meta, cdn=cdn_masterdata, session=None, also=()):
+    """Step 2: read the CDN and return the findings to post. `also` holds the
+    versions a person named. Raises CheckError when the CDN's answers can't be
+    trusted."""
     known = [v for v in versions if v["region"] == REGION]
     live = next((v["version"] for v in known if v["status"] == "live"), None)
     anchor = live or meta.get("cdn_version")
@@ -126,11 +161,34 @@ def collect(versions, meta, cdn=cdn_masterdata, session=None):
             raise CheckError(f"{row['version']} ({row['status']}) no longer answers on the CDN")
         findings[row["version"]] = entry
 
+    # Named by hand. They don't move `newest`: this run still scans its usual
+    # window, and from the next run on a named version is a known row, so the
+    # scan starts above it. Whatever lies between the two is never scanned;
+    # a person who wants one of those names it too.
+    for number in also:
+        if number in findings:
+            continue
+        entry = cdn.master_entry(number, session)
+        if entry is None:
+            raise CheckError(f"{number} was asked for by hand, but it is not on the CDN. "
+                             "Nothing was recorded.")
+        findings[number] = entry
+
     newest = max([v["version"] for v in known] + [anchor])
-    for number in cdn.scan(newest + 1, SCAN_AHEAD, session):
+    # The first multiple of SCAN_STEP above `newest`. Stepping from newest + 1
+    # would try 811, 816, 821... and find nothing, without any error.
+    start = (newest // SCAN_STEP + 1) * SCAN_STEP
+    for number in cdn.scan(start, SCAN_PROBES, session, step=SCAN_STEP):
         entry = cdn.master_entry(number, session)
         if entry is not None:
             findings[number] = entry
+
+    # A miss is only trusted between two hits. The anchor answered before the
+    # scan; if it doesn't now, the CDN began refusing this machine somewhere in
+    # those requests, and the misses after that point say nothing.
+    if not cdn.version_exists(anchor, session):
+        raise CheckError(f"{anchor} stopped answering during the scan: the CDN is refusing "
+                         "this machine, so the scan can't be trusted. Nothing was recorded.")
 
     return [{"region": REGION, "version": e["version"], "master_size": e["size"],
              "master_hash": e["hash"]} for _, e in sorted(findings.items())]
@@ -293,6 +351,9 @@ def jp_step(jp, report_only):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", maxsplit=1)[0])
     parser.add_argument("--report-only", action="store_true", help="record and report; never open a PR")
+    parser.add_argument("--also-check", type=parse_versions, default=[], metavar="VERSIONS",
+                        help="version numbers to read as well, for one past the scan's reach "
+                             "(commas or spaces between several)")
     args = parser.parse_args(argv)
 
     url = os.environ.get("GAME_DATA_URL", "")
@@ -305,7 +366,7 @@ def main(argv=None):
     try:
         meta = load_meta()
         versions = api("GET", url, secret)["versions"]
-        findings = collect(versions, meta)
+        findings = collect(versions, meta, also=args.also_check)
         try:
             jp = collect_jp()
             findings.append(jp[0])
