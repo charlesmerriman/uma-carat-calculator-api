@@ -629,7 +629,8 @@ page as production data.
 ## Game data versions (Site content)
 
 Staff only. One row per game data version the daily check has seen on the CDN; rows
-can't be added by hand. **Mark live** (exactly one row) once the game is running a
+can't be added by hand (a version the check missed is given to the check by number:
+`development.md`, "A version the check never reports"). **Mark live** (exactly one row) once the game is running a
 version: from then on the check makes a snapshot PR from it whenever it changes, and
 never from a staged version, and the skills it first defined turn from "Coming to global" to
 on Global (the message says how many). **Ignore** sets a version aside. The check posts new

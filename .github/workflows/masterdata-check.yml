@@ -19,6 +19,14 @@ on:
   schedule:
     # 06:47 UTC. Off the hour (scheduled runs queue at :00 across GitHub) and far
     # from the site's 15:00 UTC peak.
+    #
+    # The time is the EARLIEST a run starts, not when it does: GitHub queues
+    # scheduled runs and this repo's start late, by anything from 90 minutes to
+    # most of a day (Nov 29 to Dec 9 2026: between 08:16 and 21:42 UTC, once the
+    # next morning at 03:34; patreon-sync.yml's 06:17 run slips by the same
+    # amount). The check still runs about once a day, and a version sits on the
+    # CDN for days before the game uses it, so late costs nothing here. It also
+    # asks the site for two small requests, so landing near the peak is harmless.
     - cron: "47 6 * * *"
   workflow_dispatch:
     inputs:
@@ -26,6 +34,12 @@ on:
         description: "Record and report only; never open a PR"
         type: boolean
         default: false
+      versions:
+        # For a version the scan can't reach: it looks 1,000 numbers past the
+        # newest one it knows, and nothing on the CDN lists the rest.
+        description: "Also check these version numbers (one the scan missed). Commas or spaces between several"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -61,9 +75,12 @@ jobs:
           GAME_DATA_URL: https://umacaratcalculator.com/api/game-data/versions
           GAME_DATA_SYNC_SECRET: ${{ secrets.GAME_DATA_SYNC_SECRET }}
           GH_TOKEN: ${{ github.token }}
+          # Free text a person typed. It reaches the shell only as a variable's
+          # value, never pasted into the script below (where it could run as a
+          # command), and the script accepts digits only.
+          ALSO_CHECK: ${{ inputs.versions }}
         run: |
-          if [ "${{ inputs.report_only }}" = "true" ]; then
-            python scripts/masterdata_check.py --report-only
-          else
-            python scripts/masterdata_check.py
-          fi
+          args=()
+          if [ "${{ inputs.report_only }}" = "true" ]; then args+=(--report-only); fi
+          if [ -n "$ALSO_CHECK" ]; then args+=(--also-check "$ALSO_CHECK"); fi
+          python scripts/masterdata_check.py "${args[@]}"
