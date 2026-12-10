@@ -8,6 +8,7 @@ live CDN serves (checked byte by byte against version 10008795 on 2026-11-28),
 and a fake session answers each URL. Cygames' own files are not committed.
 """
 
+import argparse
 import base64
 import json
 import os
@@ -353,6 +354,42 @@ class DailyCheckTests(CalculatorTestCase):
         fake = FakeCdn({10008810: "aa" * 16}, refuses_after_scan=True)
         with self.assertRaisesRegex(check.CheckError, "during the scan"):
             check.collect([known(10008810, "live")], self.META, fake)
+
+    def test_a_version_named_by_hand_is_read_however_far_ahead_it_is(self):
+        # 10010500 is 1,690 past the newest known version: the scan stops at 10009810.
+        fake = FakeCdn({10008810: "aa" * 16, 10010500: "ee" * 16})
+        versions = [known(10008810, "live")]
+        self.assertEqual([f["version"] for f in check.collect(versions, self.META, fake)], [10008810])
+        findings = check.collect(versions, self.META, fake, also=[10010500, 10008810])
+        self.assertEqual([f["version"] for f in findings], [10008810, 10010500])
+        # The scan itself hasn't moved: this run still covers its usual window.
+        self.assertEqual((fake.scanned[0], fake.scanned[-1]), (10008815, 10009810))
+
+    def test_a_named_version_the_cdn_lacks_fails_the_run(self):
+        fake = FakeCdn({10008810: "aa" * 16})
+        with self.assertRaisesRegex(check.CheckError, "10010505 was asked for by hand"):
+            check.collect([known(10008810, "live")], self.META, fake, also=[10010505])
+
+    def test_named_versions_are_digits_with_commas_or_spaces_between(self):
+        self.assertEqual(check.parse_versions(" 10010500, 10010505  10010510,"),
+                         [10010500, 10010505, 10010510])
+        self.assertEqual(check.parse_versions(""), [])
+        for text in ("10010500; rm -rf /", "$(id)", "1001050a", "-5", "1 " * 11):
+            with self.assertRaises(argparse.ArgumentTypeError):
+                check.parse_versions(text)
+
+    def test_the_run_hands_named_versions_to_the_cdn_step(self):
+        env = {"GAME_DATA_URL": "https://example.test/api/game-data/versions",
+               "GAME_DATA_SYNC_SECRET": "k"}
+        answer = {"changes": [], "versions": []}
+        with mock.patch.dict(os.environ, env), \
+                mock.patch.object(check, "api", return_value=answer), \
+                mock.patch.object(check, "load_meta", return_value=self.META), \
+                mock.patch.object(check, "collect", return_value=[]) as collect, \
+                mock.patch.object(check, "collect_jp", side_effect=check.cdn_masterdata.CdnError("x")), \
+                mock.patch("builtins.print"):
+            check.main(["--report-only", "--also-check", "10010500 10010505"])
+        self.assertEqual(collect.call_args.kwargs["also"], [10010500, 10010505])
 
     def test_only_a_live_version_that_differs_needs_a_snapshot(self):
         self.assertIsNone(check.snapshot_needed([known(10008800, "new", "bb" * 16)], self.META))

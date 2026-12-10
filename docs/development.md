@@ -136,16 +136,22 @@ can't say which version is live; whoever marks it decides. Writing `characters.j
 which belongs in the same commit.
 
 **The daily masterdata check does this by itself** (`.github/workflows/masterdata-check.yml`,
-06:47 UTC, `scripts/masterdata_check.py`). It reads the CDN (the versions it knows, then
-every multiple of 5 for 1,000 numbers past the newest: Global's versions end in 0 or,
-rarely, 5, and a bigger jump than that would be missed without an error), posts what it saw to
+06:47 UTC at the earliest: GitHub starts this repo's scheduled runs hours late, so expect
+it some time that day; `scripts/masterdata_check.py`). It reads the CDN (the versions it
+knows, then every multiple of 5 for 1,000 numbers past the newest: Global's versions end in
+0 or, rarely, 5), posts what it saw to
 `/game-data/versions` (new versions and revisions go to #calc-ops), and when the version
 marked **live** in the admin (Site content → Game data versions) differs from the committed
 snapshot, opens a PR into `develop` on `data/global-masterdata-<version>-<hash8>`. Staged
 versions are only reported. To move to a new version: once the game runs it, Mark live in
 the admin, then wait for the next run or press "Run workflow" on the Actions tab. Review
-the PR with `import_game_data --dry-run` on its branch; it ships with the next release. A
-red run means the CDN refused the runner, a known version disappeared, or the API is
+the PR with `import_game_data --dry-run` on its branch; it ships with the next release.
+**A version the check never reports** is further ahead than the scan looks, and nothing on
+the CDN lists it: Actions → Masterdata check → Run workflow, and type its number in
+"versions" (several with commas or spaces; `--also-check` by hand). The run records it like
+any other, and later scans start above it, so name any earlier missed version in the same
+box. A number that isn't on the CDN fails the run and records nothing. A
+red run otherwise means the CDN refused the runner, a known version disappeared, or the API is
 unreachable; the log's `::error::` line says which.
 
 **JP rides along** (since 2026-12-01). JP's current build token comes from
