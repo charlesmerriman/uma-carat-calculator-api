@@ -285,7 +285,9 @@ def _form_schema(form, model, model_admin_, fieldsets):
             # one row in the Django admin, and the site's editor, which packs
             # fields two to a line, starts a new line at its first field. A
             # bare field still packs.
-            "row_starts": [entry[0] for entry in options.get("fields", ()) if isinstance(entry, (list, tuple)) and entry],
+            "row_starts": [
+                entry[0] for entry in options.get("fields", ()) if isinstance(entry, (list, tuple)) and entry
+            ],
             # Its own tab in the site's editor: the Django admin's fieldset says
             # so with a class (registry.SITE_TAB_CLASS).
             "tab": registry.SITE_TAB_CLASS in (options.get("classes") or ()),
