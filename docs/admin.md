@@ -218,9 +218,10 @@ Two things that are easy to get wrong:
   annotation), `GalleryReportAdmin.open_on_item` (two filtered `Count`s), and every FK a
   column shows is in `list_select_related`. `AdminQueryCountTests` in `tests/test_admin.py`
   holds the line; add a case there for a new column that reads past the row.
-- `PatreonSupporterAdmin` has **"Show name publicly" as a `list_editable` column**, so the
-  whole list can be consent-reviewed in one pass. It is the only thing that puts a name on
-  the website, and the CSV importer never sets it.
+- `PatreonSupporterAdmin` has **no "Show name publicly" column since 2026-12-11**: the
+  website names a supporter only by the display name on their own linked account, under
+  their own switch, so there is nothing for an editor to tick (`notes/supporter-names-plan.md`).
+  The Patreon name on the row is admin-only.
 - It also shows **`email`**, in `list_display`, `search_fields` and the first fieldset.
   That is the only surface it appears on: it exists to tell two supporters apart when
   their display names collide or a patron renames themselves, and it is absent from
@@ -292,9 +293,9 @@ They differ only in where the rows come from. **`patreon_api.fetch_members` and
 API sync, the CSV upload, the management command and the scheduled endpoint alike. A
 change to what a sync *means* belongs in `admin_patreon_import.py`, never in a caller.
 
-- **Neither ever sets `is_public`.** New supporters are counted anonymously; publishing a
-  name stays a deliberate tick on the changelist. This is what makes an unattended
-  scheduled sync safe — see `backend/docs/data-model.md`.
+- **Neither can put a name on the site.** The list shows only names people set on their own
+  accounts, so a sync never publishes anyone (`is_public`, which it also never wrote, is
+  unread and leaving).
 - **Preview only** is ticked by default on both. The dry run executes the real reconcile
   inside the atomic block and then `set_rollback(True)`s it, so the preview cannot drift
   from what a live run would do — there is no parallel "what if" code path.

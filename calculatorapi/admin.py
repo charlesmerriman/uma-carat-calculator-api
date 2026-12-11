@@ -2291,12 +2291,17 @@ class PatreonSupporterAdmin(ModelAdmin):
 
     change_list_template = "admin/calculatorapi/patreonsupporter/change_list.html"
 
+    # No "Show name publicly" column: the supporter list names people only by
+    # the display name they set on their own account (Henry, 2026-12-11,
+    # notes/supporter-names-plan.md), so `is_public` decides nothing and an
+    # editor must not be offered a box that does nothing. The column itself is
+    # dropped in a later release.
     list_display = (
-        "display_name", "email", "tier", "is_public", "is_active",
+        "display_name", "email", "tier", "is_active",
         "has_website_account", "patron_since",
     )
-    list_editable = ("is_public", "is_active")
-    list_filter = ("is_public", "is_active", "tier")
+    list_editable = ("is_active",)
+    list_filter = ("is_active", "tier")
     ordering = ("tier__order", "display_name")
     # Searching by email is the fast way to find the row for a patron who wrote
     # in, when the name they signed the message with isn't the one on the row.
@@ -2316,19 +2321,16 @@ class PatreonSupporterAdmin(ModelAdmin):
     fieldsets = (
         (None, {
             "description": (
-                "The email is for identification inside the admin only. It is never "
-                "sent to the website, and it is not a mailing list — see the privacy "
-                "note on the model before using it for anything else."
+                "The Patreon name and email are for identification inside the admin "
+                "only. Neither is ever sent to the website, and the email is not a "
+                "mailing list. The supporter list on the home page names a supporter "
+                "by the display name they set on their own account, once their "
+                "Patreon is linked; everyone else is counted without a name."
             ),
             "fields": ("display_name", "email", "tier"),
         }),
-        ("Publication", {
-            "description": (
-                "A supporter is counted anonymously until 'Show name publicly' is "
-                "ticked. Only tick it for a name they chose to be thanked by — the "
-                "Patreon export's Name column is often a real billing name."
-            ),
-            "fields": ("is_public", "is_active", "patron_since"),
+        ("Pledge", {
+            "fields": ("is_active", "patron_since"),
         }),
         ("Website account", {
             "description": (

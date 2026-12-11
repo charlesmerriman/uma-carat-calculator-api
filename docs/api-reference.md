@@ -125,8 +125,11 @@ meaning anything instead of rendering a signed-in shell around nothing.
   `SocialAccount` rows. That is a correct answer, not an error.
 - **`display_name`** is the name the person chose on their account page, or `""`
   when they have not (the client shows the handle instead). Set through
-  `PATCH /account` below. **Served only here, to its owner** — it never appears
-  on `/supporters` or any other public route today. **Unique**, ignoring case.
+  `PATCH /account` below. Public in two places: beside the person's gallery posts and
+  comments, and on `/supporters` while their Patreon is linked and
+  `show_name_on_supporters` is on. **Unique**, ignoring case.
+- **`show_name_on_supporters`** (default `true`): whether `/supporters` names them by
+  `display_name`. Settable through `PATCH /account`.
 - **`oshis`** is the ordered list of favourite umas the person picked
   (`position` is 0-based; `image` is the storage URL, or `""` if an editor has
   since cleared the picture). The UI calls them "your favorite uma musume";
@@ -2697,10 +2700,13 @@ The public Patreon thank-you list rendered on the home page. Read-only by
 construction: `PatreonSupporterViewSet` defines `list` and nothing else, so the
 router never routes a write to it.
 
-**Only supporters with `is_public=True` AND `is_active=True` appear as rows.**
-Everyone else who is active is represented solely by `anonymous_count` — the
-name never leaves the server. `is_public`, `is_active` and `patron_since` are
-editorial state and are deliberately absent from the wire.
+**A row's `display_name` is the supporter's SITE display name**, never their Patreon
+name. Only active supporters whose Patreon is linked to an account with a display name,
+`show_name_on_supporters` on and not `publishing_blocked` appear as rows
+(`NAMED_ON_SUPPORTER_LIST`); everyone else who is active is represented solely by
+`anonymous_count`. Rows are ordered by tier, then pledge date, then name.
+`is_active` and `patron_since` are editorial state and are deliberately absent from the
+wire.
 
 `tiers` is the full ordered tier list, sent so a client can render an ordering
 or legend; `tier_name`/`tier_order` are flattened onto each supporter because

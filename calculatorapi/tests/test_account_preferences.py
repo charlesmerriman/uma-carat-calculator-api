@@ -45,12 +45,23 @@ class AccountPreferencesTests(CalculatorTestCase):  # pylint: disable=too-many-p
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             set(response.json()),
-            {"username", "display_name", "show_supporter_badge", "show_shared_plans_on_card", "avatar_url",
+            {"username", "display_name", "show_supporter_badge", "show_shared_plans_on_card",
+             "show_name_on_supporters", "avatar_url",
              "avatar_layers", "oshis",
              "oshi_slots", "oshi_uma_ids", "oshi_variants", "ad_free", "early_access", "guide_editor",
              "site_admin", "unread_notifications", "notifications_off", "linked_providers",
              "supporter"},
         )
+
+    # supporter list switch ────────────────────────────────────────────────────
+
+    def test_supporter_list_switch_is_on_by_default_and_round_trips(self):
+        self.assertTrue(self.client.get("/account").json()["show_name_on_supporters"])
+        response = self._patch({"show_name_on_supporters": False})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["show_name_on_supporters"])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.show_name_on_supporters)
 
     # display name ────────────────────────────────────────────────────────────
 

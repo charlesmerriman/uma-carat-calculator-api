@@ -337,18 +337,18 @@ def _people_tables(report):
             "supporters", "Supporters",
             [Column("Tier", "tier"), Column("Active", "active", "int"),
              Column("Linked to an account", "linked", "int"),
-             Column("Shown publicly", "public", "int")],
+             Column("Named on the list", "named", "int")],
             supporters,
             help_text=(
                 "Active Patreon supporters, who need no account here, so staff "
                 "are not left out of these counts. “Linked” leaves out staff "
-                "accounts. “Shown publicly” is who agreed to be named on the "
-                "About page."
+                "accounts. “Named on the list” is who the home page thanks by "
+                "the display name on their linked account."
             ),
             footer={"tier": "Total",
                     "active": sum(row["active"] for row in supporters),
                     "linked": sum(row["linked"] for row in supporters),
-                    "public": sum(row["public"] for row in supporters)},
+                    "named": sum(row["named"] for row in supporters)},
             empty="No active supporters.",
         ),
         _section(

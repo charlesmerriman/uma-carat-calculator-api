@@ -19,6 +19,7 @@ from ..models import (
     UserPlannedPurchase,
     UserStepUpSelection,
 )
+from ..models.patreon_supporter import NAMED_ON_SUPPORTER_LIST
 from .banners import active_rows
 from .common import months_back, pct
 from .income_settings import (
@@ -257,13 +258,15 @@ def supporters():
             active=Count("id"),
             linked=Count("id", filter=Q(linked_user__isnull=False,
                                         linked_user__is_staff=False)),
-            public=Count("id", filter=Q(is_public=True)),
+            # Named on the home page by their own display name: the one
+            # rule GET /supporters uses.
+            named=Count("id", filter=NAMED_ON_SUPPORTER_LIST),
         )
         .order_by(F("tier__order").asc(nulls_last=True), "tier__name")
     )
     return [
         {"tier": row["tier__name"] or "No tier", "active": row["active"],
-         "linked": row["linked"], "public": row["public"]}
+         "linked": row["linked"], "named": row["named"]}
         for row in rows
     ]
 

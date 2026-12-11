@@ -51,56 +51,93 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         self.client = APIClient()
         self.junior = PatreonTier.objects.create(name="Junior Class", order=10)
         self.classic = PatreonTier.objects.create(name="Classic Class", order=20)
+        self.top = PatreonTier.objects.create(name="Senior Class", order=0)
 
-    def test_lists_only_public_active_supporters(self):
-        PatreonSupporter.objects.create(
-            display_name="Rhondal", tier=self.junior, is_public=True, is_active=True)
-        PatreonSupporter.objects.create(
-            display_name="Consented but lapsed", tier=self.junior,
-            is_public=True, is_active=False)
-        PatreonSupporter.objects.create(
-            display_name="Jonathan Reyes", tier=self.classic,
-            is_public=False, is_active=True)
+    def _linked(self, username, name, *, tier=None, patreon_name=None, **flags):
+        """An active supporter linked to an account called `name` ("" for none).
 
+        The account's switches (show_name_on_supporters, publishing_blocked)
+        come out of `flags`; the rest (is_active, is_public, patron_since) go
+        to the supporter row.
+        """
+        user = make_user(username)
+        user.display_name = name
+        for field in ("show_name_on_supporters", "publishing_blocked"):
+            if field in flags:
+                setattr(user, field, flags.pop(field))
+        user.save()
+        return PatreonSupporter.objects.create(
+            display_name=patreon_name or f"patreon-{username}", tier=tier or self.junior,
+            patreon_user_id=f"id-{username}", linked_user=user, **flags)
+
+    def _names(self):
+        return [row["display_name"] for row in self.client.get("/supporters").data["supporters"]]
+
+    def test_a_linked_supporter_is_named_by_their_site_name(self):
+        # Their Patreon name was ticked public; the site name wins anyway.
+        self._linked("egg", "Egg", patreon_name="egg_irl", is_public=True)
+        self.assertEqual(self._names(), ["Egg"])
+
+    def test_a_site_name_shows_by_default_without_any_tick(self):
+        self._linked("tylina", "Tylina", is_public=False)
+        self.assertEqual(self._names(), ["Tylina"])
+
+    def test_a_patreon_name_is_never_shown(self):
+        """Not linked, or linked with no site name: counted, ticked or not.
+        The Patreon name is often a billing name (Henry, 2026-12-11)."""
+        PatreonSupporter.objects.create(
+            display_name="Jonathan Reyes", tier=self.junior, is_public=True, is_active=True)
+        self._linked("fox", "", patreon_name="Fox", is_public=True)
         response = self.client.get("/supporters")
-        self.assertEqual(response.status_code, 200)
-        names = [row["display_name"] for row in response.data["supporters"]]
-        self.assertEqual(names, ["Rhondal"])
-
-    def test_anonymous_count_covers_active_unpublished_only(self):
-        PatreonSupporter.objects.create(
-            display_name="Shown", tier=self.junior, is_public=True, is_active=True)
-        PatreonSupporter.objects.create(
-            display_name="Hidden A", tier=self.junior, is_public=False, is_active=True)
-        PatreonSupporter.objects.create(
-            display_name="Hidden B", tier=self.classic, is_public=False, is_active=True)
-        # Lapsed and unpublished: gone entirely, not counted.
-        PatreonSupporter.objects.create(
-            display_name="Hidden lapsed", is_public=False, is_active=False)
-
-        response = self.client.get("/supporters")
+        self.assertEqual(response.data["supporters"], [])
         self.assertEqual(response.data["anonymous_count"], 2)
+        self.assertNotIn(b"Jonathan", response.content)
+        self.assertNotIn(b"Fox", response.content)
+
+    def test_the_persons_switch_takes_them_off_the_list(self):
+        self._linked("nora", "Nora", show_name_on_supporters=False, is_public=True)
+        response = self.client.get("/supporters")
+        self.assertEqual(response.data["supporters"], [])
+        self.assertEqual(response.data["anonymous_count"], 1)
+
+    def test_a_blocked_account_is_counted_not_named(self):
+        self._linked("blocked", "Rude", publishing_blocked=True)
+        response = self.client.get("/supporters")
+        self.assertEqual(response.data["supporters"], [])
+        self.assertEqual(response.data["anonymous_count"], 1)
+
+    def test_a_lapsed_supporter_is_neither_named_nor_counted(self):
+        self._linked("lapsed", "Gone", is_active=False)
+        response = self.client.get("/supporters")
+        self.assertEqual(response.data["supporters"], [])
+        self.assertEqual(response.data["anonymous_count"], 0)
+
+    def test_order_is_tier_then_pledge_date_then_name(self):
+        self._linked("b", "bravo", patron_since=datetime.date(2025, 1, 1))
+        self._linked("a", "Alpha", patron_since=datetime.date(2025, 1, 1))
+        self._linked("old", "Zulu", patron_since=datetime.date(2024, 1, 1))
+        self._linked("top", "Top", tier=self.top)
+        self.assertEqual(self._names(), ["Top", "Zulu", "Alpha", "bravo"])
 
     def test_response_never_carries_editorial_or_private_fields(self):
-        PatreonSupporter.objects.create(
-            display_name="Rhondal", tier=self.junior, is_public=True,
-            is_active=True, patron_since=datetime.date(2025, 1, 1))
-
+        self._linked("handle_x", "Rhondal", patron_since=datetime.date(2025, 1, 1))
         response = self.client.get("/supporters")
         row = response.data["supporters"][0]
         self.assertEqual(set(row), {"id", "display_name", "tier_name", "tier_order"})
+        # Nothing about the account but the name it chose: not its handle.
+        self.assertNotIn(b"handle_x", response.content)
 
     def test_email_never_reaches_the_public_endpoint(self):
         """The one that matters: this route is public and unauthenticated.
 
         The email is stored so the ADMIN can tell supporters apart. Serializing
-        it here would publish the address of every consenting supporter to
-        anyone who loads the home page, so it is asserted on its own rather than
-        left to the field-set check above.
+        it here would publish the address of every named supporter to anyone
+        who loads the home page, so it is asserted on its own rather than left
+        to the field-set check above.
         """
-        PatreonSupporter.objects.create(
-            display_name="Rhondal", tier=self.junior, is_public=True,
-            is_active=True, email="rtibplays@gmail.com")
+        supporter = self._linked("rhondal", "Rhondal")
+        supporter.email = "rtibplays@gmail.com"
+        supporter.save()
 
         response = self.client.get("/supporters")
         self.assertNotIn("email", response.data["supporters"][0])
@@ -114,7 +151,9 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         self.assertEqual(self.client.post("/supporters", {}, format="json").status_code, 405)
 
     def test_supporter_with_no_tier_serializes_null_tier_fields(self):
-        PatreonSupporter.objects.create(display_name="Untiered", is_public=True, is_active=True)
+        supporter = self._linked("untiered", "Untiered")
+        supporter.tier = None
+        supporter.save()
         response = self.client.get("/supporters")
         row = response.data["supporters"][0]
         self.assertIsNone(row["tier_name"])
