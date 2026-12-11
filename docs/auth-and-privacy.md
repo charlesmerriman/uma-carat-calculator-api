@@ -42,12 +42,20 @@ the person *tells* us through `PATCH /account`, never things we *learn* from a
 provider — the scopes and `oauth.Identity` are untouched by them. The handle
 stays the row's identity; the name sits beside it and is unique (ignoring case,
 because it will be visible to other users one day). The display
-name is personal data (a chosen name is) and is served only to its owner and
-blanked by `purge_user_pii`; the oshis are the site's own art, are not personal
-data, and survive the purge. Neither reaches any public route today. (Oshis
-**will** be shown publicly by a future feature; whatever route does so must join
-through `PatreonSupporter.linked_user`, honour `is_public`, and never carry the
-display name or handle alongside.)
+name is personal data (a chosen name is), blanked by `purge_user_pii`; the oshis are the
+site's own art, are not personal data, and survive the purge. The name is public in two
+places: the gallery (below) and the home page's supporter list (since 2026-12-11, next
+section). Any future public route for oshis from the supporter side joins through
+`PatreonSupporter.linked_user` and `NAMED_ON_SUPPORTER_LIST`, never the handle.
+
+**The supporter list names a supporter by their site display name, and only that**
+(Henry, 2026-12-11, `notes/supporter-names-plan.md`). `GET /supporters` names an active
+supporter whose Patreon is linked to an account with a display name, whose
+`CustomUser.show_name_on_supporters` switch is on (default on: choosing a name is choosing
+to be seen by it) and who is not `publishing_blocked`. That rule is ONE `Q`,
+`NAMED_ON_SUPPORTER_LIST` in `models/patreon_supporter.py`, shared with the admin
+analytics. Everyone else is counted. The Patreon-side name is never shown (it is often a
+billing name), so `PatreonSupporter.is_public` is unread and goes in a later release.
 
 **Extra oshi slots are entitlement-gated, and entitlement is derived.** How
 many a person may hold is `benefits.oshi_slots(user)` — 1 for any signed-in

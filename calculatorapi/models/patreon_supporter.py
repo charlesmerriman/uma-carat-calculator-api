@@ -26,14 +26,15 @@ class PatreonSupporter(models.Model):
     matched to a site account, which is what entitlement hangs off; the
     reasoning is on the field itself.
 
-    `display_name` is the name the patron chose to be thanked by. The CSV's
-    "Name" column is frequently a real billing name, so it is not automatically
-    publishable — hence `is_public` below.
+    `display_name` is the Patreon-side name, ADMIN-ONLY since 2026-12-11: the
+    CSV's "Name" column is frequently a real billing name. The public list
+    names a supporter by their own site account's display name instead
+    (NAMED_ON_SUPPORTER_LIST at the bottom of this file).
     """
 
     display_name = models.CharField(
         max_length=100,
-        help_text="The name to thank them by. Use their Patreon handle, never a billing name.",
+        help_text="Their Patreon name, for telling supporters apart here. Never shown on the website.",
     )
     # ADMIN-ONLY. Patreon display names collide and change — a patron who
     # renames themselves imports as a second row, and two people can pick names
@@ -115,10 +116,10 @@ class PatreonSupporter(models.Model):
         on_delete=models.SET_NULL,
         related_name="supporters",
     )
-    # Consent gate, defaulting to OFF. An unticked supporter still counts
-    # towards the "…and N others" line, so the acknowledgement is complete
-    # without publishing a name nobody agreed to publish. Turning this on is a
-    # deliberate editorial act, which is the point.
+    # UNREAD since 2026-12-11 and off the admin: it consented the Patreon-side
+    # name, which the supporter list no longer shows (NAMED_ON_SUPPORTER_LIST).
+    # Kept one release so the old consent record survives a change of mind,
+    # then dropped (notes/supporter-names-plan.md, PR 3).
     is_public = models.BooleanField(
         default=False,
         verbose_name="Show name publicly",
@@ -176,3 +177,29 @@ class PatreonSupporter(models.Model):
 
     def __str__(self):
         return str(self.display_name)
+
+
+# THE SUPPORTER LIST'S ONE RULE (Henry, 2026-12-11, notes/supporter-names-plan.md):
+# a supporter is thanked on the home page by the display name they set on THEIR
+# OWN site account, and is counted without a name otherwise. Named only when:
+#
+#   - the pledge is active,
+#   - a site account is linked (the Patreon-side `display_name` above is never
+#     shown: it is often a billing name, and it needed an editor's tick),
+#   - the account has a display name (blank means "goes by the handle", the
+#     user_xxxxxx Henry means, and a handle is not a name to thank),
+#   - the account's own `show_name_on_supporters` switch is on (default on),
+#   - the account is not blocked from publishing (a moderated name stays off
+#     every public page, this one included).
+#
+# A Q rather than a method so GET /supporters and the admin analytics count the
+# same people from one definition.
+NAMED_ON_SUPPORTER_LIST = (
+    Q(
+        is_active=True,
+        linked_user__isnull=False,
+        linked_user__show_name_on_supporters=True,
+        linked_user__publishing_blocked=False,
+    )
+    & ~Q(linked_user__display_name="")
+)

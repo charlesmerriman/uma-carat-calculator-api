@@ -480,8 +480,8 @@ top rung of `benefits.OSHI_SLOT_LADDER` (asserted at import).
 - **Not personal data.** The site's own art; `purge_user_pii` leaves it. Decided
   2026-09-13 that oshis **will** appear publicly in a future feature, so the table
   is built to be joined from the supporter side; that route must go through
-  `PatreonSupporter.linked_user`, honour `is_public`, and never carry the display
-  name or handle.
+  `PatreonSupporter.linked_user` and `NAMED_ON_SUPPORTER_LIST`, and never carry the
+  handle.
 - Admin: a read-only inline (removal allowed) on the user page. Not editable
   there because the entitlement check lives in the serializer.
 
@@ -1430,7 +1430,9 @@ always their own).
 - **`CustomUser`** gains `show_shared_plans_on_card` (`0125`, default off: the person's switch for
   listing their shared plans on their profile card; read by nothing since 2026-12-01, a later release
   drops it), `show_supporter_badge` (their switch for their
-  tier name and look on posts and comments) and `publishing_blocked` (admin only: no posting, commenting,
+  tier name and look on posts and comments), `show_name_on_supporters` (`0168`, default on:
+  their switch for being named by their display name on the home page's supporter list,
+  `notes/supporter-names-plan.md`) and `publishing_blocked` (admin only: no posting, commenting,
   voting or reporting, everything they posted hidden through the read filter
   `gallery.visible_posts()` without being deleted, and their votes stop counting).
 - **Views are counted without storing viewers**: a cache key per viewer per post per day in
@@ -2434,8 +2436,11 @@ files were written with `--only`, from the 2026-11-06 global mdb and the JP expo
 
 ## `PatreonTier` / `PatreonSupporter`
 
-The public thank-you list on the home page (`GET /supporters`), authored in the
-admin. Two models: `PatreonTier` is the pledge ladder (`name` + a hand-set
+The public thank-you list on the home page (`GET /supporters`). Since 2026-12-11 it
+names a supporter ONLY by the display name on their linked site account, under one rule,
+`NAMED_ON_SUPPORTER_LIST` (active, linked, a display name,
+`CustomUser.show_name_on_supporters` on, not `publishing_blocked`); everyone else is
+counted. The Patreon-side `display_name` below is admin-only. Two models: `PatreonTier` is the pledge ladder (`name` + a hand-set
 `order`), `PatreonSupporter` is one person on it.
 
 **This is the only table holding data about people who never signed up to this
@@ -2534,6 +2539,9 @@ supporter emails deliberately — for a takedown request, or when decommissionin
 the Patreon integration. It blanks the email only; rows, tiers and publication
 decisions survive.
 
+**`is_public` is UNREAD since 2026-12-11** (the list no longer shows Patreon names) and
+is off the admin; a later release drops it (`notes/supporter-names-plan.md`, PR 3). What
+follows is why it existed, and still why a Patreon name must never reach the site.
 **`is_public` defaults to `False` and no import ever touches it.** Patreon's
 `full_name` is frequently a real billing name rather than a chosen handle, so
 "is a patron" cannot mean "is publishable" — and Patreon has no field recording
