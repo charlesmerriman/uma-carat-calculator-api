@@ -86,6 +86,36 @@ class WhoIsToldTests(GalleryFixture):
         reply = gallery.add_comment(self.bob, None, "The course", top.pk, guide=guide, section="pace")
         self.assertEqual(told(reply), {self.alice.username: NotificationReason.REPLY})
 
+    def test_a_comment_on_an_official_guide_tells_every_guide_editor(self):
+        # Henry, board 2026-12-04: a ping for every comment on a guide.
+        editor = self.person()
+        other_editor = self.person()
+        retired = self.person()
+        type(editor).objects.filter(pk__in=[editor.pk, other_editor.pk, retired.pk]).update(is_staff=True)
+        type(editor).objects.filter(pk=retired.pk).update(is_active=False)
+        guide = PvpGuide.objects.create(champions_meeting=self.cm, visibility="public")
+        top = gallery.add_comment(self.alice, None, "Why Pace first?", guide=guide, section="pace")
+        self.assertEqual(
+            told(top),
+            {editor.username: NotificationReason.GUIDE, other_editor.username: NotificationReason.GUIDE},
+        )
+        # An editor answered gets one "replied to you"; the one answering hears nothing.
+        reply = gallery.add_comment(other_editor, None, "The course", top.pk, guide=guide, section="pace")
+        self.assertEqual(
+            told(reply), {self.alice.username: NotificationReason.REPLY, editor.username: NotificationReason.GUIDE}
+        )
+        answer = gallery.add_comment(self.bob, None, "Agreed", reply.pk, guide=guide, section="pace")
+        self.assertEqual(told(answer)[other_editor.username], NotificationReason.REPLY)
+        # A post's comment is not a guide's: editors hear nothing about it.
+        on_post = gallery.add_comment(self.alice, self.post_row, "Nice team")
+        self.assertEqual(told(on_post), {self.author.username: NotificationReason.POST})
+
+    def test_an_editor_with_comments_off_hears_nothing_from_a_guide(self):
+        editor = self.person()
+        type(editor).objects.filter(pk=editor.pk).update(is_staff=True, notifications_off=[notifications.COMMENTS])
+        guide = PvpGuide.objects.create(champions_meeting=self.cm, visibility="public")
+        self.assertEqual(told(gallery.add_comment(self.alice, None, "Hi", guide=guide)), {})
+
     def test_the_comments_switch_off_writes_nothing(self):
         self.author.notifications_off = [notifications.COMMENTS]
         self.author.save()

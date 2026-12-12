@@ -1795,7 +1795,7 @@ count. Every item has `id` (a stable string), `kind` (one of `notifications.KIND
 }
 ```
 
-- `reason`: `post` (a comment on the caller's post) or `reply` (a reply to the caller).
+- `reason`: `post` (a comment on the caller's post), `guide` (a comment on one of the site's guides, for a guide editor) or `reply` (a reply to the caller).
 - `who`: `public_identity.poster_block`, the block shown beside the comment itself.
 - `snippet`: the comment's first 140 characters, `…` when cut.
 - `where.kind`: `team`, `plan` or `guide` (a post), or `official_guide`; `own` is whether the

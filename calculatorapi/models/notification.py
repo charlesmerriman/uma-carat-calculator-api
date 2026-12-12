@@ -33,6 +33,9 @@ class NotificationReason(models.TextChoices):
     POST = "post", "Commented on your post"
     # Someone replied to this person's comment, on a post or a guide.
     REPLY = "reply", "Replied to you"
+    # Someone commented on one of the site's own guides: every guide editor
+    # hears (Henry, board 2026-12-04, "a ping for every comment on a PvP guide").
+    GUIDE = "guide", "Commented on a guide"
 
 
 class Notification(models.Model):

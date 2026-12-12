@@ -1452,9 +1452,10 @@ list); `notes/comment-notifications-plan.md` has the design. PRIVATE and on
 `_IRRELEVANT_MODELS`, no admin page.
 
 - **One row per person per comment** (`one_notification_per_comment`): the comment, the
-  recipient and a `reason`, `post` ("commented on your post") or `reply` ("replied to you";
-  it wins when both apply). Written by `gallery.add_comment` in the comment's own
-  transaction: the post's author, the top comment's author on a reply, and the author of
+  recipient and a `reason`, `post` ("commented on your post"), `guide` ("commented on a
+  guide": every guide editor, on each comment on one of the site's own guides) or `reply`
+  ("replied to you"; it wins when two apply). Written by `gallery.add_comment` in the comment's own
+  transaction: the post's author, the guide editors on a guide, the top comment's author on a reply, and the author of
   the reply that was answered (a reply to a reply is stored under its top comment, so
   `add_comment` passes that author along before flattening). Never the commenter. Edits,
   votes and reports write nothing.
