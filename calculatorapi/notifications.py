@@ -5,11 +5,13 @@ The bell's write side: who is told about a new comment
     a comment on a post         -> the post's author ("post")
     a reply in a thread         -> the top comment's author ("reply")
     a reply to a reply          -> the reply's author too, the one answered ("reply")
+    a comment on a site guide   -> every guide editor ("guide")
     your own comment            -> nobody: never yourself
     an edit, a vote, a report   -> nobody
 
 One row per person per comment, and "reply" wins: a post author who is also
-the one answered gets a single "replied to you".
+the one answered gets a single "replied to you", and so does an editor answered
+on a guide.
 
 ONLY MODELS ARE IMPORTED HERE, on purpose. gallery.add_comment calls this,
 and gallery.py cannot import the gates (gallery_access, guide_access: their
@@ -49,6 +51,12 @@ def recipients_for(comment, answered_id=None):
     told = {}
     if comment.post_id is not None:
         told[comment.post.author_id] = NotificationReason.POST
+    if comment.guide_id is not None:
+        # The site's own guides only: a community guide is a post, and its
+        # author hears through "post" above. Editors are pvp_guide_editing.can_edit's
+        # active staff, queried here because this module imports models only.
+        for user_id in _guide_editor_ids():
+            told[user_id] = NotificationReason.GUIDE
     if comment.parent_id is not None:
         told[comment.parent.author_id] = NotificationReason.REPLY
     if answered_id is not None:
@@ -60,7 +68,7 @@ def recipients_for(comment, answered_id=None):
     if told:
         # Nobody who switched comments off. The JSON list can't be filtered
         # the same way on SQLite and PostgreSQL, so it's read for these few
-        # (at most three) and checked here.
+        # (three, plus the editors on a guide) and checked here.
         off = {
             user_id
             for user_id, kinds in CustomUser.objects.filter(pk__in=told).values_list("pk", "notifications_off")
@@ -68,6 +76,12 @@ def recipients_for(comment, answered_id=None):
         }
         told = {user_id: reason for user_id, reason in told.items() if user_id not in off}
     return told
+
+
+def _guide_editor_ids():
+    """Who edits the site's guides: the same rule as pvp_guide_editing.can_edit
+    (an active staff account), a handful of people."""
+    return list(CustomUser.objects.filter(is_staff=True, is_active=True).values_list("pk", flat=True))
 
 
 def notify_comment(comment, answered_id=None):
