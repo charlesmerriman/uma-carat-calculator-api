@@ -18,6 +18,8 @@ person, have rows (models/notification.py).
     banner_started     a CONFIRMED banner's start passes                  its start
     pvp_registration   a CONFIRMED CM's or LoH's registration opens       start + the constants' hours
     pvp_guide          an official guide first turns Public               PvpGuide.public_at
+    new_video          Henry posts a long-form video (youtube_feed.py),   its publish time
+                       published on or after VIDEO_NEWS_FROM
     banner_ending      (per person, ending_soon) a banner on the active   its end minus 24 h
                        plan has a confirmed end within 24 hours
 
@@ -28,9 +30,16 @@ and the Discord bot (announcements.py) read, and only a CONFIRMED date makes
 news, never a prediction: a predicted date can still move, and the bell must
 never sound surer than the Timeline. LoH registration makes no news while
 `loh_registration_opens_hours` is blank (it is until LoH 1).
+
+A VIDEO IS NOT IN THE DATABASE
+------------------------------
+`new_video` news comes from Henry's YouTube feed, read by youtube_feed.py and
+cached there for 15 minutes, so a new video reaches the bell at most about 20
+minutes after he posts it (15 for the feed, 5 for this cache). A failed fetch
+keeps the last good list, and with none the kind simply has no news.
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 from django.core.cache import caches
@@ -50,6 +59,7 @@ from calculatorapi.models import (
     UmasOnUmaBanner,
     UserPlannedBanner,
 )
+from calculatorapi import youtube_feed
 from calculatorapi.predictions import build_effective_date_maps
 # The link preview's module: featured_names is THE rule for who a banner
 # features (umas first, SSRs and pictured SRs, placeholders out) and app_path
@@ -71,6 +81,13 @@ BANNER_STARTED = "banner_started"
 BANNER_ENDING = "banner_ending"
 PVP_REGISTRATION = "pvp_registration"
 PVP_GUIDE = "pvp_guide"
+NEW_VIDEO = "new_video"
+
+# The first day a video can be news: the day this kind shipped
+# (notes/latest-video-plan.md, Design 6). Without it, everyone who last opened
+# the bell before Henry's latest upload would see that video as new the moment
+# the release deployed. Anything published from here on is real news.
+VIDEO_NEWS_FROM = datetime(2026, 12, 14, tzinfo=UTC)
 
 
 def _cache():
@@ -102,6 +119,7 @@ def build(now=None):
         + _banners(maps[BannerTimeline], since, until)
         + _registrations(maps, since, until)
         + _guides(since, until)
+        + _videos(since, until)
     )
     return sorted(news, key=lambda item: (item["created_at"], item["key"]), reverse=True)
 
@@ -211,6 +229,23 @@ def _guides(since, until):
             "event": event.name,
         })
     return news
+
+
+def _videos(since, until):
+    """Henry's long-form uploads inside the window, from VIDEO_NEWS_FROM on.
+    The row opens the video on YouTube (in a new tab, the client's call)."""
+    since = max(since, VIDEO_NEWS_FROM)
+    return [
+        {
+            "key": f"video-{video['video_id']}",
+            "kind": NEW_VIDEO,
+            "created_at": video["published_at"],
+            "link": youtube_feed.watch_url(video["video_id"]),
+            "title": video["title"],
+        }
+        for video in youtube_feed.latest_videos()
+        if since <= video["published_at"] <= until
+    ]
 
 
 def ending_soon(user, now=None):

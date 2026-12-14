@@ -24,9 +24,11 @@ from django.utils import timezone
 from calculatorapi.models import CustomUser, Notification, NotificationReason
 
 # Every kind the bell knows, by the key the Account page's switches and
-# CustomUser.notifications_off use. All seven from the start, so the Account
-# page ships its switches together; the site-news kinds fill in with
-# notes/comment-notifications-plan.md's PR 2. Order is the Account page's.
+# CustomUser.notifications_off use. The first seven shipped together
+# (notes/comment-notifications-plan.md); "new_video" came later
+# (notes/latest-video-plan.md) and is last so the Account page lists its
+# switch last. A new kind starts ON for everyone: the list stores what is OFF.
+# Order is the Account page's.
 COMMENTS = "comments"
 KINDS = (
     COMMENTS,
@@ -36,6 +38,7 @@ KINDS = (
     "banner_ending",
     "pvp_registration",
     "pvp_guide",
+    "new_video",
 )
 
 # Each person keeps their newest this many. Trimmed on every write, so no

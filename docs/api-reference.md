@@ -223,7 +223,7 @@ reflecting the write.
 
 - **`notifications_off`**: the bell's kinds switched off, a list of keys from
   `notifications.KINDS` (`comments`, `changelog`, `banner_confirmed`, `banner_started`,
-  `banner_ending`, `pvp_registration`, `pvp_guide`). `400` for an unknown key; stored once
+  `banner_ending`, `pvp_registration`, `pvp_guide`, `new_video`). `400` for an unknown key; stored once
   each, in that order. `GET /account` answers with it and with `unread_notifications`.
 
 - **`display_name`** — stripped of surrounding whitespace, at most 32
@@ -734,7 +734,7 @@ These endpoints return static rank tables. All are public and support `list` and
 | `GET /championsmeetingranks` | Champions Meeting placement tiers and per-event income amounts |
 | `GET /leagueofheroesranks` | League of Heroes rank tiers and income amounts |
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
-| `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, in one object — **not** an array, see below |
+| `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus Henry's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
 | `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant }`, **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
 
@@ -1910,7 +1910,8 @@ protected; `401` signed out.
 
 The newest 30 items of every kind the caller has switched on, newest first, and the unread
 count. Every item has `id` (a stable string), `kind` (one of `notifications.KINDS`),
-`created_at`, `read` and `link` (an in-app path). A comment item:
+`created_at`, `read` and `link` (an in-app path, except `new_video`'s YouTube URL). A
+comment item:
 
 ```json
 {
@@ -1943,9 +1944,14 @@ is read when it is older than the account's `notifications_seen_at` (blank: `dat
 | `changelog` | `version` | `/changelog` |
 | `banner_confirmed`, `banner_started`, `banner_ending` | `banner: {id, title, names, image, starts_at, ends_at}` | the Timeline card (`/app` for `banner_ending`) |
 | `pvp_registration`, `pvp_guide` | `event` (the CM or LoH name) | the event's PvP page |
+| `new_video` | `title` (the video's) | the video's YouTube watch page (`https://www.youtube.com/watch?v=<id>`) |
 
 `banner_ending` is the caller's own: a banner on their active plan (rows not excluded from
 the projection) whose confirmed end is within 24 hours.
+
+`new_video` is a long-form upload on Henry Handsome Derby's channel (`youtube_feed.py`; no
+streams, no Shorts), `id` `video-<YouTube id>`, `created_at` its publish time. Only videos
+published on or after `site_news.VIDEO_NEWS_FROM` (the day the kind shipped) are news.
 
 ### `GET /notifications/count`
 
@@ -2786,8 +2792,8 @@ unset). `category` is one of `"added"`, `"fixed"`, `"changed"`.
 
 ### `SiteContent` (from `GET /site-content`)
 
-Public, read-only, uncached. Everything the admin's **Site content → Pages** and
-**FAQ** hold, in one response. The frontend build fetches it once and bakes the
+Public, read-only. Everything the admin's **Site content → Pages** and
+**FAQ** hold, uncached, in one response, plus `latest_video`. The frontend build fetches it once and bakes the
 words into the prerendered HTML (`scripts/prerender.mjs`); a loaded page fetches
 it once more after hydration and swaps in anything edited since. Writes happen
 only in the Django admin.
@@ -2797,6 +2803,12 @@ category's `items` by their `order`. `body` and `answer` are markdown. `slug` on
 FAQ item is its anchor on the FAQ page (`/faq#do-i-need-an-account`); on a page it
 is one of a fixed set (`about`, `carat-income-guide`, `daily-legend-races`) that the frontend routes
 by. `updated_at` is the last save, shown on the page as "Last updated".
+
+`latest_video` is the one field not from the database: the newest long-form upload on Henry
+Handsome Derby's channel (no streams, no Shorts), which the home page plays. The server reads
+YouTube's public feed at most every 15 minutes (`youtube_feed.py`, 5 s timeout) and keeps the
+last good answer for 7 days through a failed fetch. `null` when no fetch has ever worked; the
+home page then plays its fixed video.
 
 ```json
 {
@@ -2822,7 +2834,12 @@ by. `updated_at` is the last save, shown on the page as "Last updated".
         }
       ]
     }
-  ]
+  ],
+  "latest_video": {
+    "video_id": "string (11 characters)",
+    "title": "string",
+    "published_at": "YYYY-MM-DDTHH:MM:SSZ"
+  }
 }
 ```
 

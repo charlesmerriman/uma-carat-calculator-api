@@ -251,6 +251,11 @@ class BellRouteTests(GalleryFixture):
             "/account", {"notifications_off": ["changelog", "comments", "changelog"]}, format="json"
         )
         self.assertEqual(response.json()["notifications_off"], ["comments", "changelog"])
+        # The newest kind, Henry's videos, is a switch like the rest, and last.
+        response = self.client_.patch(
+            "/account", {"notifications_off": ["new_video", "comments"]}, format="json"
+        )
+        self.assertEqual(response.json()["notifications_off"], ["comments", "new_video"])
 
     def test_the_list_is_a_fixed_number_of_queries(self):
         def queries():

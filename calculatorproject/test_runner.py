@@ -44,6 +44,14 @@ settings.py's CALCULATOR_TEST_RUN branch for spawned ones. Otherwise a test
 that makes a few hundred requests with one token would trip it.
 tests/test_rate_limit.py turns it on per class with override_settings, and
 `test_a_test_run_starts_with_the_limit_off` there guards this path.
+
+THE YOUTUBE FEED TOO
+--------------------
+calculatorapi/youtube_feed.py reads Henry's public feed from GET /account (the
+bell's news) and GET /site-content, so nearly every test would reach YouTube.
+YOUTUBE_FEED_ENABLED is off for the run on the same two paths;
+tests/test_youtube_feed.py turns it on per class with requests.get mocked, and
+`test_a_test_run_starts_with_the_feed_off` there guards this path.
 """
 
 import os
@@ -73,6 +81,7 @@ class FastHashRunner(DiscoverRunner):
             PASSWORD_HASHERS=FAST_PASSWORD_HASHERS,
             RATE_LIMIT_ACCOUNT_MODE="off",
             RATE_LIMIT_ADDRESS_MODE="off",
+            YOUTUBE_FEED_ENABLED=False,
         )
         self._fast_hashers.enable()
         os.environ[TESTING_ENV] = "1"
