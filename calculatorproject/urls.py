@@ -95,6 +95,7 @@ from calculatorapi.views.rankings import (
     rankings_gallery, rankings_guides, rankings_players, rankings_pull_plans, rankings_pvp,
 )
 from calculatorapi.views.skills import skill_detail, skill_list
+from calculatorapi.views.team_trials import team_trials_rules_view
 from calculatorapi.views.encyclopedia import (
     encyclopedia_card, encyclopedia_card_effects, encyclopedia_index, encyclopedia_uma,
 )
@@ -319,6 +320,10 @@ urlpatterns = [
     path("rankings/pull-plans", rankings_pull_plans, name="rankings-pull-plans"),
     path("rankings/pvp/<str:kind>/<int:event_id>", rankings_pvp, name="rankings-pvp"),
     path("rankings/players", rankings_players, name="rankings-players"),
+    # Team Trials' rule tables as the game's files give them: score lines,
+    # bonuses, aptitude rates, Team Rank steps, classes. Public, browser-cached.
+    # → views/team_trials.py
+    path("team-trials/rules", team_trials_rules_view, name="team-trials-rules"),
     # Every skill a player may read about, and one skill in full: the Skills
     # page and the guide editor's picker. Public, cached. → views/skills.py
     path("skills", skill_list, name="skill-list"),

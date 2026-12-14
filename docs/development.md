@@ -135,6 +135,10 @@ live in the admin, and outfits and cards already wait for their release dates. T
 can't say which version is live; whoever marks it decides. Writing `characters.json` also refreshes `calculatorapi/data/character_colours.json`,
 which belongs in the same commit.
 
+The global extract also writes `team_trials.json`, Team Trials' rule tables. Nothing imports
+it: the API serves the file as it is (`GET /team-trials/rules`), so a change to it is live on
+the next deploy (`docs/data-model.md`, "Team Trials rules").
+
 **The daily masterdata check does this by itself** (`.github/workflows/masterdata-check.yml`,
 06:47 UTC at the earliest: GitHub starts this repo's scheduled runs hours late, so expect
 it some time that day; `scripts/masterdata_check.py`). It reads the CDN (the versions it

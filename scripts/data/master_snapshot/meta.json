@@ -22,7 +22,9 @@
   "story_events": 23,
   "free_card_events": 12,
   "support_gachas": 38,
-  "campaigns": 266
+  "campaigns": 266,
+  "team_trials_scores": 96,
+  "team_trials_rank_steps": 75
  },
  "cdn_version": 10008810,
  "cdn_master_size": 5972680,
