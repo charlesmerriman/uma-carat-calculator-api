@@ -96,7 +96,8 @@ from calculatorapi.views.rankings import (
 )
 from calculatorapi.views.skills import skill_detail, skill_list
 from calculatorapi.views.team_trials import (
-    team_trials_lineup_detail, team_trials_lineup_list, team_trials_rules_view,
+    team_trials_lineup_detail, team_trials_lineup_list, team_trials_rules_view, team_trials_week_detail,
+    team_trials_week_list,
 )
 from calculatorapi.views.encyclopedia import (
     encyclopedia_card, encyclopedia_card_effects, encyclopedia_index, encyclopedia_uma,
@@ -330,6 +331,8 @@ urlpatterns = [
     # A player's two Team Trials lineups (current and goal), each saved whole.
     path("team-trials/lineups", team_trials_lineup_list, name="team-trials-lineup-list"),
     path("team-trials/lineups/<str:kind>", team_trials_lineup_detail, name="team-trials-lineup-detail"),
+    path("team-trials/weeks", team_trials_week_list, name="team-trials-week-list"),
+    path("team-trials/weeks/<str:week_start>", team_trials_week_detail, name="team-trials-week-detail"),
     # Every skill a player may read about, and one skill in full: the Skills
     # page and the guide editor's picker. Public, cached. → views/skills.py
     path("skills", skill_list, name="skill-list"),

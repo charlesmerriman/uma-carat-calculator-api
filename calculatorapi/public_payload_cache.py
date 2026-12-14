@@ -195,6 +195,8 @@ _IRRELEVANT_MODELS = frozenset({
     # Served by /team-trials/lineups, never here.
     "teamtrialslineup",
     "teamtrialsslot",
+    # The Team Trials weekly log, served by /team-trials/weeks.
+    "teamtrialsweek",
     # What the player owns: tapped on the Collection grid, written in bulk
     # by an import. Served by /roster, never here.
     "owneduma",

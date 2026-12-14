@@ -102,6 +102,11 @@ from .team_trials import (
     TeamTrialsStyle,
     TEAM_TRIALS_RACE_SIZE,
     TEAM_TRIALS_TARGET_SCORE_MAX,
+    TeamTrialsWeek,
+    TeamTrialsWeekEnd,
+    TEAM_TRIALS_MATCH_SCORE_MAX,
+    TEAM_TRIALS_RACES_PER_MATCH,
+    TEAM_TRIALS_WEEK_MATCHES_MAX,
 )
 from .roster import (
     OwnedUma,
