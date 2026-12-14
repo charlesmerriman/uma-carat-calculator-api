@@ -46,6 +46,9 @@ FEEDBACK_STATUS_TAGS = ("Under review", "Planned", "Done", "Won't do")
 # A public post's type, as the team board names it. A question that reaches
 # the board is something to think about, hence Brainstorm.
 FEEDBACK_TO_TEAM_TYPE = {"Bug": "Bug", "Suggestion": "Feature", "Data correction": "Data fix", "Question": "Brainstorm"}
+# A public post's area, as the team board names it. Only PvP has a team area of
+# its own; Encyclopedia (and an untagged post) falls to complete_tags' General.
+FEEDBACK_TO_TEAM_AREA = {"PvP": "PvP & gallery"}
 
 MAX_TAGS = 5  # Discord's limit per post
 TITLE_LIMIT = 100
@@ -246,6 +249,12 @@ class Team:
                 starter_text = ""
         public_type = next((tag.name for tag in thread.applied_tags if tag.name in FEEDBACK_TO_TEAM_TYPE), None)
         names = [FEEDBACK_TO_TEAM_TYPE.get(public_type, "Feature")]
+        public_area = next((tag.name for tag in thread.applied_tags if tag.name in FEEDBACK_TO_TEAM_AREA), None)
+        if public_area:
+            # The priority goes in first so the area lands in its own slot;
+            # complete_tags would otherwise add Normal after it, which is fine,
+            # but naming it keeps the order the board shows everywhere else.
+            names += ["Normal", FEEDBACK_TO_TEAM_AREA[public_area]]
         content = "\n\n".join([
             f"From <#{self.config.feedback_forum_id}>: {thread.jump_url}",
             quote(starter_text),

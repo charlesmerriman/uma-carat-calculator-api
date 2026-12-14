@@ -10,7 +10,10 @@ from bot.team import AREA_TAGS, PRIORITY_TAGS, STATUS_TAGS, TYPE_TAGS, Team, com
 from tests.fakes import CONFIG, FEEDBACK, TEAM_BOARD, TEAM_ROLE, FakeApi, FakeForum, FakeInteraction, FakeThread
 
 TEAM_TAGS = (*TYPE_TAGS, *PRIORITY_TAGS, *AREA_TAGS, *STATUS_TAGS)
-FEEDBACK_TAGS = ("Bug", "Suggestion", "Data correction", "Question", "Under review", "Planned", "Done", "Won't do")
+FEEDBACK_TAGS = (
+    "Bug", "Suggestion", "Data correction", "Question",
+    "Under review", "Planned", "Done", "Won't do", "PvP", "Encyclopedia",
+)
 
 
 def names(thread):
@@ -150,6 +153,12 @@ class SendToBoardTests(TeamFixture):
         await self.team(Answer(201, {}), Answer(200, {})).send_to_board(self.teammate(), message)
         self.assertEqual(names(self.board.created[0])[0], "Bug")
         self.assertEqual(names(thread), ["Bug", "Under review"])
+
+    async def test_a_pvp_post_lands_in_the_pvp_area_and_keeps_its_tag(self):
+        thread, message = self.public(tags=("Suggestion", "PvP"))
+        await self.team(Answer(201, {}), Answer(200, {})).send_to_board(self.teammate(), message)
+        self.assertEqual(names(self.board.created[0]), ["Feature", "Normal", "PvP & gallery"])
+        self.assertEqual(names(thread), ["Suggestion", "PvP", "Under review"])
 
     async def test_only_in_the_feedback_forum(self):
         thread = FakeThread(7, 12345)
