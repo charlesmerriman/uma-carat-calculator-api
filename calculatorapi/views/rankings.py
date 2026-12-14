@@ -12,6 +12,8 @@ one per tab:
                                            and CM Runs win rates
   GET /rankings/players                    favourite umas, ranks, income
                                            options, selector picks
+  GET /rankings/team-trials                who runs where in saved Team Trials
+                                           lineups, and on which strategy
 
 EVERYONE, CUT FOR FREE READERS (owner, 2026-12-02, notes/rankings-public-plan.md;
 early access only before). Every route answers anyone, guests included:
@@ -75,6 +77,7 @@ from calculatorapi.analytics.banners import (
 )
 from calculatorapi.analytics.income_settings import income_settings, rank_distributions, selector_purchases
 from calculatorapi.analytics.people import engaged_subset, non_staff_users
+from calculatorapi.analytics.team_trials import tally as team_trials_tally
 from calculatorapi.models import (
     PUBLISHED_VISIBILITIES, PVP_DECK_SIZE, PVP_TEAM_SIZE, BannerTimeline, PvpDeckSlot, PvpGuide, PvpRunRace,
     PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember, PvpUmaRecommendation, Scenario, SupportCard,
@@ -83,7 +86,9 @@ from calculatorapi.models import (
 from calculatorapi.predictions import build_effective_date_maps
 from calculatorapi.views.gallery import GalleryThrottle, use_scope
 from calculatorapi.rankings_cache import cached_payload
-from calculatorapi.rankings_shares import gallery_shares, player_shares, pull_plan_shares, pvp_shares
+from calculatorapi.rankings_shares import (
+    gallery_shares, player_shares, pull_plan_shares, pvp_shares, team_trials_shares,
+)
 from calculatorapi.rankings_figures import PlanFigures, budget_by_class, selector_windows
 
 TIERS = ("beginner", "standard", "whale")
@@ -635,3 +640,21 @@ def players_payload():
 @throttle_classes([RankingsThrottle])
 def rankings_players(request):
     return answered(request, cached_payload("players", players_payload, player_shares), rankings_public.players)
+
+
+def team_trials_payload():
+    """The Team Trials tab: every non-staff current lineup's linked runners,
+    counted (analytics/team_trials.tally, the staff dashboard's own figures).
+    What people plan and their goal lineups stay on the dashboard: the tab is
+    what players run. No Team Rank figure (that module says why)."""
+    counted = team_trials_tally()
+    return {key: counted[key] for key in ("lineups", "umas", "by_race")}
+
+
+@gzip_page
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+@throttle_classes([RankingsThrottle])
+def rankings_team_trials(request):
+    payload = cached_payload("team-trials", team_trials_payload, team_trials_shares)
+    return answered(request, payload, rankings_public.team_trials)

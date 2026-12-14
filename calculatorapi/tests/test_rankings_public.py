@@ -179,6 +179,7 @@ class RoutesTests(CalculatorTestCase):
             "gallery": f"/rankings/gallery/cm/{self.cm.id}",
             "players": "/rankings/players",
             "pull-plans": "/rankings/pull-plans",
+            "team-trials": "/rankings/team-trials",
         }
         self.staff, _ = auth_client(make_user("staff", is_staff=True))
 

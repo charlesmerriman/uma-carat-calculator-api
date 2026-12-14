@@ -31,6 +31,7 @@ from .people import (
     supporters,
 )
 from .snapshots import comparison, history
+from .team_trials import team_trials
 from .traffic import traffic
 
 
@@ -58,6 +59,8 @@ def build_analytics_report():
       - supporters: active patrons by tier (patrons, not users)
       - feature_adoption: people using each shipped feature
       - favourite_umas: the most-picked favourites
+      - team_trials: saved Team Trials lineups: how many, who runs where and
+        on which strategy, and the umas planned but not trained yet
       - comparison: the tracked figures now vs the snapshot ~30 days back
       - history: one row per month, from the first snapshot of each
 
@@ -106,6 +109,7 @@ def build_analytics_report():
         "step_up_popularity": step_up_popularity(timeline_dates),
         "demand_calendar": demand_calendar(timeline_dates, demand),
         "favourite_umas": favourite_umas(),
+        "team_trials": team_trials(),
     }
     # Last, because both read the figures above. Neither is ever stored in a
     # snapshot (snapshots.NOT_STORED): they are built FROM snapshots.

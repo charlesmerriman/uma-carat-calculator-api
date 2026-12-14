@@ -216,6 +216,27 @@ in `analytics/people.py`.
 The 20 umas most often picked as a favourite, by people, with how many show it
 as their account picture (their first favourite). A costume is its own uma.
 
+### Team Trials
+
+Four tables from the lineups saved on the Team Trials planner
+(`analytics/team_trials.py`; the Rankings page's Team Trials tab reads the same
+tally, as shares).
+
+- **Lineups.** Current lineups with at least one runner, how many of those have
+  all fifteen placed, and how many goal lineups exist.
+- **Umas fielded.** Per race, the ten umas run most: lineups, the share of the
+  lineups with a runner in that race, and how often she is its Ace.
+- **Strategies by race.** Runners on each strategy, and of the lineups with
+  three runners in the race, how many run three different strategies.
+- **Planned, not trained yet.** The 20 umas most often placed in a slot with no
+  veteran linked, on either lineup.
+
+"Who runs what" counts **current** lineups and **linked** slots only. A slot
+with no veteran is a plan: it says what someone means to train, so it is
+counted under "Planned" and nowhere else. There is no Team Rank figure: the
+rating sum lives in the web app, and a second copy here would be a second
+place for it to be wrong. History tracks the lineup count.
+
 ### Income settings and shop tickets
 
 Every income toggle a person can switch (all nine booleans on their stats), led
@@ -407,7 +428,7 @@ it; the CSV and the JSON carry numbers only.
 - All aggregation lives in the `calculatorapi/analytics/` package, pure ORM
   queries with no HTTP concerns. `build_analytics_report()` (`report.py`)
   assembles one plain dict from the section modules (`people.py`,
-  `income_settings.py`, `banners.py`, `traffic.py`); the package's `__init__`
+  `income_settings.py`, `banners.py`, `traffic.py`, `team_trials.py`); the package's `__init__`
   docstring maps them. Import from the package, never from a module inside it.
 - **Charts** (`analytics/charts.py`) are presentation too: a section's `chart`
   slot holds Chart.js data and options, `page_tables()` turns them into JSON

@@ -26,7 +26,7 @@ said nothing. The owner chose raw counts knowing their sum is a floor on how
 many people set a favourite. Only this list: everything else stays a share.
 """
 
-from calculatorapi.rankings_snapshots import RANKED_RACES
+from calculatorapi.rankings_snapshots import RANKED_RACES, TEAM_TRIALS_RANKINGS_FLOOR
 
 # Above zero but under half a percent: the client's "<1%".
 SMALL = 0.001
@@ -228,5 +228,46 @@ def player_shares(payload):
             }
             for row in payload["selectors"]
         ],
+        "previous": payload["previous"],
+    }
+
+
+def team_trials_shares(payload):
+    """The Team Trials tab (analytics/team_trials.tally): who runs where, as
+    shares of the lineups holding the race, each race's Aces the same way, its
+    strategies as shares of its runners, and how many of its three-runner
+    lineups spread three strategies.
+
+    THE FLOOR. A list drawn from fewer than TEAM_TRIALS_RANKINGS_FLOOR lineups
+    is a handful of players' own teams, so it is not sent; `needs` says how
+    many more lineups it waits for (the plan's "count to go" line), the one
+    figure here that is not a share.
+    """
+    floor = TEAM_TRIALS_RANKINGS_FLOOR
+
+    def rows(items, whole):
+        return [{"uma": row["uma"], "share": share(row["lineups"], whole)} for row in items]
+
+    def race(row):
+        short = max(0, floor - row["lineups"])
+        if short:
+            return {"race": row["race"], "needs": short, "umas": [], "aces": [], "styles": {}, "spread": None}
+        return {
+            "race": row["race"],
+            "needs": 0,
+            "umas": rows(row["umas"], row["lineups"]),
+            "aces": rows(row["aces"], row["lineups"]),
+            "styles": {style: share(runners, row["runners"]) for style, runners in row["styles"].items()},
+            # Out of the lineups with three runners here, which has its own floor.
+            "spread": share(row["spread"], row["three"]) if row["three"] >= floor else None,
+        }
+
+    short = max(0, floor - payload["lineups"])
+    return {
+        "generated_at": payload["generated_at"],
+        "floor": floor,
+        "needs": short,
+        "umas": [] if short else rows(payload["umas"], payload["lineups"]),
+        "by_race": [race(row) for row in payload["by_race"]],
         "previous": payload["previous"],
     }

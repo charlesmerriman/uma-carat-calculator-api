@@ -30,6 +30,9 @@ from calculatorapi.models import (
     ClubRank,
     IncomeProfile,
     Plan,
+    TeamTrialsLineup,
+    TeamTrialsSlot,
+    TrainedUma,
     Uma,
     UserPlannedBanner,
     UserPlannedPurchase,
@@ -446,7 +449,16 @@ class AnalyticsTablesTests(CalculatorTestCase):
         PatreonSupporter.objects.create(
             display_name='Patron', patreon_user_id='1',
             tier=PatreonTier.objects.create(name='Junior Class', order=10))
-        UserOshi.objects.create(user=user, uma=Uma.objects.create(name='Fave'), position=0)
+        fave = Uma.objects.create(name='Fave')
+        UserOshi.objects.create(user=user, uma=fave, position=0)
+        # A Team Trials lineup: one linked runner and one plan.
+        lineup = TeamTrialsLineup.objects.create(user=user, kind='current')
+        veteran = TrainedUma.objects.create(
+            user=user, uma=fave, source='manual', speed=1, stamina=1, power=1, guts=1, wit=1)
+        TeamTrialsSlot.objects.create(
+            lineup=lineup, race='sprint', position=1, uma=fave, style='front', trained_uma=veteran)
+        TeamTrialsSlot.objects.create(
+            lineup=lineup, race='mile', position=1, uma=Uma.objects.create(name='Wish'), style='pace')
         LandingPageVisit.objects.create(date=timezone.localdate(), route='/', page_views=1)
         ReferrerVisit.objects.create(date=timezone.localdate(), host='direct', page_views=1)
         DailyVisit.objects.create(
