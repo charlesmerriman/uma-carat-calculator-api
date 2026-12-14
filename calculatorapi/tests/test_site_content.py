@@ -116,7 +116,10 @@ class EndpointTests(CalculatorTestCase):
     def test_is_public_and_carries_both_halves(self):
         res = self.get()
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(set(res.json()), {"pages", "faq"})
+        # And Henry's latest video, null here: a test run never reads the
+        # feed (tests/test_youtube_feed.py covers it with requests mocked).
+        self.assertEqual(set(res.json()), {"pages", "faq", "latest_video"})
+        self.assertIsNone(res.json()["latest_video"])
 
     def test_page_shape(self):
         pages = {p["slug"]: p for p in self.get().json()["pages"]}

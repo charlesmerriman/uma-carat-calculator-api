@@ -405,6 +405,10 @@ about comments on their posts and replies to them. It discloses nothing new:
   `PATCH /account`'s whitelist; nothing comes from a provider.
 - **Erasure**: `gallery.erase_users` deletes the rows a person received. Rows about their
   comments go with the comments or drop out once a comment is a "[deleted]" placeholder.
+- **Henry's videos** (`new_video`, and the home page's `latest_video`): the server reads his
+  public YouTube feed (`youtube_feed.py`), at most every 15 minutes, with no key and nothing
+  about any visitor in the request. The bell's row is text only (no thumbnail, which would
+  be a request from every reader's browser to Google).
 
 ### Redirect URI must match byte-for-byte
 
