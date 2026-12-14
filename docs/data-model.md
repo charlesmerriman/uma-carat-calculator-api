@@ -2314,6 +2314,28 @@ snapshots and to plain hex. The JP half was read from the 2026-10-02 export with
 `--only characters.json`, so a character newer than that has no pair until a newer export;
 the page then wears the theme's accent.
 
+### Team Trials rules: a snapshot file with no model (2026-12-14)
+
+`team_trials.json` in the global snapshot holds Team Trials' six rule tables, about 210 rows:
+`team_stadium_raw_score` (each score line, named by `text_data` 140 and 141 on the row's own
+id), `team_stadium_score_bonus` (named by 148), `support_card_team_score_bonus`,
+`team_stadium_evaluation_rate`, `team_stadium_rank` and `team_stadium_class`
+(`extract_team_trials`). `calculatorapi/team_trials_rules.py` reads the file once per process
+and `GET /team-trials/rules` serves it whole.
+
+**It is the one snapshot file the API serves as it is, with no import and no model.** Every
+other game table goes `master.mdb` → snapshot JSON → `import_game_data` → a model. These are
+only ever read whole, by one page, and never joined to anything, so a model each would be
+five models, five admin decisions and a migration for no query anyone runs. The cost is a
+second way for game data to reach the site, so the file sits beside the other snapshots, is
+written by the same extractor and is refreshed by the same daily check. If a later feature
+needs to query a row, promote that table then.
+
+**A Team Rank step's name is not in the game's database.** It is drawn into the step's icon,
+so `TEAM_RANK_NAMES` in the extractor is a hand list of 75, read off the icons. A step the
+game adds later comes out with `name: null`; add its name to the list once its icon has been
+seen. A test holds the list to the committed file.
+
 ### The JP snapshot and the UmaTL slice (2026-10-23)
 
 JP is about three and a half years ahead of global, so its database holds the skills,

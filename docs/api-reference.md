@@ -1171,6 +1171,36 @@ an id here never 404s.
 {"umas": [100101, 100102], "cards": [20001, 30001], "skills": [100011, 200011]}
 ```
 
+### `GET /team-trials/rules`
+
+Team Trials' rule tables as the game's own files give them (`views/team_trials.py`). Public,
+the same for everyone, `Cache-Control: public, max-age=3600`. The Team Trials planner takes
+them as a parameter; nothing on the web hard-codes a score or a rate.
+
+```json
+{
+  "scores": [{"id": 19, "condition_type": 1, "condition_value_1": 0, "condition_value_2": 0,
+              "score": 5000, "name": "Nose", "description": "Score obtained for winning by a nose"}],
+  "bonuses": [{"id": 1, "condition_type": 1, "condition_value_1": 1, "condition_value_2": 0,
+               "score_rate": 1000, "name": "Ace Bonus"}],
+  "support_bonus": [{"level": 20, "score_rate": 1}],
+  "evaluation_rates": [{"proper_type": 1, "proper_rank": 7, "rate": 10000}],
+  "rank_steps": [{"step": 33, "group": 8, "min": 280000, "max": 284999, "carats": 500, "name": "SS3"}],
+  "classes": [{"team_class": 6, "runners_per_race": 3, "class_up_range": 0, "class_down_range": 60}]
+}
+```
+
+- `scores`: one row per line of a runner's race score. `condition_type` 8 is a skill firing:
+  `condition_value_1` is the skill's rarity (1 white, 2 rare, 3 a 1-2★ unique, 4 and 5 a 3★+
+  unique, 6 evolved) and `condition_value_2` a unique's level. A penalty's `score` is negative.
+- `bonuses` and `support_bonus`: `score_rate` is hundredths of a percent (1000 is +10%). The
+  Opponent Rating Bonus row's 200000 is the constant in its formula, not a rate.
+- `evaluation_rates`: how much of a runner's evaluation counts toward Team Rank at each
+  aptitude letter. `proper_type` 1 and 2 are distance and surface, 3 the strategy;
+  `proper_rank` 1..8 is G..S; `rate` 10000 is 100%.
+- `rank_steps`: `name` is what the game draws on the step's icon. It is `null` for a step the
+  game has added since the list was last read, never a guess.
+
 ### `GET /pvp-catalogue`
 
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and

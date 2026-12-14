@@ -73,6 +73,11 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   characters.json     each character's two UI colours (see extract_characters).
                       Writing it also rewrites the API's merged copy,
                       calculatorapi/data/character_colours.json
+  team_trials.json    global only: Team Trials' rule tables (see
+                      extract_team_trials): the score lines, the bonuses, the
+                      aptitude rates, the Team Rank steps and the classes. The
+                      one file the API serves as it is, with no import and no
+                      model (calculatorapi/team_trials_rules.py)
 
 What the ids encode, because the import asserts on it:
 
@@ -1280,6 +1285,133 @@ def extract_support_gachas(conn):
     return gachas
 
 
+# text_data categories that name Team Trials' rows. Each is keyed by the
+# row's own id: raw score 19 is "Nose", and text 141/19 is "Score obtained for
+# winning by a nose".
+TEXT_TEAM_SCORE_NAME = 140
+TEXT_TEAM_SCORE_DESCRIPTION = 141
+TEXT_TEAM_BONUS_NAME = 148
+
+# The item a Team Rank step pays: carats (item_category 90, item_id 43).
+TEAM_RANK_CARATS = (90, 43)
+
+# The name the game shows for each Team Rank step, by step. NOT in the game's
+# database (text_data was searched for "UG9", "UD9", "SS5" and "UF7" on
+# 2026-12-14: nothing); it is drawn into the step's icon, so this list was
+# read off the 75 icons (tex_team_rank_icon_001 to _075), one by one. A step
+# the game adds later is not in here and gets `name: null`, never a guess:
+# the page then shows its icon and number alone.
+TEAM_RANK_NAMES = dict(enumerate(
+    ["F"]
+    + ["E", "E1", "E2", "E3"]
+    + ["D", "D1", "D2", "D3"]
+    + ["C", "C1", "C2", "C3"]
+    + ["B", "B1", "B2", "B3"]
+    + ["A", "A1", "A2", "A3", "A4", "A5"]
+    + ["S", "S1", "S2", "S3", "S4", "S5"]
+    + ["SS", "SS1", "SS2", "SS3", "SS4", "SS5"]
+    + [f"{tier}{n or ''}" for tier in ("UG", "UF", "UE", "UD") for n in range(10)],
+    start=1,
+))
+
+
+def extract_team_trials(conn):
+    """
+    Team Trials' rule tables, whole (notes/team-trials-plan.md, PR 1). About
+    210 rows in six lists, read only by the Team Trials planner and never
+    joined to anything, which is why they ship as this one file and not as
+    models (backend/docs/data-model.md, "Team Trials rules").
+
+      scores            team_stadium_raw_score: what one runner's race pays,
+                        line by line (a placing, a winning margin, a skill
+                        firing ...), with the game's own name and description.
+                        `condition_type` says what the line is about and the
+                        two values say which case: for a skill line,
+                        `condition_value_1` is the skill's rarity (1 white,
+                        2 rare, 3 a 1-2 star unique, 4 and 5 a 3 star unique,
+                        6 evolved) and `condition_value_2` a unique's level.
+                        A penalty's score is negative.
+      bonuses           team_stadium_score_bonus: Ace, opponent rating, the
+                        streaks. `score_rate` is hundredths of a percent
+                        (1000 = +10%), except the opponent row's 200000,
+                        which is the constant in its formula.
+      support_bonus     support_card_team_score_bonus: what one support card
+                        at a level adds, in the same hundredths.
+      evaluation_rates  team_stadium_evaluation_rate: how much of a runner's
+                        evaluation counts toward Team Rank at each aptitude
+                        letter. `proper_type` 1 and 2 are distance and surface
+                        (one table), 3 the strategy; `proper_rank` 1..8 is G..S;
+                        `rate` is hundredths of a percent (10200 = 102%).
+      rank_steps        team_stadium_rank: each Team Rank step's group, range,
+                        carats and name (TEAM_RANK_NAMES; null when unnamed).
+      classes           team_stadium_class: runners per race and the class-up
+                        and class-down ranges, per class.
+    """
+    names = text_map(conn, TEXT_TEAM_SCORE_NAME)
+    descriptions = text_map(conn, TEXT_TEAM_SCORE_DESCRIPTION)
+    bonus_names = text_map(conn, TEXT_TEAM_BONUS_NAME)
+    return {
+        "scores": [
+            {
+                "id": row["id"],
+                "condition_type": row["condition_type"],
+                "condition_value_1": row["condition_value_1"],
+                "condition_value_2": row["condition_value_2"],
+                "score": row["score"],
+                # Joined on the row's OWN id, not race_score_name_id (0 on
+                # most rows) and not sort_order (shared by a whole family).
+                "name": names.get(row["id"], ""),
+                "description": descriptions.get(row["id"], ""),
+            }
+            for row in conn.execute("SELECT * FROM team_stadium_raw_score ORDER BY id")
+        ],
+        "bonuses": [
+            {
+                "id": row["id"],
+                "condition_type": row["condition_type"],
+                "condition_value_1": row["condition_value_1"],
+                "condition_value_2": row["condition_value_2"],
+                "score_rate": row["score_rate"],
+                "name": bonus_names.get(row["id"], ""),
+            }
+            for row in conn.execute("SELECT * FROM team_stadium_score_bonus ORDER BY id")
+        ],
+        "support_bonus": [
+            {"level": row["level"], "score_rate": row["score_rate"]}
+            for row in conn.execute("SELECT * FROM support_card_team_score_bonus ORDER BY level")
+        ],
+        "evaluation_rates": [
+            {"proper_type": row["proper_type"], "proper_rank": row["proper_rank"], "rate": row["rate"]}
+            for row in conn.execute(
+                "SELECT * FROM team_stadium_evaluation_rate ORDER BY proper_type, proper_rank"
+            )
+        ],
+        "rank_steps": [
+            {
+                "step": row["team_rank"],
+                "group": row["team_rank_group"],
+                "min": row["team_min_value"],
+                "max": row["team_max_value"],
+                "carats": (
+                    row["item_num"]
+                    if (row["item_category"], row["item_id"]) == TEAM_RANK_CARATS else 0
+                ),
+                "name": TEAM_RANK_NAMES.get(row["team_rank"]),
+            }
+            for row in conn.execute("SELECT * FROM team_stadium_rank ORDER BY team_rank")
+        ],
+        "classes": [
+            {
+                "team_class": row["team_class"],
+                "runners_per_race": row["unit_max_num"],
+                "class_up_range": row["class_up_range"],
+                "class_down_range": row["class_down_range"],
+            }
+            for row in conn.execute("SELECT * FROM team_stadium_class ORDER BY team_class")
+        ],
+    }
+
+
 def merged_character_colours(snapshot_dirs):
     """Both snapshots' characters.json as one map. Global's pair wins where
     both have a character: it is the client a player here looks at."""
@@ -1328,6 +1460,9 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
                 },
                 "support_effect_types.json": extract_support_effect_types(conn),
             }
+            # Team Trials' rule tables, served as they are (no import).
+            if has_table(conn, "team_stadium_raw_score"):
+                region_only["team_trials.json"] = extract_team_trials(conn)
         # The course links come from JP's tables: they know every event
         # global will run, while global's stop at the events it has run.
         if region == "jp":
@@ -1385,7 +1520,15 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
         if "campaigns.json" in region_only:
             counts["campaigns"] = len(region_only["campaigns.json"])
     else:
-        counts.update({name.removesuffix(".json"): len(payload) for name, payload in region_only.items()})
+        team_trials = region_only.get("team_trials.json")
+        counts.update({
+            name.removesuffix(".json"): len(payload)
+            for name, payload in region_only.items() if payload is not team_trials
+        })
+        if team_trials is not None:
+            # One file of six lists: the two that grow with the game are counted.
+            counts["team_trials_scores"] = len(team_trials["scores"])
+            counts["team_trials_rank_steps"] = len(team_trials["rank_steps"])
     files.update(region_only)
     meta = {
         "region": region,
