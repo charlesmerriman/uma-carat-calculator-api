@@ -34,6 +34,11 @@ outfit (the owner's own answer about the game's picker, 2026-12-11; checked by
 team_trials_lineups.py with pvp_teams.check_lineup, since it spans rows). An
 incomplete lineup is fine: an empty slot is no row.
 
+THE WEEKLY LOG IS ITS OWN TABLE (TeamTrialsWeek, at the foot): one row per
+week of the player's best match, typed in or read from a match file. It hangs
+off the account, not off a lineup, because it is a record of what happened and
+a lineup is a plan.
+
 PRIVATE, LIKE A PvP TEAM: content_snapshot.PRIVATE_MODELS and
 public_payload_cache._IRRELEVANT_MODELS (the page auto-saves).
 """
@@ -152,3 +157,65 @@ class TeamTrialsSlot(models.Model):
 
     def __str__(self):
         return f"{self.race} {self.position}: {self.uma}"
+
+
+# Five races a match.
+TEAM_TRIALS_RACES_PER_MATCH = 5
+# Ceilings that only stop a typo: a strong match scores under a million points
+# today, and nobody logs a thousand matches in a week.
+TEAM_TRIALS_MATCH_SCORE_MAX = 9_999_999
+TEAM_TRIALS_WEEK_MATCHES_MAX = 999
+
+
+class TeamTrialsWeekEnd(models.TextChoices):
+    """How a finished week left the player's class. Blank while it runs."""
+    UP = "up", "Went up a class"
+    STAYED = "stayed", "Stayed"
+    DOWN = "down", "Went down a class"
+
+
+class TeamTrialsWeek(models.Model):
+    """One week of an account's Team Trials: its best match, since only the
+    week's best counts toward the class (the weekly log, notes/team-trials-plan.md
+    PR 8).
+
+    `week_start` is the Monday (UTC) whose 15:00 reset opens the week: the
+    game's own week, worked out by team_trials_weeks.week_start() and nowhere
+    else. `class_name` is the class the player was in, as text ("Class 6"),
+    so a row still reads right after they move class. The top runner is the
+    best match's highest scorer; SET_NULL, so removing an uma from the site
+    leaves the week standing without her.
+    """
+
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="team_trials_weeks")
+    week_start = models.DateField()
+    class_name = models.CharField(max_length=20, blank=True)
+    best_score = models.PositiveIntegerField(validators=[MaxValueValidator(TEAM_TRIALS_MATCH_SCORE_MAX)])
+    races_won = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(TEAM_TRIALS_RACES_PER_MATCH)]
+    )
+    # Matches logged that week, the best one included.
+    matches = models.PositiveSmallIntegerField(
+        default=1, validators=[MinValueValidator(1), MaxValueValidator(TEAM_TRIALS_WEEK_MATCHES_MAX)]
+    )
+    top_uma = models.ForeignKey(Uma, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    top_score = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(TEAM_TRIALS_MATCH_SCORE_MAX)]
+    )
+    ended = models.CharField(max_length=6, choices=TeamTrialsWeekEnd.choices, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("user", "-week_start")
+        constraints = [
+            models.UniqueConstraint(fields=["user", "week_start"], name="one_team_trials_week_per_account"),
+            models.CheckConstraint(
+                condition=Q(races_won__lte=TEAM_TRIALS_RACES_PER_MATCH) | Q(races_won__isnull=True),
+                name="team_trials_week_races_won_in_range",
+            ),
+            models.CheckConstraint(condition=Q(matches__gte=1), name="team_trials_week_has_a_match"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} - Team Trials week of {self.week_start}"

@@ -2,6 +2,9 @@
 GET /team-trials/rules             the game's Team Trials tables, whole. Public.
 GET /team-trials/lineups           the caller's two lineups: {current, goal}.
 PUT /team-trials/lineups/<kind>    save one whole: {races}. kind: current | goal.
+GET /team-trials/weeks             the caller's weekly log: {this_week, weeks}.
+PUT /team-trials/weeks/<monday>    create or replace one week's row.
+DELETE /team-trials/weeks/<monday> remove it.
 
 THE RULES
 
@@ -36,20 +39,39 @@ nullable; models/team_trials.py says when each is read.
 GET answers {current: lineup or null, goal: lineup or null}: null for one
 never saved.
 
-Token auth. While the page is in early access (EARLY_ACCESS_ONLY) both lineup
-routes answer 403 to an account without it. A refusal is a 400 with
+THE WEEKLY LOG (team_trials_weeks.py has the week's rule)
+
+    {this_week: "2026-12-14",
+     weeks: [{week_start, class_name, best_score, races_won, matches,
+              top_uma, top_score, ended, updated_at}]}   newest first
+
+One row a week, the week's best match. `week_start` is the Monday (UTC) whose
+15:00 reset opened it, and it is the row's address: PUT and DELETE name it in
+the URL as YYYY-MM-DD. `this_week` is the week running now, so the page never
+works the reset out for "today" on its own. `ended` is "up", "stayed", "down"
+or "" (still running, or not said). A PUT replaces the row; which of two
+matches is the better one is the page's to decide before it sends.
+
+Token auth. While the page is in early access (EARLY_ACCESS_ONLY) the lineup
+and week routes answer 403 to an account without it. A refusal is a 400 with
 {"error": "<one sentence for the player>"}.
 """
+
+import datetime
 
 from rest_framework import permissions, serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from calculatorapi import benefits, team_trials_lineups, team_trials_rules
+from calculatorapi import benefits, team_trials_lineups, team_trials_rules, team_trials_weeks
 from calculatorapi.models import (
+    TEAM_TRIALS_MATCH_SCORE_MAX,
     TEAM_TRIALS_RACE_SIZE,
+    TEAM_TRIALS_RACES_PER_MATCH,
     TEAM_TRIALS_TARGET_SCORE_MAX,
+    TEAM_TRIALS_WEEK_MATCHES_MAX,
     TeamTrialsStyle,
+    TeamTrialsWeekEnd,
 )
 from calculatorapi.views.pvp_team import _first_error
 
@@ -158,3 +180,73 @@ def team_trials_lineup_detail(request, kind):
     except team_trials_lineups.REFUSALS as refusal:
         return Response({"error": str(refusal)}, status=status.HTTP_400_BAD_REQUEST)
     return Response(serialize_lineup(lineup))
+
+
+# ── The weekly log ───────────────────────────────────────────────────────────
+
+class _WeekInput(serializers.Serializer):  # pylint: disable=abstract-method
+    class_name = serializers.CharField(max_length=20, allow_blank=True, required=False, default="")
+    best_score = serializers.IntegerField(min_value=0, max_value=TEAM_TRIALS_MATCH_SCORE_MAX)
+    races_won = serializers.IntegerField(
+        min_value=0, max_value=TEAM_TRIALS_RACES_PER_MATCH, allow_null=True, required=False, default=None,
+    )
+    matches = serializers.IntegerField(min_value=1, max_value=TEAM_TRIALS_WEEK_MATCHES_MAX, required=False, default=1)
+    top_uma = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
+    top_score = serializers.IntegerField(
+        min_value=0, max_value=TEAM_TRIALS_MATCH_SCORE_MAX, allow_null=True, required=False, default=None,
+    )
+    ended = serializers.ChoiceField(choices=TeamTrialsWeekEnd.choices, allow_blank=True, required=False, default="")
+
+
+def serialize_week(week):
+    return {
+        "week_start": week.week_start,
+        "class_name": week.class_name,
+        "best_score": week.best_score,
+        "races_won": week.races_won,
+        "matches": week.matches,
+        "top_uma": week.top_uma_id,
+        "top_score": week.top_score,
+        "ended": week.ended,
+        "updated_at": week.updated_at,
+    }
+
+
+def _week_of(text):
+    """The URL's YYYY-MM-DD as a date, or None when it is not one."""
+    try:
+        return datetime.date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def team_trials_week_list(request):
+    if _locked(request.user):
+        return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
+    return Response({
+        "this_week": team_trials_weeks.week_start(),
+        "weeks": [serialize_week(week) for week in team_trials_weeks.owned(request.user)],
+    })
+
+
+@api_view(["PUT", "DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+def team_trials_week_detail(request, week_start):
+    if _locked(request.user):
+        return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
+    week = _week_of(week_start)
+    if week is None:
+        return Response({"error": "That is not a week."}, status=status.HTTP_400_BAD_REQUEST)
+    if request.method == "DELETE":
+        team_trials_weeks.delete_week(request.user, week)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    payload = _WeekInput(data=request.data)
+    if not payload.is_valid():
+        return Response({"error": _first_error(payload.errors)}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        saved = team_trials_weeks.save_week(request.user, week, payload.validated_data)
+    except team_trials_weeks.WeekRefused as refusal:
+        return Response({"error": str(refusal)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(serialize_week(saved))

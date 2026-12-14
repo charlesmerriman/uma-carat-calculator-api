@@ -5,8 +5,11 @@ The game's rule tables: the extractor's reader runs against a tiny made-up
 database (no game file needed); the route against the committed file.
 A player's lineups: the model's constraints, what a save refuses, the two
 routes, and the veteran's running_style column with its fill.
+The weekly log: the week's rule (Monday 15:00 UTC), what a save refuses, and
+who may read it.
 """
 
+import datetime
 import sqlite3
 import tempfile
 from importlib import import_module
@@ -16,11 +19,12 @@ from unittest import mock
 from django.apps import apps
 from django.db import IntegrityError, transaction
 
-from calculatorapi import public_payload_cache, team_trials_rules
+from calculatorapi import public_payload_cache, team_trials_rules, team_trials_weeks
 from calculatorapi.game_data_sources import SNAPSHOT_DIR
 from calculatorapi.models import (
     TeamTrialsLineup,
     TeamTrialsSlot,
+    TeamTrialsWeek,
     TrainedUma,
 )
 from calculatorapi.views import team_trials as team_trials_view
@@ -536,3 +540,152 @@ class RunningStyleTests(LineupFixture):
     def test_a_style_outside_the_games_four_is_refused_by_the_database(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             self.veteran(self.gold_ship, running_style=5)
+
+
+# ── The weekly log ───────────────────────────────────────────────────────────
+
+def utc(year, month, day, hour=0, minute=0):
+    return datetime.datetime(year, month, day, hour, minute, tzinfo=datetime.timezone.utc)
+
+
+class WeekStartTests(CalculatorTestCase):
+    """team_trials_weeks.week_start(): the one place a moment becomes a week."""
+
+    def test_the_week_turns_over_on_monday_at_15_utc(self):
+        monday = datetime.date(2026, 12, 7)
+        before = datetime.date(2026, 11, 30)
+        self.assertEqual(team_trials_weeks.week_start(utc(2026, 12, 7, 14, 59)), before)
+        self.assertEqual(team_trials_weeks.week_start(utc(2026, 12, 7, 15, 0)), monday)
+        self.assertEqual(team_trials_weeks.week_start(utc(2026, 12, 13, 23, 0)), monday)
+        self.assertEqual(team_trials_weeks.week_start(utc(2026, 12, 14, 3, 0)), monday)
+
+    def test_a_moment_in_another_zone_is_read_in_utc(self):
+        # Monday 23:30 in Tokyo is Monday 14:30 UTC: still last week's.
+        tokyo = datetime.timezone(datetime.timedelta(hours=9))
+        moment = datetime.datetime(2026, 12, 7, 23, 30, tzinfo=tokyo)
+        self.assertEqual(team_trials_weeks.week_start(moment), datetime.date(2026, 11, 30))
+
+    def test_a_year_boundary(self):
+        # Friday 2027-01-01 sits in the week of Monday 2026-12-28.
+        self.assertEqual(team_trials_weeks.week_start(utc(2027, 1, 1, 12)), datetime.date(2026, 12, 28))
+
+
+class WeekFixture(LineupFixture):
+    NOW = utc(2026, 12, 16, 12)
+    THIS_WEEK = "2026-12-14"
+    LAST_WEEK = "2026-12-07"
+
+    def setUp(self):
+        super().setUp()
+        clock = mock.patch.object(team_trials_weeks.timezone, "now", return_value=self.NOW)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def put_week(self, week, client=None, **fields):
+        body = {"best_score": 500000, **fields}
+        return (client or self.client).put(f"/team-trials/weeks/{week}", body, format="json")
+
+
+class WeekLogTests(WeekFixture):
+
+    def test_a_week_saves_and_the_log_reads_newest_first(self):
+        self.put_week(self.LAST_WEEK, class_name="Class 6", best_score=512640, races_won=5, matches=5,
+                      top_uma=self.oguri.id, top_score=43110, ended="stayed")
+        res = self.put_week(self.THIS_WEEK, class_name="Class 6", best_score=881171, races_won=4, matches=3)
+        self.assertEqual(res.status_code, 200, res.content)
+        body = self.client.get("/team-trials/weeks").json()
+        self.assertEqual(body["this_week"], self.THIS_WEEK)
+        self.assertEqual([week["week_start"] for week in body["weeks"]], [self.THIS_WEEK, self.LAST_WEEK])
+        last = body["weeks"][1]
+        wanted = {
+            "class_name": "Class 6", "best_score": 512640, "races_won": 5, "matches": 5,
+            "top_uma": self.oguri.id, "top_score": 43110, "ended": "stayed",
+        }
+        self.assertEqual({key: last[key] for key in wanted}, wanted)
+
+    def test_a_second_save_replaces_the_weeks_row(self):
+        self.put_week(self.LAST_WEEK, best_score=400000, top_uma=self.oguri.id, top_score=30000)
+        self.put_week(self.LAST_WEEK, best_score=450000, matches=2)
+        row = TeamTrialsWeek.objects.get()
+        self.assertEqual((row.best_score, row.matches, row.top_uma, row.top_score), (450000, 2, None, None))
+
+    def test_only_a_score_is_needed(self):
+        res = self.put_week(self.THIS_WEEK)
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(
+            {key: res.json()[key] for key in ("class_name", "races_won", "matches", "top_uma", "ended")},
+            {"class_name": "", "races_won": None, "matches": 1, "top_uma": None, "ended": ""},
+        )
+
+    def test_a_week_is_removed(self):
+        self.put_week(self.LAST_WEEK)
+        self.assertEqual(self.client.delete(f"/team-trials/weeks/{self.LAST_WEEK}").status_code, 204)
+        self.assertFalse(TeamTrialsWeek.objects.exists())
+        # Removing a week that is not there is the same answer.
+        self.assertEqual(self.client.delete(f"/team-trials/weeks/{self.LAST_WEEK}").status_code, 204)
+
+    def refused(self, week, message, **fields):  # pylint: disable=arguments-differ
+        res = self.put_week(week, **fields)
+        self.assertEqual(res.status_code, 400, res.content)
+        self.assertEqual(res.json(), {"error": message})
+        self.assertFalse(TeamTrialsWeek.objects.exists())
+
+    def test_refused_a_day_that_is_not_a_monday(self):
+        self.refused("2026-12-09", "A Team Trials week starts on a Monday.")
+
+    def test_refused_a_week_that_has_not_started(self):
+        self.refused("2026-12-21", "That week has not started yet.")
+
+    def test_refused_a_week_before_the_game(self):
+        self.refused("2019-01-07", "That week is before the game came out.")
+
+    def test_refused_an_address_that_is_no_date(self):
+        self.refused("last-week", "That is not a week.")
+
+    def test_refused_an_ending_for_the_week_still_running(self):
+        self.refused(self.THIS_WEEK, "This week is still running.", ended="up")
+
+    def test_refused_more_races_won_than_a_match_has(self):
+        res = self.put_week(self.LAST_WEEK, races_won=6)
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(TeamTrialsWeek.objects.exists())
+
+    def test_refused_a_top_runner_that_cannot_race(self):
+        npc = make_uma("Trainer", 900101)
+        self.refused(self.LAST_WEEK, "That uma can't be a week's top runner.", top_uma=npc.id)
+
+    def test_one_row_a_week_in_the_database(self):
+        TeamTrialsWeek.objects.create(user=self.user, week_start=datetime.date(2026, 12, 7), best_score=1)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TeamTrialsWeek.objects.create(user=self.user, week_start=datetime.date(2026, 12, 7), best_score=2)
+
+    def test_removing_an_uma_leaves_the_week_standing(self):
+        self.put_week(self.LAST_WEEK, top_uma=self.gold_ship.id, top_score=40000)
+        self.gold_ship.delete()
+        self.assertIsNone(TeamTrialsWeek.objects.get().top_uma)
+
+    def test_saving_a_week_never_drops_the_public_payload(self):
+        self.assertIn("teamtrialsweek", public_payload_cache._IRRELEVANT_MODELS)  # pylint: disable=protected-access
+
+
+class WeekAccessTests(WeekFixture):
+
+    def test_a_guest_is_turned_away(self):
+        self.assertEqual(self.client_class().get("/team-trials/weeks").status_code, 401)
+        self.assertEqual(self.put_week(self.LAST_WEEK, client=self.client_class()).status_code, 401)
+
+    def test_locked_while_the_page_is_gated_and_open_after(self):
+        client, _ = auth_client(make_user("latecomer"))
+        self.assertEqual(client.get("/team-trials/weeks").status_code, 403)
+        self.assertEqual(self.put_week(self.LAST_WEEK, client=client).status_code, 403)
+        self.assertEqual(client.delete(f"/team-trials/weeks/{self.LAST_WEEK}").status_code, 403)
+        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", False):
+            self.assertEqual(client.get("/team-trials/weeks").status_code, 200)
+
+    def test_a_log_is_its_owners_alone(self):
+        self.put_week(self.LAST_WEEK)
+        client, _ = auth_client(make_user("rival", is_staff=True))
+        self.assertEqual(client.get("/team-trials/weeks").json()["weeks"], [])
+        # Removing the same week from another account touches nothing.
+        client.delete(f"/team-trials/weeks/{self.LAST_WEEK}")
+        self.assertTrue(TeamTrialsWeek.objects.filter(user=self.user).exists())

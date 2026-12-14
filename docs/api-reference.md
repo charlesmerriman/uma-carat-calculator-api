@@ -1241,6 +1241,36 @@ auth. While the planner is in early access, both routes answer `403` to an accou
   caller's or not of the slot's outfit, an uma that cannot race, a fourth runner in a race. A
   refused save changes nothing.
 
+### `/team-trials/weeks`
+
+A player's Team Trials weekly log (`views/team_trials.py`, `team_trials_weeks.py`): one row a
+week, the week's best match. Token auth, and the same early-access `403` as the lineups.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /team-trials/weeks` | | `{"this_week": "2026-12-14", "weeks": [...]}`, newest first |
+| `PUT /team-trials/weeks/<monday>` | `{best_score, class_name?, races_won?, matches?, top_uma?, top_score?, ended?}` | the saved week |
+| `DELETE /team-trials/weeks/<monday>` | | `204`, also when there was no row |
+
+```json
+{ "week_start": "2026-12-07", "class_name": "Class 6", "best_score": 512640, "races_won": 5,
+  "matches": 5, "top_uma": 41, "top_score": 43110, "ended": "stayed",
+  "updated_at": "2026-12-14T19:40:00Z" }
+```
+
+- **A week is named by its Monday** (UTC), the day whose 15:00 reset opens it, as
+  `YYYY-MM-DD` in the URL. `team_trials_weeks.week_start()` is the one place a moment becomes
+  a week: Monday 14:59 UTC is still last week's. `this_week` is the week running now, so the
+  page never works the reset out for "today" itself.
+- **A PUT replaces the week's row.** Only a week's best match counts toward the class, and
+  which of two matches is the better one is the page's to decide before it sends
+  (`utils/teamTrialsWeeks.ts`); `matches` is how many were logged, the best one included.
+- `ended` is `up`, `stayed`, `down` or `""` (still running, or not said). `top_uma` is a
+  catalogue id, the best match's highest scorer.
+- Refused with `400 {"error": "<a sentence>"}`: a day that is not a Monday, a week that has
+  not started or is before the game, an ending for the week still running, a top runner that
+  cannot race, an address that is no date.
+
 ### `GET /pvp-catalogue`
 
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and

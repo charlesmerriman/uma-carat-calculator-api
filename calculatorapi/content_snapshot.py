@@ -112,6 +112,7 @@ PRIVATE_MODELS = (
     # A player's Team Trials lineups (the Team Trials planner).
     "TeamTrialsLineup",
     "TeamTrialsSlot",
+    "TeamTrialsWeek",
     # What the player owns (the Collection page's Umas and Support cards).
     "OwnedUma",
     "OwnedSupportCard",

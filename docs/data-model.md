@@ -1309,6 +1309,24 @@ The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
 - Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry, no
   personal text, so `purge_user_pii` needs nothing; `DELETE /account` cascades.
 
+### `TeamTrialsWeek`: the Team Trials weekly log
+
+One row per account and week (`models/team_trials.py`, `0173`): the week's best match,
+because only a week's best counts toward the class.
+
+- **`week_start` is the Monday (UTC) whose 15:00 reset opens the week**, unique with `user`.
+  `team_trials_weeks.week_start()` is the only place a moment becomes a week; its docstring
+  has the worked examples.
+- `class_name` is the class as text ("Class 6"), so a row still reads right after the player
+  moves class. `best_score`, `races_won` (0..5, nullable), `matches` (logged that week, the
+  best one included), `top_uma` (`SET_NULL`) and `top_score` (the best match's highest
+  scorer), and `ended`: `up` / `stayed` / `down`, blank while the week runs.
+- It hangs off the account, not a lineup: it records what happened, and a lineup is a plan.
+- A save replaces the row (`save_week`); the page decides which of two matches is the better
+  one before it sends. Same early-access gate as the lineups.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry, no personal text;
+  `DELETE /account` cascades.
+
 ### `Spark`: what a veteran's spark ids mean
 
 `models/spark.py`, CONTENT and in `_IRRELEVANT_MODELS`, no admin page. A veteran's
