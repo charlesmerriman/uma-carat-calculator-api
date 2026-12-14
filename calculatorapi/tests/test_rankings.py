@@ -632,6 +632,7 @@ class SharesNeverCountsTests(CalculatorTestCase):
         client, _ = auth_client(make_user("staff", is_staff=True))
         for url in (
             "/rankings/players", "/rankings/pull-plans", f"/rankings/pvp/cm/{cm.id}", f"/rankings/gallery/cm/{cm.id}",
+            "/rankings/team-trials",
         ):
             body = client.get(url).json()
             # `previous` is ids in rank order, and the gallery's posts are public.

@@ -1477,6 +1477,35 @@ selector: `buyers` of every player, `picked` of the buyers, the top five picks, 
                  "top": [{"uma": 41, "share": 0.2}], "status": "on_sale", "end_date": "..."}] }
 ```
 
+### `GET /rankings/team-trials`
+
+The Rankings page's Team Trials tab, same cache and the same two answers (a limited answer:
+the most-run list cut to 20, each race's umas and Aces to 10): who runs where in the saved
+Team Trials lineups, from `analytics/team_trials.tally`, the staff dashboard's own figures.
+Current lineups and linked runners only, staff out; a slot with no veteran is a plan and is
+not counted. Shares are `rankings_shares.team_trials_shares`.
+
+```json
+{ "generated_at": "...", "floor": 30, "needs": 0,
+  "umas": [{"uma": 41, "share": 0.62}],
+  "by_race": [{"race": "sprint", "needs": 0,
+               "umas": [{"uma": 41, "share": 0.48}], "aces": [{"uma": 41, "share": 0.31}],
+               "styles": {"front": 0.41, "pace": 0.33, "late": 0.18, "end": 0.08},
+               "spread": 0.57}] }
+```
+
+`umas` is an uma's share of every lineup with a runner, in any race. A race's `umas` and
+`aces` are out of the lineups with a runner in THAT race, its `styles` out of its runners,
+and `spread` is the share of its three-runner lineups that run three different strategies
+(null under 30 such lineups). `by_race` is always the five races in the game's order.
+
+**The floor** (`TEAM_TRIALS_RANKINGS_FLOOR`, 30 lineups, the Guides tab's figure): a list
+from fewer lineups is not sent, and `needs` says how many more it waits for, at the top for
+`umas` and per race. That is the one figure here that is not a share. Last week's order of
+a list that stood under the floor is not kept in `previous` either
+(`rankings_snapshots.ranked_lists`). No Team Rank figure: the rating sum lives in the web
+app (`utils/teamTrialsRating.ts`).
+
 ### `/pvp-teams`
 
 A signed-in player's teams (`views/pvp_team.py`, rules in `pvp_teams.py`). All
