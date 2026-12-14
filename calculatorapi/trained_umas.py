@@ -196,6 +196,17 @@ def game_time(value):
         return None
 
 
+def trained_style(raw):
+    """The strategy a veteran's raw game object says she was trained on, as
+    the game's own 1..4 (Front Runner, Pace Chaser, Late Surger, End Closer),
+    or None. The file is the player's, so anything else in that key is not a
+    strategy: a missing key, a string, a true/false, a number out of range."""
+    style = raw.get("running_style") if isinstance(raw, dict) else None
+    if isinstance(style, int) and not isinstance(style, bool) and 1 <= style <= 4:
+        return style
+    return None
+
+
 def _apply_import(veteran, item, now):
     """One import item onto its row (not saved): the numbers, and the raw game
     object with other players stripped, its memo and its borrowed flag."""
@@ -209,6 +220,7 @@ def _apply_import(veteran, item, now):
         memo = raw.get("memo")
         veteran.memo = memo[:TRAINED_UMA_MEMO_MAX_LENGTH] if isinstance(memo, str) else ""
         veteran.trained_at = game_time(raw.get("create_time"))
+        veteran.running_style = trained_style(raw)
     veteran.imported_at = now
     # bulk_update skips auto_now, so updated_at is set by hand.
     veteran.updated_at = now
@@ -266,7 +278,8 @@ def import_veterans(user, items):
         TrainedUma.objects.bulk_update(
             changed,
             ["uma", "rank_score", "rank_grade", "imported_at", "missing_from_import", "updated_at",
-             "game_data", "memo", "is_borrowed", "trained_at", *STAT_FIELDS, *[f"apt_{key}" for key in APTITUDE_KEYS]],
+             "game_data", "memo", "is_borrowed", "trained_at", "running_style",
+             *STAT_FIELDS, *[f"apt_{key}" for key in APTITUDE_KEYS]],
         )
         # Skills are replaced whole: two queries for the lot, not two per veteran.
         by_key = {veteran.import_key: veteran for veteran in [*fresh, *changed]}

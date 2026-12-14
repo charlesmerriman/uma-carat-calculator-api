@@ -119,6 +119,15 @@ class TrainedUma(models.Model):
     # thresholds are not published, so a score typed by hand gets no grade.
     rank_grade = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    # The strategy she was trained on, as the game numbers it (1 Front Runner,
+    # 2 Pace Chaser, 3 Late Surger, 4 End Closer), promoted out of
+    # game_data["running_style"] for the Team Trials planner: its picker
+    # starts her on it and its analytics count it. NULL for a hand entry, and
+    # for an import whose file did not say.
+    running_style = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(4)]
+    )
+
     source = models.CharField(max_length=6, choices=TrainedUmaSource.choices)
     # The game's trained_chara_id; set exactly when source is "import".
     import_key = models.PositiveBigIntegerField(null=True, blank=True)
@@ -156,6 +165,10 @@ class TrainedUma(models.Model):
                     | Q(source=TrainedUmaSource.MANUAL, import_key__isnull=True)
                 ),
                 name="trained_uma_source_matches_key",
+            ),
+            models.CheckConstraint(
+                condition=Q(running_style__gte=1, running_style__lte=4) | Q(running_style__isnull=True),
+                name="trained_uma_running_style_in_range",
             ),
             *[
                 models.CheckConstraint(

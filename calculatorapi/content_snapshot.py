@@ -109,6 +109,9 @@ PRIVATE_MODELS = (
     # A player's veterans (the Collection page).
     "TrainedUma",
     "TrainedUmaSkill",
+    # A player's Team Trials lineups (the Team Trials planner).
+    "TeamTrialsLineup",
+    "TeamTrialsSlot",
     # What the player owns (the Collection page's Umas and Support cards).
     "OwnedUma",
     "OwnedSupportCard",

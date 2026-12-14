@@ -1258,6 +1258,10 @@ for CM Runs").
   `create_time`, UTC; NULL for a hand entry). Ordered by `Coalesce(trained_at, created_at)`
   descending: one import saves every row at the same instant, so `created_at` alone would
   not order them.
+- **`running_style`** (1..4: Front Runner, Pace Chaser, Late Surger, End Closer; NULL for a
+  hand entry) is the strategy she was trained on, promoted out of `game_data` for the Team
+  Trials planner (`0171` the column, `0172` the fill-blanks migration, never one). An import
+  sets it (`trained_umas.trained_style`).
 - **All of it is kept, minus other people** (owner, 2026-10-26). `game_data` keeps sparks,
   parents, the training deck, career races, titles, the player's OWN game account id and
   memo; features promote a field to a column when they need to query it. Other players'
@@ -1275,6 +1279,35 @@ for CM Runs").
   account keeps** (owner, 2026-10-26). The game file is parsed in the browser and the request is gzipped
   (`views/trained_uma.GzipJSONParser`, 24 MB unpacked at most).
 - `DELETE /account` cascades; `purge_user_pii` leaves veterans (game numbers, no person).
+
+### `TeamTrialsLineup` / `TeamTrialsSlot`: a player's Team Trials lineups
+
+The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
+`notes/team-trials-plan.md` in the notes repo).
+
+- **Two lineups an account, told apart by `kind`**: `current` (the team fielded today) and
+  `goal` (the team being built toward), unique `(user, kind)`. One table and one save; only
+  the analytics treat them differently ("who is running what" reads `current` alone).
+- **A slot is a race, a position, an uma, a strategy and maybe a veteran.** `race` is
+  sprint / mile / medium / long / dirt; `position` 1..3, and **1 is the Ace**; `style` is
+  front / pace / late / end (its own choices: `PvpStyle` also holds runaway and everyone).
+  `trained_uma` is a LINK to the player's veteran, nullable `SET_NULL`, the way
+  `PvpTeamMember` links one: no stats are copied. **A slot with no veteran is a plan**, an
+  uma the player means to train, which is why a deleted veteran leaves the slot standing.
+- **`target_score` and `target_distance` / `target_surface` / `target_style`** (the 1..8
+  aptitude scale) say what a slot aims for. Read on a plan, and on the GOAL lineup for a slot
+  with a veteran ("the same uma, stronger"). The current lineup never reads them on a slot
+  with a veteran, so `save_lineup` clears them there.
+- **A lineup is saved whole** (`team_trials_lineups.save_lineup`): delete every slot, create
+  the ones sent, one transaction, no slot ids on the wire; position is the order in each
+  race's list. It refuses what the game refuses: one veteran in two places (also a partial
+  unique constraint), **one character twice whatever the outfit** (`pvp_teams.check_lineup`,
+  reused), a veteran that is not the player's own or not of the slot's outfit
+  (`trained_umas.check_links`, reused). An incomplete lineup is fine.
+- **Early access first**: `views/team_trials.EARLY_ACCESS_ONLY` answers 403 to an account
+  without it, the same gate the page has, until the page opens to everyone.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry, no
+  personal text, so `purge_user_pii` needs nothing; `DELETE /account` cascades.
 
 ### `Spark`: what a veteran's spark ids mean
 
