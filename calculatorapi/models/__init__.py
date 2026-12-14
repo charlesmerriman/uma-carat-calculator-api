@@ -94,6 +94,15 @@ from .trained_uma import (
     APTITUDE_KEYS,
     STAT_FIELDS,
 )
+from .team_trials import (
+    TeamTrialsLineup,
+    TeamTrialsSlot,
+    TeamTrialsLineupKind,
+    TeamTrialsRace,
+    TeamTrialsStyle,
+    TEAM_TRIALS_RACE_SIZE,
+    TEAM_TRIALS_TARGET_SCORE_MAX,
+)
 from .roster import (
     OwnedUma,
     OwnedSupportCard,

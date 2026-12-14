@@ -191,6 +191,10 @@ _IRRELEVANT_MODELS = frozenset({
     # an import. Served by /trained-umas, never here.
     "traineduma",
     "trainedumaskill",
+    # A player's Team Trials lineups: the planner auto-saves on every edit.
+    # Served by /team-trials/lineups, never here.
+    "teamtrialslineup",
+    "teamtrialsslot",
     # What the player owns: tapped on the Collection grid, written in bulk
     # by an import. Served by /roster, never here.
     "owneduma",

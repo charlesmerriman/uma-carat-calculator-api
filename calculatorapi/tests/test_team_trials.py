@@ -1,20 +1,36 @@
 """
 The Team Trials planner's API (notes/team-trials-plan.md).
 
-PR 1: the game's rule tables. The extractor's reader runs against a tiny
-made-up database (no game file needed); the route against the committed file.
+The game's rule tables: the extractor's reader runs against a tiny made-up
+database (no game file needed); the route against the committed file.
+A player's lineups: the model's constraints, what a save refuses, the two
+routes, and the veteran's running_style column with its fill.
 """
 
 import sqlite3
 import tempfile
+from importlib import import_module
 from pathlib import Path
 from unittest import mock
 
-from calculatorapi import team_trials_rules
+from django.apps import apps
+from django.db import IntegrityError, transaction
+
+from calculatorapi import public_payload_cache, team_trials_rules
 from calculatorapi.game_data_sources import SNAPSHOT_DIR
+from calculatorapi.models import (
+    TeamTrialsLineup,
+    TeamTrialsSlot,
+    TrainedUma,
+)
+from calculatorapi.views import team_trials as team_trials_view
 
 from .base import CalculatorTestCase
+from .factories import auth_client, make_user
+from .test_pvp_teams import make_uma
 from .test_snapshot_scripts import extractor
+
+STATS = {"speed": 1200, "stamina": 800, "power": 1000, "guts": 400, "wit": 900}
 
 
 def rules_database(rank_steps):
@@ -207,3 +223,316 @@ class TeamTrialsRulesRouteTests(CalculatorTestCase):
 
     def test_the_rules_take_no_other_method(self):
         self.assertEqual(self.client.post("/team-trials/rules", {}).status_code, 405)
+
+
+# ── A player's lineups ───────────────────────────────────────────────────────
+
+class LineupFixture(CalculatorTestCase):  # pylint: disable=too-many-instance-attributes
+    """An early-access account, a few umas (two outfits of one character) and
+    a veteran of two of them."""
+
+    def setUp(self):
+        self.user = make_user("trainer")
+        self.user.early_access = True
+        self.user.save(update_fields=["early_access"])
+        self.client, _ = auth_client(self.user)
+        self.oguri = make_uma("Oguri Cap", 100601)
+        self.oguri_xmas = make_uma("Oguri Cap (Christmas)", 100602)
+        self.maruzensky = make_uma("Maruzensky", 100401)
+        self.gold_ship = make_uma("Gold Ship", 100701)
+        self.vet_oguri = self.veteran(self.oguri)
+        self.vet_maru = self.veteran(self.maruzensky)
+
+    def veteran(self, uma, user=None, **extra):
+        return TrainedUma.objects.create(user=user or self.user, uma=uma, source="manual", **STATS, **extra)
+
+    @staticmethod
+    def slot(uma, style="front", veteran=None, **targets):
+        return {"uma": uma.id, "style": style, "trained_uma": veteran.id if veteran else None, **targets}
+
+    def put(self, races, kind="current", client=None):
+        return (client or self.client).put(f"/team-trials/lineups/{kind}", {"races": races}, format="json")
+
+    def refused(self, races, message, kind="current"):
+        res = self.put(races, kind)
+        self.assertEqual(res.status_code, 400, res.content)
+        self.assertEqual(res.json(), {"error": message})
+        # A refused save leaves nothing behind, not even an empty lineup.
+        self.assertFalse(TeamTrialsSlot.objects.exists())
+
+
+class LineupModelTests(LineupFixture):
+
+    def setUp(self):
+        super().setUp()
+        self.lineup = TeamTrialsLineup.objects.create(user=self.user, kind="current")
+
+    def make(self, **fields):
+        fields = {"lineup": self.lineup, "race": "mile", "position": 1, "uma": self.oguri, "style": "pace", **fields}
+        return TeamTrialsSlot.objects.create(**fields)
+
+    def test_one_lineup_of_each_kind_per_account(self):
+        TeamTrialsLineup.objects.create(user=self.user, kind="goal")
+        TeamTrialsLineup.objects.create(user=make_user("rival"), kind="current")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TeamTrialsLineup.objects.create(user=self.user, kind="current")
+
+    def test_a_place_holds_one_runner(self):
+        self.make()
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.make(uma=self.maruzensky)
+
+    def test_a_race_has_three_places(self):
+        for position in (0, 4):
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                self.make(position=position)
+
+    def test_one_veteran_one_place_but_plans_may_repeat(self):
+        self.make(trained_uma=self.vet_oguri)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.make(race="dirt", trained_uma=self.vet_oguri)
+        # Two plans (no veteran) are two NULLs, which the constraint leaves alone.
+        self.make(race="long", uma=self.maruzensky)
+        self.make(race="sprint", uma=self.gold_ship)
+
+    def test_a_target_letter_is_one_to_eight_or_blank(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.make(target_distance=9)
+        self.make(target_distance=8, target_surface=1)
+
+    def test_a_deleted_veteran_leaves_a_plan(self):
+        slot = self.make(trained_uma=self.vet_oguri)
+        self.vet_oguri.delete()
+        slot.refresh_from_db()
+        self.assertIsNone(slot.trained_uma_id)
+        self.assertEqual(slot.uma_id, self.oguri.id)
+
+    def test_saving_a_lineup_never_drops_the_public_payload(self):
+        # The page auto-saves; a model missing from _IRRELEVANT_MODELS would
+        # drop the catalogue on every edit (the 2026-09-23 outage).
+        self.assertFalse(public_payload_cache.affects_public_payload(TeamTrialsLineup))
+        self.assertFalse(public_payload_cache.affects_public_payload(TeamTrialsSlot))
+
+
+class LineupSaveTests(LineupFixture):
+
+    def test_a_lineup_saves_whole_and_reads_back(self):
+        res = self.put({
+            "mile": [self.slot(self.oguri, "pace", self.vet_oguri), None, self.slot(self.gold_ship, "end")],
+            "dirt": [self.slot(self.maruzensky, "front", self.vet_maru)],
+        })
+        self.assertEqual(res.status_code, 200, res.content)
+        body = res.json()
+        self.assertEqual(body["kind"], "current")
+        self.assertEqual(sorted(body["races"]), ["dirt", "long", "medium", "mile", "sprint"])
+        blank = {"target_score": None, "target_distance": None, "target_surface": None, "target_style": None}
+        self.assertEqual(body["races"]["mile"], [
+            {"uma": self.oguri.id, "style": "pace", "trained_uma": self.vet_oguri.id, **blank},
+            None,   # an empty place keeps the third runner third
+            {"uma": self.gold_ship.id, "style": "end", "trained_uma": None, **blank},
+        ])
+        self.assertEqual(body["races"]["sprint"], [None, None, None])
+        # The Ace is position 1.
+        self.assertEqual(TeamTrialsSlot.objects.get(race="dirt").position, 1)
+        self.assertEqual(self.client.get("/team-trials/lineups").json(), {"current": body, "goal": None})
+
+    def test_a_save_replaces_the_lineup(self):
+        self.put({"mile": [self.slot(self.oguri, "pace", self.vet_oguri)]})
+        self.put({"long": [self.slot(self.gold_ship, "end")]})
+        self.assertEqual(
+            list(TeamTrialsSlot.objects.values_list("race", "uma_id")), [("long", self.gold_ship.id)],
+        )
+        self.assertEqual(TeamTrialsLineup.objects.count(), 1)
+
+    def test_the_two_lineups_are_saved_apart(self):
+        self.put({"mile": [self.slot(self.oguri, "pace", self.vet_oguri)]})
+        self.put({"mile": [self.slot(self.gold_ship, "end")]}, kind="goal")
+        both = self.client.get("/team-trials/lineups").json()
+        self.assertEqual(both["current"]["races"]["mile"][0]["uma"], self.oguri.id)
+        self.assertEqual(both["goal"]["races"]["mile"][0]["uma"], self.gold_ship.id)
+
+    def test_an_empty_lineup_is_a_save_too(self):
+        self.put({"mile": [self.slot(self.oguri)]})
+        res = self.put({})
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(TeamTrialsSlot.objects.exists())
+
+    def test_a_plan_keeps_its_targets(self):
+        self.put({"mile": [self.slot(
+            self.gold_ship, "end", target_score=18000, target_distance=8, target_surface=7, target_style=7,
+        )]})
+        slot = TeamTrialsSlot.objects.get()
+        self.assertEqual(
+            (slot.target_score, slot.target_distance, slot.target_surface, slot.target_style), (18000, 8, 7, 7),
+        )
+
+    def test_a_goal_slot_may_be_the_same_uma_stronger(self):
+        self.put({"mile": [self.slot(self.oguri, "pace", self.vet_oguri, target_score=19000)]}, kind="goal")
+        slot = TeamTrialsSlot.objects.get()
+        self.assertEqual((slot.trained_uma_id, slot.target_score), (self.vet_oguri.id, 19000))
+
+    def test_the_current_lineup_drops_a_target_on_a_slot_with_a_veteran(self):
+        self.put({"mile": [self.slot(self.oguri, "pace", self.vet_oguri, target_score=19000, target_distance=8)]})
+        slot = TeamTrialsSlot.objects.get()
+        self.assertEqual((slot.target_score, slot.target_distance), (None, None))
+
+    def test_refused_one_veteran_in_two_places(self):
+        self.refused(
+            {"mile": [self.slot(self.oguri, "pace", self.vet_oguri)],
+             "dirt": [self.slot(self.oguri, "pace", self.vet_oguri)]},
+            "A veteran can only run in one place on the team.",
+        )
+
+    def test_refused_one_character_twice_whatever_the_outfit(self):
+        self.refused(
+            {"mile": [self.slot(self.oguri)], "dirt": [self.slot(self.oguri_xmas)]},
+            "A team can't have two outfits of the same uma.",
+        )
+
+    def test_refused_the_same_uma_twice(self):
+        self.refused(
+            {"mile": [self.slot(self.oguri), self.slot(self.oguri)]},
+            "A team can't have the same uma twice.",
+        )
+
+    def test_refused_a_veteran_of_another_outfit(self):
+        self.refused(
+            {"mile": [self.slot(self.oguri_xmas, "pace", self.vet_oguri)]},
+            "A veteran can only run as her own outfit.",
+        )
+
+    def test_refused_another_accounts_veteran(self):
+        theirs = self.veteran(self.gold_ship, user=make_user("rival"))
+        self.refused(
+            {"mile": [self.slot(self.gold_ship, "end", theirs)]},
+            "That veteran isn't in your collection any more.",
+        )
+
+    def test_refused_an_uma_that_cannot_race(self):
+        # A kind is read off the game id: 9xxxxx is a casual outfit, 2xxxxx an NPC.
+        for name, game_id in (("Special Week (Casual)", 901001), ("Happy Meek (NPC)", 200101)):
+            self.refused(
+                {"mile": [self.slot(make_uma(name, game_id))]}, "Casual outfits and NPCs can't race in a team.",
+            )
+
+    def test_refused_a_fourth_runner_in_a_race(self):
+        extra = make_uma("Vodka", 100801)
+        res = self.put({"mile": [self.slot(uma) for uma in (self.oguri, self.maruzensky, self.gold_ship, extra)]})
+        self.assertEqual(res.status_code, 400)
+        self.assertFalse(TeamTrialsSlot.objects.exists())
+
+    def test_refused_a_race_team_trials_does_not_have(self):
+        res = self.put({"marathon": [self.slot(self.oguri)]})
+        self.assertEqual(res.json(), {"error": "There is no marathon race in Team Trials."})
+
+    def test_refused_a_strategy_a_slot_cannot_hold(self):
+        # "runaway" and "everyone" are PvP guide styles, not a slot's.
+        for style in ("runaway", "everyone"):
+            self.assertEqual(self.put({"mile": [self.slot(self.oguri, style)]}).status_code, 400)
+
+    def test_refused_a_kind_that_is_neither_lineup(self):
+        res = self.put({"mile": [self.slot(self.oguri)]}, kind="backup")
+        self.assertEqual(res.json(), {"error": "Pick the current lineup or the goal lineup."})
+
+    def test_a_refused_save_leaves_the_saved_lineup_as_it_was(self):
+        self.put({"mile": [self.slot(self.oguri, "pace", self.vet_oguri)]})
+        res = self.put({"mile": [self.slot(self.oguri)], "dirt": [self.slot(self.oguri_xmas)]})
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(TeamTrialsSlot.objects.get().trained_uma_id, self.vet_oguri.id)
+
+
+class LineupAccessTests(LineupFixture):
+
+    def test_a_guest_is_turned_away(self):
+        self.assertEqual(self.client_class().get("/team-trials/lineups").status_code, 401)
+        self.assertEqual(self.put({}, client=self.client_class()).status_code, 401)
+
+    def test_an_account_without_early_access_is_locked_out_while_the_page_is_gated(self):
+        client, _ = auth_client(make_user("latecomer"))
+        self.assertEqual(client.get("/team-trials/lineups").status_code, 403)
+        res = self.put({"mile": [self.slot(self.gold_ship)]}, client=client)
+        self.assertEqual(res.status_code, 403)
+        self.assertFalse(TeamTrialsLineup.objects.exists())
+
+    def test_staff_are_early(self):
+        client, _ = auth_client(make_user("editor", is_staff=True))
+        self.assertEqual(client.get("/team-trials/lineups").json(), {"current": None, "goal": None})
+
+    def test_everyone_gets_in_once_the_page_opens(self):
+        client, _ = auth_client(make_user("latecomer"))
+        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", False):
+            self.assertEqual(client.get("/team-trials/lineups").status_code, 200)
+
+    def test_a_lineup_is_its_owners_alone(self):
+        self.put({"mile": [self.slot(self.oguri, "pace", self.vet_oguri)]})
+        rival = make_user("rival", is_staff=True)
+        client, _ = auth_client(rival)
+        self.assertEqual(client.get("/team-trials/lineups").json(), {"current": None, "goal": None})
+
+
+# ── The veteran's trained strategy ───────────────────────────────────────────
+
+class RunningStyleTests(LineupFixture):
+
+    @staticmethod
+    def fill():
+        import_module("calculatorapi.migrations.0172_fill_trained_uma_running_style").fill(apps, None)
+
+    def imported(self, key, game_data, **extra):
+        return TrainedUma.objects.create(
+            user=self.user, uma=self.oguri, source="import", import_key=key, game_data=game_data, **STATS, **extra,
+        )
+
+    def test_the_fill_reads_the_game_object_and_sets_blanks_only(self):
+        late = self.imported(1, {"running_style": 3})
+        already = self.imported(2, {"running_style": 3}, running_style=1)
+        self.fill()
+        late.refresh_from_db()
+        already.refresh_from_db()
+        self.assertEqual(late.running_style, 3)
+        self.assertEqual(already.running_style, 1)   # never overwritten
+
+    def test_the_fill_leaves_what_it_cannot_read(self):
+        rows = [
+            self.imported(1, {"running_style": 9}),        # out of range
+            self.imported(2, {"running_style": "2"}),      # not a number
+            self.imported(3, {"running_style": True}),     # a bool is an int in Python
+            self.imported(4, {"speed": 1200}),             # the key is missing
+            self.imported(5, ["not", "an", "object"]),
+            self.vet_oguri,                                # a hand entry: no game object
+        ]
+        self.fill()
+        for row in rows:
+            row.refresh_from_db()
+            self.assertIsNone(row.running_style)
+
+    def test_the_fill_is_a_no_op_without_veterans(self):
+        TrainedUma.objects.all().delete()
+        self.fill()   # nothing to read, nothing raised
+        self.assertFalse(TrainedUma.objects.exists())
+
+    def test_an_import_fills_it_and_the_list_sends_it(self):
+        item = {
+            "import_key": 77, "uma": self.gold_ship.id, **STATS, "rank_score": 17000, "apt": {}, "skills": [],
+            "game_data": {"running_style": 4, "rank": 17},
+        }
+        res = self.client.post("/trained-umas/import", {"items": [item]}, format="json")
+        self.assertEqual(res.status_code, 200, res.content)
+        by_key = {row["import_key"]: row for row in self.client.get("/trained-umas").json()}
+        self.assertEqual(by_key[77]["running_style"], 4)
+        # A hand entry has no trained strategy.
+        self.assertIsNone(by_key[None]["running_style"])
+
+    def test_a_reimport_updates_it_in_place(self):
+        veteran = self.imported(77, {"running_style": 4}, running_style=4)
+        item = {
+            "import_key": 77, "uma": self.oguri.id, **STATS, "rank_score": 17000, "apt": {}, "skills": [],
+            "game_data": {"running_style": 2},
+        }
+        self.client.post("/trained-umas/import", {"items": [item]}, format="json")
+        veteran.refresh_from_db()
+        self.assertEqual(veteran.running_style, 2)
+
+    def test_a_style_outside_the_games_four_is_refused_by_the_database(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.veteran(self.gold_ship, running_style=5)

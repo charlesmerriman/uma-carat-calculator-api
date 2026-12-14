@@ -95,7 +95,9 @@ from calculatorapi.views.rankings import (
     rankings_gallery, rankings_guides, rankings_players, rankings_pull_plans, rankings_pvp,
 )
 from calculatorapi.views.skills import skill_detail, skill_list
-from calculatorapi.views.team_trials import team_trials_rules_view
+from calculatorapi.views.team_trials import (
+    team_trials_lineup_detail, team_trials_lineup_list, team_trials_rules_view,
+)
 from calculatorapi.views.encyclopedia import (
     encyclopedia_card, encyclopedia_card_effects, encyclopedia_index, encyclopedia_uma,
 )
@@ -324,6 +326,9 @@ urlpatterns = [
     # bonuses, aptitude rates, Team Rank steps, classes. Public, browser-cached.
     # → views/team_trials.py
     path("team-trials/rules", team_trials_rules_view, name="team-trials-rules"),
+    # A player's two Team Trials lineups (current and goal), each saved whole.
+    path("team-trials/lineups", team_trials_lineup_list, name="team-trials-lineup-list"),
+    path("team-trials/lineups/<str:kind>", team_trials_lineup_detail, name="team-trials-lineup-detail"),
     # Every skill a player may read about, and one skill in full: the Skills
     # page and the guide editor's picker. Public, cached. → views/skills.py
     path("skills", skill_list, name="skill-list"),

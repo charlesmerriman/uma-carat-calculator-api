@@ -1201,6 +1201,46 @@ them as a parameter; nothing on the web hard-codes a score or a rate.
 - `rank_steps`: `name` is what the game draws on the step's icon. It is `null` for a step the
   game has added since the list was last read, never a guess.
 
+### `/team-trials/lineups`
+
+A player's two Team Trials lineups (`views/team_trials.py`, `team_trials_lineups.py`). Token
+auth. While the planner is in early access, both routes answer `403` to an account without it.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /team-trials/lineups` | | `{"current": lineup or null, "goal": lineup or null}`; `null` for one never saved |
+| `PUT /team-trials/lineups/<kind>` | `{"races": {...}}` | the saved lineup. `kind` is `current` or `goal` |
+
+```json
+{
+  "kind": "current", "updated_at": "2026-12-14T19:40:00Z",
+  "races": {
+    "sprint": [null, null, null],
+    "mile": [
+      {"uma": 12, "style": "pace", "trained_uma": 340,
+       "target_score": null, "target_distance": null, "target_surface": null, "target_style": null},
+      null,
+      {"uma": 31, "style": "end", "trained_uma": null,
+       "target_score": 18000, "target_distance": 8, "target_surface": 7, "target_style": 7}
+    ],
+    "medium": [null, null, null], "long": [null, null, null], "dirt": [null, null, null]
+  }
+}
+```
+
+- Catalogue ids only, like a PvP team: names and art come from `GET /pvp-catalogue`, veterans
+  from `GET /trained-umas`.
+- **Position is order.** A race's first place is its Ace. A `null` is an empty place and keeps
+  the places after it where they are. Out, every race is three long; in, a race may be shorter
+  or left out.
+- `trained_uma` `null` is a plan: an uma the player has not trained yet. The targets are a
+  score and three aptitude letters (1..8, G..S), all nullable. On the current lineup a slot
+  with a veteran is saved without them.
+- **A save replaces the whole lineup.** Refused with `400 {"error": "<a sentence>"}`: one
+  veteran in two places, one character twice whatever the outfit, a veteran that is not the
+  caller's or not of the slot's outfit, an uma that cannot race, a fourth runner in a race. A
+  refused save changes nothing.
+
 ### `GET /pvp-catalogue`
 
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and
@@ -1550,10 +1590,13 @@ A veteran:
   "apt": {"turf": 8, "dirt": 1, "short": 3, "mile": 7, "medium": 7, "long": 6,
           "front": 2, "pace": 7, "late": 7, "end": 4},
   "rank_score": 12000, "rank_grade": 13, "source": "import", "import_key": 12, "missing_from_import": false,
-  "memo": "Ace", "is_borrowed": false, "trained_at": "2026-09-01T10:00:00Z", "has_game_data": true,
+  "memo": "Ace", "is_borrowed": false, "trained_at": "2026-09-01T10:00:00Z", "running_style": 2,
+  "has_game_data": true,
   "skills": [{"skill": 310, "level": 2}], "created_at": "ISO8601", "updated_at": "ISO8601" }
 ```
 
+`running_style` is the strategy she was trained on, the game's 1..4 (Front Runner, Pace Chaser,
+Late Surger, End Closer), `null` for a hand entry.
 `apt` is the game's 1..8 (G..S), `null` when not known. `rank_grade` is the game's grade
 number for `rank_score` (1 G ... 18 SS+, 19 UG, 20 UG1 ... 29 UF), from an import only; a
 hand entry may carry a score but never a grade (the thresholds aren't published). The
