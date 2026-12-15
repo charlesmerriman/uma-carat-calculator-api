@@ -85,6 +85,7 @@ from calculatorapi.models import (
 )
 from calculatorapi.predictions import build_effective_date_maps
 from calculatorapi.views.gallery import GalleryThrottle, use_scope
+from calculatorapi.views.team_trials import early_access_refusal as team_trials_refusal
 from calculatorapi.rankings_cache import cached_payload
 from calculatorapi.rankings_shares import (
     gallery_shares, player_shares, pull_plan_shares, pvp_shares, team_trials_shares,
@@ -660,5 +661,11 @@ def team_trials_payload():
 @permission_classes([permissions.AllowAny])
 @throttle_classes([RankingsThrottle])
 def rankings_team_trials(request):
+    # While the planner is in early access so are its numbers: the page hides
+    # the tab from everyone else, and a direct call gets the planner's own 403.
+    # It opens with the planner (views/team_trials.EARLY_ACCESS_ONLY).
+    refusal = team_trials_refusal(request.user)
+    if refusal is not None:
+        return refusal
     payload = cached_payload("team-trials", team_trials_payload, team_trials_shares)
     return answered(request, payload, rankings_public.team_trials)
