@@ -1204,7 +1204,9 @@ them as a parameter; nothing on the web hard-codes a score or a rate.
 ### `/team-trials/lineups`
 
 A player's two Team Trials lineups (`views/team_trials.py`, `team_trials_lineups.py`). Token
-auth. While the planner is in early access, both routes answer `403` to an account without it.
+auth, any account (open to everyone since PR 6 of the Team Trials plan; `EARLY_ACCESS_ONLY` in
+the view, off, would answer `403` to an account without early access). A guest's lineup is
+kept on their device and never reaches these routes.
 
 | Route | Body | Answer |
 |---|---|---|

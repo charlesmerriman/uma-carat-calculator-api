@@ -1307,8 +1307,10 @@ The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
   unique constraint), **one character twice whatever the outfit** (`pvp_teams.check_lineup`,
   reused), a veteran that is not the player's own or not of the slot's outfit
   (`trained_umas.check_links`, reused). An incomplete lineup is fine.
-- **Early access first**: `views/team_trials.EARLY_ACCESS_ONLY` answers 403 to an account
-  without it, the same gate the page has, until the page opens to everyone.
+- **Open to every account** since the page opened (PR 6 of the plan; early access first
+  before). `views/team_trials.EARLY_ACCESS_ONLY` is the switch, off: on, it answers 403 to an
+  account without early access. A guest's lineup lives on their device and reaches the server
+  only when they sign in, into a lineup the account has empty.
 - Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry, no
   personal text, so `purge_user_pii` needs nothing; `DELETE /account` cascades.
 
