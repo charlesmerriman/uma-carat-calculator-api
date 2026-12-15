@@ -155,6 +155,13 @@ def _locked(user):
     return EARLY_ACCESS_ONLY and not benefits.early_access(user)
 
 
+def early_access_refusal(user):
+    """The 403 for a reader outside early access while the page is in it, else
+    None. For a route that is about Team Trials but lives elsewhere: the
+    Rankings numbers (views/rankings.py), which a guest may call."""
+    return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN) if _locked(user) else None
+
+
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 def team_trials_lineup_list(request):
