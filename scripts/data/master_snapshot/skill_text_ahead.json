@@ -25,11 +25,6 @@
   "description": "Unleash dark power to surge ahead on the final straight after being toward the back late-race. If it's a medium-distance race at Tokyo Racecourse, surge ahead massively instead."
  },
  {
-  "id": 100851,
-  "name": "Ever Supreme",
-  "description": "If the skill user ran calmly, moderately surge ahead and very slightly intimidate the first 4 runners when positioned toward the back at the start of late-race."
- },
- {
   "id": 101041,
   "name": "Sunrise Banner—Katsuragi Ace!",
   "description": "Moderately increase velocity and moderately recover endurance when leading on the third corner. If it's a medium-distance race at Tokyo Racecourse, increase this skill's duration."
@@ -110,16 +105,6 @@
   "description": "Increase acceleration when many skills activate early-race."
  },
  {
-  "id": 202541,
-  "name": "Vying for the Throne",
-  "description": "When positioned midpack or further back on the final corner, slightly decrease the velocity of 3 runners ahead and 3 behind. Increase skill user's velocity. (Late Surger)"
- },
- {
-  "id": 202542,
-  "name": "Pressure",
-  "description": "When positioned midpack or further back on the final corner, minimally decrease the velocity of 3 runners ahead and 3 behind. Slightly increase skill user's velocity. (Late Surger)"
- },
- {
   "id": 202561,
   "name": "Sure Shot",
   "description": "Increase velocity when positioned toward the back upon approaching late-race. (Long)"
@@ -128,11 +113,6 @@
   "id": 202562,
   "name": "Locked On",
   "description": "Slightly increase velocity when positioned toward the back upon approaching late-race. (Long)"
- },
- {
-  "id": 202571,
-  "name": "Miracle for My Future",
-  "description": "Increase acceleration late-race to pull off a miracle. (Sprint)"
  },
  {
   "id": 202581,
@@ -273,11 +253,6 @@
   "id": 900841,
   "name": "Sublimated Thunder",
   "description": "Slightly surge ahead when positioned toward the back on the final straight late-race."
- },
- {
-  "id": 900851,
-  "name": "Ever Supreme",
-  "description": "If the skill user ran calmly, very slightly surge ahead and very minimally intimidate the first 4 runners when positioned toward the back at the start of late-race."
  },
  {
   "id": 901041,
@@ -533,16 +508,6 @@
   "id": 108401211,
   "name": "Intoxicate the World",
   "description": "Greatly increase Speed and Power when both attributes exceed a certain amount. (Mile/Medium)"
- },
- {
-  "id": 108501111,
-  "name": "Ever Graceful",
-  "description": "When positioned midpack or further back on the final corner, slightly decrease the velocity of 3 runners ahead and 3 behind. Greatly increase own velocity. (Late Surger)"
- },
- {
-  "id": 108501211,
-  "name": "Always the Most Brilliant",
-  "description": "Increase acceleration and slightly intimidate runners ahead when trying to pass from toward the back late-race. (Sprint/Mile)"
  },
  {
   "id": 110401111,
