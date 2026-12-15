@@ -145,6 +145,7 @@ from .gallery import (
     GalleryReport,
     GalleryReportReason,
     GalleryReportResolution,
+    GallerySave,
     GalleryVote,
     PlanSpending,
     PlanSweat,

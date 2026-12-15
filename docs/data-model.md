@@ -1451,6 +1451,13 @@ always their own).
   (Henry, 2026-10-26; until `0123` a team change cleared them). The post reads "Edited" once
   `content_updated_at` passes `published_at`, and the ranking ages it from `published_at`, so
   a re-post is never a bump. A hidden post stays hidden when re-posted.
+- **`GallerySave`** (`0176`, `notes/saved-posts-plan.md`): `(post, user)` unique, `created_at`;
+  CASCADE both ways. Any kind of post, a link-only plan included. **Private to the saver**:
+  never counted or listed for anyone else, no admin page or inline, in `PRIVATE_MODELS` and
+  `_IRRELEVANT_MODELS`, deleted by `gallery.erase_users`. At most `gallery.SAVED_POST_CAP`
+  (200) per account, checked on a new save. The saver's list reads `gallery.readable_posts()`,
+  so a post that turned private, was hidden or whose author is blocked drops out silently
+  and its row stays, bringing it back once it is readable again.
 - **`GalleryVote`**: `(post, user)` unique, `value` +1 or -1 (`VoteValue`, a check
   constraint; `0123` made every earlier vote +1). Switching is an update of the one row.
   **Every vote counts the same** (the owner, 2026-10-30, removing the supporter vote weight

@@ -206,6 +206,7 @@ _IRRELEVANT_MODELS = frozenset({
     "gallerypost",
     "pvpcommunityguide",
     "galleryvote",
+    "gallerysave",
     "gallerycomment",
     "gallerycommentvote",
     "galleryreport",

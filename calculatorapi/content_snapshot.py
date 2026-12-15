@@ -126,6 +126,8 @@ PRIVATE_MODELS = (
     # database starts with an empty list rather than a copy of prod's.
     "GalleryPost",
     "GalleryVote",
+    # Which posts a person saved: theirs alone, never shown to anyone else.
+    "GallerySave",
     "GalleryCommentVote",
     "GalleryComment",
     "GalleryReport",
