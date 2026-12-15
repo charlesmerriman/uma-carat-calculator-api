@@ -235,6 +235,8 @@ Never the generated handle, a user id, a Patreon handle, a tier order or a vote 
 The brakes: `publishing_blocked` (admin), `show_supporter_badge` (the person), taking a post
 down, deleting a comment, and blanking the display name (refused while a post is up;
 comments then read "Unnamed trainer"). Votes are stored per account and never shown.
+**Saves** (`GallerySave`) are stored per account and are the saver's alone: no count, no
+list of savers, no admin page; only the saver's own `my_save` and Saved list carry them.
 Views store nothing about the viewer in the database.
 
 **A link preview carries no identity and no user text.** `/post/<id>` is built from the
@@ -473,7 +475,7 @@ their plans stay in the database but are unreachable. Intended to be run once in
 production.
 
 It also erases the purged accounts' gallery content through `gallery.erase_users`, the
-same function `DELETE /account` uses: posts and votes go, and comments go too except where
+same function `DELETE /account` uses: posts, votes and saves go, and comments go too except where
 others replied, which stay as "[deleted]" with no text and no author.
 
 **It always clears `PatreonSupporter.linked_user` for the accounts it purges**,

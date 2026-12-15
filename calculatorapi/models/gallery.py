@@ -489,6 +489,38 @@ class GalleryVote(models.Model):
         return f"{self.user.username} on {self.post.public_id}"
 
 
+class GallerySave(models.Model):
+    """One account keeping one post to find again (Daptrius's ask,
+    notes/saved-posts-plan.md): any kind, a link-only plan included.
+
+    PRIVATE TO THE SAVER, harder than a vote. Nobody else ever learns of a
+    save, the post's author included: no count on the post, nothing on a
+    profile card, a moderation card or Rankings, and no page in the Django
+    admin (staff have no use for it, where a vote's inline spots a pile-on).
+
+    The saver's list reads gallery.readable_posts(), so a post that turned
+    private, was hidden or whose author was blocked drops out of it without a
+    word, and its row stays: the post comes back by itself if it is restored.
+    CASCADE both ways: a post taken down takes its saves, and so does a
+    deleted account (gallery.erase_users deletes them too, because the purge
+    keeps the account row).
+    """
+
+    post = models.ForeignKey(GalleryPost, on_delete=models.CASCADE, related_name="saves")
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="gallery_saves")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["post", "user"], name="one_gallery_save_per_user"),
+        ]
+        # The saver's list reads newest first.
+        indexes = [models.Index(fields=["user", "-created_at"], name="gallery_save_user_newest")]
+
+    def __str__(self):
+        return f"{self.user.username} saved {self.post.public_id}"
+
+
 class GalleryComment(models.Model):
     """A comment on a post, or a reply to one. One level of replies: a reply
     to a reply is attached to its top comment by gallery.add_comment, so

@@ -28,7 +28,7 @@ from calculatorapi.views.pvp_gallery import GALLERY_LIMIT_MAX, GALLERY_PAGE_SIZE
 
 ROW_KEYS = {
     "public_id", "kind", "caption", "published_at", "content_updated_at", "is_mine", "umas",
-    "stats", "my_vote", "poster",
+    "stats", "my_vote", "my_save", "poster",
 }
 # `strategy` only in full: the feed's rows never carry the long text.
 FULL_KEYS = ROW_KEYS | {"team", "event", "hidden", "strategy"}

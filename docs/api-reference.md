@@ -1828,6 +1828,9 @@ for a plan post.
 | `POST /gallery/posts/<public_id>/view` | anyone | always `204`; counted once per viewer per day |
 | `POST /gallery/posts/<public_id>/copy` | anyone | a team post: `{kind, event, members}` (here `kind` is the event's, `cm` or `loh`); the client adds the team through its own path. `404` for a plan post |
 | `GET /gallery/my-posts` | signed in | the caller's team posts, hidden ones too (`"hidden": true`) |
+| `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past 200 is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Throttled at `gallery_save` (120/hour) |
+| `GET /gallery/saved?limit=N` | signed in | `{results: [post in full], has_more}`, newest save first, every kind, link-only plans included; a post now private, hidden or by a blocked author is left out with no count of what was left out. `limit` 20 by default, at most 200 |
+| `GET /gallery/upvoted?limit=N` | signed in | the same shape, the posts you upvoted, newest vote first, from your newest 200 upvotes. Taking one off is `DELETE .../vote` |
 | `GET /gallery/posts/<public_id>/comments?page=N` | anyone | `{count, page, has_more, results: [comment]}`, 50 top comments per page |
 | `POST /gallery/posts/<public_id>/comments` `{body, parent?}` | signed in, display name | `201` the comment |
 | `PATCH` / `DELETE /gallery/comments/<id>` `{body}` | its author | the comment / `204` |
@@ -1866,7 +1869,8 @@ non-number is ignored); `count` and `has_more` follow the filter, and `umas` is 
 event's tally either way (each uma once per post, most-used first, catalogue umas only), so
 the filter menu only offers umas that find something.
 
-`my_vote` is `"up"`, `"down"` or `"none"`, and `null` for a guest. `score` is ups minus downs,
+`my_vote` is `"up"`, `"down"` or `"none"`, and `null` for a guest; `my_save` is `true` or
+`false`, `null` for a guest, and the only place a save is ever on the wire. `score` is ups minus downs,
 blocked accounts not counted, and never below `0` for anyone; the ranking uses the real number
 (`gallery_ranking.py`). Staff also get `stats.split`, `{up, down}`. `poster` is
 `public_identity.poster_block`: `tier_name` and `gallery_style` (`ssr` / `sr` / `rose`) are
