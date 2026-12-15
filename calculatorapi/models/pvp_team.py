@@ -146,6 +146,11 @@ class PvpTeamMember(models.Model):
     uma = models.ForeignKey(Uma, on_delete=models.CASCADE, related_name="+")
     # A style a uma actually runs: never "everyone", which only a guide row uses.
     style = models.CharField(max_length=10, choices=PvpStyle.choices)
+    # The team's debuffer (notes/debuffer-position-plan.md). A flag beside the
+    # style, never a fifth style: a debuffer still runs one in the game. Her
+    # deck is optional when the team is posted (gallery.snapshot_from_team),
+    # and Rankings leave her deck out of the card counts.
+    is_debuffer = models.BooleanField(default=False)
     # The veteran that is this uma (R2), or NULL. A LINK, never a copy of
     # her numbers: models/trained_uma.py says why. Must be the owner's own
     # veteran of this same outfit (trained_umas.check_links, on every save).

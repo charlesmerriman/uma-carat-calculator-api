@@ -248,6 +248,15 @@ class DetailTests(PvpTeamFixture):
         self.assertEqual(body["notes"], [{"text": "keep me", "color": "blue"}])
         self.assertEqual(PvpTeamCard.objects.count(), 0)
 
+    def test_the_debuffer_flag_round_trips_and_defaults_to_no(self):
+        members = self.members(self.maruzensky, self.gold_ship, cards=False)
+        members[1]["is_debuffer"] = True
+        response = self.client.put(f"/pvp-teams/{self.team_id}", {"members": members}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual([m["is_debuffer"] for m in response.json()["members"]], [False, True])
+        listed = self.client.get(f"/pvp-teams/{self.team_id}").json()
+        self.assertEqual([m["is_debuffer"] for m in listed["members"]], [False, True])
+
     def test_put_with_notes_replaces_them(self):
         response = self.client.put(
             f"/pvp-teams/{self.team_id}", {"members": [], "notes": []}, format="json"

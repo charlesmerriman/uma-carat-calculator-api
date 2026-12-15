@@ -226,7 +226,7 @@ def count_teams(teams):
     {style: members}}], "cards": [{"card", "decks", "borrows"}]}, most first.
 
     `teams` is a list of teams, each a list of members shaped like a gallery
-    snapshot's: {"uma", "style", "cards": [{"slot", "support_card"}]}. Shared
+    snapshot's: {"uma", "style", "is_debuffer"?, "cards": [{"slot", "support_card"}]}. Shared
     by the gallery (posted teams) and the PvP tab (saved teams), so the two
     count by one rule:
 
@@ -239,7 +239,11 @@ def count_teams(teams):
         card to pull, though one still fills its slot;
       - only a team of three, and of its decks only the full ones: half-built
         teams pulled every share down (owner, 2026-10-30). A posted team is
-        always complete, so the rule only ever drops saved ones.
+        complete but for a debuffer's deck;
+      - never a debuffer's deck, even a full one (owner, 2026-12-10): it is
+        mostly SR or free cards, not what players build to win. Her uma and
+        style still count. `member.get`, so a snapshot without the key counts
+        as before.
 
     `teams` is every team counted (an uma's share is out of it), `decks`
     every full deck in them (a card's share). Ties go to the lower id. One
@@ -265,7 +269,7 @@ def count_teams(teams):
             trios[tuple(sorted(team_umas))] += 1
         for member in team:
             styles[member["uma"]][member["style"]] += 1
-            if len(member["cards"]) < PVP_DECK_SIZE:
+            if member.get("is_debuffer") or len(member["cards"]) < PVP_DECK_SIZE:
                 continue
             full_decks += 1
             for card in member["cards"]:
@@ -429,12 +433,12 @@ def saved_teams(event):
     lookup = {f"team__{field}": value for field, value in event.items()}
     members = {}
     teams = defaultdict(list)
-    for member_id, team_id, uma_id, style in (
+    for member_id, team_id, uma_id, style, is_debuffer in (
         PvpTeamMember.objects.filter(team__user__is_staff=False, **lookup)
         .order_by("team_id", "position")
-        .values_list("id", "team_id", "uma_id", "style")
+        .values_list("id", "team_id", "uma_id", "style", "is_debuffer")
     ):
-        members[member_id] = {"uma": uma_id, "style": style, "cards": []}
+        members[member_id] = {"uma": uma_id, "style": style, "is_debuffer": is_debuffer, "cards": []}
         teams[team_id].append(members[member_id])
     card_lookup = {f"member__{key}": value for key, value in lookup.items()}
     for member_id, slot, card_id in (

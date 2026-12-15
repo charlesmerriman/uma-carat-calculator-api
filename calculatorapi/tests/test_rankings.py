@@ -244,6 +244,18 @@ class GalleryRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-inst
         ])
         self.assertIn("generated_at", body)
 
+    def test_a_posted_debuffers_deck_stays_out(self):
+        debuffer = self.member(self.rice, "late", full_deck(self.any_speed, self.light))
+        debuffer["is_debuffer"] = True
+        self.post(make_user("c"), [
+            self.member(self.oguri, "pace", full_deck(self.any_speed)),
+            self.member(self.maru, "front", full_deck(self.any_speed)),
+            debuffer,
+        ])
+        body = self.client.get(self.url).json()
+        self.assertEqual((body["posts"], body["decks"]), (3, 8))
+        self.assertEqual(next(row for row in body["umas"] if row["uma"] == self.rice.id)["share"], 0.67)
+
     def test_most_copied_posts_in_copy_order_never_a_hidden_one(self):
         posts = list(GalleryPost.objects.order_by("id"))
         GalleryPost.objects.filter(id=posts[0].id).update(copy_count=3, caption="Pace core")
@@ -398,10 +410,12 @@ class PvpRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-instance
         self.url = f"/rankings/pvp/cm/{self.cm.id}"
         self.client, _ = auth_client(make_user("staff", is_staff=True))
 
-    def team(self, user, members):
+    def team(self, user, members, debuffer=None):
         team = PvpTeam.objects.create(user=user, champions_meeting=self.cm)
         for position, (uma, style, cards) in enumerate(members):
-            member = PvpTeamMember.objects.create(team=team, position=position, uma=uma, style=style)
+            member = PvpTeamMember.objects.create(
+                team=team, position=position, uma=uma, style=style, is_debuffer=position == debuffer,
+            )
             for slot, card in cards:
                 PvpTeamCard.objects.create(member=member, slot=slot, support_card=card)
 
@@ -439,6 +453,21 @@ class PvpRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-instance
         self.assertNotIn(rice.id, [row["uma"] for row in built["umas"]])
         self.assertEqual(built["umas"][1]["share"], 1.0)
         self.assertEqual([row["card"] for row in built["cards"]], [self.light.id])
+
+    def test_a_debuffers_deck_stays_out_and_her_uma_counts(self):
+        """Owner, 2026-12-10: a debuffer's deck, even a full one, is not what
+        players build. Her uma and style still count."""
+        kitasan = SupportCard.objects.create(name="Kitasan Black", card_type="speed", rarity=3)
+        self.team(make_user("debuffs"), [
+            (self.oguri, "end", full_deck(self.filler)),
+            (self.maru, "pace", full_deck(self.filler)),
+            (self.haru, "end", full_deck(self.filler, kitasan)),
+        ], debuffer=2)
+        built = self.client.get(self.url).json()["built"]
+        self.assertNotIn(kitasan.id, [row["card"] for row in built["cards"]])
+        haru = next(row for row in built["umas"] if row["uma"] == self.haru.id)
+        self.assertEqual(haru["share"], 1.0)
+        self.assertIn("end", haru["styles"])
 
     def test_trios_count_exact_three_uma_teams_once_each(self):
         kitasan = Uma.objects.create(name="Kitasan Black")

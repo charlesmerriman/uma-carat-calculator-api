@@ -1557,7 +1557,7 @@ A team, both ways (catalogue ids only):
 ```json
 { "id": 5, "kind": "cm", "event": 12, "name": "", "is_focus": false,
   "notes": [{"text": "Pull Kitasan", "color": "yellow"}],
-  "members": [{"position": 0, "uma": 41, "style": "front", "trained_uma": null,
+  "members": [{"position": 0, "uma": 41, "style": "front", "is_debuffer": false, "trained_uma": null,
                "cards": [{"slot": 1, "support_card": 302}, {"slot": 6, "support_card": 88}]}],
   "updated_at": "ISO8601", "post": null }
 ```
@@ -1565,7 +1565,11 @@ A team, both ways (catalogue ids only):
 `post` (out only) is the public id of the gallery post copied from this team, or `null`.
 `trained_uma` is the member's linked veteran (`/trained-umas`), or `null`; left out on the way
 in means none. It must be the caller's own veteran of the member's own outfit, else `400`.
-A gallery post never carries it.
+A gallery post never carries it. `is_debuffer` marks the team's debuffer (any number of
+members may be one); left out on the way in means no. Posting a team needs six cards for
+every member but a debuffer, whose deck is optional (`gallery.snapshot_from_team`). A post's
+snapshot member, its feed row's `umas` entry and a copy carry `"is_debuffer": true` only for
+a debuffer; a missing key means no (posts from before the flag have none).
 
 `kind` is `cm` or `loh`. `style` is `runaway` / `front` / `pace` / `late` / `end`. A draft
 may leave positions and slots empty (no entry). **`400 {"error": "<one sentence>"}`**,
@@ -1597,13 +1601,15 @@ A run, out (a `PUT` body is the part the URL does not already say):
 ```json
 { "kind": "cm", "event": 21, "stage": "day", "day": 1, "ticket": 2,
   "finals_group": "", "placement": null, "note": "", "skipped": false, "team": 7,
-  "runners": [{"position": 0, "uma": 41, "style": "front", "trained_uma": null}],
+  "runners": [{"position": 0, "uma": 41, "style": "front", "is_debuffer": false, "trained_uma": null}],
   "races": [{"race": 1, "winner": 0, "places": [{"position": 0, "place": 1, "loss_reason": ""}], "lost_to": null, "lost_to_style": ""},
             {"race": 2, "winner": null, "places": [], "lost_to": 61, "lost_to_style": ""}],
   "updated_at": "ISO8601" }
 ```
 
 A runner's `trained_uma` is the veteran that ran, under the same rule as a team member's.
+`is_debuffer` (left out = no) is copied from the team like the style, and is part of the
+lineup a followed ticket compares: a ticket that changes it lets go of its team.
 `places` are where the player's umas finished, 1st to 9th in a CM and 1st to 12th in a
 League of Heroes (`PVP_RACE_RUNNERS`; the client adds a LoH's points up from them), each
 optional: no two share a place, the winner is 1st when placed, and a loss has

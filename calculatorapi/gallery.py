@@ -151,8 +151,15 @@ def generate_unique_post_id():
 
 def snapshot_from_team(team):
     """The frozen copy a post holds, or GalleryRefused when the team is not
-    finished: three umas each with a style, all eighteen card slots filled,
-    and no two outfits of one character (the game's CM rule).
+    finished: three umas each with a style, all six card slots filled for
+    every uma but a debuffer, and no two outfits of one character (the game's
+    CM rule). A debuffer's deck is optional (Daptrius, 2026-11-28: her deck is
+    mostly SR or free cards); what she has is posted.
+
+    `is_debuffer` is in a member ONLY when true. Every reader treats a missing
+    key as false, so a post made before the flag reads the same, and an
+    unchanged team re-posted compares equal to its old snapshot (publish_team's
+    `same_team`) instead of reading "Edited".
 
     The character rule is also enforced on every team save (pvp_teams.py), so
     a draft cannot hold a team that breaks it; it is checked again here
@@ -163,9 +170,11 @@ def snapshot_from_team(team):
     if positions != list(range(PVP_TEAM_SIZE)):
         raise GalleryRefused("A team needs three umas before it can be posted.")
     for member in members:
+        if member.is_debuffer:
+            continue
         slots = sorted(card.slot for card in member.cards.all())
         if slots != list(range(1, PVP_DECK_SIZE + 1)):
-            raise GalleryRefused("Fill all six card slots for every uma before posting.")
+            raise GalleryRefused("Fill all six card slots for every uma that isn't a debuffer before posting.")
     characters = [member.uma.character_id for member in members]
     known = [character for character in characters if character is not None]
     if len(set(known)) != len(known):
@@ -175,6 +184,7 @@ def snapshot_from_team(team):
             "position": member.position,
             "uma": member.uma_id,
             "style": member.style,
+            **({"is_debuffer": True} if member.is_debuffer else {}),
             "cards": [
                 {"slot": card.slot, "support_card": card.support_card_id}
                 for card in sorted(member.cards.all(), key=lambda card: card.slot)

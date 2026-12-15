@@ -140,6 +140,15 @@ class FeedTests(RouteFixture):
         self.assertEqual(set(row["umas"][0]), {"uma", "style"})
         self.assertFalse(all_keys(response.data) & FORBIDDEN)
 
+    def test_a_debuffers_row_says_so(self):
+        user = self.person()
+        team = self.team(user)
+        team.members.filter(position=1).update(is_debuffer=True)
+        gallery.publish_team(user, team, confirm_public_identity=True)
+        umas = self.feed().data["results"][0]["umas"]
+        self.assertEqual([entry.get("is_debuffer", False) for entry in umas], [False, True, False])
+        self.assertEqual(set(umas[1]), {"uma", "style", "is_debuffer"})
+
     def test_my_vote_is_null_for_a_guest(self):
         post = self.post(self.person())
         voter = self.person()

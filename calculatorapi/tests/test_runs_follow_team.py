@@ -62,6 +62,30 @@ class FollowTeamTests(PvpRunFixture):
         response = self.edit_team(self.oguri, self.maruzensky, self.gold_ship)
         self.assertEqual(response.json()["tickets_followed"], 0)
 
+    def test_marking_a_debuffer_reaches_the_unraced_tickets(self):
+        """The flag is part of the lineup: a team that only changed its
+        debuffer resyncs its followers, and a ticket that drops the flag
+        lets go of the team, as a changed style does."""
+        self.fill(1, races=self.races(0))
+        self.fill(2)
+        members = [
+            {"position": i, "uma": uma.id, "style": "front", "is_debuffer": i == 2, "cards": []}
+            for i, uma in enumerate((self.oguri, self.maruzensky, self.gold_ship))
+        ]
+        response = self.client.put(f"/pvp-teams/{self.team.id}", {"members": members}, format="json")
+        self.assertEqual(response.json()["tickets_followed"], 1)
+        flags = lambda ticket: [  # noqa: E731  pylint: disable=unnecessary-lambda-assignment
+            r.is_debuffer for r in PvpRun.objects.get(user=self.user, day=1, ticket=ticket).runners.order_by("position")
+        ]
+        self.assertEqual(flags(1), [False, False, False])
+        self.assertEqual(flags(2), [False, False, True])
+        # The client's own copy of the lineup, flag included, keeps the link.
+        runners = self.runners(self.oguri, self.maruzensky, self.gold_ship)
+        runners[2]["is_debuffer"] = True
+        self.assertEqual(self.put(self.ticket_url(ticket=2), runners=runners).json()["team"], self.team.id)
+        runners[2]["is_debuffer"] = False
+        self.assertIsNone(self.put(self.ticket_url(ticket=2), runners=runners).json()["team"])
+
     def test_another_teams_tickets_are_left_alone(self):
         other = self.make_team("Plan B", self.gold_ship, self.maruzensky)
         self.fill(1, team=other)

@@ -143,6 +143,7 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
                 position=runner["position"],
                 uma=umas[runner["uma"]],
                 style=runner["style"],
+                is_debuffer=runner.get("is_debuffer", False),
                 trained_uma=veterans.get(runner.get("trained_uma")),
             )
             for runner in runners
@@ -184,15 +185,19 @@ def _follow_or_unlink(run, runners, unraced):
     if run.team_id is None:
         return
     team = run.team
-    mine = sorted((r["position"], r["uma"], r["style"], r.get("trained_uma")) for r in runners)
+    mine = sorted(
+        (r["position"], r["uma"], r["style"], r.get("is_debuffer", False), r.get("trained_uma")) for r in runners
+    )
     theirs = pvp_teams.team_lineup(team)
     if mine == theirs:
         return
-    same_but_veterans = [entry[:3] for entry in mine] == [entry[:3] for entry in theirs]
+    # The veteran is the entry's last item (pvp_teams._lineup_entry). A changed
+    # debuffer flag unlinks, as a changed style does.
+    same_but_veterans = [entry[:-1] for entry in mine] == [entry[:-1] for entry in theirs]
     if not (unraced and same_but_veterans):
         run.team = None
         return
-    for position, _uma, _style, veteran in mine:
+    for position, *_rest, veteran in mine:
         PvpTeamMember.objects.filter(team=team, position=position).update(trained_uma_id=veteran)
     team.save(update_fields=["updated_at"])
     pvp_teams.sync_followers(team, exclude_run=run)

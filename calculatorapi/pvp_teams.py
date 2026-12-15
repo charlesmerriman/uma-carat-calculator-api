@@ -130,7 +130,7 @@ def unraced_runs():
 
 def sync_followers(team, exclude_run=None):
     """Give every unraced ticket that follows `team` the team's lineup (uma,
-    style and veteran per spot; no deck). Returns how many it rewrote, for the
+    style, debuffer flag and veteran per spot; no deck). Returns how many it rewrote, for the
     client's toast. A raced follower keeps the lineup it ran with.
 
     Only a ticket whose lineup differs is touched, so the count is what
@@ -140,14 +140,14 @@ def sync_followers(team, exclude_run=None):
     empties on the tickets too.
     """
     members = list(team.members.all())
-    wanted = sorted((m.position, m.uma_id, m.style, m.trained_uma_id) for m in members)
+    wanted = sorted(_lineup_entry(m) for m in members)
     followers = (
         unraced_runs().filter(team=team).exclude(id=getattr(exclude_run, "id", None))
         .distinct().prefetch_related("runners")
     )
     ids = [
         run.id for run in followers
-        if sorted((r.position, r.uma_id, r.style, r.trained_uma_id) for r in run.runners.all()) != wanted
+        if sorted(_lineup_entry(r) for r in run.runners.all()) != wanted
     ]
     if not ids:
         return 0
@@ -155,7 +155,7 @@ def sync_followers(team, exclude_run=None):
     PvpRunRunner.objects.bulk_create(
         PvpRunRunner(
             run_id=run_id, position=member.position, uma_id=member.uma_id,
-            style=member.style, trained_uma_id=member.trained_uma_id,
+            style=member.style, is_debuffer=member.is_debuffer, trained_uma_id=member.trained_uma_id,
         )
         for run_id in ids
         for member in members
@@ -164,12 +164,17 @@ def sync_followers(team, exclude_run=None):
     return len(ids)
 
 
+def _lineup_entry(row):
+    """A team member or a ticket's runner as a lineup entry: (position, uma,
+    style, is_debuffer, veteran). The veteran is LAST, so `entry[:-1]` is
+    "everything but the veteran" (pvp_runs._follow_or_unlink)."""
+    return (row.position, row.uma_id, row.style, row.is_debuffer, row.trained_uma_id)
+
+
 def team_lineup(team):
-    """The team's lineup as sorted (position, uma, style, veteran) tuples, the
-    shape write_run compares a ticket's runners against."""
-    return sorted(
-        (member.position, member.uma_id, member.style, member.trained_uma_id) for member in team.members.all()
-    )
+    """The team's lineup as sorted (position, uma, style, is_debuffer, veteran)
+    tuples, the shape write_run compares a ticket's runners against."""
+    return sorted(_lineup_entry(member) for member in team.members.all())
 
 
 def check_lineup(uma_ids):
@@ -217,6 +222,7 @@ def _write_members(team, members):
             position=member["position"],
             uma=umas[member["uma"]],
             style=member["style"],
+            is_debuffer=member.get("is_debuffer", False),
             trained_uma=veterans.get(member.get("trained_uma")),
         )
         PvpTeamCard.objects.bulk_create(
