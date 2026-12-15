@@ -12,8 +12,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import pvp_catalogue_cache
+from calculatorapi import public_payload_cache, pvp_catalogue_cache
 from calculatorapi.models import AdminChange, CharacterNicknames, CustomUser, SupportCard, Uma
+from calculatorapi.views.support_card import SupportCardSerializer
 from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
 from .factories import auth_client, make_user
 
@@ -78,9 +79,8 @@ class CatalogueTests(CalculatorTestCase):
         nicknames(1007, "Golshi")
         nicknames(1006, "Oguri")
         pvp_catalogue_cache.invalidate()
-        from calculatorapi.views.pvp_catalogue import nickname_map  # pylint: disable=import-outside-toplevel
         with CaptureQueriesContext(connection) as queries:
-            self.assertEqual(set(nickname_map()), {"1006", "1007"})
+            self.assertEqual(set(CharacterNicknames.as_map()), {"1006", "1007"})
         self.assertEqual(len(queries), 1)
 
     def test_no_uma_or_card_payload_carries_a_nickname(self):
@@ -90,7 +90,7 @@ class CatalogueTests(CalculatorTestCase):
             self.assertNotIn(NICK, json.dumps(row))
         client = APIClient()
         for path in (
-            "/umas", "/skills", "/calculator-data",
+            "/umas", "/skills",
             f"/encyclopedia/umas/{self.uma.game_id}", f"/encyclopedia/cards/{self.card.game_id}",
         ):
             with self.subTest(path=path):
@@ -98,6 +98,28 @@ class CatalogueTests(CalculatorTestCase):
                 # A 404 would pass the check below for the wrong reason.
                 self.assertEqual(response.status_code, 200, path)
                 self.assertNotIn(NICK, response.content.decode(), path)
+
+
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class CalculatorDataTests(CalculatorTestCase):
+    """The planner's searches read the map from /calculator-data (PR 3)."""
+
+    def test_the_map_is_a_top_level_key_and_nowhere_else(self):
+        public_payload_cache.invalidate()
+        self.assertEqual(APIClient().get("/calculator-data").json()["character_nicknames"], {})
+        nicknames(1007, NICK)
+        # A save drops the cached payload, like any content.
+        data = APIClient().get("/calculator-data").json()
+        self.assertEqual(data.pop("character_nicknames"), {"1007": [NICK]})
+        self.assertNotIn(NICK, json.dumps(data))
+
+    def test_the_ids_a_search_looks_nicknames_up_by(self):
+        Uma.objects.create(name="Gold Ship", game_id=100701, image="umas/100701.png")
+        self.assertEqual(APIClient().get("/umas").json()[0]["game_id"], 100701)
+        card = SupportCard.objects.create(
+            name="Gold Ship", game_id=30005, character_id=1007, card_type="speed", rarity=3,
+        )
+        self.assertEqual(SupportCardSerializer(card).data["character_id"], 1007)
 
 
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)

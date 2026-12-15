@@ -28,6 +28,7 @@ from calculatorapi.predictions import (
     planned_effective_start,
 )
 from calculatorapi.models import (
+    CharacterNicknames,
     CalculationConstants, Plan,
     ClubRank, TeamTrialsRank, ChampionsMeetingRank, LeagueOfHeroesRank,
     UserPlannedBanner, UserPlannedPurchase, UserStepUpSelection,
@@ -699,6 +700,10 @@ class CalculatorViewSet(ViewSet):
                 CalculationConstants.load()
             ).data,
             "user_stats_data": None,
+            # The names players call a character by, which the planner's,
+            # Timeline's, Legend Races' and Selectors' searches match by
+            # character id and nothing shows (models/character_nicknames.py).
+            "character_nicknames": CharacterNicknames.as_map(),
             "banner_timeline_data": BannerTimelineForViewingSerializer(
                 banner_timeline_data, many=True,
                 context={"effective_dates": emap, **card_context}

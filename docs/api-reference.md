@@ -1285,7 +1285,10 @@ Encyclopedia's Skills tab, and
 `character_nicknames`: `{"1007": ["Golshi", ...]}`, the names the team typed for a character
 (`CharacterNicknames`), which every uma and card search matches by `character_id` and nothing
 shows. A character with none is absent. Never on an uma's or a card's own row, or on any
-`/encyclopedia/*` payload (those are embedded in prerendered pages).
+`/encyclopedia/*` payload (those are embedded in prerendered pages). `/calculator-data`
+carries the same map as a top-level key for the planner's, Timeline's, Legend Races' and
+Selectors' searches, which is why its cards carry `character_id` and `/umas` and the legend
+races' umas carry `game_id`.
 
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",

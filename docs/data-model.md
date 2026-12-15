@@ -2064,9 +2064,10 @@ game's 4-digit id, unique, no foreign key since there is no character table; an 
 trims each line, drops blanks and repeats ignoring case, and holds a line to 60 characters and a
 record to 30. Typed by the team by hand in Admin view (the admin bar on a character's
 Encyclopedia page), the Django admin or the Lab; never imported, and a character nobody typed
-for has no record. **Never shown**: it travels only as `/pvp-catalogue`'s
-`character_nicknames` map, which search matches. Content (`CONTENT_MODELS`, tier A, in the
-Lab's Characters group) and in the catalogue cache's `_RELEVANT_MODELS`.
+for has no record. **Never shown**: it travels only as the `character_nicknames` map on
+`/pvp-catalogue` and `/calculator-data` (`CharacterNicknames.as_map()`), which search matches.
+Content (`CONTENT_MODELS`, tier A, in the Lab's Characters group), in the catalogue cache's
+`_RELEVANT_MODELS`, and not in `_IRRELEVANT_MODELS`, so a save drops both payloads.
 
 ### `Skill` is imported, and "versions" are a group, not a table
 

@@ -30,6 +30,9 @@ class SupportCardSerializer(FirstJpDateMixin, serializers.ModelSerializer):
             # the card then keeps its bordered `image`.
             "image_borderless",
             "card_type",
+            # The game's 4-digit character, null when unknown: what a search
+            # looks the character's nicknames up by.
+            "character_id",
         )
 
     def get_game_id(self, obj):
