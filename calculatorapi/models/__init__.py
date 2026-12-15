@@ -148,6 +148,7 @@ from .gallery import (
     GalleryVote,
     PlanSpending,
     PlanSweat,
+    PlanSticker,
     PLAN_STRATEGIES,
     VoteValue,
     GALLERY_CAPTION_MAX_LENGTH,

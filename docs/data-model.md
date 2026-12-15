@@ -1421,7 +1421,10 @@ always their own).
   (`one_gallery_post_per_author_cm` / `_loh`). Plan columns (`0144`): `plan_snapshot` (JSON,
   the plan as posted: `{"rows": [...]}` plus `"income"` when the author chose to show it),
   the sidebar's filter values `plan_spending` / `plan_sweat` (`PlanSpending`, `PlanSweat`,
-  blank for "not said"), `plan_strategies` (`PLAN_STRATEGIES` keys joined by commas, a
+  blank for "not said"), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
+  `plan_guide` "Guide", `oshi` "Oshi Player", blank for none; what the post is FOR, one at
+  most, which its author may change on the post without re-posting and which moves no date,
+  `notes/plan-post-stickers-plan.md`), `plan_strategies` (`PLAN_STRATEGIES` keys joined by commas, a
   scalar so it can sit in the check constraint), `plan_range` (the `Scenario` the plan runs
   up to, worked out at posting, SET_NULL) and `source_plan` (SET_NULL, never serialized;
   a plan may have several posts since `0145`, 2026-11-24). `caption` is a plan's title and `strategy`

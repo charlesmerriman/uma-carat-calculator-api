@@ -4,7 +4,8 @@ Community plans: posting a plan, the feed, and copying one.
 POST /plans/<id>/publish                   post the plan, or update its post (signed in)
 GET  /plan-gallery                         the feed, ranked and filtered
      ?sort=top|new&window=day|week|month|all
-     &range=<scenario id>&strategy=front,pace&spending=<value>&sweat=<value>&limit=N
+     &range=<scenario id>&strategy=front,pace&spending=<value>&sweat=<value>
+     &sticker=<value>&limit=N
 POST /plan-gallery/posts/<public_id>/copy  take a copy: a new plan, or (a guest)
                                            the rows for the device
 
@@ -35,7 +36,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 
 from calculatorapi import gallery, gallery_ranking, plan_gallery, plans
-from calculatorapi.models import PLAN_CAP, PLAN_STRATEGIES, GalleryPost, Plan, PlanSpending, PlanSweat
+from calculatorapi.models import PLAN_CAP, PLAN_STRATEGIES, GalleryPost, Plan, PlanSpending, PlanSticker, PlanSweat
 from calculatorapi.views.gallery import (
     NOT_FOUND,
     GalleryCopyThrottle,
@@ -85,6 +86,9 @@ def plan_publish(request, plan_id):
             as_new=body.get("as_new", False) is True,
             # private, link or public; left out (an older client) is public.
             visibility=body.get("visibility"),
+            # advice, plan_guide, oshi or "" for none; left out (an older
+            # client) keeps an updated post's sticker.
+            sticker=body.get("sticker"),
         )
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
@@ -111,10 +115,12 @@ def plan_gallery_feed(request):
     strategies = [style for style in params.get("strategy", "").split(",") if style in PLAN_STRATEGIES]
     spending = params.get("spending") if params.get("spending") in PlanSpending.values else ""
     sweat = params.get("sweat") if params.get("sweat") in PlanSweat.values else ""
+    sticker = params.get("sticker") if params.get("sticker") in PlanSticker.values else ""
 
     bundle = plan_gallery.ranked(sort, window)
     matches = plan_gallery.filtered(
-        bundle, range_id=_int_param(request, "range"), strategies=strategies, spending=spending, sweat=sweat
+        bundle, range_id=_int_param(request, "range"), strategies=strategies, spending=spending, sweat=sweat,
+        sticker=sticker,
     )
     ids = [entry[0] for entry in matches[:limit]]
     # Fetched through the read filter: the remembered order decides order

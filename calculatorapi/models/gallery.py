@@ -115,6 +115,22 @@ class PlanSweat(models.TextChoices):
     NO_LIFE = "no_life", "No-Life"
 
 
+class PlanSticker(models.TextChoices):
+    """What a plan post is FOR, as its author says (Henry's three, 2026-12-02;
+    notes/plan-post-stickers-plan.md). One at most, and changeable on the post
+    without re-posting, because "Advice Wanted" stops being true once the
+    advice arrives (plan_gallery.set_sticker).
+
+    "Oshi Player" is a pick, never worked out from the author's favorites: a
+    post's labels are what its author says, never read from the account.
+    Nothing here is named `guide`, because `post.is_guide` already means a
+    community PvP guide post."""
+
+    ADVICE = "advice", "Advice Wanted"
+    PLAN_GUIDE = "plan_guide", "Guide"
+    OSHI = "oshi", "Oshi Player"
+
+
 # The running styles a plan can be tagged with, in the order they are stored
 # and shown: the guide's own style keys, without runaway and everyone (Henry's
 # list), so "front" means the same on a plan as in a guide.
@@ -293,6 +309,12 @@ class GalleryPost(models.Model):
     # memory from the remembered feed, never in SQL, and a scalar column can
     # sit in a check constraint the same way on SQLite and PostgreSQL.
     plan_strategies = models.CharField(max_length=24, blank=True, default="")
+    # What the post is for (PlanSticker), blank for none. Unlike the three
+    # labels above, the author may change it on the post itself; it moves no
+    # date, since readers still see the same plan.
+    plan_sticker = models.CharField(
+        max_length=16, choices=PlanSticker.choices, blank=True, default=""
+    )
     # The scenario the plan runs up to, worked out from its last banner when
     # it is posted, never typed. SET_NULL: a scenario taken out of the
     # catalogue leaves the post, with no range.
@@ -397,6 +419,7 @@ class GalleryPost(models.Model):
                     plan_spending="",
                     plan_sweat="",
                     plan_strategies="",
+                    plan_sticker="",
                     plan_range__isnull=True,
                     source_plan__isnull=True,
                 ),

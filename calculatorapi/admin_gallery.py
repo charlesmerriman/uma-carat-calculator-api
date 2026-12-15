@@ -99,7 +99,7 @@ class GalleryPostAdmin(_ModerationActions, ModelAdmin):  # pylint: disable=too-m
         "public_id", "author", "kind", "visibility", "listed_at", "caption", "strategy", "published_at",
         "content_updated_at",
         "champions_meeting", "league_of_heroes", "team_snapshot", "preview_version", "source_team",
-        "plan_snapshot", "plan_spending", "plan_sweat", "plan_strategies", "plan_range", "source_plan",
+        "plan_snapshot", "plan_spending", "plan_sweat", "plan_strategies", "plan_sticker", "plan_range", "source_plan",
         "guide_snapshot", "source_guide",
         "view_count", "copy_count", "is_hidden", "hidden_reason", "hidden_at",
     )
