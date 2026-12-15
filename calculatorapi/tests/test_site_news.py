@@ -1,10 +1,11 @@
 """The bell's site news (notes/comment-notifications-plan.md, Design 7 and 8):
 each kind's rule, only confirmed dates, the switches and the seen time."""
 import datetime
+from unittest import mock
 
 from django.utils import timezone
 
-from calculatorapi import pvp_guide_editing, site_news
+from calculatorapi import pvp_guide_editing, site_news, youtube_feed
 from calculatorapi.models import (
     BannerTimeline,
     CalculationConstants,
@@ -210,6 +211,57 @@ class EndingSoonTests(SiteNewsFixture):
         self.plan.delete()
         self.assertEqual(self.news("banner_ending"), [])
         self.assertFalse(Plan.objects.filter(user=self.user, is_active=True).exists())
+
+
+class VideoNewsTests(SiteNewsFixture):
+    """Henry's new long-form videos (notes/latest-video-plan.md, Design 5 and 6).
+    The feed itself is tests/test_youtube_feed.py; here it is mocked whole."""
+
+    def setUp(self):
+        super().setUp()
+        self.video = {"video_id": "aaaaaaaaaaa", "title": "Pisces Cup guide", "published_at": self.now - DAY}
+        # The feed answers with one video posted yesterday, and the release
+        # guard sits a month back unless a test moves it.
+        patchers = (
+            mock.patch.object(youtube_feed, "latest_videos", side_effect=lambda: [self.video]),
+            mock.patch.object(site_news, "VIDEO_NEWS_FROM", self.now - 30 * DAY),
+        )
+        for patcher in patchers:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a_new_video_is_news_that_opens_it_on_youtube(self):
+        [item] = self.news("new_video")
+        self.assertEqual(item["id"], "video-aaaaaaaaaaa")
+        self.assertEqual(item["title"], "Pisces Cup guide")
+        self.assertEqual(item["link"], "https://www.youtube.com/watch?v=aaaaaaaaaaa")
+        self.assertFalse(item["read"])
+        self.assertEqual(self.unread(), 1)
+
+    def test_a_video_from_before_the_release_is_no_news(self):
+        # Release day lights no bell: the guard sits after yesterday's video.
+        with mock.patch.object(site_news, "VIDEO_NEWS_FROM", self.now - DAY / 2):
+            self.assertEqual(self.news("new_video"), [])
+            self.assertEqual(self.unread(), 0)
+
+    def test_a_video_past_the_window_is_no_news(self):
+        self.video["published_at"] = self.now - 20 * DAY
+        self.assertEqual(self.news("new_video"), [])
+
+    def test_the_switch_hides_it_from_the_list_and_the_count(self):
+        response = self.client_.patch("/account", {"notifications_off": ["new_video"]}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["notifications_off"], ["new_video"])
+        self.assertEqual(self.news("new_video"), [])
+        self.assertEqual(self.unread(), 0)
+
+    def test_an_account_made_after_the_video_sees_it_as_read(self):
+        newcomer = make_user("newcomer")
+        client, _ = auth_client(newcomer)
+        site_news._cache().clear()  # pylint: disable=protected-access
+        self.assertEqual(client.get("/notifications/count").json()["unread"], 0)
+        [item] = [item for item in client.get("/notifications").json()["items"] if item["kind"] == "new_video"]
+        self.assertTrue(item["read"])
 
 
 class SwitchesAndSeenTests(SiteNewsFixture):

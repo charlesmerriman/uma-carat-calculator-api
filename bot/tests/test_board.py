@@ -16,7 +16,10 @@ from tests.fakes import CONFIG, FEEDBACK, TEAM_BOARD, TEAM_ROLE, FakeApi, FakeFo
 
 OPS = 1562200271222866020
 BOARD_CONFIG = SimpleNamespace(**{**CONFIG.__dict__, "ops_channel_id": OPS})
-FEEDBACK_TAGS = ("Bug", "Suggestion", "Data correction", "Question", "Under review", "Planned", "Done", "Won't do")
+FEEDBACK_TAGS = (
+    "Bug", "Suggestion", "Data correction", "Question",
+    "Under review", "Planned", "Done", "Won't do", "PvP", "Encyclopedia",
+)
 # Real-looking snowflakes: ids encode their creation time.
 MONDAY = datetime.date(2026, 10, 26)
 

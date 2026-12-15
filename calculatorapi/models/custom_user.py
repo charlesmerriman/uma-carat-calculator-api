@@ -6,9 +6,11 @@ from .game_stats import GameStats
 
 
 class CustomUser(GameStats, AbstractUser):
-    # ACCOUNT PREFERENCE -- the one thing a person can choose about how their
-    # account looks to THEMSELVES. Set through PATCH /account and served only by
-    # GET /account (views/account.py); it never reaches any public route. Not
+    # ACCOUNT PREFERENCE -- the name a person chooses to go by. Set through
+    # PATCH /account (views/account.py). Public in exactly two places: beside
+    # the gallery posts and comments they make (public_identity.py), and in the
+    # home page's supporter list while their Patreon is linked and
+    # `show_name_on_supporters` is on (views/patreon_supporters.py). Not
     # provider data: it does not touch the OAuth scopes or oauth.Identity.
     #
     # The picture is NOT here. Supporters pick "oshis" (models/user_oshi.py)
@@ -38,6 +40,16 @@ class CustomUser(GameStats, AbstractUser):
     show_supporter_badge = models.BooleanField(
         default=True,
         help_text="The person's choice to show their supporter tier on gallery posts and comments.",
+    )
+    # SUPPORTER LIST (views/patreon_supporters.py). The person's switch for
+    # being thanked by their display name on the home page while their Patreon
+    # is linked. ON by default (Henry, 2026-12-11): choosing a display name is
+    # choosing to be seen by it, and the list names nobody without one. The
+    # Patreon-side name is never shown (notes/supporter-names-plan.md), so this
+    # switch and a non-blank name are the whole of the consent.
+    show_name_on_supporters = models.BooleanField(
+        default=True,
+        help_text="The person's choice to be named by their display name in the supporter list.",
     )
     # The person's switch for listing their shared plans on their profile card
     # (views/profile_card.py). Off until they turn it on: sharing a plan said

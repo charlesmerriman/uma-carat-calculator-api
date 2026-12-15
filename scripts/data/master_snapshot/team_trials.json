@@ -1,0 +1,1718 @@
+{
+ "scores": [
+  {
+   "id": 1,
+   "condition_type": 1,
+   "condition_value_1": 20,
+   "condition_value_2": 0,
+   "score": 3000,
+   "name": "Distance",
+   "description": "Score obtained for winning by a distance"
+  },
+  {
+   "id": 2,
+   "condition_type": 1,
+   "condition_value_1": 19,
+   "condition_value_2": 0,
+   "score": 2600,
+   "name": "10 Lengths",
+   "description": "Score obtained for winning by 10 lengths"
+  },
+  {
+   "id": 3,
+   "condition_type": 1,
+   "condition_value_1": 18,
+   "condition_value_2": 0,
+   "score": 2500,
+   "name": "9 Lengths",
+   "description": "Score obtained for winning by 9 lengths"
+  },
+  {
+   "id": 4,
+   "condition_type": 1,
+   "condition_value_1": 17,
+   "condition_value_2": 0,
+   "score": 2400,
+   "name": "8 Lengths",
+   "description": "Score obtained for winning by 8 lengths"
+  },
+  {
+   "id": 5,
+   "condition_type": 1,
+   "condition_value_1": 16,
+   "condition_value_2": 0,
+   "score": 2300,
+   "name": "7 Lengths",
+   "description": "Score obtained for winning by 7 lengths"
+  },
+  {
+   "id": 6,
+   "condition_type": 1,
+   "condition_value_1": 15,
+   "condition_value_2": 0,
+   "score": 2200,
+   "name": "6 Lengths",
+   "description": "Score obtained for winning by 6 lengths"
+  },
+  {
+   "id": 7,
+   "condition_type": 1,
+   "condition_value_1": 14,
+   "condition_value_2": 0,
+   "score": 2100,
+   "name": "5 Lengths",
+   "description": "Score obtained for winning by 5 lengths"
+  },
+  {
+   "id": 8,
+   "condition_type": 1,
+   "condition_value_1": 13,
+   "condition_value_2": 0,
+   "score": 2000,
+   "name": "4 Lengths",
+   "description": "Score obtained for winning by 4 lengths"
+  },
+  {
+   "id": 9,
+   "condition_type": 1,
+   "condition_value_1": 12,
+   "condition_value_2": 0,
+   "score": 1900,
+   "name": "3 1/2 Lengths",
+   "description": "Score obtained for winning by 3 1/2 lengths"
+  },
+  {
+   "id": 10,
+   "condition_type": 1,
+   "condition_value_1": 11,
+   "condition_value_2": 0,
+   "score": 1800,
+   "name": "3 Lengths",
+   "description": "Score obtained for winning by 3 lengths"
+  },
+  {
+   "id": 11,
+   "condition_type": 1,
+   "condition_value_1": 10,
+   "condition_value_2": 0,
+   "score": 1700,
+   "name": "2 1/2 Lengths",
+   "description": "Score obtained for winning by 2 1/2 lengths"
+  },
+  {
+   "id": 12,
+   "condition_type": 1,
+   "condition_value_1": 9,
+   "condition_value_2": 0,
+   "score": 1600,
+   "name": "2 Lengths",
+   "description": "Score obtained for winning by 2 lengths"
+  },
+  {
+   "id": 13,
+   "condition_type": 1,
+   "condition_value_1": 8,
+   "condition_value_2": 0,
+   "score": 1500,
+   "name": "1 3/4 Lengths",
+   "description": "Score obtained for winning by 1 3/4 lengths"
+  },
+  {
+   "id": 14,
+   "condition_type": 1,
+   "condition_value_1": 7,
+   "condition_value_2": 0,
+   "score": 1400,
+   "name": "1 1/2 Lengths",
+   "description": "Score obtained for winning by 1 1/2 lengths"
+  },
+  {
+   "id": 15,
+   "condition_type": 1,
+   "condition_value_1": 6,
+   "condition_value_2": 0,
+   "score": 1300,
+   "name": "1 1/4 Lengths",
+   "description": "Score obtained for winning by 1 1/4 lengths"
+  },
+  {
+   "id": 16,
+   "condition_type": 1,
+   "condition_value_1": 5,
+   "condition_value_2": 0,
+   "score": 1200,
+   "name": "1 Length",
+   "description": "Score obtained for winning by 1 length"
+  },
+  {
+   "id": 17,
+   "condition_type": 1,
+   "condition_value_1": 4,
+   "condition_value_2": 0,
+   "score": 1100,
+   "name": "3/4 Length",
+   "description": "Score obtained for winning by 3/4 length"
+  },
+  {
+   "id": 18,
+   "condition_type": 1,
+   "condition_value_1": 3,
+   "condition_value_2": 0,
+   "score": 1000,
+   "name": "1/2 Length",
+   "description": "Score obtained for winning by 1/2 length"
+  },
+  {
+   "id": 19,
+   "condition_type": 1,
+   "condition_value_1": 0,
+   "condition_value_2": 0,
+   "score": 5000,
+   "name": "Nose",
+   "description": "Score obtained for winning by a nose"
+  },
+  {
+   "id": 20,
+   "condition_type": 1,
+   "condition_value_1": 1,
+   "condition_value_2": 0,
+   "score": 3000,
+   "name": "Head",
+   "description": "Score obtained for winning by a head"
+  },
+  {
+   "id": 21,
+   "condition_type": 1,
+   "condition_value_1": 2,
+   "condition_value_2": 0,
+   "score": 2000,
+   "name": "Neck",
+   "description": "Score obtained for winning by a neck"
+  },
+  {
+   "id": 22,
+   "condition_type": 2,
+   "condition_value_1": 3,
+   "condition_value_2": 8,
+   "score": 4000,
+   "name": "Long Shot",
+   "description": "Score obtained for placing top 3 as 8th favorite or lower"
+  },
+  {
+   "id": 23,
+   "condition_type": 5,
+   "condition_value_1": 0,
+   "condition_value_2": 0,
+   "score": -500,
+   "name": "Rushed",
+   "description": "Score deducted for becoming Rushed"
+  },
+  {
+   "id": 24,
+   "condition_type": 6,
+   "condition_value_1": 0,
+   "condition_value_2": 0,
+   "score": -100,
+   "name": "Rushed (1 sec)",
+   "description": "Score deducted for every second spent Rushed"
+  },
+  {
+   "id": 25,
+   "condition_type": 7,
+   "condition_value_1": 1,
+   "condition_value_2": 0,
+   "score": 1000,
+   "name": "Strong Start",
+   "description": "Score obtained for a successful start in the race"
+  },
+  {
+   "id": 26,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 10,
+   "score": 2500,
+   "name": "Unique Skill Lvl 10 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 10 Unique Skill"
+  },
+  {
+   "id": 27,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 9,
+   "score": 2400,
+   "name": "Unique Skill Lvl 9 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 9 Unique Skill"
+  },
+  {
+   "id": 28,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 8,
+   "score": 2300,
+   "name": "Unique Skill Lvl 8 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 8 Unique Skill"
+  },
+  {
+   "id": 29,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 7,
+   "score": 2200,
+   "name": "Unique Skill Lvl 7 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 7 Unique Skill"
+  },
+  {
+   "id": 30,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 6,
+   "score": 2100,
+   "name": "Unique Skill Lvl 6 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 6 Unique Skill"
+  },
+  {
+   "id": 31,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 5,
+   "score": 2000,
+   "name": "Unique Skill Lvl 5 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 5 Unique Skill"
+  },
+  {
+   "id": 32,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 4,
+   "score": 1900,
+   "name": "Unique Skill Lvl 4 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 4 Unique Skill"
+  },
+  {
+   "id": 33,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 3,
+   "score": 1800,
+   "name": "Unique Skill Lvl 3 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 3 Unique Skill"
+  },
+  {
+   "id": 34,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 2,
+   "score": 1700,
+   "name": "Unique Skill Lvl 2 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 2 Unique Skill"
+  },
+  {
+   "id": 35,
+   "condition_type": 8,
+   "condition_value_1": 3,
+   "condition_value_2": 1,
+   "score": 1500,
+   "name": "Unique Skill Lvl 1 Activated (1-2★)",
+   "description": "Score obtained for a (1-2★) Umamusume activating a level 1 Unique Skill"
+  },
+  {
+   "id": 36,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 10,
+   "score": 3000,
+   "name": "Unique Skill Lvl 10 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 10 Unique Skill"
+  },
+  {
+   "id": 37,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 9,
+   "score": 2900,
+   "name": "Unique Skill Lvl 9 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 9 Unique Skill"
+  },
+  {
+   "id": 38,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 8,
+   "score": 2800,
+   "name": "Unique Skill Lvl 8 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 8 Unique Skill"
+  },
+  {
+   "id": 39,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 7,
+   "score": 2700,
+   "name": "Unique Skill Lvl 7 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 7 Unique Skill"
+  },
+  {
+   "id": 40,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 6,
+   "score": 2600,
+   "name": "Unique Skill Lvl 6 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 6 Unique Skill"
+  },
+  {
+   "id": 41,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 5,
+   "score": 2500,
+   "name": "Unique Skill Lvl 5 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 5 Unique Skill"
+  },
+  {
+   "id": 42,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 4,
+   "score": 2400,
+   "name": "Unique Skill Lvl 4 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 4 Unique Skill"
+  },
+  {
+   "id": 43,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 3,
+   "score": 2300,
+   "name": "Unique Skill Lvl 3 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 3 Unique Skill"
+  },
+  {
+   "id": 44,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 2,
+   "score": 2200,
+   "name": "Unique Skill Lvl 2 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 2 Unique Skill"
+  },
+  {
+   "id": 45,
+   "condition_type": 8,
+   "condition_value_1": 4,
+   "condition_value_2": 1,
+   "score": 2000,
+   "name": "Unique Skill Lvl 1 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 1 Unique Skill"
+  },
+  {
+   "id": 46,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 10,
+   "score": 3000,
+   "name": "Unique Skill Lvl 10 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 10 Unique Skill"
+  },
+  {
+   "id": 47,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 9,
+   "score": 2900,
+   "name": "Unique Skill Lvl 9 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 9 Unique Skill"
+  },
+  {
+   "id": 48,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 8,
+   "score": 2800,
+   "name": "Unique Skill Lvl 8 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 8 Unique Skill"
+  },
+  {
+   "id": 49,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 7,
+   "score": 2700,
+   "name": "Unique Skill Lvl 7 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 7 Unique Skill"
+  },
+  {
+   "id": 50,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 6,
+   "score": 2600,
+   "name": "Unique Skill Lvl 6 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 6 Unique Skill"
+  },
+  {
+   "id": 51,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 5,
+   "score": 2500,
+   "name": "Unique Skill Lvl 5 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 5 Unique Skill"
+  },
+  {
+   "id": 52,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 4,
+   "score": 2400,
+   "name": "Unique Skill Lvl 4 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 4 Unique Skill"
+  },
+  {
+   "id": 53,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 3,
+   "score": 2300,
+   "name": "Unique Skill Lvl 3 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 3 Unique Skill"
+  },
+  {
+   "id": 54,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 2,
+   "score": 2200,
+   "name": "Unique Skill Lvl 2 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 2 Unique Skill"
+  },
+  {
+   "id": 55,
+   "condition_type": 8,
+   "condition_value_1": 5,
+   "condition_value_2": 1,
+   "score": 2000,
+   "name": "Unique Skill Lvl 1 Activated (3★+)",
+   "description": "Score obtained for a (3★+) Umamusume activating a level 1 Unique Skill"
+  },
+  {
+   "id": 56,
+   "condition_type": 8,
+   "condition_value_1": 2,
+   "condition_value_2": 0,
+   "score": 1200,
+   "name": "Rare Skill Activated",
+   "description": "Score obtained for activating Rare Skills"
+  },
+  {
+   "id": 57,
+   "condition_type": 8,
+   "condition_value_1": 1,
+   "condition_value_2": 0,
+   "score": 500,
+   "name": "Skill Activated",
+   "description": "Score obtained for activating skills (negative skills not included)"
+  },
+  {
+   "id": 58,
+   "condition_type": 9,
+   "condition_value_1": 1,
+   "condition_value_2": 0,
+   "score": 1000,
+   "name": "Good Positioning (Mid-Race)",
+   "description": "Score obtained for being ahead of all other runners using the same strategy going into mid-race"
+  },
+  {
+   "id": 59,
+   "condition_type": 9,
+   "condition_value_1": 2,
+   "condition_value_2": 0,
+   "score": 1000,
+   "name": "Good Positioning (Late-Race)",
+   "description": "Score obtained for being ahead of all other runners using the same strategy going into late-race"
+  },
+  {
+   "id": 60,
+   "condition_type": 3,
+   "condition_value_1": 1,
+   "condition_value_2": 0,
+   "score": 10000,
+   "name": "1st place",
+   "description": "Score obtained for placing 1st"
+  },
+  {
+   "id": 61,
+   "condition_type": 3,
+   "condition_value_1": 2,
+   "condition_value_2": 0,
+   "score": 8000,
+   "name": "2nd place",
+   "description": "Score obtained for placing 2nd"
+  },
+  {
+   "id": 62,
+   "condition_type": 3,
+   "condition_value_1": 3,
+   "condition_value_2": 0,
+   "score": 7000,
+   "name": "3rd place",
+   "description": "Score obtained for placing 3rd"
+  },
+  {
+   "id": 63,
+   "condition_type": 3,
+   "condition_value_1": 4,
+   "condition_value_2": 0,
+   "score": 6000,
+   "name": "4th place",
+   "description": "Score obtained for placing 4th"
+  },
+  {
+   "id": 64,
+   "condition_type": 3,
+   "condition_value_1": 5,
+   "condition_value_2": 0,
+   "score": 5000,
+   "name": "5th place",
+   "description": "Score obtained for placing 5th"
+  },
+  {
+   "id": 65,
+   "condition_type": 3,
+   "condition_value_1": 6,
+   "condition_value_2": 0,
+   "score": 4000,
+   "name": "6th place",
+   "description": "Score obtained for placing 6th"
+  },
+  {
+   "id": 66,
+   "condition_type": 3,
+   "condition_value_1": 7,
+   "condition_value_2": 0,
+   "score": 4000,
+   "name": "7th place",
+   "description": "Score obtained for placing 7th"
+  },
+  {
+   "id": 67,
+   "condition_type": 3,
+   "condition_value_1": 8,
+   "condition_value_2": 0,
+   "score": 3000,
+   "name": "8th place",
+   "description": "Score obtained for placing 8th"
+  },
+  {
+   "id": 68,
+   "condition_type": 3,
+   "condition_value_1": 9,
+   "condition_value_2": 0,
+   "score": 3000,
+   "name": "9th place",
+   "description": "Score obtained for placing 9th"
+  },
+  {
+   "id": 69,
+   "condition_type": 3,
+   "condition_value_1": 10,
+   "condition_value_2": 0,
+   "score": 2000,
+   "name": "10th place",
+   "description": "Score obtained for placing 10th"
+  },
+  {
+   "id": 70,
+   "condition_type": 3,
+   "condition_value_1": 11,
+   "condition_value_2": 0,
+   "score": 2000,
+   "name": "11th place",
+   "description": "Score obtained for placing 11th"
+  },
+  {
+   "id": 71,
+   "condition_type": 3,
+   "condition_value_1": 12,
+   "condition_value_2": 0,
+   "score": 2000,
+   "name": "12th place",
+   "description": "Score obtained for placing 12th"
+  },
+  {
+   "id": 72,
+   "condition_type": 4,
+   "condition_value_1": 20,
+   "condition_value_2": 99999999,
+   "score": 2000,
+   "name": "Beat Target Time (2.0 secs)",
+   "description": "Score obtained for finishing 2.0 seconds under the standard course time"
+  },
+  {
+   "id": 73,
+   "condition_type": 4,
+   "condition_value_1": 19,
+   "condition_value_2": 20,
+   "score": 1900,
+   "name": "Beat Target Time (1.9 secs)",
+   "description": "Score obtained for finishing 1.9 seconds under the standard course time"
+  },
+  {
+   "id": 74,
+   "condition_type": 4,
+   "condition_value_1": 18,
+   "condition_value_2": 19,
+   "score": 1800,
+   "name": "Beat Target Time (1.8 secs)",
+   "description": "Score obtained for finishing 1.8 seconds under the standard course time"
+  },
+  {
+   "id": 75,
+   "condition_type": 4,
+   "condition_value_1": 17,
+   "condition_value_2": 18,
+   "score": 1700,
+   "name": "Beat Target Time (1.7 secs)",
+   "description": "Score obtained for finishing 1.7 seconds under the standard course time"
+  },
+  {
+   "id": 76,
+   "condition_type": 4,
+   "condition_value_1": 16,
+   "condition_value_2": 17,
+   "score": 1600,
+   "name": "Beat Target Time (1.6 secs)",
+   "description": "Score obtained for finishing 1.6 seconds under the standard course time"
+  },
+  {
+   "id": 77,
+   "condition_type": 4,
+   "condition_value_1": 15,
+   "condition_value_2": 16,
+   "score": 1500,
+   "name": "Beat Target Time (1.5 secs)",
+   "description": "Score obtained for finishing 1.5 seconds under the standard course time"
+  },
+  {
+   "id": 78,
+   "condition_type": 4,
+   "condition_value_1": 14,
+   "condition_value_2": 15,
+   "score": 1400,
+   "name": "Beat Target Time (1.4 secs)",
+   "description": "Score obtained for finishing 1.4 seconds under the standard course time"
+  },
+  {
+   "id": 79,
+   "condition_type": 4,
+   "condition_value_1": 13,
+   "condition_value_2": 14,
+   "score": 1300,
+   "name": "Beat Target Time (1.3 secs)",
+   "description": "Score obtained for finishing 1.3 seconds under the standard course time"
+  },
+  {
+   "id": 80,
+   "condition_type": 4,
+   "condition_value_1": 12,
+   "condition_value_2": 13,
+   "score": 1200,
+   "name": "Beat Target Time (1.2 secs)",
+   "description": "Score obtained for finishing 1.2 seconds under the standard course time"
+  },
+  {
+   "id": 81,
+   "condition_type": 4,
+   "condition_value_1": 11,
+   "condition_value_2": 12,
+   "score": 1100,
+   "name": "Beat Target Time (1.1 secs)",
+   "description": "Score obtained for finishing 1.1 seconds under the standard course time"
+  },
+  {
+   "id": 82,
+   "condition_type": 4,
+   "condition_value_1": 10,
+   "condition_value_2": 11,
+   "score": 1000,
+   "name": "Beat Target Time (1.0 secs)",
+   "description": "Score obtained for finishing 1.0 second under the standard course time"
+  },
+  {
+   "id": 83,
+   "condition_type": 4,
+   "condition_value_1": 9,
+   "condition_value_2": 10,
+   "score": 900,
+   "name": "Beat Target Time (0.9 secs)",
+   "description": "Score obtained for finishing 0.9 seconds under the standard course time"
+  },
+  {
+   "id": 84,
+   "condition_type": 4,
+   "condition_value_1": 8,
+   "condition_value_2": 9,
+   "score": 800,
+   "name": "Beat Target Time (0.8 secs)",
+   "description": "Score obtained for finishing 0.8 seconds under the standard course time"
+  },
+  {
+   "id": 85,
+   "condition_type": 4,
+   "condition_value_1": 7,
+   "condition_value_2": 8,
+   "score": 700,
+   "name": "Beat Target Time (0.7 secs)",
+   "description": "Score obtained for finishing 0.7 seconds under the standard course time"
+  },
+  {
+   "id": 86,
+   "condition_type": 4,
+   "condition_value_1": 6,
+   "condition_value_2": 7,
+   "score": 600,
+   "name": "Beat Target Time (0.6 secs)",
+   "description": "Score obtained for finishing 0.6 seconds under the standard course time"
+  },
+  {
+   "id": 87,
+   "condition_type": 4,
+   "condition_value_1": 5,
+   "condition_value_2": 6,
+   "score": 500,
+   "name": "Beat Target Time (0.5 secs)",
+   "description": "Score obtained for finishing 0.5 seconds under the standard course time"
+  },
+  {
+   "id": 88,
+   "condition_type": 4,
+   "condition_value_1": 4,
+   "condition_value_2": 5,
+   "score": 400,
+   "name": "Beat Target Time (0.4 secs)",
+   "description": "Score obtained for finishing 0.4 seconds under the standard course time"
+  },
+  {
+   "id": 89,
+   "condition_type": 4,
+   "condition_value_1": 3,
+   "condition_value_2": 4,
+   "score": 300,
+   "name": "Beat Target Time (0.3 secs)",
+   "description": "Score obtained for finishing 0.3 seconds under the standard course time"
+  },
+  {
+   "id": 90,
+   "condition_type": 4,
+   "condition_value_1": 2,
+   "condition_value_2": 3,
+   "score": 200,
+   "name": "Beat Target Time (0.2 secs)",
+   "description": "Score obtained for finishing 0.2 seconds under the standard course time"
+  },
+  {
+   "id": 91,
+   "condition_type": 4,
+   "condition_value_1": 1,
+   "condition_value_2": 2,
+   "score": 100,
+   "name": "Beat Target Time (0.1 secs)",
+   "description": "Score obtained for finishing 0.1 second under the standard course time"
+  },
+  {
+   "id": 93,
+   "condition_type": 10,
+   "condition_value_1": 1,
+   "condition_value_2": 1,
+   "score": 10000,
+   "name": "Victory",
+   "description": "Score obtained for getting more wins than your opponent"
+  },
+  {
+   "id": 94,
+   "condition_type": 11,
+   "condition_value_1": 3,
+   "condition_value_2": 3,
+   "score": 5000,
+   "name": "1st, 2nd & 3rd Place",
+   "description": "Score obtained for a 3-person team taking 1st, 2nd, and 3rd"
+  },
+  {
+   "id": 95,
+   "condition_type": 11,
+   "condition_value_1": 3,
+   "condition_value_2": 5,
+   "score": 4000,
+   "name": "All Members Placed",
+   "description": "Score obtained for a 3-person team all placing 5th or better"
+  },
+  {
+   "id": 96,
+   "condition_type": 11,
+   "condition_value_1": 2,
+   "condition_value_2": 2,
+   "score": 3000,
+   "name": "1st & 2nd Place",
+   "description": "Score obtained for a 2-person team placing both 1st and 2nd"
+  },
+  {
+   "id": 97,
+   "condition_type": 8,
+   "condition_value_1": 6,
+   "condition_value_2": 0,
+   "score": 1200,
+   "name": "Evolved Skill Activated",
+   "description": "Score obtained for activating evolved skills."
+  }
+ ],
+ "bonuses": [
+  {
+   "id": 1,
+   "condition_type": 1,
+   "condition_value_1": 1,
+   "condition_value_2": 0,
+   "score_rate": 1000,
+   "name": "Ace Bonus"
+  },
+  {
+   "id": 2,
+   "condition_type": 3,
+   "condition_value_1": 0,
+   "condition_value_2": 0,
+   "score_rate": 200000,
+   "name": "Opponent Rating Bonus"
+  },
+  {
+   "id": 4,
+   "condition_type": 4,
+   "condition_value_1": 2,
+   "condition_value_2": 0,
+   "score_rate": 200,
+   "name": "2 Streak Bonus"
+  },
+  {
+   "id": 5,
+   "condition_type": 4,
+   "condition_value_1": 3,
+   "condition_value_2": 0,
+   "score_rate": 300,
+   "name": "3 Streak Bonus"
+  },
+  {
+   "id": 6,
+   "condition_type": 4,
+   "condition_value_1": 4,
+   "condition_value_2": 0,
+   "score_rate": 400,
+   "name": "4 Streak Bonus"
+  },
+  {
+   "id": 7,
+   "condition_type": 4,
+   "condition_value_1": 5,
+   "condition_value_2": 0,
+   "score_rate": 500,
+   "name": "5 Streak Bonus"
+  },
+  {
+   "id": 8,
+   "condition_type": 5,
+   "condition_value_1": 0,
+   "condition_value_2": 0,
+   "score_rate": 0,
+   "name": "Support Bonus"
+  }
+ ],
+ "support_bonus": [
+  {
+   "level": 20,
+   "score_rate": 1
+  },
+  {
+   "level": 25,
+   "score_rate": 2
+  },
+  {
+   "level": 30,
+   "score_rate": 2
+  },
+  {
+   "level": 35,
+   "score_rate": 2
+  },
+  {
+   "level": 40,
+   "score_rate": 3
+  },
+  {
+   "level": 45,
+   "score_rate": 5
+  },
+  {
+   "level": 50,
+   "score_rate": 5
+  }
+ ],
+ "evaluation_rates": [
+  {
+   "proper_type": 1,
+   "proper_rank": 1,
+   "rate": 3000
+  },
+  {
+   "proper_type": 1,
+   "proper_rank": 2,
+   "rate": 4000
+  },
+  {
+   "proper_type": 1,
+   "proper_rank": 3,
+   "rate": 5000
+  },
+  {
+   "proper_type": 1,
+   "proper_rank": 4,
+   "rate": 6000
+  },
+  {
+   "proper_type": 1,
+   "proper_rank": 5,
+   "rate": 7000
+  },
+  {
+   "proper_type": 1,
+   "proper_rank": 6,
+   "rate": 9000
+  },
+  {
+   "proper_type": 1,
+   "proper_rank": 7,
+   "rate": 10000
+  },
+  {
+   "proper_type": 1,
+   "proper_rank": 8,
+   "rate": 10200
+  },
+  {
+   "proper_type": 2,
+   "proper_rank": 1,
+   "rate": 3000
+  },
+  {
+   "proper_type": 2,
+   "proper_rank": 2,
+   "rate": 4000
+  },
+  {
+   "proper_type": 2,
+   "proper_rank": 3,
+   "rate": 5000
+  },
+  {
+   "proper_type": 2,
+   "proper_rank": 4,
+   "rate": 6000
+  },
+  {
+   "proper_type": 2,
+   "proper_rank": 5,
+   "rate": 7000
+  },
+  {
+   "proper_type": 2,
+   "proper_rank": 6,
+   "rate": 9000
+  },
+  {
+   "proper_type": 2,
+   "proper_rank": 7,
+   "rate": 10000
+  },
+  {
+   "proper_type": 2,
+   "proper_rank": 8,
+   "rate": 10200
+  },
+  {
+   "proper_type": 3,
+   "proper_rank": 1,
+   "rate": 7000
+  },
+  {
+   "proper_type": 3,
+   "proper_rank": 2,
+   "rate": 7500
+  },
+  {
+   "proper_type": 3,
+   "proper_rank": 3,
+   "rate": 8000
+  },
+  {
+   "proper_type": 3,
+   "proper_rank": 4,
+   "rate": 8500
+  },
+  {
+   "proper_type": 3,
+   "proper_rank": 5,
+   "rate": 9000
+  },
+  {
+   "proper_type": 3,
+   "proper_rank": 6,
+   "rate": 9500
+  },
+  {
+   "proper_type": 3,
+   "proper_rank": 7,
+   "rate": 10000
+  },
+  {
+   "proper_type": 3,
+   "proper_rank": 8,
+   "rate": 10200
+  }
+ ],
+ "rank_steps": [
+  {
+   "step": 1,
+   "group": 1,
+   "min": 1,
+   "max": 2999,
+   "carats": 0,
+   "name": "F"
+  },
+  {
+   "step": 2,
+   "group": 2,
+   "min": 3000,
+   "max": 6999,
+   "carats": 50,
+   "name": "E"
+  },
+  {
+   "step": 3,
+   "group": 2,
+   "min": 7000,
+   "max": 12499,
+   "carats": 50,
+   "name": "E1"
+  },
+  {
+   "step": 4,
+   "group": 2,
+   "min": 12500,
+   "max": 19999,
+   "carats": 50,
+   "name": "E2"
+  },
+  {
+   "step": 5,
+   "group": 2,
+   "min": 20000,
+   "max": 27499,
+   "carats": 50,
+   "name": "E3"
+  },
+  {
+   "step": 6,
+   "group": 3,
+   "min": 27500,
+   "max": 34999,
+   "carats": 100,
+   "name": "D"
+  },
+  {
+   "step": 7,
+   "group": 3,
+   "min": 35000,
+   "max": 42499,
+   "carats": 100,
+   "name": "D1"
+  },
+  {
+   "step": 8,
+   "group": 3,
+   "min": 42500,
+   "max": 49999,
+   "carats": 100,
+   "name": "D2"
+  },
+  {
+   "step": 9,
+   "group": 3,
+   "min": 50000,
+   "max": 59999,
+   "carats": 100,
+   "name": "D3"
+  },
+  {
+   "step": 10,
+   "group": 4,
+   "min": 60000,
+   "max": 69999,
+   "carats": 150,
+   "name": "C"
+  },
+  {
+   "step": 11,
+   "group": 4,
+   "min": 70000,
+   "max": 79999,
+   "carats": 150,
+   "name": "C1"
+  },
+  {
+   "step": 12,
+   "group": 4,
+   "min": 80000,
+   "max": 89999,
+   "carats": 150,
+   "name": "C2"
+  },
+  {
+   "step": 13,
+   "group": 4,
+   "min": 90000,
+   "max": 99999,
+   "carats": 150,
+   "name": "C3"
+  },
+  {
+   "step": 14,
+   "group": 5,
+   "min": 100000,
+   "max": 114999,
+   "carats": 200,
+   "name": "B"
+  },
+  {
+   "step": 15,
+   "group": 5,
+   "min": 115000,
+   "max": 129999,
+   "carats": 200,
+   "name": "B1"
+  },
+  {
+   "step": 16,
+   "group": 5,
+   "min": 130000,
+   "max": 144999,
+   "carats": 200,
+   "name": "B2"
+  },
+  {
+   "step": 17,
+   "group": 5,
+   "min": 145000,
+   "max": 159999,
+   "carats": 200,
+   "name": "B3"
+  },
+  {
+   "step": 18,
+   "group": 6,
+   "min": 160000,
+   "max": 169999,
+   "carats": 250,
+   "name": "A"
+  },
+  {
+   "step": 19,
+   "group": 6,
+   "min": 170000,
+   "max": 179999,
+   "carats": 250,
+   "name": "A1"
+  },
+  {
+   "step": 20,
+   "group": 6,
+   "min": 180000,
+   "max": 189999,
+   "carats": 250,
+   "name": "A2"
+  },
+  {
+   "step": 21,
+   "group": 6,
+   "min": 190000,
+   "max": 199999,
+   "carats": 250,
+   "name": "A3"
+  },
+  {
+   "step": 22,
+   "group": 6,
+   "min": 200000,
+   "max": 209999,
+   "carats": 250,
+   "name": "A4"
+  },
+  {
+   "step": 23,
+   "group": 6,
+   "min": 210000,
+   "max": 219999,
+   "carats": 250,
+   "name": "A5"
+  },
+  {
+   "step": 24,
+   "group": 7,
+   "min": 220000,
+   "max": 229999,
+   "carats": 300,
+   "name": "S"
+  },
+  {
+   "step": 25,
+   "group": 7,
+   "min": 230000,
+   "max": 239999,
+   "carats": 300,
+   "name": "S1"
+  },
+  {
+   "step": 26,
+   "group": 7,
+   "min": 240000,
+   "max": 249999,
+   "carats": 300,
+   "name": "S2"
+  },
+  {
+   "step": 27,
+   "group": 7,
+   "min": 250000,
+   "max": 254999,
+   "carats": 300,
+   "name": "S3"
+  },
+  {
+   "step": 28,
+   "group": 7,
+   "min": 255000,
+   "max": 259999,
+   "carats": 300,
+   "name": "S4"
+  },
+  {
+   "step": 29,
+   "group": 7,
+   "min": 260000,
+   "max": 264999,
+   "carats": 300,
+   "name": "S5"
+  },
+  {
+   "step": 30,
+   "group": 8,
+   "min": 265000,
+   "max": 269999,
+   "carats": 500,
+   "name": "SS"
+  },
+  {
+   "step": 31,
+   "group": 8,
+   "min": 270000,
+   "max": 274999,
+   "carats": 500,
+   "name": "SS1"
+  },
+  {
+   "step": 32,
+   "group": 8,
+   "min": 275000,
+   "max": 279999,
+   "carats": 500,
+   "name": "SS2"
+  },
+  {
+   "step": 33,
+   "group": 8,
+   "min": 280000,
+   "max": 284999,
+   "carats": 500,
+   "name": "SS3"
+  },
+  {
+   "step": 34,
+   "group": 8,
+   "min": 285000,
+   "max": 289999,
+   "carats": 500,
+   "name": "SS4"
+  },
+  {
+   "step": 35,
+   "group": 8,
+   "min": 290000,
+   "max": 294999,
+   "carats": 500,
+   "name": "SS5"
+  },
+  {
+   "step": 36,
+   "group": 9,
+   "min": 295000,
+   "max": 301499,
+   "carats": 500,
+   "name": "UG"
+  },
+  {
+   "step": 37,
+   "group": 9,
+   "min": 301500,
+   "max": 307999,
+   "carats": 500,
+   "name": "UG1"
+  },
+  {
+   "step": 38,
+   "group": 9,
+   "min": 308000,
+   "max": 314499,
+   "carats": 500,
+   "name": "UG2"
+  },
+  {
+   "step": 39,
+   "group": 9,
+   "min": 314500,
+   "max": 320999,
+   "carats": 500,
+   "name": "UG3"
+  },
+  {
+   "step": 40,
+   "group": 9,
+   "min": 321000,
+   "max": 327499,
+   "carats": 500,
+   "name": "UG4"
+  },
+  {
+   "step": 41,
+   "group": 9,
+   "min": 327500,
+   "max": 333999,
+   "carats": 500,
+   "name": "UG5"
+  },
+  {
+   "step": 42,
+   "group": 9,
+   "min": 334000,
+   "max": 340499,
+   "carats": 500,
+   "name": "UG6"
+  },
+  {
+   "step": 43,
+   "group": 9,
+   "min": 340500,
+   "max": 346999,
+   "carats": 500,
+   "name": "UG7"
+  },
+  {
+   "step": 44,
+   "group": 9,
+   "min": 347000,
+   "max": 353499,
+   "carats": 500,
+   "name": "UG8"
+  },
+  {
+   "step": 45,
+   "group": 9,
+   "min": 353500,
+   "max": 359999,
+   "carats": 500,
+   "name": "UG9"
+  },
+  {
+   "step": 46,
+   "group": 10,
+   "min": 360000,
+   "max": 367499,
+   "carats": 500,
+   "name": "UF"
+  },
+  {
+   "step": 47,
+   "group": 10,
+   "min": 367500,
+   "max": 374999,
+   "carats": 500,
+   "name": "UF1"
+  },
+  {
+   "step": 48,
+   "group": 10,
+   "min": 375000,
+   "max": 382499,
+   "carats": 500,
+   "name": "UF2"
+  },
+  {
+   "step": 49,
+   "group": 10,
+   "min": 382500,
+   "max": 389999,
+   "carats": 500,
+   "name": "UF3"
+  },
+  {
+   "step": 50,
+   "group": 10,
+   "min": 390000,
+   "max": 397499,
+   "carats": 500,
+   "name": "UF4"
+  },
+  {
+   "step": 51,
+   "group": 10,
+   "min": 397500,
+   "max": 404999,
+   "carats": 500,
+   "name": "UF5"
+  },
+  {
+   "step": 52,
+   "group": 10,
+   "min": 405000,
+   "max": 412499,
+   "carats": 500,
+   "name": "UF6"
+  },
+  {
+   "step": 53,
+   "group": 10,
+   "min": 412500,
+   "max": 419999,
+   "carats": 500,
+   "name": "UF7"
+  },
+  {
+   "step": 54,
+   "group": 10,
+   "min": 420000,
+   "max": 427499,
+   "carats": 500,
+   "name": "UF8"
+  },
+  {
+   "step": 55,
+   "group": 10,
+   "min": 427500,
+   "max": 434999,
+   "carats": 500,
+   "name": "UF9"
+  },
+  {
+   "step": 56,
+   "group": 11,
+   "min": 435000,
+   "max": 443499,
+   "carats": 500,
+   "name": "UE"
+  },
+  {
+   "step": 57,
+   "group": 11,
+   "min": 443500,
+   "max": 451999,
+   "carats": 500,
+   "name": "UE1"
+  },
+  {
+   "step": 58,
+   "group": 11,
+   "min": 452000,
+   "max": 460499,
+   "carats": 500,
+   "name": "UE2"
+  },
+  {
+   "step": 59,
+   "group": 11,
+   "min": 460500,
+   "max": 468999,
+   "carats": 500,
+   "name": "UE3"
+  },
+  {
+   "step": 60,
+   "group": 11,
+   "min": 469000,
+   "max": 477499,
+   "carats": 500,
+   "name": "UE4"
+  },
+  {
+   "step": 61,
+   "group": 11,
+   "min": 477500,
+   "max": 485999,
+   "carats": 500,
+   "name": "UE5"
+  },
+  {
+   "step": 62,
+   "group": 11,
+   "min": 486000,
+   "max": 494499,
+   "carats": 500,
+   "name": "UE6"
+  },
+  {
+   "step": 63,
+   "group": 11,
+   "min": 494500,
+   "max": 502999,
+   "carats": 500,
+   "name": "UE7"
+  },
+  {
+   "step": 64,
+   "group": 11,
+   "min": 503000,
+   "max": 511499,
+   "carats": 500,
+   "name": "UE8"
+  },
+  {
+   "step": 65,
+   "group": 11,
+   "min": 511500,
+   "max": 519999,
+   "carats": 500,
+   "name": "UE9"
+  },
+  {
+   "step": 66,
+   "group": 12,
+   "min": 520000,
+   "max": 528999,
+   "carats": 500,
+   "name": "UD"
+  },
+  {
+   "step": 67,
+   "group": 12,
+   "min": 529000,
+   "max": 537999,
+   "carats": 500,
+   "name": "UD1"
+  },
+  {
+   "step": 68,
+   "group": 12,
+   "min": 538000,
+   "max": 546999,
+   "carats": 500,
+   "name": "UD2"
+  },
+  {
+   "step": 69,
+   "group": 12,
+   "min": 547000,
+   "max": 555999,
+   "carats": 500,
+   "name": "UD3"
+  },
+  {
+   "step": 70,
+   "group": 12,
+   "min": 556000,
+   "max": 564999,
+   "carats": 500,
+   "name": "UD4"
+  },
+  {
+   "step": 71,
+   "group": 12,
+   "min": 565000,
+   "max": 573999,
+   "carats": 500,
+   "name": "UD5"
+  },
+  {
+   "step": 72,
+   "group": 12,
+   "min": 574000,
+   "max": 582999,
+   "carats": 500,
+   "name": "UD6"
+  },
+  {
+   "step": 73,
+   "group": 12,
+   "min": 583000,
+   "max": 591999,
+   "carats": 500,
+   "name": "UD7"
+  },
+  {
+   "step": 74,
+   "group": 12,
+   "min": 592000,
+   "max": 600999,
+   "carats": 500,
+   "name": "UD8"
+  },
+  {
+   "step": 75,
+   "group": 12,
+   "min": 601000,
+   "max": 99999999,
+   "carats": 500,
+   "name": "UD9"
+  }
+ ],
+ "classes": [
+  {
+   "team_class": 1,
+   "runners_per_race": 1,
+   "class_up_range": 100,
+   "class_down_range": 0
+  },
+  {
+   "team_class": 2,
+   "runners_per_race": 2,
+   "class_up_range": 90,
+   "class_down_range": 0
+  },
+  {
+   "team_class": 3,
+   "runners_per_race": 3,
+   "class_up_range": 80,
+   "class_down_range": 0
+  },
+  {
+   "team_class": 4,
+   "runners_per_race": 3,
+   "class_up_range": 60,
+   "class_down_range": 15
+  },
+  {
+   "team_class": 5,
+   "runners_per_race": 3,
+   "class_up_range": 30,
+   "class_down_range": 30
+  },
+  {
+   "team_class": 6,
+   "runners_per_race": 3,
+   "class_up_range": 0,
+   "class_down_range": 60
+  }
+ ]
+}

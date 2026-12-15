@@ -376,11 +376,14 @@ class AnalyticsSupporterTests(CalculatorTestCase):
     """Active patrons by tier; linked leaves staff out; email never read."""
 
     def test_counts_by_tier_in_tier_order(self):
+        named = make_user('linked')
+        named.display_name = 'Named'
+        named.save()
         top = PatreonTier.objects.create(name='Classic Class', order=0)
         junior = PatreonTier.objects.create(name='Junior Class', order=10)
         PatreonSupporter.objects.create(
-            display_name='A', patreon_user_id='1', tier=junior, is_public=True,
-            linked_user=make_user('linked'), email='a@example.com')
+            display_name='A', patreon_user_id='1', tier=junior,
+            linked_user=named, email='a@example.com')
         PatreonSupporter.objects.create(
             display_name='B', patreon_user_id='2', tier=junior,
             linked_user=make_user('staff', is_staff=True))
@@ -390,8 +393,8 @@ class AnalyticsSupporterTests(CalculatorTestCase):
         report = build_analytics_report()
         self.assertEqual(
             report['supporters'],
-            [{'tier': 'Classic Class', 'active': 1, 'linked': 0, 'public': 0},
-             {'tier': 'Junior Class', 'active': 2, 'linked': 1, 'public': 1}])
+            [{'tier': 'Classic Class', 'active': 1, 'linked': 0, 'named': 0},
+             {'tier': 'Junior Class', 'active': 2, 'linked': 1, 'named': 1}])
         self.assertEqual(report['comparison']['figures']['active_supporters']['now'], 3)
         self.assertNotIn('a@example.com', json.dumps(report, default=str))
 

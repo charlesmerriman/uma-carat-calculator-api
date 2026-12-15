@@ -92,9 +92,13 @@ from calculatorapi.views.pvp_guide_editor import (
 from calculatorapi.views.pvp_catalogue import pvp_catalogue
 from calculatorapi.views.race_course import race_course_shape, race_course_skill_zones
 from calculatorapi.views.rankings import (
-    rankings_gallery, rankings_guides, rankings_players, rankings_pull_plans, rankings_pvp,
+    rankings_gallery, rankings_guides, rankings_players, rankings_pull_plans, rankings_pvp, rankings_team_trials,
 )
 from calculatorapi.views.skills import skill_detail, skill_list
+from calculatorapi.views.team_trials import (
+    team_trials_lineup_detail, team_trials_lineup_list, team_trials_rules_view, team_trials_week_detail,
+    team_trials_week_list,
+)
 from calculatorapi.views.encyclopedia import (
     encyclopedia_card, encyclopedia_card_effects, encyclopedia_index, encyclopedia_uma,
 )
@@ -107,6 +111,9 @@ from calculatorapi.views.gallery import (
     gallery_comment_vote,
     guide_comments,
     gallery_my_posts,
+    gallery_post_save,
+    gallery_saved,
+    gallery_upvoted,
     gallery_post_comments,
     gallery_post_copy,
     gallery_post_detail,
@@ -319,6 +326,16 @@ urlpatterns = [
     path("rankings/pull-plans", rankings_pull_plans, name="rankings-pull-plans"),
     path("rankings/pvp/<str:kind>/<int:event_id>", rankings_pvp, name="rankings-pvp"),
     path("rankings/players", rankings_players, name="rankings-players"),
+    path("rankings/team-trials", rankings_team_trials, name="rankings-team-trials"),
+    # Team Trials' rule tables as the game's files give them: score lines,
+    # bonuses, aptitude rates, Team Rank steps, classes. Public, browser-cached.
+    # → views/team_trials.py
+    path("team-trials/rules", team_trials_rules_view, name="team-trials-rules"),
+    # A player's two Team Trials lineups (current and goal), each saved whole.
+    path("team-trials/lineups", team_trials_lineup_list, name="team-trials-lineup-list"),
+    path("team-trials/lineups/<str:kind>", team_trials_lineup_detail, name="team-trials-lineup-detail"),
+    path("team-trials/weeks", team_trials_week_list, name="team-trials-week-list"),
+    path("team-trials/weeks/<str:week_start>", team_trials_week_detail, name="team-trials-week-detail"),
     # Every skill a player may read about, and one skill in full: the Skills
     # page and the guide editor's picker. Public, cached. → views/skills.py
     path("skills", skill_list, name="skill-list"),
@@ -376,8 +393,11 @@ urlpatterns = [
     # One gallery post, whatever gallery it is in: read, take down, vote,
     # count a view, copy. → views/gallery.py
     path("gallery/my-posts", gallery_my_posts, name="gallery-my-posts"),
+    path("gallery/saved", gallery_saved, name="gallery-saved"),
+    path("gallery/upvoted", gallery_upvoted, name="gallery-upvoted"),
     path("gallery/posts/<str:public_id>", gallery_post_detail, name="gallery-post-detail"),
     path("gallery/posts/<str:public_id>/vote", gallery_post_vote, name="gallery-post-vote"),
+    path("gallery/posts/<str:public_id>/save", gallery_post_save, name="gallery-post-save"),
     path("gallery/posts/<str:public_id>/view", gallery_post_view, name="gallery-post-view"),
     path("gallery/posts/<str:public_id>/copy", gallery_post_copy, name="gallery-post-copy"),
     path("gallery/posts/<str:public_id>/comments", gallery_post_comments, name="gallery-post-comments"),

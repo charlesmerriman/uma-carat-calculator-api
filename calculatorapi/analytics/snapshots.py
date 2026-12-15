@@ -72,6 +72,8 @@ FIGURES = [
     # Shape v4 on. Earlier snapshots have no supporters key and read None.
     ("active_supporters", "Active supporters",
      lambda report: sum(row["active"] for row in report["supporters"])),
+    # Shape v6 on.
+    ("team_trials_lineups", "Team Trials lineups", lambda report: report["team_trials"]["lineups"]),
 ]
 
 

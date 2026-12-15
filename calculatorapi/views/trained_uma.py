@@ -16,7 +16,8 @@ GET /pvp-catalogue):
     {id, uma, label, speed, stamina, power, guts, wit,
      apt: {turf, dirt, short, mile, medium, long, front, pace, late, end},
      rank_score, rank_grade, source: "import" | "manual", import_key, missing_from_import,
-     memo, is_borrowed, trained_at, has_game_data, skills: [{skill, level}], created_at, updated_at}
+     memo, is_borrowed, trained_at, running_style, has_game_data, skills: [{skill, level}],
+     created_at, updated_at}
 
 plus, on GET /trained-umas/<id> only, `game_data` (the raw game object, or
 null; about 7 KB a veteran, so the list leaves it out) and `sparks`, the names
@@ -202,6 +203,8 @@ def serialize_veteran(veteran, with_game_data=False):
         "memo": veteran.memo,
         "is_borrowed": veteran.is_borrowed,
         "trained_at": veteran.trained_at,
+        # The strategy she was trained on, the game's 1..4; null for a hand entry.
+        "running_style": veteran.running_style,
         # From the source, not the column: the list defers game_data, and
         # reading it here would load every row's 7 KB one by one.
         "has_game_data": veteran.source == "import",

@@ -15,6 +15,7 @@ from calculatorapi import rankings_public
 from calculatorapi.rankings_public import FAVOURITES_TOP, PULL_PLANS_TOP, TOP, sparse
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import auth_client, make_champions_meeting, make_user
+from calculatorapi.views import team_trials as team_trials_views
 
 FIXTURE = Path(__file__).parent / "fixtures" / "pull_plan_rows_parity.json"
 GENERATED = "2026-12-02T00:00:00+00:00"
@@ -168,6 +169,9 @@ class PullPlansCutTests(CalculatorTestCase):
         self.assertEqual([row["id"] for row in body["banners"]], list(range(3, 3 + PULL_PLANS_TOP)))
 
 
+# The Team Trials numbers refuse a guest while the planner is in early access
+# (test_team_trials_counts); these are about the two answers of an open route.
+@mock.patch.object(team_trials_views, "EARLY_ACCESS_ONLY", False)
 class RoutesTests(CalculatorTestCase):
     """Through the routes: two answers per URL, never cached on the way, and an
     allow-list that fails when a full payload gains a key."""
@@ -179,6 +183,7 @@ class RoutesTests(CalculatorTestCase):
             "gallery": f"/rankings/gallery/cm/{self.cm.id}",
             "players": "/rankings/players",
             "pull-plans": "/rankings/pull-plans",
+            "team-trials": "/rankings/team-trials",
         }
         self.staff, _ = auth_client(make_user("staff", is_staff=True))
 

@@ -5540,6 +5540,83 @@
   ]
  },
  {
+  "chara_id": 1085,
+  "goals": [
+   {
+    "turn": 12,
+    "kind": 1,
+    "race": "Junior Make Debut",
+    "grade": 900,
+    "top": 0,
+    "race_instance_id": 904186
+   },
+   {
+    "turn": 29,
+    "kind": 1,
+    "race": "Fillies' Revue",
+    "grade": 200,
+    "top": 5,
+    "race_instance_id": 200801
+   },
+   {
+    "turn": 31,
+    "kind": 1,
+    "race": "Oka Sho",
+    "grade": 100,
+    "top": 5,
+    "race_instance_id": 100401
+   },
+   {
+    "turn": 34,
+    "kind": 1,
+    "race": "Japanese Oaks",
+    "grade": 100,
+    "top": 0,
+    "race_instance_id": 100901
+   },
+   {
+    "turn": 41,
+    "kind": 1,
+    "race": "Rose Stakes",
+    "grade": 200,
+    "top": 3,
+    "race_instance_id": 202201
+   },
+   {
+    "turn": 54,
+    "kind": 1,
+    "race": "Takamatsunomiya Kinen",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 100201
+   },
+   {
+    "turn": 59,
+    "kind": 1,
+    "race": "Yasuda Kinen",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 101101
+   },
+   {
+    "turn": 66,
+    "kind": 1,
+    "race": "Sprinters Stakes",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 101301
+   },
+   {
+    "turn": 70,
+    "kind": 1,
+    "race": "Mile Championship",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 101801
+   }
+  ]
+ },
+ {
   "chara_id": 1087,
   "goals": [
    {

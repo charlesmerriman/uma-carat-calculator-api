@@ -6937,6 +6937,86 @@
    ]
   },
   {
+   "skill_id": 108501111,
+   "card_id": 108501,
+   "rank": 3,
+   "start_date": 1797285600,
+   "conditions": [
+    {
+     "id": 10850101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Beat Twin Turbo in the Spice Queen Championship in the Career event \"Leave No Flaw Exposed\""
+    },
+    {
+     "id": 10850102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10850103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    },
+    {
+     "id": 10850104,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    }
+   ]
+  },
+  {
+   "skill_id": 108501211,
+   "card_id": 108501,
+   "rank": 5,
+   "start_date": 1797285600,
+   "conditions": [
+    {
+     "id": 10850105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 sprint races"
+    },
+    {
+     "id": 10850106,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 mile races"
+    },
+    {
+     "id": 10850107,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 sprint race skills"
+    },
+    {
+     "id": 10850108,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 mile race skills"
+    }
+   ]
+  },
+  {
    "skill_id": 108701111,
    "card_id": 108701,
    "rank": 3,

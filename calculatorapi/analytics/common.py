@@ -18,7 +18,8 @@ import datetime
 #                   sign_in_providers, supporters, feature_adoption,
 #                   favourite_umas
 #   v5  2026-10-09  + landing_pages, referrers
-REPORT_SHAPE = "analytics:report:v5"
+#   v6  2026-12-14  + team_trials
+REPORT_SHAPE = "analytics:report:v6"
 
 
 # ── Sanity bounds ────────────────────────────────────────────────────────────

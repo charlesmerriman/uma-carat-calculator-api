@@ -253,6 +253,11 @@ UNFOLD = {
                         "icon": "bolt",
                         "link": reverse_lazy("admin:calculatorapi_skill_changelist"),
                     },
+                    {
+                        "title": _("Character nicknames"),
+                        "icon": "badge",
+                        "link": reverse_lazy("admin:calculatorapi_characternicknames_changelist"),
+                    },
                 ],
             },
             {
@@ -521,6 +526,8 @@ REST_FRAMEWORK = {
         # Every upvote and take-back. Generous: clicking around a feed is
         # honest use; a script running votes up is capped.
         "gallery_vote": "120/hour",
+        # Saving a post and taking it back, at the vote's rate.
+        "gallery_save": "120/hour",
         # Checked by hand, so an over-limit view is dropped rather than
         # answered 429 (the client fires and forgets).
         "gallery_view": "300/hour",
@@ -964,6 +971,15 @@ CACHES = {
         "LOCATION": "site-news",
         "OPTIONS": {"MAX_ENTRIES": 4},
     },
+    # Henry's latest long-form videos (calculatorapi/youtube_feed.py): three
+    # small keys (the fresh list, the last good list, the refresh claim), read
+    # by GET /site-content and the bell's site news. Its own alias so it never
+    # crowds "default". Same single-process caveat.
+    "youtube": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "youtube",
+        "OPTIONS": {"MAX_ENTRIES": 4},
+    },
     # Admin mode's needs-attention answer (calculatorapi/site_admin/attention.py):
     # ONE key, tens of KB, rebuilt at most every five minutes and dropped on
     # every admin write. Its own alias so it never crowds "default". Same
@@ -1041,6 +1057,13 @@ RATE_LIMIT_ADDRESS_MODE = "off" if _TEST_RUN else os.getenv("RATE_LIMIT_ADDRESS_
 # A request whose X-Build-Key matches skips the limit: the web build fetches
 # ~3,080 pages. Blank: no exemption. Same value as the site's PRERENDER_API_KEY.
 RATE_LIMIT_BUILD_KEY = os.getenv("RATE_LIMIT_BUILD_KEY", "")
+
+# Whether the server reads Henry's public YouTube feed (calculatorapi/youtube_feed.py).
+# Off for a test run, on the same two paths as the rate limit above (here for
+# spawned workers, calculatorproject/test_runner.py for the rest): GET /account
+# and GET /site-content both reach the feed, so without this nearly every test
+# would call YouTube. tests/test_youtube_feed.py turns it on with requests.get mocked.
+YOUTUBE_FEED_ENABLED = not _TEST_RUN
 
 # Log all Django errors to stdout so DigitalOcean runtime logs capture tracebacks.
 # Without this, Django silently swallows 500 errors when DEBUG=False.

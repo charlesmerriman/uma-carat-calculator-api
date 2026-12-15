@@ -32,6 +32,30 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: team-trials-and-pvp-new-look
+  date: 2026-12-15
+  title: "The Team Trials planner, a new look for PvP guides, and saved posts"
+  version: "v2.35"
+  changes:
+    - added: "Introducing the Team Trials planner, right beside Events on the PvP page! Supporters get it first."
+    - added: "Lay out your fifteen runners race by race from your Collection or from umas you plan to train, see what your lineup leaves on the table with Score check, keep a goal lineup beside it and let Train next say who to work on. Load a umadump match file to fill in the lineup you raced, keep a weekly log of your results, share a lineup as a picture, and see who other players run in each race on the Rankings page."
+    - changed: "PvP guides have a new look. The style ranking runs across the top with bigger umas, the event's art and schedule head the page, and decks, skills and recommended umas are easier to scan."
+    - added: "Jump to a guide's Umas, Skills or Decks from the links beside the style tabs."
+    - added: "My team has arrows to reorder your umas."
+    - changed: "Gallery teams are cards now."
+    - added: "You can mark an uma on My team as your debuffer. Her deck is optional, so the team can go up on the Gallery without it, and CM Runs remember who the debuffer was."
+    - added: "Save any Gallery team, Library plan or community guide and find it again on your Account page under Saved. Upvoted lists everything you've upvoted."
+    - added: "Pull Plan Library posts can carry a sticker: Advice Wanted, Guide or Oshi Player. Pick one when you post, change it any time, and filter the Library by it."
+    - added: "The home page plays Henry Handsome Derby's latest video, and the bell tells you when he posts a new one. You can turn that off on your Account page."
+    - changed: "The supporter list on the home page thanks you by your display name on the site. Link your Patreon and set a name on your Account page to be listed, or hide it there."
+    - added: "The calculator's banner list finds a banner by any uma or support card on it, or by a card's ID."
+    - changed: "On phones, a banner's events on the Timeline take far less room. Tap Rewards to see what one pays."
+    - added: "Encyclopedia card and uma pages show the first Champions Meeting you can use them in, with a link to its guide."
+    - fixed: "An event's free support card is dated by its event in the Encyclopedia."
+    - fixed: "The PvP event picker shows every event's full date. The star that made Champions Meetings and League of Heroes look alike is gone."
+    - fixed: "The tabs under the top bar stay put when you scroll."
+    - added: "New skills from the latest Global update are in."
+
 - key: sharing-levels-and-december-data
   date: 2026-12-10
   title: "December's umas, cards and skills, one way to share a plan, and Stick to top on phones"

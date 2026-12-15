@@ -2,8 +2,9 @@
 GET    /account — who the caller is, and what they are entitled to.
 PATCH  /account — change the preferences an account has: a display name, the
                   list of favourite umas ("oshis") whose first entry is their
-                  picture, and whether their supporter tier shows in the
-                  gallery (show_supporter_badge).
+                  picture, whether their supporter tier shows in the
+                  gallery (show_supporter_badge), and whether the home page's
+                  supporter list names them (show_name_on_supporters).
 DELETE /account — remove the caller's account and everything that is theirs.
 
 WHY THIS IS ITS OWN ROUTE
@@ -69,9 +70,11 @@ models/social_account.py is about what we LEARN from a provider, and these are
 things the person TELLS us. The display name is still personal data (a chosen
 name is), so purge_user_pii blanks it; the oshis are not, and survive.
 
-The display name is served only here, to its owner. It never reaches
-GET /supporters or any other public route — the thank-you list stays the
-Patreon-side name with Patreon-side consent.
+The display name is public in two places only: beside the gallery posts and
+comments the person makes (public_identity.py), and on GET /supporters while
+their Patreon is linked and `show_name_on_supporters` is on (on by default,
+Henry 2026-12-11; views/patreon_supporters.py). The supporter list shows no
+Patreon-side name any more (notes/supporter-names-plan.md).
 
 OSHIS: ONE FOR EVERYONE, MORE FOR SUPPORTERS (AND STAFF)
 ---------------------------------------------------------
@@ -206,10 +209,12 @@ class AccountPreferencesSerializer(serializers.ModelSerializer):
         # show_supporter_badge: the person's switch for their tier and look
         # beside gallery posts and comments (public_identity.poster_block).
         # show_shared_plans_on_card: the same, for their profile card.
+        # show_name_on_supporters: whether the home page's supporter list
+        # thanks them by their display name (views/patreon_supporters.py).
         # notifications_off: the bell's kinds this person switched off.
         fields = [
             "display_name", "oshis", "show_supporter_badge", "show_shared_plans_on_card",
-            "notifications_off",
+            "show_name_on_supporters", "notifications_off",
         ]
 
     def validate_notifications_off(self, keys):
@@ -423,6 +428,9 @@ def _account_summary(request):
         # Whether their tier and look show beside their gallery posts and
         # comments. Their own switch; the pledge itself is unaffected.
         "show_supporter_badge": user.show_supporter_badge,
+        # Whether the home page's supporter list names them by display_name
+        # while their Patreon is linked. On by default.
+        "show_name_on_supporters": user.show_name_on_supporters,
         # Whether their shared plans are listed on their profile card.
         "show_shared_plans_on_card": user.show_shared_plans_on_card,
         # null, not "", when there is no picture: the client draws its own

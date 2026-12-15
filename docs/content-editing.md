@@ -261,6 +261,19 @@ gets a gold star in the calculator's banner dropdown. The uma banner and the
 support banner in the same window are separate, so ticking one leaves the other
 alone. Use it sparingly — a star on everything is a star on nothing.
 
+### Nicknames for search
+
+Players call characters by nicknames ("Golshi" for Gold Ship). Type them once per
+character and the site's search boxes find every outfit and support card of hers by any of
+them. Nobody sees the nicknames themselves.
+
+In Admin view, open any of her outfits or cards in the Encyclopedia and choose
+**Nicknames** in the admin bar's menu: the card opens on her nicknames, or on a new
+record with her id filled in. One nickname per line. Spelling and capitals are up to you;
+repeats and blank lines are dropped when you save. For a long list at once, use the Lab: its
+Sheet has a **Character nicknames** table under Characters, and a script can add records for
+characters who have none yet.
+
 ### A card's purpose
 
 Every uma and support card has a **Purpose** box, under **Shown to players**.
@@ -479,28 +492,24 @@ The thank-you list at the bottom of the home page. Two pages in **Site content**
   supporters, so write it as something you are happy for visitors to read.
   Put your *highest* tier on the lowest order number — the site reads the first
   tier as the top one and gives it the strongest styling.
-- **Patreon supporters** — the people. Each has a **display name**, an **email**,
-  a tier, and three switches.
+- **Patreon supporters** — the people. Each has their **Patreon name**, an **email**,
+  a tier, and whether the pledge is active.
 
   The email is filled in by the import and is **only ever visible to you, here**.
   It is never shown on the website. It's there so you can tell two supporters
   apart when their names look alike, or when somebody changes their Patreon name
   and turns up as a second row — you can also search the list by it.
 
-**"Show name publicly" is the important one, and it starts switched off.**
-
-A supporter with it off is still thanked — they are counted in the *"… and 12
-anonymous supporters"* line — but their name never appears. Switch it on only for
-a name the person chose to be thanked by. This matters because Patreon's export
-often lists someone's **real name from their payment details** rather than the
-handle they use publicly, and nobody has agreed to have that put on a website.
-
-You can flip the switch for lots of people at once from the supporters list
-screen, then hit Save.
+**Names on the website take care of themselves.** The home page thanks a supporter by the
+display name they set on their own account on the site, once they have linked their
+Patreon there, and they can hide it from their Account page. Everyone else is counted
+in the *"… and 12 anonymous supporters"* line. The Patreon name on this page is never
+shown on the website: Patreon's export often lists someone's **real name from their
+payment details**. There is nothing to tick.
 
 **"Is active"** — switch this off when someone's pledge ends. Don't delete the
-row: keeping it means that if they come back you still have their details and
-your publish decision, instead of starting over.
+row: keeping it means that if they come back you still have their details,
+instead of starting over.
 
 ### Importing the monthly CSV
 

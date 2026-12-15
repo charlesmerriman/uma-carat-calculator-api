@@ -45,12 +45,23 @@ class AccountPreferencesTests(CalculatorTestCase):  # pylint: disable=too-many-p
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             set(response.json()),
-            {"username", "display_name", "show_supporter_badge", "show_shared_plans_on_card", "avatar_url",
+            {"username", "display_name", "show_supporter_badge", "show_shared_plans_on_card",
+             "show_name_on_supporters", "avatar_url",
              "avatar_layers", "oshis",
              "oshi_slots", "oshi_uma_ids", "oshi_variants", "ad_free", "early_access", "guide_editor",
              "site_admin", "unread_notifications", "notifications_off", "linked_providers",
              "supporter"},
         )
+
+    # supporter list switch ────────────────────────────────────────────────────
+
+    def test_supporter_list_switch_is_on_by_default_and_round_trips(self):
+        self.assertTrue(self.client.get("/account").json()["show_name_on_supporters"])
+        response = self._patch({"show_name_on_supporters": False})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["show_name_on_supporters"])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.show_name_on_supporters)
 
     # display name ────────────────────────────────────────────────────────────
 
@@ -271,9 +282,10 @@ class UmaCatalogueTests(CalculatorTestCase):
     def test_rows_carry_only_id_name_and_image(self):
         # No admin_comments, no selector gates, no purpose: the picker has no
         # use for them, and admin_comments is an editors' field that a new
-        # public route should not carry.
+        # public route should not carry. game_id is the outfit id, which the
+        # picker's search reads her nicknames by.
         row = APIClient().get("/umas").json()[0]
-        self.assertEqual(set(row), {"id", "name", "image", "portrait_layers", "is_variant"})
+        self.assertEqual(set(row), {"id", "name", "image", "portrait_layers", "is_variant", "game_id"})
         self.assertTrue(row["image"])
 
     def test_image_is_the_storage_url(self):

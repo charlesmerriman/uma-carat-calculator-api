@@ -5,8 +5,15 @@ GET /supporters is deliberately its own route rather than another key on
 data, and that payload is already the largest response the API serves.
 
 The response is an object, not a bare list, because the anonymous count is not
-derivable from the rows that are sent — the whole point of an unticked
-`is_public` is that the row never leaves the server.
+derivable from the rows that are sent: a supporter who is not named never
+leaves the server.
+
+WHO IS NAMED (since 2026-12-11, notes/supporter-names-plan.md): a supporter is
+thanked by the display name they chose on THIS site, and only that. The
+Patreon-side name is never shown: it is often a billing name, and it needed an
+editor's tick per person, which is the chore Henry asked to retire. The one
+rule is `NAMED_ON_SUPPORTER_LIST` (models/patreon_supporter.py), shared with
+the admin analytics; every active supporter it leaves out is counted.
 
 POST /patreon/sync at the bottom is the scheduled job's trigger. It is the one
 write here, it is not a REST route on the viewset, and it publishes nothing —
@@ -16,6 +23,8 @@ see its docstring.
 import hmac
 
 from django.conf import settings
+from django.db.models import F
+from django.db.models.functions import Lower
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import permissions, serializers, status
@@ -27,6 +36,7 @@ from rest_framework.viewsets import ViewSet
 from calculatorapi import patreon_api
 from calculatorapi.admin_patreon_import import apply_patreon_import
 from calculatorapi.models import PatreonCredentials, PatreonSupporter, PatreonTier
+from calculatorapi.models.patreon_supporter import NAMED_ON_SUPPORTER_LIST
 
 
 class PatreonTierSerializer(serializers.ModelSerializer):
@@ -38,15 +48,22 @@ class PatreonTierSerializer(serializers.ModelSerializer):
 class PatreonSupporterSerializer(serializers.ModelSerializer):
     # Flattened rather than nested: the list renders inline, so every row needs
     # its tier's name and sort key and nothing else about the tier.
+    #
+    # `display_name` keeps its wire key but is no longer the model's field (the
+    # Patreon name, admin-only now): it is the linked account's chosen name.
+    # Only rows NAMED_ON_SUPPORTER_LIST passes reach this serializer, so the
+    # account is always there with a name. Named by source, so nothing else
+    # about the account (handle, id, tier order) can ride along.
+    display_name = serializers.CharField(source="linked_user.display_name", read_only=True)
     tier_name = serializers.CharField(source="tier.name", default=None, read_only=True)
     tier_order = serializers.IntegerField(source="tier.order", default=None, read_only=True)
 
     class Meta:
         model = PatreonSupporter
         # `is_public`, `is_active` and `patron_since` are editorial state, not
-        # content — they decide what appears here, and none of them belong on
-        # the wire. `patron_since` in particular is a fact about a person that
-        # the page does not display.
+        # content, and none of them belong on the wire. (`is_public` is no
+        # longer read at all; it is dropped in a later release.) `patron_since`
+        # in particular is a fact about a person that the page does not display.
         #
         # `email` is admin-only and NEVER goes on the wire. This endpoint is
         # public and unauthenticated, so adding it here would publish the
@@ -69,19 +86,27 @@ class PatreonSupporterViewSet(ViewSet):
     permission_classes = [permissions.AllowAny]
 
     def list(self, request):
-        supporters = (
-            PatreonSupporter.objects.filter(is_active=True, is_public=True)
-            .select_related("tier")
+        named = (
+            PatreonSupporter.objects.filter(NAMED_ON_SUPPORTER_LIST)
+            .select_related("tier", "linked_user")
+            # Tier first, longest pledge first, then the name they are
+            # thanked by (the model's default orders by the Patreon name).
+            .order_by(
+                F("tier__order").asc(nulls_last=True),
+                F("patron_since").asc(nulls_last=True),
+                Lower("linked_user__display_name"),
+            )
         )
-        # Counted, never named. This is every active supporter who has not been
-        # explicitly cleared for publication.
-        anonymous_count = PatreonSupporter.objects.filter(
-            is_active=True, is_public=False
-        ).count()
+        # Counted, never named: every active supporter the rule passes over.
+        anonymous_count = (
+            PatreonSupporter.objects.filter(is_active=True)
+            .exclude(NAMED_ON_SUPPORTER_LIST)
+            .count()
+        )
 
         return Response({
             "tiers": PatreonTierSerializer(PatreonTier.objects.all(), many=True).data,
-            "supporters": PatreonSupporterSerializer(supporters, many=True).data,
+            "supporters": PatreonSupporterSerializer(named, many=True).data,
             "anonymous_count": anonymous_count,
         })
 
@@ -122,7 +147,8 @@ def patreon_sync(request):
       character at a time by timing the response.
 
     This CANNOT publish a name: it runs the same `apply_patreon_import` as every
-    other path, and that never writes `is_public`. The worst a stolen key does is
+    other path, and the list names people only by what they set on their own
+    account. The worst a stolen key does is
     refresh the list early and burn Patreon quota.
     """
     expected = getattr(settings, "PATREON_SYNC_SECRET", "")

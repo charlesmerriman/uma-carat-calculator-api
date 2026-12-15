@@ -34,6 +34,11 @@ from calculatorapi.predictions import build_effective_date_maps
 
 # A win rate takes a place from this many races (the client's RANKED_RACES).
 RANKED_RACES = 100
+# Lineups holding a race before the Team Trials tab lists it (the Guides
+# tab's floor, notes/team-trials-plan.md): a list from a handful of lineups is
+# those players' own teams. Here because both the shares and the snapshot's
+# lists read it.
+TEAM_TRIALS_RANKINGS_FLOOR = 30
 # Climbers listed in the Monday post, per list.
 MOVERS = 3
 # A PvP list is worth a post while its event runs or starts within this.
@@ -80,6 +85,8 @@ def ranked_lists(name, payload):
         return {"banners": [f"{row['type']}-{row['id']}" for row in banners]}
     if name == "players":
         return {"favourites": [row["uma"] for row in payload.get("favourites", [])]}
+    if name == "team-trials":
+        return _team_trials_lists(payload)
     counted = payload.get("built", payload)
     lists = {
         "umas": [row["uma"] for row in counted.get("umas", [])],
@@ -88,6 +95,18 @@ def ranked_lists(name, payload):
     if "runs" in payload:
         lists["runs"] = _win_order(payload["runs"])
     return lists
+
+
+def _team_trials_lists(payload):
+    """The Team Trials tab's lists: `umas` (any race) and one per race, each
+    only when it stood at the floor, so last week's order of a list too small
+    to show is never sent either."""
+    def listed(row):
+        if row.get("lineups", 0) < TEAM_TRIALS_RANKINGS_FLOOR:
+            return []
+        return [item["uma"] for item in row.get("umas", [])]
+
+    return {"umas": listed(payload), **{row["race"]: listed(row) for row in payload.get("by_race", [])}}
 
 
 def previous_of(name, snapshot):

@@ -480,8 +480,8 @@ top rung of `benefits.OSHI_SLOT_LADDER` (asserted at import).
 - **Not personal data.** The site's own art; `purge_user_pii` leaves it. Decided
   2026-09-13 that oshis **will** appear publicly in a future feature, so the table
   is built to be joined from the supporter side; that route must go through
-  `PatreonSupporter.linked_user`, honour `is_public`, and never carry the display
-  name or handle.
+  `PatreonSupporter.linked_user` and `NAMED_ON_SUPPORTER_LIST`, and never carry the
+  handle.
 - Admin: a read-only inline (removal allowed) on the user page. Not editable
   there because the entitlement check lives in the serializer.
 
@@ -1181,8 +1181,10 @@ shape on the device (frontend `services/guestPvpTeamStore.ts`).
   validated by `views/pvp_team.py` `NoteSerializer`). A JSON column rather than a table
   because notes are only ever read and written whole, with the team.
 - **`PvpTeamMember`**: `position` 0..2, `uma`, `style` (a `PvpStyle`, never `everyone`),
-  `trained_uma` (the linked veteran, nullable; see `TrainedUma`). Unique per team on
-  position and on uma.
+  `is_debuffer` (`0174`, default false: the team's debuffer, a flag beside the style and
+  never a fifth style; her deck is optional when posting, and Rankings leave it out of the
+  card counts; `notes/debuffer-position-plan.md`), `trained_uma` (the linked veteran,
+  nullable; see `TrainedUma`). Unique per team on position and on uma.
 - **`PvpTeamCard`**: `slot` 1..6 (slot 6 is the borrowed card by convention), `support_card`.
   Unique per member on slot and on card, the borrow slot included (the game refuses a
   borrowed copy of a card already in the deck).
@@ -1219,8 +1221,9 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   unraced follower goes back to the team; any other lineup change drops the link. A raced
   ticket keeps its lineup, because `PvpRunRace.winner` is a spot
   (`notes/runs-follow-team-plan.md`).
-- **`PvpRunRunner`**: `position` 0..2, `uma`, `style` (never `everyone`), unique per run on
-  position and uma. A **copy** of the lineup, rewritten from its team only while the ticket
+- **`PvpRunRunner`**: `position` 0..2, `uma`, `style` (never `everyone`), `is_debuffer`
+  (`0174`, copied from the team with the style and part of the compared lineup), unique per
+  run on position and uma. A **copy** of the lineup, rewritten from its team only while the ticket
   is unraced (`PvpRun.team` above): editing or deleting a team must not rewrite results,
   and results belong to the account and the event. `trained_uma` (nullable, SET_NULL) is a LINK to the veteran
   that ran, the same column `PvpTeamMember` has (stats live only on the veteran).
@@ -1258,6 +1261,10 @@ for CM Runs").
   `create_time`, UTC; NULL for a hand entry). Ordered by `Coalesce(trained_at, created_at)`
   descending: one import saves every row at the same instant, so `created_at` alone would
   not order them.
+- **`running_style`** (1..4: Front Runner, Pace Chaser, Late Surger, End Closer; NULL for a
+  hand entry) is the strategy she was trained on, promoted out of `game_data` for the Team
+  Trials planner (`0171` the column, `0172` the fill-blanks migration, never one). An import
+  sets it (`trained_umas.trained_style`).
 - **All of it is kept, minus other people** (owner, 2026-10-26). `game_data` keeps sparks,
   parents, the training deck, career races, titles, the player's OWN game account id and
   memo; features promote a field to a column when they need to query it. Other players'
@@ -1275,6 +1282,53 @@ for CM Runs").
   account keeps** (owner, 2026-10-26). The game file is parsed in the browser and the request is gzipped
   (`views/trained_uma.GzipJSONParser`, 24 MB unpacked at most).
 - `DELETE /account` cascades; `purge_user_pii` leaves veterans (game numbers, no person).
+
+### `TeamTrialsLineup` / `TeamTrialsSlot`: a player's Team Trials lineups
+
+The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
+`notes/team-trials-plan.md` in the notes repo).
+
+- **Two lineups an account, told apart by `kind`**: `current` (the team fielded today) and
+  `goal` (the team being built toward), unique `(user, kind)`. One table and one save; only
+  the analytics treat them differently ("who is running what" reads `current` alone).
+- **A slot is a race, a position, an uma, a strategy and maybe a veteran.** `race` is
+  sprint / mile / medium / long / dirt; `position` 1..3, and **1 is the Ace**; `style` is
+  front / pace / late / end (its own choices: `PvpStyle` also holds runaway and everyone).
+  `trained_uma` is a LINK to the player's veteran, nullable `SET_NULL`, the way
+  `PvpTeamMember` links one: no stats are copied. **A slot with no veteran is a plan**, an
+  uma the player means to train, which is why a deleted veteran leaves the slot standing.
+- **`target_score` and `target_distance` / `target_surface` / `target_style`** (the 1..8
+  aptitude scale) say what a slot aims for. Read on a plan, and on the GOAL lineup for a slot
+  with a veteran ("the same uma, stronger"). The current lineup never reads them on a slot
+  with a veteran, so `save_lineup` clears them there.
+- **A lineup is saved whole** (`team_trials_lineups.save_lineup`): delete every slot, create
+  the ones sent, one transaction, no slot ids on the wire; position is the order in each
+  race's list. It refuses what the game refuses: one veteran in two places (also a partial
+  unique constraint), **one character twice whatever the outfit** (`pvp_teams.check_lineup`,
+  reused), a veteran that is not the player's own or not of the slot's outfit
+  (`trained_umas.check_links`, reused). An incomplete lineup is fine.
+- **Early access first**: `views/team_trials.EARLY_ACCESS_ONLY` answers 403 to an account
+  without it, the same gate the page has, until the page opens to everyone.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry, no
+  personal text, so `purge_user_pii` needs nothing; `DELETE /account` cascades.
+
+### `TeamTrialsWeek`: the Team Trials weekly log
+
+One row per account and week (`models/team_trials.py`, `0173`): the week's best match,
+because only a week's best counts toward the class.
+
+- **`week_start` is the Monday (UTC) whose 15:00 reset opens the week**, unique with `user`.
+  `team_trials_weeks.week_start()` is the only place a moment becomes a week; its docstring
+  has the worked examples.
+- `class_name` is the class as text ("Class 6"), so a row still reads right after the player
+  moves class. `best_score`, `races_won` (0..5, nullable), `matches` (logged that week, the
+  best one included), `top_uma` (`SET_NULL`) and `top_score` (the best match's highest
+  scorer), and `ended`: `up` / `stayed` / `down`, blank while the week runs.
+- It hangs off the account, not a lineup: it records what happened, and a lineup is a plan.
+- A save replaces the row (`save_week`); the page decides which of two matches is the better
+  one before it sends. Same early-access gate as the lineups.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry, no personal text;
+  `DELETE /account` cascades.
 
 ### `Spark`: what a veteran's spark ids mean
 
@@ -1361,13 +1415,16 @@ always their own).
   not on one that only changes the words; Hot ages from it and New sorts by it), `is_hidden` / `hidden_reason` (`reports` or
   `moderator`) / `hidden_at` (`gallery_post_hidden_has_reason`), `view_count` and
   `copy_count` (bumped with `F() + 1`). PvP columns: the `champions_meeting` /
-  `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team), the
+  `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team; `is_debuffer` only when true), the
   `preview_version` hash (umas and styles; part of the preview image URL) and `source_team`
   (SET_NULL, never serialized). **One post per person per event** in the database
   (`one_gallery_post_per_author_cm` / `_loh`). Plan columns (`0144`): `plan_snapshot` (JSON,
   the plan as posted: `{"rows": [...]}` plus `"income"` when the author chose to show it),
   the sidebar's filter values `plan_spending` / `plan_sweat` (`PlanSpending`, `PlanSweat`,
-  blank for "not said"), `plan_strategies` (`PLAN_STRATEGIES` keys joined by commas, a
+  blank for "not said"), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
+  `plan_guide` "Guide", `oshi` "Oshi Player", blank for none; what the post is FOR, one at
+  most, which its author may change on the post without re-posting and which moves no date,
+  `notes/plan-post-stickers-plan.md`), `plan_strategies` (`PLAN_STRATEGIES` keys joined by commas, a
   scalar so it can sit in the check constraint), `plan_range` (the `Scenario` the plan runs
   up to, worked out at posting, SET_NULL) and `source_plan` (SET_NULL, never serialized;
   a plan may have several posts since `0145`, 2026-11-24). `caption` is a plan's title and `strategy`
@@ -1394,6 +1451,13 @@ always their own).
   (Henry, 2026-10-26; until `0123` a team change cleared them). The post reads "Edited" once
   `content_updated_at` passes `published_at`, and the ranking ages it from `published_at`, so
   a re-post is never a bump. A hidden post stays hidden when re-posted.
+- **`GallerySave`** (`0176`, `notes/saved-posts-plan.md`): `(post, user)` unique, `created_at`;
+  CASCADE both ways. Any kind of post, a link-only plan included. **Private to the saver**:
+  never counted or listed for anyone else, no admin page or inline, in `PRIVATE_MODELS` and
+  `_IRRELEVANT_MODELS`, deleted by `gallery.erase_users`. At most `gallery.SAVED_POST_CAP`
+  (200) per account, checked on a new save. The saver's list reads `gallery.readable_posts()`,
+  so a post that turned private, was hidden or whose author is blocked drops out silently
+  and its row stays, bringing it back once it is readable again.
 - **`GalleryVote`**: `(post, user)` unique, `value` +1 or -1 (`VoteValue`, a check
   constraint; `0123` made every earlier vote +1). Switching is an update of the one row.
   **Every vote counts the same** (the owner, 2026-10-30, removing the supporter vote weight
@@ -1430,7 +1494,9 @@ always their own).
 - **`CustomUser`** gains `show_shared_plans_on_card` (`0125`, default off: the person's switch for
   listing their shared plans on their profile card; read by nothing since 2026-12-01, a later release
   drops it), `show_supporter_badge` (their switch for their
-  tier name and look on posts and comments) and `publishing_blocked` (admin only: no posting, commenting,
+  tier name and look on posts and comments), `show_name_on_supporters` (`0168`, default on:
+  their switch for being named by their display name on the home page's supporter list,
+  `notes/supporter-names-plan.md`) and `publishing_blocked` (admin only: no posting, commenting,
   voting or reporting, everything they posted hidden through the read filter
   `gallery.visible_posts()` without being deleted, and their votes stop counting).
 - **Views are counted without storing viewers**: a cache key per viewer per post per day in
@@ -1450,9 +1516,10 @@ list); `notes/comment-notifications-plan.md` has the design. PRIVATE and on
 `_IRRELEVANT_MODELS`, no admin page.
 
 - **One row per person per comment** (`one_notification_per_comment`): the comment, the
-  recipient and a `reason`, `post` ("commented on your post") or `reply` ("replied to you";
-  it wins when both apply). Written by `gallery.add_comment` in the comment's own
-  transaction: the post's author, the top comment's author on a reply, and the author of
+  recipient and a `reason`, `post` ("commented on your post"), `guide` ("commented on a
+  guide": every guide editor, on each comment on one of the site's own guides) or `reply`
+  ("replied to you"; it wins when two apply). Written by `gallery.add_comment` in the comment's own
+  transaction: the post's author, the guide editors on a guide, the top comment's author on a reply, and the author of
   the reply that was answered (a reply to a reply is stored under its top comment, so
   `add_comment` passes that author along before flattening). Never the commenter. Edits,
   votes and reports write nothing.
@@ -1989,6 +2056,19 @@ below, on purpose: patch notes describe the code, these pages do not.
 All three are in `public_payload_cache._IRRELEVANT_MODELS`, since they have
 their own endpoint and are absent from `/calculator-data`.
 
+### `CharacterNicknames`: search-only names for a character
+
+`notes/character-nicknames-plan.md` (`0177`). One record per character: `character_id` (the
+game's 4-digit id, unique, no foreign key since there is no character table; an uma's is
+`game_id // 100`, a card's is its own column) and `names`, one nickname per line. `clean()`
+trims each line, drops blanks and repeats ignoring case, and holds a line to 60 characters and a
+record to 30. Typed by the team by hand in Admin view (the admin bar on a character's
+Encyclopedia page), the Django admin or the Lab; never imported, and a character nobody typed
+for has no record. **Never shown**: it travels only as the `character_nicknames` map on
+`/pvp-catalogue` and `/calculator-data` (`CharacterNicknames.as_map()`), which search matches.
+Content (`CONTENT_MODELS`, tier A, in the Lab's Characters group), in the catalogue cache's
+`_RELEVANT_MODELS`, and not in `_IRRELEVANT_MODELS`, so a save drops both payloads.
+
 ### `Skill` is imported, and "versions" are a group, not a table
 
 Every `Skill` row comes from `manage.py import_game_data` reading the committed snapshot,
@@ -2311,6 +2391,28 @@ snapshots and to plain hex. The JP half was read from the 2026-10-02 export with
 `--only characters.json`, so a character newer than that has no pair until a newer export;
 the page then wears the theme's accent.
 
+### Team Trials rules: a snapshot file with no model (2026-12-14)
+
+`team_trials.json` in the global snapshot holds Team Trials' six rule tables, about 210 rows:
+`team_stadium_raw_score` (each score line, named by `text_data` 140 and 141 on the row's own
+id), `team_stadium_score_bonus` (named by 148), `support_card_team_score_bonus`,
+`team_stadium_evaluation_rate`, `team_stadium_rank` and `team_stadium_class`
+(`extract_team_trials`). `calculatorapi/team_trials_rules.py` reads the file once per process
+and `GET /team-trials/rules` serves it whole.
+
+**It is the one snapshot file the API serves as it is, with no import and no model.** Every
+other game table goes `master.mdb` → snapshot JSON → `import_game_data` → a model. These are
+only ever read whole, by one page, and never joined to anything, so a model each would be
+five models, five admin decisions and a migration for no query anyone runs. The cost is a
+second way for game data to reach the site, so the file sits beside the other snapshots, is
+written by the same extractor and is refreshed by the same daily check. If a later feature
+needs to query a row, promote that table then.
+
+**A Team Rank step's name is not in the game's database.** It is drawn into the step's icon,
+so `TEAM_RANK_NAMES` in the extractor is a hand list of 75, read off the icons. A step the
+game adds later comes out with `name: null`; add its name to the list once its icon has been
+seen. A test holds the list to the committed file.
+
 ### The JP snapshot and the UmaTL slice (2026-10-23)
 
 JP is about three and a half years ahead of global, so its database holds the skills,
@@ -2434,8 +2536,11 @@ files were written with `--only`, from the 2026-11-06 global mdb and the JP expo
 
 ## `PatreonTier` / `PatreonSupporter`
 
-The public thank-you list on the home page (`GET /supporters`), authored in the
-admin. Two models: `PatreonTier` is the pledge ladder (`name` + a hand-set
+The public thank-you list on the home page (`GET /supporters`). Since 2026-12-11 it
+names a supporter ONLY by the display name on their linked site account, under one rule,
+`NAMED_ON_SUPPORTER_LIST` (active, linked, a display name,
+`CustomUser.show_name_on_supporters` on, not `publishing_blocked`); everyone else is
+counted. The Patreon-side `display_name` below is admin-only. Two models: `PatreonTier` is the pledge ladder (`name` + a hand-set
 `order`), `PatreonSupporter` is one person on it.
 
 **This is the only table holding data about people who never signed up to this
@@ -2534,6 +2639,9 @@ supporter emails deliberately — for a takedown request, or when decommissionin
 the Patreon integration. It blanks the email only; rows, tiers and publication
 decisions survive.
 
+**`is_public` is UNREAD since 2026-12-11** (the list no longer shows Patreon names) and
+is off the admin; a later release drops it (`notes/supporter-names-plan.md`, PR 3). What
+follows is why it existed, and still why a Patreon name must never reach the site.
 **`is_public` defaults to `False` and no import ever touches it.** Patreon's
 `full_name` is frequently a real billing name rather than a chosen handle, so
 "is a patron" cannot mean "is publishable" — and Patreon has no field recording

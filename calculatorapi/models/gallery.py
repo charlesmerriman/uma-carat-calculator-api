@@ -115,6 +115,22 @@ class PlanSweat(models.TextChoices):
     NO_LIFE = "no_life", "No-Life"
 
 
+class PlanSticker(models.TextChoices):
+    """What a plan post is FOR, as its author says (Henry's three, 2026-12-02;
+    notes/plan-post-stickers-plan.md). One at most, and changeable on the post
+    without re-posting, because "Advice Wanted" stops being true once the
+    advice arrives (plan_gallery.set_sticker).
+
+    "Oshi Player" is a pick, never worked out from the author's favorites: a
+    post's labels are what its author says, never read from the account.
+    Nothing here is named `guide`, because `post.is_guide` already means a
+    community PvP guide post."""
+
+    ADVICE = "advice", "Advice Wanted"
+    PLAN_GUIDE = "plan_guide", "Guide"
+    OSHI = "oshi", "Oshi Player"
+
+
 # The running styles a plan can be tagged with, in the order they are stored
 # and shown: the guide's own style keys, without runaway and everyone (Henry's
 # list), so "front" means the same on a plan as in a guide.
@@ -293,6 +309,12 @@ class GalleryPost(models.Model):
     # memory from the remembered feed, never in SQL, and a scalar column can
     # sit in a check constraint the same way on SQLite and PostgreSQL.
     plan_strategies = models.CharField(max_length=24, blank=True, default="")
+    # What the post is for (PlanSticker), blank for none. Unlike the three
+    # labels above, the author may change it on the post itself; it moves no
+    # date, since readers still see the same plan.
+    plan_sticker = models.CharField(
+        max_length=16, choices=PlanSticker.choices, blank=True, default=""
+    )
     # The scenario the plan runs up to, worked out from its last banner when
     # it is posted, never typed. SET_NULL: a scenario taken out of the
     # catalogue leaves the post, with no range.
@@ -397,6 +419,7 @@ class GalleryPost(models.Model):
                     plan_spending="",
                     plan_sweat="",
                     plan_strategies="",
+                    plan_sticker="",
                     plan_range__isnull=True,
                     source_plan__isnull=True,
                 ),
@@ -464,6 +487,38 @@ class GalleryVote(models.Model):
 
     def __str__(self):
         return f"{self.user.username} on {self.post.public_id}"
+
+
+class GallerySave(models.Model):
+    """One account keeping one post to find again (Daptrius's ask,
+    notes/saved-posts-plan.md): any kind, a link-only plan included.
+
+    PRIVATE TO THE SAVER, harder than a vote. Nobody else ever learns of a
+    save, the post's author included: no count on the post, nothing on a
+    profile card, a moderation card or Rankings, and no page in the Django
+    admin (staff have no use for it, where a vote's inline spots a pile-on).
+
+    The saver's list reads gallery.readable_posts(), so a post that turned
+    private, was hidden or whose author was blocked drops out of it without a
+    word, and its row stays: the post comes back by itself if it is restored.
+    CASCADE both ways: a post taken down takes its saves, and so does a
+    deleted account (gallery.erase_users deletes them too, because the purge
+    keeps the account row).
+    """
+
+    post = models.ForeignKey(GalleryPost, on_delete=models.CASCADE, related_name="saves")
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="gallery_saves")
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["post", "user"], name="one_gallery_save_per_user"),
+        ]
+        # The saver's list reads newest first.
+        indexes = [models.Index(fields=["user", "-created_at"], name="gallery_save_user_newest")]
+
+    def __str__(self):
+        return f"{self.user.username} saved {self.post.public_id}"
 
 
 class GalleryComment(models.Model):

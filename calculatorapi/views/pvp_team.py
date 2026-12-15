@@ -17,7 +17,8 @@ A team on the wire, both ways (catalogue ids only, never embedded objects; the
 client draws them from GET /pvp-catalogue):
 
     {id, kind: "cm" | "loh", event, name, is_focus, notes: [{text, color}],
-     members: [{position, uma, style, trained_uma, cards: [{slot, support_card}]}],
+     members: [{position, uma, style, is_debuffer, trained_uma,
+                cards: [{slot, support_card}]}],
      updated_at, post}    (post: the gallery post's public id, or null; out only)
 
 A refusal is a 400 with {"error": "<one sentence for the player>"}; the builder
@@ -68,6 +69,8 @@ class _MemberInput(serializers.Serializer):  # pylint: disable=abstract-method
     position = serializers.IntegerField(min_value=0, max_value=PVP_TEAM_SIZE - 1)
     uma = serializers.IntegerField(min_value=1)
     style = serializers.ChoiceField(choices=_MEMBER_STYLES)
+    # The team's debuffer: her deck is optional when posting. Left out = no.
+    is_debuffer = serializers.BooleanField(required=False, default=False)
     cards = _CardInput(many=True, required=False, default=list)
     # The veteran that is this uma (R2), or null. Left out = none.
     trained_uma = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
@@ -146,6 +149,7 @@ def serialize_team(team):
                 "position": member.position,
                 "uma": member.uma_id,
                 "style": member.style,
+                "is_debuffer": member.is_debuffer,
                 "trained_uma": member.trained_uma_id,
                 "cards": [
                     {"slot": card.slot, "support_card": card.support_card_id}

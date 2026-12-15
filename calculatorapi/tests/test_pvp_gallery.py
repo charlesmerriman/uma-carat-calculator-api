@@ -28,7 +28,7 @@ from calculatorapi.views.pvp_gallery import GALLERY_LIMIT_MAX, GALLERY_PAGE_SIZE
 
 ROW_KEYS = {
     "public_id", "kind", "caption", "published_at", "content_updated_at", "is_mine", "umas",
-    "stats", "my_vote", "poster",
+    "stats", "my_vote", "my_save", "poster",
 }
 # `strategy` only in full: the feed's rows never carry the long text.
 FULL_KEYS = ROW_KEYS | {"team", "event", "hidden", "strategy"}
@@ -139,6 +139,15 @@ class FeedTests(RouteFixture):
         self.assertEqual(set(row["stats"]), {"views", "score", "comments"})
         self.assertEqual(set(row["umas"][0]), {"uma", "style"})
         self.assertFalse(all_keys(response.data) & FORBIDDEN)
+
+    def test_a_debuffers_row_says_so(self):
+        user = self.person()
+        team = self.team(user)
+        team.members.filter(position=1).update(is_debuffer=True)
+        gallery.publish_team(user, team, confirm_public_identity=True)
+        umas = self.feed().data["results"][0]["umas"]
+        self.assertEqual([entry.get("is_debuffer", False) for entry in umas], [False, True, False])
+        self.assertEqual(set(umas[1]), {"uma", "style", "is_debuffer"})
 
     def test_my_vote_is_null_for_a_guest(self):
         post = self.post(self.person())

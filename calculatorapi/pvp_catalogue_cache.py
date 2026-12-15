@@ -18,7 +18,7 @@ WHAT IS DIFFERENT
 * A different key, so dropping one cache never drops the other.
 
 The payload does not depend on the date or the viewer, so it is safe to hold
-until one of those five tables changes.
+until one of those six tables changes.
 """
 
 import threading
@@ -26,7 +26,7 @@ import threading
 from django.core.cache import cache
 
 # Bump the suffix when the payload's SHAPE changes.
-CACHE_KEY = "pvp_catalogue:v6"
+CACHE_KEY = "pvp_catalogue:v7"
 
 # Backstop only, as in public_payload_cache.py. Left at five minutes: this
 # rebuild is ~4MB, not ~47MB, and runs only while someone has the builder open.
@@ -41,6 +41,7 @@ _RELEVANT_MODELS = frozenset({
     "supportcard",
     "skill",
     "skillalias",  # other_names: an alias edit in the admin changes search
+    "characternicknames",  # character_nicknames: search-only, like an alias
     "umaskill",
     "supportcardskill",
 })

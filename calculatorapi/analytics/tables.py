@@ -139,6 +139,7 @@ _HISTORY_COLUMNS = [
     Column("Training Pass", "training_pass", "int"),
     Column("Any selector", "any_selector", "int"),
     Column("Supporters", "active_supporters", "int"),
+    Column("Team Trials lineups", "team_trials_lineups", "int"),
     Column("Unique visitors", "unique_visitors", "int"),
 ]
 
@@ -158,6 +159,7 @@ def report_tables(report):
         *_people_tables(report),
         *_settings_tables(report),
         *_banner_tables(report),
+        *_team_trials_tables(report),
     ]
 
 
@@ -337,18 +339,18 @@ def _people_tables(report):
             "supporters", "Supporters",
             [Column("Tier", "tier"), Column("Active", "active", "int"),
              Column("Linked to an account", "linked", "int"),
-             Column("Shown publicly", "public", "int")],
+             Column("Named on the list", "named", "int")],
             supporters,
             help_text=(
                 "Active Patreon supporters, who need no account here, so staff "
                 "are not left out of these counts. “Linked” leaves out staff "
-                "accounts. “Shown publicly” is who agreed to be named on the "
-                "About page."
+                "accounts. “Named on the list” is who the home page thanks by "
+                "the display name on their linked account."
             ),
             footer={"tier": "Total",
                     "active": sum(row["active"] for row in supporters),
                     "linked": sum(row["linked"] for row in supporters),
-                    "public": sum(row["public"] for row in supporters)},
+                    "named": sum(row["named"] for row in supporters)},
             empty="No active supporters.",
         ),
         _section(
@@ -520,6 +522,59 @@ def _banner_tables(report):
                 "uma here."
             ),
             empty="No favourites picked yet.",
+        ),
+    ]
+
+
+def _team_trials_tables(report):
+    trials = report["team_trials"]
+    return [
+        _section(
+            "team_trials_lineups", "Team Trials lineups",
+            [Column("Measure", "measure"), Column("Lineups", "lineups", "int")],
+            trials["summary"],
+            help_text=(
+                "Lineups saved on the Team Trials planner, staff left out. A "
+                "current lineup counts once it holds one runner linked to a "
+                "veteran; a slot with no veteran is a plan and is counted only "
+                "under “Planned, not trained yet”."
+            ),
+        ),
+        _section(
+            "team_trials_fielded", "Team Trials: umas fielded",
+            [Column("Race", "race"), Column("Uma", "uma"), Column("Lineups", "lineups", "int"),
+             Column("% of the race's lineups", "share", "pct"), Column("As the Ace", "as_ace", "int")],
+            trials["fielded"],
+            help_text=(
+                "The ten umas fielded most in each race, from current lineups "
+                "and linked runners only. The share is out of the lineups with "
+                "a runner in that race. A costume is its own uma here."
+            ),
+            empty="No runners placed yet.",
+        ),
+        _section(
+            "team_trials_strategies", "Team Trials: strategies by race",
+            [Column("Race", "race"), Column("Lineups", "lineups", "int"), Column("Runners", "runners", "int"),
+             Column("Front", "front", "int"), Column("Pace", "pace", "int"), Column("Late", "late", "int"),
+             Column("End", "end", "int"), Column("With three runners", "three", "int"),
+             Column("Three strategies", "spread", "int"), Column("% spread", "spread_pct", "pct")],
+            trials["strategies"],
+            help_text=(
+                "Runners on each strategy. “Three strategies” counts, of the "
+                "lineups with three runners in the race, those that run three "
+                "different ones: two runners on one strategy contest the same "
+                "Good Positioning points."
+            ),
+        ),
+        _section(
+            "team_trials_planned", "Team Trials: planned, not trained yet",
+            [Column("Uma", "uma"), Column("People", "people", "int")],
+            trials["planned"],
+            help_text=(
+                "The 20 umas most often placed in a slot with no veteran linked, "
+                "on either lineup: what people mean to train."
+            ),
+            empty="Nobody has planned ahead yet.",
         ),
     ]
 

@@ -92,6 +92,7 @@ from .site_admin.registry import SITE_TAB_CLASS
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
     CustomUser, Uma, UmaKind, Skill, SkillAlias, SkillEvolutionCondition, UmaSkill, SupportCardSkill,
+    CharacterNicknames,
     SupportCard, UserPlannedBanner,
     Plan, IncomeProfile,
     TeamTrialsRank, ClubRank, ChampionsMeetingRank, LeagueOfHeroesRank,
@@ -1092,6 +1093,47 @@ class SkillAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         if obj.evolves_from_id:
             parts.append(f"evolved from {obj.evolves_from.name} ({obj.evolves_from.game_id})")
         return ", ".join(parts) if parts else "—"
+
+
+@admin.register(CharacterNicknames)
+class CharacterNicknamesAdmin(ModelAdmin):
+    """The names players call a character by, one record per character, one
+    nickname per line (models/character_nicknames.py). Search matches them and
+    the site never shows them. Usually typed in Admin view on the character's
+    own Encyclopedia page, which opens this record (or its add form with the
+    id filled in: Django's add form takes `?character_id=` as an initial
+    value)."""
+
+    list_display = ("character_id", "character", "nickname_list")
+    search_fields = ("=character_id", "names")
+    ordering = ("character_id",)
+    fields = ("character_id", "names")
+
+    def get_changelist_instance(self, request):
+        """The page's character names in two queries for the whole page
+        (cards first, then outfits for the rest), never one per row."""
+        changelist = super().get_changelist_instance(request)
+        ids = {record.character_id for record in changelist.result_list}
+        self._names = dict(  # pylint: disable=attribute-defined-outside-init
+            SupportCard.objects.filter(character_id__in=ids).exclude(card_type="group")
+            .order_by("character_id", "game_id").values_list("character_id", "name")
+        ) if ids else {}
+        missing = ids - set(self._names)
+        if missing:
+            ranges = Q()
+            for character_id in missing:
+                ranges |= Q(game_id__gte=character_id * 100, game_id__lt=(character_id + 1) * 100)
+            for game_id, name in Uma.objects.filter(ranges).order_by("-game_id").values_list("game_id", "name"):
+                self._names[game_id // 100] = name
+        return changelist
+
+    @admin.display(description="Character")
+    def character(self, obj):
+        return getattr(self, "_names", {}).get(obj.character_id, "—")
+
+    @admin.display(description="Nicknames")
+    def nickname_list(self, obj):
+        return ", ".join(obj.as_list()) or "—"
 
 
 @admin.register(SupportCard)
@@ -2291,12 +2333,17 @@ class PatreonSupporterAdmin(ModelAdmin):
 
     change_list_template = "admin/calculatorapi/patreonsupporter/change_list.html"
 
+    # No "Show name publicly" column: the supporter list names people only by
+    # the display name they set on their own account (Henry, 2026-12-11,
+    # notes/supporter-names-plan.md), so `is_public` decides nothing and an
+    # editor must not be offered a box that does nothing. The column itself is
+    # dropped in a later release.
     list_display = (
-        "display_name", "email", "tier", "is_public", "is_active",
+        "display_name", "email", "tier", "is_active",
         "has_website_account", "patron_since",
     )
-    list_editable = ("is_public", "is_active")
-    list_filter = ("is_public", "is_active", "tier")
+    list_editable = ("is_active",)
+    list_filter = ("is_active", "tier")
     ordering = ("tier__order", "display_name")
     # Searching by email is the fast way to find the row for a patron who wrote
     # in, when the name they signed the message with isn't the one on the row.
@@ -2316,19 +2363,16 @@ class PatreonSupporterAdmin(ModelAdmin):
     fieldsets = (
         (None, {
             "description": (
-                "The email is for identification inside the admin only. It is never "
-                "sent to the website, and it is not a mailing list — see the privacy "
-                "note on the model before using it for anything else."
+                "The Patreon name and email are for identification inside the admin "
+                "only. Neither is ever sent to the website, and the email is not a "
+                "mailing list. The supporter list on the home page names a supporter "
+                "by the display name they set on their own account, once their "
+                "Patreon is linked; everyone else is counted without a name."
             ),
             "fields": ("display_name", "email", "tier"),
         }),
-        ("Publication", {
-            "description": (
-                "A supporter is counted anonymously until 'Show name publicly' is "
-                "ticked. Only tick it for a name they chose to be thanked by — the "
-                "Patreon export's Name column is often a real billing name."
-            ),
-            "fields": ("is_public", "is_active", "patron_since"),
+        ("Pledge", {
+            "fields": ("is_active", "patron_since"),
         }),
         ("Website account", {
             "description": (

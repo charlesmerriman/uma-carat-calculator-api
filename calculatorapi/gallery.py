@@ -30,6 +30,7 @@ from calculatorapi.models import (
     GalleryPostVisibility,
     GalleryReport,
     GalleryReportReason,
+    GallerySave,
     GalleryVote,
     Notification,
     VoteValue,
@@ -151,8 +152,15 @@ def generate_unique_post_id():
 
 def snapshot_from_team(team):
     """The frozen copy a post holds, or GalleryRefused when the team is not
-    finished: three umas each with a style, all eighteen card slots filled,
-    and no two outfits of one character (the game's CM rule).
+    finished: three umas each with a style, all six card slots filled for
+    every uma but a debuffer, and no two outfits of one character (the game's
+    CM rule). A debuffer's deck is optional (Daptrius, 2026-11-28: her deck is
+    mostly SR or free cards); what she has is posted.
+
+    `is_debuffer` is in a member ONLY when true. Every reader treats a missing
+    key as false, so a post made before the flag reads the same, and an
+    unchanged team re-posted compares equal to its old snapshot (publish_team's
+    `same_team`) instead of reading "Edited".
 
     The character rule is also enforced on every team save (pvp_teams.py), so
     a draft cannot hold a team that breaks it; it is checked again here
@@ -163,9 +171,11 @@ def snapshot_from_team(team):
     if positions != list(range(PVP_TEAM_SIZE)):
         raise GalleryRefused("A team needs three umas before it can be posted.")
     for member in members:
+        if member.is_debuffer:
+            continue
         slots = sorted(card.slot for card in member.cards.all())
         if slots != list(range(1, PVP_DECK_SIZE + 1)):
-            raise GalleryRefused("Fill all six card slots for every uma before posting.")
+            raise GalleryRefused("Fill all six card slots for every uma that isn't a debuffer before posting.")
     characters = [member.uma.character_id for member in members]
     known = [character for character in characters if character is not None]
     if len(set(known)) != len(known):
@@ -175,6 +185,7 @@ def snapshot_from_team(team):
             "position": member.position,
             "uma": member.uma_id,
             "style": member.style,
+            **({"is_debuffer": True} if member.is_debuffer else {}),
             "cards": [
                 {"slot": card.slot, "support_card": card.support_card_id}
                 for card in sorted(member.cards.all(), key=lambda card: card.slot)
@@ -348,6 +359,67 @@ def vote(user, post, value=VoteValue.UP):
 def unvote(user, post):
     """Take `user`'s vote off `post`, whichever way it was. Idempotent."""
     GalleryVote.objects.filter(post=post, user=user).delete()
+
+
+# ── Saving ──────────────────────────────────────────────────────────────────
+# Which posts a person keeps to find again (models.GallerySave,
+# notes/saved-posts-plan.md). The saver's alone: nothing here is ever read for
+# anyone else.
+
+# The most posts one account may keep saved. It bounds the list and the
+# table; a flat number for everyone, since a save isn't worth a perk (the
+# owner, 2026-12-15). Also how far back the Upvoted list looks.
+SAVED_POST_CAP = 200
+
+
+def save_post(user, post):
+    """Keep `post` in `user`'s saved list. Saving twice is not an error; a
+    NEW save past SAVED_POST_CAP is refused."""
+    with transaction.atomic():
+        # Locks the account row, so two quick saves cannot both pass the cap
+        # (publish_plan's idiom).
+        type(user).objects.select_for_update().get(pk=user.pk)
+        if GallerySave.objects.filter(user=user, post=post).exists():
+            return
+        if GallerySave.objects.filter(user=user).count() >= SAVED_POST_CAP:
+            raise GalleryRefused(
+                f"You can save up to {SAVED_POST_CAP} posts. Remove one to save another.", status=403
+            )
+        GallerySave.objects.create(user=user, post=post)
+
+
+def unsave_post(user, post):
+    """Take `post` out of `user`'s saved list. Idempotent."""
+    GallerySave.objects.filter(user=user, post=post).delete()
+
+
+def _readable_in_order(post_ids):
+    """The readable posts among `post_ids`, in that order. A post that turned
+    private, was hidden or whose author is blocked is left out without a
+    trace (readable_posts), and comes back once it is readable again."""
+    by_id = {post.pk: post for post in readable_posts().filter(id__in=post_ids)}
+    return [by_id[post_id] for post_id in post_ids if post_id in by_id]
+
+
+def saved_posts(user):
+    """The posts `user` saved, newest save first: every kind, link-only plans
+    included (the owner, 2026-12-15), through readable_posts() so the list
+    never shows a post its reader could not open by its address. Each
+    route's gallery_access gate is the caller's to ask."""
+    ids = list(GallerySave.objects.filter(user=user).order_by("-created_at", "-id").values_list("post_id", flat=True))
+    return _readable_in_order(ids)
+
+
+def upvoted_posts(user):
+    """The posts `user` upvoted, newest vote first, through the same read
+    filter as saved_posts. Reads the newest SAVED_POST_CAP upvotes: a list
+    for finding something again, not an archive."""
+    ids = list(
+        GalleryVote.objects.filter(user=user, value=VoteValue.UP)
+        .order_by("-created_at", "-id")
+        .values_list("post_id", flat=True)[:SAVED_POST_CAP]
+    )
+    return _readable_in_order(ids)
 
 
 def _alert_if_sunk(post):
@@ -669,7 +741,7 @@ def erase_users(users):
 
       * their posts, with every vote, comment and report on them;
       * their community guides' working copies;
-      * their votes;
+      * their votes, and what they saved;
       * their comments: removed when nobody replied, otherwise "[deleted]"
         with the author and the text cleared, so replies keep their place;
       * their reports stay, with the reporter cleared: the moderation record;
@@ -697,6 +769,8 @@ def erase_users(users):
     # but theirs (the purge keeps the account row, so CASCADE would not).
     PvpCommunityGuide.objects.filter(author_id__in=ids).delete()
     GalleryVote.objects.filter(user_id__in=ids).delete()
+    # What they saved (the purge keeps the account row, so CASCADE would not).
+    GallerySave.objects.filter(user_id__in=ids).delete()
     GalleryCommentVote.objects.filter(user_id__in=ids).delete()
     comments = GalleryComment.objects.filter(author_id__in=ids)
     # Replies first: a reply has no replies of its own, so it always goes.

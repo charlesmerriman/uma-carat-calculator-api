@@ -66,6 +66,7 @@ SENT = {
     "pull-plans": {"generated_at", "banners", "demand", "previous"},
     # Counted on the server (rankings_guides.py); `previous` is counted too.
     "guides": {"generated_at", "scenarios", "previous"},
+    "team-trials": {"generated_at", "floor", "needs", "umas", "by_race", "previous"},
 }
 LEFT_OUT = {
     # The raw rows: each guide's decks, most of them Supporters only.
@@ -75,6 +76,7 @@ LEFT_OUT = {
     "gallery": {"copied"},
     "players": set(),
     "pull-plans": set(),
+    "team-trials": set(),
 }
 
 KNOWN_KEY = "rankings:known-ids:v1"
@@ -121,6 +123,8 @@ def limited(name, payload, params=None, related=None):
         return players(payload)
     if name == "pull-plans":
         return pull_plans(payload, params)
+    if name == "team-trials":
+        return team_trials(payload)
     raise ValueError(f"No limited cut for {name}")
 
 
@@ -213,6 +217,41 @@ def players(payload):
         "previous": previous and {
             "generated_at": previous["generated_at"],
             "favourites": sparse(previous.get("favourites"), [row["uma"] for row in favourites]),
+        },
+    }
+
+
+def team_trials(payload):
+    """The Team Trials tab: the most-run wall cut to twenty, and each race's
+    umas and Aces to their top ten, after the umas the client can't draw. A
+    race's strategy split and spread are whole (four bars and a figure)."""
+    umas_ok, _ = known_ids()
+
+    def cut(rows, top):
+        return [row for row in rows if row["uma"] in umas_ok][:top]
+
+    umas = cut(payload["umas"], FAVOURITES_TOP)
+    by_race = [
+        {
+            "race": race["race"], "needs": race["needs"], "umas": cut(race["umas"], TOP),
+            "aces": cut(race["aces"], TOP), "styles": race["styles"], "spread": race["spread"],
+        }
+        for race in payload["by_race"]
+    ]
+    previous = payload.get("previous")
+    return {
+        **_base(payload),
+        "floor": payload["floor"],
+        "needs": payload["needs"],
+        "umas": umas,
+        "by_race": by_race,
+        "previous": previous and {
+            "generated_at": previous["generated_at"],
+            "umas": sparse(previous.get("umas"), [row["uma"] for row in umas]),
+            **{
+                race["race"]: sparse(previous.get(race["race"]), [row["uma"] for row in race["umas"]])
+                for race in by_race
+            },
         },
     }
 

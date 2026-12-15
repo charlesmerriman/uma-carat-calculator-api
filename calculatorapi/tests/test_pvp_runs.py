@@ -104,6 +104,16 @@ class WriteTests(PvpRunFixture):
             [{**race, "places": [], "lost_to": None, "lost_to_style": ""} for race in self.races(0, None, 1)],
         )
 
+    def test_a_runner_carries_the_debuffer_flag(self):
+        runners = self.runners(self.maruzensky, self.oguri, self.gold_ship)
+        runners[2]["is_debuffer"] = True
+        response = self.put(self.ticket_url(), runners=runners)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual([r["is_debuffer"] for r in response.json()["runners"]], [False, False, True])
+        # Left out = no.
+        response = self.put(self.ticket_url())
+        self.assertEqual([r["is_debuffer"] for r in response.json()["runners"]], [False, False, False])
+
     def test_a_second_put_replaces_the_same_row(self):
         self.put(self.ticket_url(), races=self.races(0))
         self.put(self.ticket_url(), races=self.races(2, 2), note="rain")
