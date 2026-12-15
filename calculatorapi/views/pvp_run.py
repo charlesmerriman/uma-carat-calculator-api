@@ -16,7 +16,7 @@ GET /pvp-catalogue):
 
     {kind: "cm" | "loh", event, stage: "day" | "final", day, ticket,
      finals_group: "" | "A" | "B", placement: null | 1..3 (LoH: 1..1,000,000), note, skipped, team,
-     runners: [{position, uma, style, trained_uma}],
+     runners: [{position, uma, style, is_debuffer, trained_uma}],
      races: [{race, winner, places: [{position, place, loss_reason}], lost_to, lost_to_style}],
      updated_at}
 
@@ -60,6 +60,8 @@ class _RunnerInput(serializers.Serializer):  # pylint: disable=abstract-method
     position = serializers.IntegerField(min_value=0, max_value=PVP_TEAM_SIZE - 1)
     uma = serializers.IntegerField(min_value=1)
     style = serializers.ChoiceField(choices=_MEMBER_STYLES)
+    # Ran as the team's debuffer. Left out = no.
+    is_debuffer = serializers.BooleanField(required=False, default=False)
     # The veteran that ran (R2), or null. Left out = none.
     trained_uma = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
 
@@ -128,6 +130,7 @@ def serialize_run(run):
                 "position": runner.position,
                 "uma": runner.uma_id,
                 "style": runner.style,
+                "is_debuffer": runner.is_debuffer,
                 "trained_uma": runner.trained_uma_id,
             }
             for runner in run.runners.all()

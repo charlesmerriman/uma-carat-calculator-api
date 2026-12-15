@@ -1181,8 +1181,10 @@ shape on the device (frontend `services/guestPvpTeamStore.ts`).
   validated by `views/pvp_team.py` `NoteSerializer`). A JSON column rather than a table
   because notes are only ever read and written whole, with the team.
 - **`PvpTeamMember`**: `position` 0..2, `uma`, `style` (a `PvpStyle`, never `everyone`),
-  `trained_uma` (the linked veteran, nullable; see `TrainedUma`). Unique per team on
-  position and on uma.
+  `is_debuffer` (`0174`, default false: the team's debuffer, a flag beside the style and
+  never a fifth style; her deck is optional when posting, and Rankings leave it out of the
+  card counts; `notes/debuffer-position-plan.md`), `trained_uma` (the linked veteran,
+  nullable; see `TrainedUma`). Unique per team on position and on uma.
 - **`PvpTeamCard`**: `slot` 1..6 (slot 6 is the borrowed card by convention), `support_card`.
   Unique per member on slot and on card, the borrow slot included (the game refuses a
   borrowed copy of a card already in the deck).
@@ -1219,8 +1221,9 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   unraced follower goes back to the team; any other lineup change drops the link. A raced
   ticket keeps its lineup, because `PvpRunRace.winner` is a spot
   (`notes/runs-follow-team-plan.md`).
-- **`PvpRunRunner`**: `position` 0..2, `uma`, `style` (never `everyone`), unique per run on
-  position and uma. A **copy** of the lineup, rewritten from its team only while the ticket
+- **`PvpRunRunner`**: `position` 0..2, `uma`, `style` (never `everyone`), `is_debuffer`
+  (`0174`, copied from the team with the style and part of the compared lineup), unique per
+  run on position and uma. A **copy** of the lineup, rewritten from its team only while the ticket
   is unraced (`PvpRun.team` above): editing or deleting a team must not rewrite results,
   and results belong to the account and the event. `trained_uma` (nullable, SET_NULL) is a LINK to the veteran
   that ran, the same column `PvpTeamMember` has (stats live only on the veteran).
@@ -1412,7 +1415,7 @@ always their own).
   not on one that only changes the words; Hot ages from it and New sorts by it), `is_hidden` / `hidden_reason` (`reports` or
   `moderator`) / `hidden_at` (`gallery_post_hidden_has_reason`), `view_count` and
   `copy_count` (bumped with `F() + 1`). PvP columns: the `champions_meeting` /
-  `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team), the
+  `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team; `is_debuffer` only when true), the
   `preview_version` hash (umas and styles; part of the preview image URL) and `source_team`
   (SET_NULL, never serialized). **One post per person per event** in the database
   (`one_gallery_post_per_author_cm` / `_loh`). Plan columns (`0144`): `plan_snapshot` (JSON,

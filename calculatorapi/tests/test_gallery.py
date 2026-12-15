@@ -307,6 +307,64 @@ class PublishTests(GalleryFixture):
         PvpTeam.objects.all().delete()
         self.assertRefused(400, self.publish, user, self.team(user, cards=5))
 
+    def _mark_debuffer(self, team, position, *, cards=0):
+        """`team`'s member at `position` as the debuffer, holding `cards` cards."""
+        member = team.members.get(position=position)
+        member.is_debuffer = True
+        member.save()
+        member.cards.filter(slot__gt=cards).delete()
+
+    def test_a_debuffer_posts_without_a_full_deck(self):
+        user = self.person()
+        team = self.team(user)
+        self._mark_debuffer(team, 2, cards=2)
+        post, created = self.publish(user, team)
+        self.assertTrue(created)
+        last = post.team_snapshot[2]
+        self.assertTrue(last["is_debuffer"])
+        self.assertEqual([card["slot"] for card in last["cards"]], [1, 2])
+        # The key is there only when true (snapshot_from_team says why).
+        self.assertNotIn("is_debuffer", post.team_snapshot[0])
+        PvpTeam.objects.all().delete()
+        team = self.team(user)
+        self._mark_debuffer(team, 0)
+        _post, _ = self.publish(user, team)
+
+    def test_an_uma_that_isnt_the_debuffer_still_needs_six_cards(self):
+        user = self.person()
+        team = self.team(user)
+        self._mark_debuffer(team, 0)
+        PvpTeamCard.objects.filter(member__team=team, member__position=1, slot=6).delete()
+        message = self.assertRefused(400, self.publish, user, team)
+        self.assertEqual(message, "Fill all six card slots for every uma that isn't a debuffer before posting.")
+
+    def test_a_post_from_before_the_flag_reposts_unchanged(self):
+        """A snapshot stored before the flag has no key; posting the same team
+        again is not an edit. Marking a debuffer is one, and keeps the picture."""
+        user = self.person()
+        team = self.team(user)
+        post, _ = self.publish(user, team)
+        old = [{key: value for key, value in member.items() if key != "is_debuffer"} for member in post.team_snapshot]
+        GalleryPost.objects.filter(pk=post.pk).update(team_snapshot=old)
+        before = post.content_updated_at
+        again, _ = self.publish(user, team)
+        self.assertEqual(again.content_updated_at, before)
+        team.members.filter(position=1).update(is_debuffer=True)
+        marked, _ = self.publish(user, team)
+        self.assertGreater(marked.content_updated_at, before)
+        self.assertEqual(marked.preview_version, post.preview_version)
+
+    def test_a_copy_keeps_the_debuffer(self):
+        user = self.person()
+        team = self.team(user)
+        self._mark_debuffer(team, 1)
+        post, _ = self.publish(user, team)
+        request = RequestFactory().post("/")
+        request.user = self.person()
+        copied = gallery.copy_snapshot(request, post)
+        self.assertEqual([member.get("is_debuffer", False) for member in copied], [False, True, False])
+        self.assertEqual(copied[1]["cards"], [])
+
     def test_two_outfits_of_one_character_are_refused(self):
         user = self.person()
         team = self.team(user, umas=[self.umas[0], self.umas[1], self.umas[3]])

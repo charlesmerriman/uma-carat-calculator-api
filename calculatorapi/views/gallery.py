@@ -218,7 +218,18 @@ def _team_fields(post, full, known):
         for member in post.team_snapshot
         if member["uma"] in umas
     ]
-    fields = {"umas": [{"uma": member["uma"], "style": member["style"]} for member in team]}
+    # A debuffer's row says so (the feed draws her "D"); the key is there only
+    # when true, as in the snapshot (gallery.snapshot_from_team).
+    fields = {
+        "umas": [
+            {
+                "uma": member["uma"],
+                "style": member["style"],
+                **({"is_debuffer": True} if member.get("is_debuffer") else {}),
+            }
+            for member in team
+        ]
+    }
     if full:
         fields["team"] = team
         fields["event"] = _event_field(post)
