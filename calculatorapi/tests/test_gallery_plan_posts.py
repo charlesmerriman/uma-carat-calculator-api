@@ -24,6 +24,7 @@ from calculatorapi.models import (
     GalleryReportReason,
     Plan,
     PlanSpending,
+    PlanSticker,
     PlanSweat,
     VoteValue,
 )
@@ -35,7 +36,9 @@ from calculatorapi.views.gallery_share import SITE_NAME
 
 # A plan post's row: the common fields and the plan's own (test_plan_gallery.py
 # pins what each holds). Opened, it adds the rows and the income block.
-PLAN_ROW_KEYS = (ROW_KEYS - {"umas"}) | {"plan", "spending", "sweat", "strategies", "range", "untitled", "visibility"}
+PLAN_ROW_KEYS = (ROW_KEYS - {"umas"}) | {
+    "plan", "spending", "sweat", "sticker", "strategies", "range", "untitled", "visibility",
+}
 PLAN_FULL_KEYS = PLAN_ROW_KEYS | {"strategy", "hidden", "rows", "income"}
 
 
@@ -61,6 +64,7 @@ class PlanPostConstraintTests(RouteFixture):
             ("plan_spending", PlanSpending.F2P),
             ("plan_sweat", PlanSweat.COMP),
             ("plan_strategies", "front,end"),
+            ("plan_sticker", PlanSticker.ADVICE),
             ("plan_range", make_scenario()),
             ("source_plan", plan),
         ):
@@ -82,6 +86,7 @@ class PlanPostConstraintTests(RouteFixture):
             plan_spending=PlanSpending.DOLPHIN,
             plan_sweat=PlanSweat.NO_LIFE,
             plan_strategies="pace,late",
+            plan_sticker=PlanSticker.OSHI,
             plan_range=make_scenario(),
             source_plan=Plan.objects.create(user=user, name="Main"),
         )

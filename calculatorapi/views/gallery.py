@@ -264,6 +264,8 @@ def _plan_fields(post, full, known):
         "visibility": post.visibility,
         "spending": post.plan_spending or None,
         "sweat": post.plan_sweat or None,
+        # What the post is for (models.PlanSticker), its author's pick.
+        "sticker": post.plan_sticker or None,
         "strategies": plan_gallery.strategies_of(post),
         "range": {"id": post.plan_range_id, "label": post.plan_range.name} if post.plan_range_id else None,
     }
@@ -387,17 +389,23 @@ class _LevelThrottle(GalleryThrottle):
 
 
 def _move_level(request, post):
-    """The author's PATCH: a plan post's level (plan_gallery.set_visibility),
-    answered with the post in full."""
+    """The author's PATCH: a plan post's level (plan_gallery.set_visibility)
+    and its sticker (plan_gallery.set_sticker), either or both, answered with
+    the post in full. A body with neither key is refused as a level change
+    with no level, as it always was."""
     if not _LevelThrottle().allow_request(request, None):
         return Response({"error": "Too many changes. Try again in a while."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    data = request.data
     try:
-        post = plan_gallery.set_visibility(
-            request.user,
-            post,
-            request.data.get("visibility"),
-            confirm_public_identity=request.data.get("confirm_public_identity", False),
-        )
+        if "sticker" in data:
+            post = plan_gallery.set_sticker(request.user, post, data.get("sticker"))
+        if "visibility" in data or "sticker" not in data:
+            post = plan_gallery.set_visibility(
+                request.user,
+                post,
+                data.get("visibility"),
+                confirm_public_identity=data.get("confirm_public_identity", False),
+            )
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
     return Response(post_payload(post, request.user))
@@ -408,7 +416,8 @@ def _move_level(request, post):
 @throttle_classes([GalleryReadThrottle])
 def gallery_post_detail(request, public_id):
     """GET the post; its author may PATCH `visibility` (a plan's level, with
-    `confirm_public_identity` when it starts showing their name) or DELETE
+    `confirm_public_identity` when it starts showing their name) and
+    `sticker` (a plan's, "" to remove it), or DELETE
     it (take it down)."""
     post = _post_or_404(public_id, request.user, gated=False)
     if post is None:

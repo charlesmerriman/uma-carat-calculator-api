@@ -564,6 +564,93 @@ class DemoCommandTests(PlanGalleryFixture):
         self.assertEqual(demo().count(), 0)
 
 
+class StickerTests(PlanGalleryFixture):
+    """A plan post's sticker (notes/plan-post-stickers-plan.md): one at most,
+    picked when posting, changed on the post without re-posting, filtered."""
+
+    def test_each_sticker_posts_and_a_bad_one_is_refused(self):
+        user = self.member()
+        for value in ("advice", "plan_guide", "oshi", ""):
+            with self.subTest(value=value):
+                post = self.publish(user, sticker=value, as_new=True, visibility="private")
+                self.assertEqual(post.plan_sticker, value)
+        with self.assertRaises(gallery.GalleryRefused) as refused:
+            self.publish(user, sticker="guide")
+        self.assertEqual(refused.exception.field, "sticker")
+
+    def test_an_update_that_sends_no_sticker_keeps_it(self):
+        user = self.member()
+        plan = self.plan(user)
+        post = self.publish(user, plan, sticker="advice")
+        self.assertEqual(self.publish(user, plan).plan_sticker, "advice")
+        self.assertEqual(self.publish(user, plan, sticker="").plan_sticker, "")
+        post.refresh_from_db()
+        self.assertEqual(post.plan_sticker, "")
+
+    def test_the_author_changes_it_on_the_post_and_no_date_moves(self):
+        author = self.member()
+        post = self.publish(author, sticker="advice")
+        before = (post.published_at, post.content_updated_at)
+        client = self.client_for(author)
+        url = f"/gallery/posts/{post.public_id}"
+        self.assertEqual(self.feed(sticker="advice").data["count"], 1)
+        response = client.patch(url, {"sticker": "plan_guide"}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["sticker"], "plan_guide")
+        post.refresh_from_db()
+        self.assertEqual((post.published_at, post.content_updated_at), before)
+        # The remembered feed forgot the old sticker.
+        self.assertEqual(self.feed(sticker="advice").data["count"], 0)
+        self.assertEqual(self.feed(sticker="plan_guide").data["count"], 1)
+        response = client.patch(url, {"sticker": ""}, format="json")
+        self.assertIsNone(response.data["sticker"])
+        response = client.patch(url, {"sticker": "nope"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(post.visibility, GalleryPostVisibility.PUBLIC)
+
+    def test_the_sticker_and_the_level_change_together(self):
+        author = self.member()
+        post = self.publish(author, visibility="link")
+        response = self.client_for(author).patch(
+            f"/gallery/posts/{post.public_id}", {"sticker": "oshi", "visibility": "private"}, format="json"
+        )
+        self.assertEqual((response.data["sticker"], response.data["visibility"]), ("oshi", "private"))
+
+    def test_nobody_else_can_change_it(self):
+        post = self.publish(self.member(), sticker="advice")
+        response = self.client_for(self.member()).patch(
+            f"/gallery/posts/{post.public_id}", {"sticker": "oshi"}, format="json"
+        )
+        self.assertEqual(response.status_code, 404)
+        post.refresh_from_db()
+        self.assertEqual(post.plan_sticker, "advice")
+        with self.assertRaises(gallery.GalleryRefused):
+            plan_gallery.set_sticker(self.member(), post, "oshi")
+
+    def test_the_feed_filters_by_it_and_offers_the_three(self):
+        self.publish(self.member(), caption="Help", sticker="advice")
+        self.publish(self.member(), caption="Fave", sticker="oshi")
+        self.publish(self.member(), caption="Plain")
+
+        def captions(**params):
+            return [row["caption"] for row in self.feed(sort="new", **params).data["results"]]
+
+        self.assertEqual(captions(sticker="advice"), ["Help"])
+        self.assertEqual(captions(sticker="plan_guide"), [])
+        # An unknown value is no filter at all.
+        self.assertEqual(captions(sticker="guide"), ["Plain", "Fave", "Help"])
+        rows = {row["caption"]: row for row in self.feed().data["results"]}
+        self.assertEqual((rows["Fave"]["sticker"], rows["Plain"]["sticker"]), ("oshi", None))
+        self.assertEqual(
+            self.feed().data["filters"]["stickers"],
+            [
+                {"value": "advice", "label": "Advice Wanted"},
+                {"value": "plan_guide", "label": "Guide"},
+                {"value": "oshi", "label": "Oshi Player"},
+            ],
+        )
+
+
 class PlanLevelTests(PlanGalleryFixture):  # pylint: disable=too-many-public-methods
     """The three levels (notes/pull-plan-database-plan-3.md): what each needs
     to post, the caps, and every reader that must keep a link-only plan out
