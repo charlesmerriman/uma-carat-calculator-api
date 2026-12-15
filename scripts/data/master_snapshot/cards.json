@@ -13236,6 +13236,115 @@
   "start_date": 1677240000
  },
  {
+  "id": 108501,
+  "chara_id": 1085,
+  "chara_name": "Daiichi Ruby",
+  "name": "[Opulent Gem] Daiichi Ruby",
+  "title": "[Opulent Gem]",
+  "default_rarity": 3,
+  "running_style": "late",
+  "growth": {
+   "speed": 0,
+   "stamina": 0,
+   "power": 20,
+   "guts": 0,
+   "wit": 10
+  },
+  "stars": [
+   {
+    "star": 3,
+    "unique_skill_id": 100851,
+    "stats": {
+     "speed": 99,
+     "stamina": 67,
+     "power": 108,
+     "guts": 83,
+     "wit": 93
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 7,
+     "mile": 7,
+     "medium": 5,
+     "long": 1,
+     "front": 3,
+     "pace": 6,
+     "late": 7,
+     "end": 7
+    }
+   },
+   {
+    "star": 4,
+    "unique_skill_id": 100851,
+    "stats": {
+     "speed": 110,
+     "stamina": 75,
+     "power": 120,
+     "guts": 92,
+     "wit": 103
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 7,
+     "mile": 7,
+     "medium": 5,
+     "long": 1,
+     "front": 3,
+     "pace": 6,
+     "late": 7,
+     "end": 7
+    }
+   },
+   {
+    "star": 5,
+    "unique_skill_id": 100851,
+    "stats": {
+     "speed": 121,
+     "stamina": 82,
+     "power": 132,
+     "guts": 101,
+     "wit": 114
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 7,
+     "mile": 7,
+     "medium": 5,
+     "long": 1,
+     "front": 3,
+     "pace": 6,
+     "late": 7,
+     "end": 7
+    }
+   }
+  ],
+  "start_date": 1797285600
+ },
+ {
   "id": 108701,
   "chara_id": 1087,
   "chara_name": "Aston Machan",
