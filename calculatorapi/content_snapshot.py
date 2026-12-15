@@ -37,6 +37,8 @@ CONTENT_MODELS = (
     "SupportCard",
     "Skill",
     "SkillAlias",
+    # Search-only names for a character, typed by the team (never shown).
+    "CharacterNicknames",
     "SkillEvolutionCondition",
     "Spark",
     "UmaSkill",

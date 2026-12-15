@@ -253,6 +253,11 @@ UNFOLD = {
                         "icon": "bolt",
                         "link": reverse_lazy("admin:calculatorapi_skill_changelist"),
                     },
+                    {
+                        "title": _("Character nicknames"),
+                        "icon": "badge",
+                        "link": reverse_lazy("admin:calculatorapi_characternicknames_changelist"),
+                    },
                 ],
             },
             {

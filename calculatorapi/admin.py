@@ -92,6 +92,7 @@ from .site_admin.registry import SITE_TAB_CLASS
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
     CustomUser, Uma, UmaKind, Skill, SkillAlias, SkillEvolutionCondition, UmaSkill, SupportCardSkill,
+    CharacterNicknames,
     SupportCard, UserPlannedBanner,
     Plan, IncomeProfile,
     TeamTrialsRank, ClubRank, ChampionsMeetingRank, LeagueOfHeroesRank,
@@ -1092,6 +1093,47 @@ class SkillAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         if obj.evolves_from_id:
             parts.append(f"evolved from {obj.evolves_from.name} ({obj.evolves_from.game_id})")
         return ", ".join(parts) if parts else "—"
+
+
+@admin.register(CharacterNicknames)
+class CharacterNicknamesAdmin(ModelAdmin):
+    """The names players call a character by, one record per character, one
+    nickname per line (models/character_nicknames.py). Search matches them and
+    the site never shows them. Usually typed in Admin view on the character's
+    own Encyclopedia page, which opens this record (or its add form with the
+    id filled in: Django's add form takes `?character_id=` as an initial
+    value)."""
+
+    list_display = ("character_id", "character", "nickname_list")
+    search_fields = ("=character_id", "names")
+    ordering = ("character_id",)
+    fields = ("character_id", "names")
+
+    def get_changelist_instance(self, request):
+        """The page's character names in two queries for the whole page
+        (cards first, then outfits for the rest), never one per row."""
+        changelist = super().get_changelist_instance(request)
+        ids = {record.character_id for record in changelist.result_list}
+        self._names = dict(  # pylint: disable=attribute-defined-outside-init
+            SupportCard.objects.filter(character_id__in=ids).exclude(card_type="group")
+            .order_by("character_id", "game_id").values_list("character_id", "name")
+        ) if ids else {}
+        missing = ids - set(self._names)
+        if missing:
+            ranges = Q()
+            for character_id in missing:
+                ranges |= Q(game_id__gte=character_id * 100, game_id__lt=(character_id + 1) * 100)
+            for game_id, name in Uma.objects.filter(ranges).order_by("-game_id").values_list("game_id", "name"):
+                self._names[game_id // 100] = name
+        return changelist
+
+    @admin.display(description="Character")
+    def character(self, obj):
+        return getattr(self, "_names", {}).get(obj.character_id, "—")
+
+    @admin.display(description="Nicknames")
+    def nickname_list(self, obj):
+        return ", ".join(obj.as_list()) or "—"
 
 
 @admin.register(SupportCard)

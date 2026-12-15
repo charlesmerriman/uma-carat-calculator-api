@@ -1275,13 +1275,17 @@ week, the week's best match. Token auth, and the same early-access `403` as the 
 
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and
 **cached** in `pvp_catalogue_cache.py` (key `pvp_catalogue:v4`, TTL 300, dropped by any
-save or delete of an Uma, SupportCard, Skill, SkillAlias, UmaSkill or SupportCardSkill; the same
+save or delete of an Uma, SupportCard, Skill, SkillAlias, CharacterNicknames, UmaSkill or SupportCardSkill; the same
 one-process caveat as `/calculator-data`). About 540 KB raw, 50 KB gzipped; the client
 fetches it once, when a picker first opens. Beside `umas`, `support_cards` and `skills` it
 carries `character_colours`: `{"1006": ["#3A7AD2", "#ECE7E7"], ...}`, every character's two
 colours from the game files, looked up by an uma's or a card's `character_id`, and
 `skill_count`, how many skills `GET /skills` lists (JP-only ones included), for the
-Encyclopedia's Skills tab.
+Encyclopedia's Skills tab, and
+`character_nicknames`: `{"1007": ["Golshi", ...]}`, the names the team typed for a character
+(`CharacterNicknames`), which every uma and card search matches by `character_id` and nothing
+shows. A character with none is absent. Never on an uma's or a card's own row, or on any
+`/encyclopedia/*` payload (those are embedded in prerendered pages).
 
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",

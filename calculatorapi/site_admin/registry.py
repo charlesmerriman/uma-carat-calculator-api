@@ -59,7 +59,7 @@ SECTIONS = (
         "BannerTimeline", "BannerUma", "BannerSupport", "BannerStepUp",
         "ChampionsMeeting", "LeagueOfHeroes", "RaceCourse", "PvpGuide",
         "StoryEvent", "EventKind", "Scenario", "DailyLegendRaceRelease", "AnniversaryEvent",
-        "Uma", "SupportCard", "Skill",
+        "Uma", "SupportCard", "Skill", "CharacterNicknames",
         "ClubRank", "TeamTrialsRank", "ChampionsMeetingRank", "LeagueOfHeroesRank",
         "CalculationConstants",
     )),
@@ -122,7 +122,7 @@ GROUPS = (
         "ChampionsMeeting", "LeagueOfHeroes", "StoryEvent", "Scenario",
         "DailyLegendRaceRelease", "AnniversaryEvent", "EventKind",
     )),
-    Group("characters", "Characters", ("Uma", "SupportCard", "Skill")),
+    Group("characters", "Characters", ("Uma", "SupportCard", "Skill", "CharacterNicknames")),
     Group("pvp", "PvP", ("PvpGuide", "RaceCourse")),
     Group("income", "Income", (
         "ClubRank", "TeamTrialsRank", "ChampionsMeetingRank", "LeagueOfHeroesRank", "CalculationConstants",

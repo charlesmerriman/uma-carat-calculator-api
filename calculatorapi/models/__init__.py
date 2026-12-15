@@ -12,6 +12,7 @@ from .support_card import SupportCard, SupportCardRarity, SupportCardType
 from .uma import Uma, UmaKind, Rarity, RunningStyle, Aptitude
 from .skill import Skill, SkillAvailability, SkillRarity, SkillTier
 from .skill_alias import SkillAlias
+from .character_nicknames import CharacterNicknames
 from .skill_evolution_condition import SkillEvolutionCondition
 from .spark import Spark, SparkKind
 from .uma_skill import UmaSkill, UmaSkillSource
