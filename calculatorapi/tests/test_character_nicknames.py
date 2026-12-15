@@ -188,6 +188,11 @@ class AdminModeTests(CalculatorTestCase):
         nicknames(1006, "Oguri")
         listing = self.api.get("/site-admin/characternicknames", {"character_id": 1007}).json()
         self.assertEqual(listing["count"], 1)
+        # The Encyclopedia's Nicknames tool opens rows[0], so it must be hers,
+        # and a character with none must list nothing (then the tool adds).
+        self.assertEqual(listing["rows"][0]["label"], "Character 1007")
+        empty = self.api.get("/site-admin/characternicknames", {"character_id": 1001}).json()
+        self.assertEqual(empty["rows"], [])
 
     def test_the_lab_adds_one(self):
         response = self.api.post("/site-admin/lab/publish", {"writes": [
