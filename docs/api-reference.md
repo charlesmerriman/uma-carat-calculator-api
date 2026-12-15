@@ -1515,6 +1515,11 @@ Team Trials lineups, from `analytics/team_trials.tally`, the staff dashboard's o
 Current lineups and linked runners only, staff out; a slot with no veteran is a plan and is
 not counted. Shares are `rankings_shares.team_trials_shares`.
 
+**While the planner is in early access** (`views/team_trials.EARLY_ACCESS_ONLY`) this route
+answers `403` with the planner's own `{"error": ...}` to a guest or an account without early
+access, the same gate as the lineup routes (`early_access_refusal`). The two answers above
+are what it gives once the planner opens.
+
 ```json
 { "generated_at": "...", "floor": 30, "needs": 0,
   "umas": [{"uma": 41, "share": 0.62}],

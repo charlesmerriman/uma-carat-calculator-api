@@ -18,6 +18,7 @@ from calculatorapi.rankings_shares import team_trials_shares
 from calculatorapi.rankings_snapshots import TEAM_TRIALS_RANKINGS_FLOOR, ranked_lists
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import auth_client, make_user
+from calculatorapi.views import team_trials as team_trials_views
 
 STATS = {"speed": 1200, "stamina": 800, "power": 1000, "guts": 400, "wit": 900}
 URL = "/rankings/team-trials"
@@ -214,9 +215,30 @@ class FreeReaderCutTests(CalculatorTestCase):
         self.assertEqual(cut["previous"]["umas"], [None, 1, 2])
         self.assertEqual(cut["previous"]["sprint"], [None, 1])
 
+    # Once the planner is open to everyone; each state is set here, so the test
+    # holds whichever way the switch stands.
+    @mock.patch.object(team_trials_views, "EARLY_ACCESS_ONLY", False)
     def test_through_the_route_a_guest_and_a_plain_account_get_the_cut(self):
         plain, _ = auth_client(make_user("plain"))
         for client in (APIClient(), plain):
             response = client.get(URL)
             self.assertTrue(response.json()["limited"])
             self.assertEqual(response["Cache-Control"], "private")
+
+    @mock.patch.object(team_trials_views, "EARLY_ACCESS_ONLY", True)
+    def test_while_the_planner_is_in_early_access_so_are_its_numbers(self):
+        plain, _ = auth_client(make_user("plain"))
+        for client in (APIClient(), plain):
+            response = client.get(URL)
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual(set(response.json()), {"error"})
+        # The three ways in (benefits.early_access): here the tester's switch and staff.
+        granted = make_user("tester")
+        granted.early_access = True
+        granted.save(update_fields=["early_access"])
+        tester, _ = auth_client(granted)
+        staff, _ = auth_client(make_user("staff", is_staff=True))
+        for client in (tester, staff):
+            response = client.get(URL)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("limited", response.json())
