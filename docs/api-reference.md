@@ -736,7 +736,7 @@ These endpoints return static rank tables. All are public and support `list` and
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus Henry's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
-| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant }`, **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
+| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
 
 All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object with two halves; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters` and `/site-content` have no retrieve action.
 
@@ -1285,7 +1285,10 @@ Encyclopedia's Skills tab, and
 `character_nicknames`: `{"1007": ["Golshi", ...]}`, the names the team typed for a character
 (`CharacterNicknames`), which every uma and card search matches by `character_id` and nothing
 shows. A character with none is absent. Never on an uma's or a card's own row, or on any
-`/encyclopedia/*` payload (those are embedded in prerendered pages).
+`/encyclopedia/*` payload (those are embedded in prerendered pages). `/calculator-data`
+carries the same map as a top-level key for the planner's, Timeline's, Legend Races' and
+Selectors' searches, which is why its cards carry `character_id` and `/umas` and the legend
+races' umas carry `game_id`.
 
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",

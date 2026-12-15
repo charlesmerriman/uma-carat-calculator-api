@@ -198,21 +198,11 @@ def build_catalogue():
     return {
         "umas": umas, "support_cards": support_cards, "skills": skills,
         "character_colours": character_colours.table(),
-        "character_nicknames": nickname_map(),
+        "character_nicknames": CharacterNicknames.as_map(),
         # The Encyclopedia's Skills tab shows how many there are before its
         # list is opened (Daptrius, board, 2026-11-17): the same rule as
         # GET /skills (Skill.objects.shown()), so the two numbers agree.
         "skill_count": Skill.objects.shown().count(),
-    }
-
-
-def nickname_map():
-    """{character id (a string, as JSON keys are): [nickname, ...]} for
-    every character with one. One query. Shared with /calculator-data."""
-    return {
-        str(record.character_id): names
-        for record in CharacterNicknames.objects.all()
-        if (names := record.as_list())
     }
 
 

@@ -282,9 +282,10 @@ class UmaCatalogueTests(CalculatorTestCase):
     def test_rows_carry_only_id_name_and_image(self):
         # No admin_comments, no selector gates, no purpose: the picker has no
         # use for them, and admin_comments is an editors' field that a new
-        # public route should not carry.
+        # public route should not carry. game_id is the outfit id, which the
+        # picker's search reads her nicknames by.
         row = APIClient().get("/umas").json()[0]
-        self.assertEqual(set(row), {"id", "name", "image", "portrait_layers", "is_variant"})
+        self.assertEqual(set(row), {"id", "name", "image", "portrait_layers", "is_variant", "game_id"})
         self.assertTrue(row["image"])
 
     def test_image_is_the_storage_url(self):

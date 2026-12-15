@@ -68,7 +68,9 @@ class UmaOptionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Uma
-        fields = ("id", "name", "image", "portrait_layers", "is_variant")
+        # game_id: an outfit id, `<character><outfit>`, so the favorites
+        # picker's search finds a character by her nicknames.
+        fields = ("id", "name", "image", "portrait_layers", "is_variant", "game_id")
 
 
 class UmaViewSet(viewsets.ReadOnlyModelViewSet):  # pylint: disable=too-many-ancestors

@@ -134,6 +134,15 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
   The list runs newest first by the banner's **JP** start (a predicted banner has no
   global date, so sorting on that left most rows tied), unlinked releases last. The
   model's `image` is not on the form: nothing on the site draws it.
+- `CharacterNicknames` ("Character nicknames", under Characters) is one record per
+  character id, its nicknames one a line in `names`; `clean()` trims them, drops blanks and
+  repeats ignoring case, and holds a line to 60 characters and a record to 30 lines. The list
+  names each character from one SupportCard lookup and one Uma lookup for the page's rows
+  (`get_changelist_instance`), and searches by exact id or by nickname. The add form takes
+  `?character_id=` as its starting value, which is how Admin view's "Nicknames for ..." tool on
+  an uma's or a card's Encyclopedia page opens it. Nothing on the site shows a nickname: they
+  ride `/pvp-catalogue` and `/calculator-data` as the `character_nicknames` map, for search only
+  (`notes/character-nicknames-plan.md`).
 - `BannerStepUp` is registered top-level, not as an inline. It hangs off **two** parents
   (a `BannerTimeline` and an `AnniversaryEvent`) that have to agree, so an inline under
   either one would hide half of what the editor has to get right. `clean()` rejects a

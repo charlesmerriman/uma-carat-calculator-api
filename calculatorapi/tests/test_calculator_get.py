@@ -51,6 +51,8 @@ _EXPECTED_GET_KEYS = {
     'user_step_up_selection_data',
     'user_plans', 'active_plan_id',
     'income_ledger', 'calculation_constants',
+    # Search-only names, matched by character id and never shown.
+    'character_nicknames',
 }
 
 

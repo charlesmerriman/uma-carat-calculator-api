@@ -69,6 +69,17 @@ class CharacterNicknames(models.Model):
             raise ValidationError({"names": f"Up to {NICKNAMES_MAX_COUNT} nicknames per character."})
         self.names = "\n".join(kept)
 
+    @classmethod
+    def as_map(cls):
+        """{character id (a string, as JSON keys are): [nickname, ...]} for
+        every character with one, in one query. What /pvp-catalogue and
+        /calculator-data send as `character_nicknames`."""
+        return {
+            str(record.character_id): names
+            for record in cls.objects.all()
+            if (names := record.as_list())
+        }
+
     def as_list(self):
         """The nicknames as a list, in the order typed."""
         return [name for name in (self.names or "").splitlines() if name.strip()]

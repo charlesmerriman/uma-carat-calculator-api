@@ -162,9 +162,6 @@ rebuild_lock = threading.Lock()
 # serving stale data (a real bug, and an invisible one). Adding a new entry here
 # is a decision to make; leaving one out is not a trap.
 _IRRELEVANT_MODELS = frozenset({
-    # Search-only nicknames ride /pvp-catalogue (its own cache), not this
-    # payload, until the planner's searches read them from here too.
-    "characternicknames",
     # User-scoped: served per-request from the DB, never part of the cached half.
     "userplannedbanner",
     "userplannedpurchase",
