@@ -33,6 +33,10 @@ SMALL = 0.001
 # Races for a win rate's third confidence mark (the second is RANKED_RACES,
 # the first the payload's `min_races`).
 SOLID_RACES = 300
+# Runs an uma's Team Trials average needs to be ranked (above the thinner
+# rows), and to earn its third trust mark. Not a floor: every row is sent.
+TRIALS_RANKED_RUNS = 10
+TRIALS_SOLID_RUNS = 50
 # Named losses an uma needs to be a row of "What beats players"; the list
 # itself waits for `min_races` named losses (notes/cm-runs-plan-2.md, decision 11).
 BEATEN_BY_MIN = 5
@@ -242,8 +246,17 @@ def team_trials_shares(payload):
     is a handful of players' own teams, so it is not sent; `needs` says how
     many more lineups it waits for (the plan's "count to go" line), the one
     figure here that is not a share.
+
+    ACROSS EVERY PLAYER (matches and veterans, sitewide_shares below) have no
+    floor (owner, 2026-12-17), so each race sends them under the floor too.
     """
     floor = TEAM_TRIALS_RANKINGS_FLOOR
+    matches, training = payload.get("matches") or {}, payload.get("training") or {}
+
+    def sitewide(race):
+        return sitewide_shares(
+            (matches.get("by_race") or {}).get(race) or {}, (training.get("by_race") or {}).get(race) or {},
+        )
 
     def rows(items, whole):
         return [{"uma": row["uma"], "share": share(row["lineups"], whole)} for row in items]
@@ -251,7 +264,10 @@ def team_trials_shares(payload):
     def race(row):
         short = max(0, floor - row["lineups"])
         if short:
-            return {"race": row["race"], "needs": short, "umas": [], "aces": [], "styles": {}, "spread": None}
+            return {
+                "race": row["race"], "needs": short, "umas": [], "aces": [], "styles": {}, "spread": None,
+                **sitewide(row["race"]),
+            }
         return {
             "race": row["race"],
             "needs": 0,
@@ -260,6 +276,7 @@ def team_trials_shares(payload):
             "styles": {style: share(runners, row["runners"]) for style, runners in row["styles"].items()},
             # Out of the lineups with three runners here, which has its own floor.
             "spread": share(row["spread"], row["three"]) if row["three"] >= floor else None,
+            **sitewide(row["race"]),
         }
 
     short = max(0, floor - payload["lineups"])
@@ -269,5 +286,74 @@ def team_trials_shares(payload):
         "needs": short,
         "umas": [] if short else rows(payload["umas"], payload["lineups"]),
         "by_race": [race(row) for row in payload["by_race"]],
+        **{key: value for key, value in sitewide_shares(matches, training).items() if key != "scores"},
+        # Each uma's own veterans: what an opened row of hers shows.
+        "by_uma": [{"uma": row["uma"], **training_shares(row)} for row in training.get("by_uma", [])],
         "previous": payload["previous"],
     }
+
+
+def sitewide_shares(matches, training):
+    """One race's (or every race's) figures across every player, from
+    analytics/team_trials_sitewide.py's counts:
+
+      scores   each uma's average score, whole points, ordered as CM Runs'
+               win rates are (scored_rows); never the runs themselves
+      skills   each skill's fire rate (fires of carriers) and the share of
+               runners carrying it, most carried first
+      cards    a card's share of the veterans' decks
+      parents  an uma's share of the veterans' lineages
+    """
+    replayed = matches.get("replayed", 0)
+    return {
+        "scores": scored_rows(matches.get("umas", [])),
+        "skills": [
+            {
+                "skill": row["skill"],
+                "rate": share(row["fired"], row["carried"]),
+                "carried": share(row["carried"], replayed),
+            }
+            for row in matches.get("skills", [])
+        ],
+        **training_shares(training),
+    }
+
+
+def training_shares(training):
+    """Veterans' decks and lineages as shares: a card of the veterans with a
+    deck, a parent of those with a lineage."""
+    decks, lineages = training.get("decks", 0), training.get("lineages", 0)
+    return {
+        "cards": [{"card": row["card"], "share": share(row["veterans"], decks)} for row in training.get("cards", [])],
+        "parents": [
+            {"uma": row["uma"], "share": share(row["veterans"], lineages)} for row in training.get("parents", [])
+        ],
+    }
+
+
+def scored_rows(umas):
+    """Each uma's average score in a race, never her runs: from
+    TRIALS_RANKED_RUNS runs she is `ranked` and ranked first, best average
+    first; under that she follows, most runs first, so one lucky match never
+    tops the list. `marks` is how much to trust the average (1, 2 from
+    TRIALS_RANKED_RUNS, 3 from TRIALS_SOLID_RUNS), as What wins draws it."""
+    def average(row):
+        return row["total"] / row["runs"]
+
+    ranked = sorted(
+        (row for row in umas if row["runs"] >= TRIALS_RANKED_RUNS),
+        key=lambda row: (-average(row), -row["runs"], row["uma"]),
+    )
+    rest = sorted(
+        (row for row in umas if 0 < row["runs"] < TRIALS_RANKED_RUNS),
+        key=lambda row: (-row["runs"], -average(row), row["uma"]),
+    )
+    return [
+        {
+            "uma": row["uma"],
+            "average": round(average(row)),
+            "marks": 3 if row["runs"] >= TRIALS_SOLID_RUNS else 2 if row["runs"] >= TRIALS_RANKED_RUNS else 1,
+            "ranked": row["runs"] >= TRIALS_RANKED_RUNS,
+        }
+        for row in ranked + rest
+    ]

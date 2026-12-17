@@ -1676,6 +1676,27 @@ a list that stood under the floor is not kept in `previous` either
 (`rankings_snapshots.ranked_lists`). No Team Rank figure: the rating sum lives in the web
 app (`utils/teamTrialsRating.ts`).
 
+**Across every player** (`analytics/team_trials_sitewide.py`, owner 2026-12-17; no floor):
+each race also carries, and the top level carries for every race together,
+
+```json
+"scores":  [{"uma": 41, "average": 8412, "marks": 2, "ranked": true}],
+"skills":  [{"skill": 310, "rate": 0.62, "carried": 0.4}],
+"cards":   [{"card": 88, "share": 0.71}],
+"parents": [{"uma": 12, "share": 0.33}]
+```
+
+plus `by_uma: [{"uma", "cards", "parents"}]` at the top (each uma's own veterans, her top 6
+cards and 4 parents). `scores` (per race only) is each uma's average score in stored matches,
+the game's figure with bonuses, whole points; from 10 runs she is `ranked` and sorted by
+average, thinner rows follow most runs first, and `marks` is 1, 2 (10 runs) or 3 (50 runs).
+A skill's `rate` is its fires out of the runners carrying it, `carried` its share of runners,
+counting only races of a match with a replay (a race whose three runners fired nothing reads
+as no replay). A card's `share` is out of the fielded veterans with a deck, a parent's out of
+those with a lineage; a fielded veteran is one on a non-staff Current lineup or in a stored
+match, counted once. Every id is the site's. The limited answer cuts each list to 10 after
+what the page can't draw, and `by_uma` to the umas of the race lists it sends.
+
 ### `/pvp-teams`
 
 A signed-in player's teams (`views/pvp_team.py`, rules in `pvp_teams.py`). All

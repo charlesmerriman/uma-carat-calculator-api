@@ -66,7 +66,9 @@ SENT = {
     "pull-plans": {"generated_at", "banners", "demand", "previous"},
     # Counted on the server (rankings_guides.py); `previous` is counted too.
     "guides": {"generated_at", "scenarios", "previous"},
-    "team-trials": {"generated_at", "floor", "needs", "umas", "by_race", "previous"},
+    "team-trials": {
+        "generated_at", "floor", "needs", "umas", "by_race", "skills", "cards", "parents", "by_uma", "previous",
+    },
 }
 LEFT_OUT = {
     # The raw rows: each guide's decks, most of them Supporters only.
@@ -224,20 +226,35 @@ def players(payload):
 def team_trials(payload):
     """The Team Trials tab: the most-run wall cut to twenty, and each race's
     umas and Aces to their top ten, after the umas the client can't draw. A
-    race's strategy split and spread are whole (four bars and a figure)."""
-    umas_ok, _ = known_ids()
+    race's strategy split and spread are whole (four bars and a figure).
 
-    def cut(rows, top):
-        return [row for row in rows if row["uma"] in umas_ok][:top]
+    Across every player (rankings_shares.sitewide_shares): each list, overall
+    and per race, to its top ten after what the client can't draw (every
+    skill sent is drawable: the build maps them through the catalogue's own
+    query). An uma's own deck and parents (`by_uma`) only for the umas a race
+    list sends, the rows that open."""
+    umas_ok, cards_ok = known_ids()
+
+    def cut(rows, top, key="uma", known=umas_ok):
+        return [row for row in rows if row[key] in known][:top]
+
+    def sitewide(entry):
+        return {
+            "skills": entry.get("skills", [])[:TOP],
+            "cards": cut(entry.get("cards", []), TOP, "card", cards_ok),
+            "parents": cut(entry.get("parents", []), TOP),
+        }
 
     umas = cut(payload["umas"], FAVOURITES_TOP)
     by_race = [
         {
             "race": race["race"], "needs": race["needs"], "umas": cut(race["umas"], TOP),
             "aces": cut(race["aces"], TOP), "styles": race["styles"], "spread": race["spread"],
+            "scores": cut(race.get("scores", []), TOP), **sitewide(race),
         }
         for race in payload["by_race"]
     ]
+    opened = {row["uma"] for race in by_race for row in race["umas"] + race["scores"]}
     previous = payload.get("previous")
     return {
         **_base(payload),
@@ -245,6 +262,8 @@ def team_trials(payload):
         "needs": payload["needs"],
         "umas": umas,
         "by_race": by_race,
+        **sitewide(payload),
+        "by_uma": [row for row in payload.get("by_uma", []) if row["uma"] in opened],
         "previous": previous and {
             "generated_at": previous["generated_at"],
             "umas": sparse(previous.get("umas"), [row["uma"] for row in umas]),
