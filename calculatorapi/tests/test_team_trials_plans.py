@@ -13,7 +13,9 @@ from rest_framework.test import APIClient
 
 from calculatorapi.models import (
     TEAM_TRIALS_PLANS_PER_RACE,
+    TEAM_TRIALS_TYPED_SPARKS_MAX,
     CustomUser,
+    Spark,
     TeamTrialsPlannedCard,
     TeamTrialsPlannedParent,
     TeamTrialsPlannedRunner,
@@ -123,8 +125,8 @@ class PlanPutTests(PlanFixture):
                          ("mile", self.oguri.id, "late", 21000, 0))
         self.assertEqual(plan["cards"], self.deck())
         self.assertEqual(plan["parents"], [
-            {"position": 1, "uma": self.gold_ship.id, "trained_uma": self.vet_ship.id},
-            {"position": 2, "uma": self.maruzensky.id, "trained_uma": None},
+            {"position": 1, "uma": self.gold_ship.id, "trained_uma": self.vet_ship.id, "sparks": []},
+            {"position": 2, "uma": self.maruzensky.id, "trained_uma": None, "sparks": []},
         ])
         listed = self.client.get("/team-trials/lineups").json()
         self.assertEqual(listed, {"current": None, "goal": None, "planned_runners": [plan]})
@@ -473,3 +475,110 @@ class PlanReadAndAccountTests(PlanFixture):
         self.assertTrue(CustomUser.objects.filter(pk=self.user.pk).exists())
         self.assertEqual(TeamTrialsPlannedRunner.objects.filter(user=self.user).count(), 6)
         self.assertEqual(TeamTrialsSlot.objects.filter(planned_runner__isnull=False).count(), 6)
+
+
+# ── A borrowed parent's typed sparks ─────────────────────────────────────────
+
+class TypedSparkTests(PlanFixture):
+    """A parent who is not the player's veteran carries the sparks the player
+    typed from the game's screen (team_trials_plans._check_sparks)."""
+
+    # The game's factor ids: the spark's own number then its stars.
+    SPEED_1, SPEED_3, STAMINA_2 = 101, 103, 202
+    TURF_3, MILE_2 = 1103, 3202
+    CORNERING_1, CORNERING_2, ARIMA_1 = 2000101, 2000102, 1000101
+    SHIP_GREEN_2, MARU_GREEN_1 = 10070102, 10040101   # Gold Ship's 100701, Maruzensky's 100401
+
+    def setUp(self):
+        super().setUp()
+        for spark_id, kind, name in (
+            (101, "stat", "Speed"), (103, "stat", "Speed"), (202, "stat", "Stamina"),
+            (1103, "aptitude", "Turf"), (3202, "aptitude", "Mile"),
+            (2000101, "skill", "Right-Handed"), (2000102, "skill", "Right-Handed"),
+            (1000101, "race", "Arima Kinen"),
+            (10070102, "unique", "Legend of the Unsinkable Ship"), (10040101, "unique", "Red Shift"),
+        ):
+            Spark.objects.create(id=spark_id, kind=kind, stars=spark_id % 100, name=name)
+
+    def ship(self, sparks=None, position=1, **extra):
+        """Gold Ship as a borrowed parent, with `sparks` if given (else the key is left out)."""
+        parent = {"position": position, "uma": self.gold_ship.id, **extra}
+        if sparks is not None:
+            parent["sparks"] = sparks
+        return parent
+
+    def stored_sparks(self, key):
+        return [parent.sparks for parent in self.stored(key).parents.all()]
+
+    def test_typed_sparks_are_saved_and_read_back(self):
+        sparks = [self.SPEED_3, self.TURF_3, self.SHIP_GREEN_2, self.CORNERING_1, self.ARIMA_1]
+        key, res = self.put_plan(parents=[self.ship(sparks), {"position": 2, "uma": self.maruzensky.id}])
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertEqual([parent["sparks"] for parent in res.json()["parents"]], [sparks, []])
+        listed = self.client.get("/team-trials/lineups").json()["planned_runners"][0]
+        self.assertEqual(listed, res.json())
+        self.assertEqual(self.stored_sparks(key), [sparks, []])
+
+    def test_a_save_without_the_key_keeps_them_and_an_empty_list_clears_them(self):
+        key = self.plan(parents=[self.ship([self.SPEED_3, self.MILE_2])])
+        # A page older than the field sends the parent without `sparks`.
+        self.put_plan(key, style="pace", parents=[self.ship()])
+        self.assertEqual(self.stored_sparks(key), [[self.SPEED_3, self.MILE_2]])
+        self.put_plan(key, parents=[self.ship([])])
+        self.assertEqual(self.stored_sparks(key), [[]])
+
+    def test_a_new_outfit_or_place_or_a_veteran_does_not_inherit_them(self):
+        key = self.plan(parents=[self.ship([self.SPEED_3])])
+        self.put_plan(key, parents=[{"position": 1, "uma": self.maruzensky.id}])
+        self.assertEqual(self.stored_sparks(key), [[]])
+
+        key = self.plan(parents=[self.ship([self.SPEED_3])])
+        self.put_plan(key, parents=[self.ship(position=2)])
+        self.assertEqual(self.stored_sparks(key), [[]])
+
+        key = self.plan(parents=[self.ship([self.SPEED_3])])
+        self.put_plan(key, parents=[self.ship(trained_uma=self.vet_ship.id)])
+        self.assertEqual(self.stored_sparks(key), [[]])
+
+    def test_refused_sparks_on_a_linked_veteran(self):
+        self.refused("A veteran's sparks come from your game file.",
+                     parents=[self.ship([self.SPEED_3], trained_uma=self.vet_ship.id)])
+        # An empty list on her is no sparks, so it is fine.
+        self.plan(parents=[self.ship([], trained_uma=self.vet_ship.id)])
+
+    def test_refused_a_spark_the_game_does_not_have(self):
+        self.refused("One of those sparks isn't in the game.", parents=[self.ship([self.SPEED_3, 104])])
+
+    def test_refused_a_spark_twice_or_at_two_star_levels(self):
+        self.refused("A parent has each spark once.", parents=[self.ship([self.SPEED_3, self.SPEED_3])])
+        self.refused("A parent has each spark once.", parents=[self.ship([self.CORNERING_1, self.CORNERING_2])])
+
+    def test_refused_a_second_blue_pink_or_green(self):
+        self.refused("A parent has one blue spark.", parents=[self.ship([self.SPEED_1, self.STAMINA_2])])
+        self.refused("A parent has one pink spark.", parents=[self.ship([self.TURF_3, self.MILE_2])])
+        self.refused("A parent has one green spark.", parents=[self.ship([self.SHIP_GREEN_2, self.MARU_GREEN_1])])
+
+    def test_refused_a_green_spark_that_is_not_hers(self):
+        self.refused("A green spark is her own unique skill.", parents=[self.ship([self.MARU_GREEN_1])])
+        self.plan(parents=[{"position": 1, "uma": self.maruzensky.id, "sparks": [self.MARU_GREEN_1]}])
+
+    def test_refused_a_list_that_is_not_ids_or_too_long(self):
+        self.refused("A valid integer is required.", parents=[self.ship([True])])
+        self.refused("A valid integer is required.", parents=[self.ship(["fast"])])
+        too_many = list(range(1, TEAM_TRIALS_TYPED_SPARKS_MAX + 2))
+        self.refused(f"Ensure this field has no more than {TEAM_TRIALS_TYPED_SPARKS_MAX} elements.",
+                     parents=[self.ship(too_many)])
+
+    def test_every_white_kind_may_be_typed_with_the_rest(self):
+        sparks = [self.SPEED_1, self.MILE_2, self.CORNERING_2, self.ARIMA_1]
+        self.plan(uma=self.maruzensky, parents=[self.ship(sparks), {"position": 2, "uma": self.oguri.id,
+                                                                     "sparks": [self.STAMINA_2]}])
+
+    def test_the_spark_list_is_public_and_cached(self):
+        res = APIClient().get("/team-trials/sparks")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res["Cache-Control"], "public, max-age=3600")
+        sparks = res.json()["sparks"]
+        self.assertEqual(len(sparks), 10)
+        self.assertEqual(sparks[0], {"id": 101, "kind": "stat", "stars": 1, "name": "Speed"})
+        self.assertEqual([spark["id"] for spark in sparks], sorted(spark["id"] for spark in sparks))

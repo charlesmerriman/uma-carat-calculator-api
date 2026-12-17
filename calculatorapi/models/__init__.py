@@ -121,6 +121,7 @@ from .team_trials_planned_runner import (
     TeamTrialsPlannedParent,
     TEAM_TRIALS_PLANS_PER_RACE,
     TEAM_TRIALS_PARENTS,
+    TEAM_TRIALS_TYPED_SPARKS_MAX,
 )
 from .roster import (
     OwnedUma,
