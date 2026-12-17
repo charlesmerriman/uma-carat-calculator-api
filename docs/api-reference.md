@@ -1271,6 +1271,47 @@ week, the week's best match. Token auth, and the same early-access `403` as the 
   not started or is before the game, an ending for the week still running, a top runner that
   cannot race, an address that is no date.
 
+### `/team-trials/matches`
+
+A player's stored Team Trials matches, read from umadump files in their browser, for a runner's
+figures over many matches (`views/team_trials.py`, `team_trials_matches.py`). Token auth, and
+the same early-access `403` as the lineups.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /team-trials/matches` | | `{"matches": [...]}`, the newest 500, newest first |
+| `POST /team-trials/matches` | `{"matches": [match, ...]}`, 1 to 50 | `{"matches": [{id, played_at, new}], "weeks": [week, ...]}` |
+| `DELETE /team-trials/matches/<id>` | | `204`, also when there was no row; its week stays as it is |
+
+```json
+{ "played_at": "2026-12-15T09:15:00Z", "score": 905945, "victory": 26829, "races_won": 4,
+  "won_races": ["sprint", "mile", "long", "dirt"], "support": 1229, "class_name": "Class 6",
+  "counted": false,
+  "runners": [{ "race": "sprint", "position": 1, "card": 100601, "import_key": 7001,
+                "style": "front", "place": 1, "score": 45000, "base": 36000,
+                "skills": [[200012, 1]], "fired": [200012] }] }
+```
+
+- **`played_at` is the match's address**: posting it again updates the match (its runners
+  replaced). `new` in the answer says which were new to the account.
+- **A new match counts into its week once** (matches + 1, the best and its top runner raised
+  when beaten, a tie keeps the row), oldest first. A match seen before only raises the best. A
+  match sent with `counted: true` (the page logged it before this route) is stored and not
+  counted. A match never starts a week that is not counted, and a week is never rebuilt from
+  stored matches. `weeks` is every week row the save changed, in the `/team-trials/weeks`
+  shape.
+- **The server links**: `card` is the outfit's game id and `import_key` the veteran's; the
+  answer's runners carry `uma` and `trained_uma` (the caller's own veterans only), `null`
+  when the site has no such row. `style` may be `""`.
+- `score` is the game's total with the Victory line; a runner's `score` is hers as the game
+  shows it, `base` before bonuses. `skills` (`[id, level]` pairs) and `fired` are stored and
+  not sent back: nothing reads them yet.
+- GET's match also carries `id` and `week_start`; its runners are in the game's race order,
+  Ace first: `{race, position, card, uma, trained_uma, import_key, style, place, score, base}`.
+- Refused with `400 {"error": "<a sentence>"}`, nothing saved: a match from a week that has
+  not started or is before the game, the same `played_at` twice, two runners in one place,
+  more than 50 matches, a place past 12.
+
 ### `GET /pvp-catalogue`
 
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and
