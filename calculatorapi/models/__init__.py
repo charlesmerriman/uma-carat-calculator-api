@@ -115,6 +115,13 @@ from .team_trials import (
     TEAM_TRIALS_RUNNER_SKILLS_MAX,
     TEAM_TRIALS_SUPPORT_MAX,
 )
+from .team_trials_planned_runner import (
+    TeamTrialsPlannedRunner,
+    TeamTrialsPlannedCard,
+    TeamTrialsPlannedParent,
+    TEAM_TRIALS_PLANS_PER_RACE,
+    TEAM_TRIALS_PARENTS,
+)
 from .roster import (
     OwnedUma,
     OwnedSupportCard,

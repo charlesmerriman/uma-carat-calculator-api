@@ -200,6 +200,10 @@ _IRRELEVANT_MODELS = frozenset({
     # Stored matches, served by /team-trials/matches.
     "teamtrialsmatch",
     "teamtrialsmatchrunner",
+    # Planned runners on a race's bench, served by /team-trials/lineups.
+    "teamtrialsplannedrunner",
+    "teamtrialsplannedcard",
+    "teamtrialsplannedparent",
     # What the player owns: tapped on the Collection grid, written in bulk
     # by an import. Served by /roster, never here.
     "owneduma",
