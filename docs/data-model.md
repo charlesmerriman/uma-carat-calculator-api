@@ -1330,6 +1330,29 @@ because only a week's best counts toward the class.
   one before it sends. Same early-access gate as the lineups.
 - Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry, no personal text;
   `DELETE /account` cascades.
+- Stored matches add to it (`team_trials_weeks.tally`, the page's `addMatch` on the server);
+  they never rebuild it. See `TeamTrialsMatch` below.
+
+### `TeamTrialsMatch` / `TeamTrialsMatchRunner`: stored Team Trials matches
+
+One row per match an account read from an umadump file, with its runners (`models/team_trials.py`,
+`0178`; `notes/team-trials-plan-2.md` PR 7): the page works out a runner's figures over many
+matches from them (average, median, best).
+
+- **`played_at` is the address**, unique with `user`: reading a file again updates the row.
+  `score` is the game's total with Victory; `victory`, `races_won`, `won_races` (race keys),
+  `support` (hundredths of a percent) and `class_name` as text.
+- **A runner's statistics key is `import_key`**, the game's id for the veteran, not
+  `trained_uma`: a re-import can delete a veteran and bring her back as a new row. `card` is
+  the outfit's game id; `uma` and `trained_uma` are links the server sets from them, both
+  `SET_NULL`, so a record outlives the site's rows. `score` as the game shows it, `base`
+  before bonuses, `place` 1..12. `skills` / `fired` (JSON, the game's skill ids) are kept
+  because a file's replay ages out; nothing reads them yet.
+- **A record, not a tally**: a new match counts into its `TeamTrialsWeek` once when the server
+  first sees it (`team_trials_matches.save_matches`), and typed matches leave no row here, so
+  the weekly log is never rebuilt from these. Removing a match leaves its week alone.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry, no personal text;
+  `DELETE /account` cascades. `purge_user_pii` keeps them, as it keeps plans and lineups.
 
 ### `Spark`: what a veteran's spark ids mean
 

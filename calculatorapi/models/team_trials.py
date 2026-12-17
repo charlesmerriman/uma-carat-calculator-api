@@ -219,3 +219,112 @@ class TeamTrialsWeek(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - Team Trials week of {self.week_start}"
+
+
+# ── Match history (notes/team-trials-plan-2.md, PR 7) ───────────────────────
+
+# A race has twelve runners: three of yours, three of the opponent's and six more.
+TEAM_TRIALS_RACE_FIELD = 12
+# Fifteen of the player's runners a match at most (fewer in a low class).
+TEAM_TRIALS_MATCH_RUNNERS = TEAM_TRIALS_RACES_PER_MATCH * TEAM_TRIALS_RACE_SIZE
+# The support bonus as the game writes it, in hundredths of a percent (1229 is
+# 12.29%). The ceiling only stops a typo.
+TEAM_TRIALS_SUPPORT_MAX = 10_000
+# Skills one runner carries, or fired. An uma carries under 30 today.
+TEAM_TRIALS_RUNNER_SKILLS_MAX = 60
+
+
+class TeamTrialsMatch(models.Model):
+    """One match the player read from an umadump file, kept so the page can
+    work out a runner's figures over many matches (average, median, best).
+
+    A RECORD, NOT A TALLY. The weekly log (TeamTrialsWeek) is its own tally,
+    which typed matches feed too; a stored match is counted into it ONCE, when
+    the server first sees it (team_trials_matches.save_matches), and the log is
+    never rebuilt from these rows.
+
+    `played_at` is the match's address: reading the same file again updates
+    the row instead of adding one. `score` is the game's total, Victory
+    included; `won_races` lists the races won by key, in the game's order.
+    """
+
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="team_trials_matches")
+    played_at = models.DateTimeField()
+    score = models.PositiveIntegerField(validators=[MaxValueValidator(TEAM_TRIALS_MATCH_SCORE_MAX)])
+    # The Victory line with its opponent bonus. 0 when the match was lost.
+    victory = models.PositiveIntegerField(default=0, validators=[MaxValueValidator(TEAM_TRIALS_MATCH_SCORE_MAX)])
+    races_won = models.PositiveSmallIntegerField(validators=[MaxValueValidator(TEAM_TRIALS_RACES_PER_MATCH)])
+    won_races = models.JSONField(default=list, blank=True)
+    support = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(TEAM_TRIALS_SUPPORT_MAX)])
+    # The class it was played in, as text, like a week's.
+    class_name = models.CharField(max_length=20, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("user", "-played_at")
+        constraints = [
+            models.UniqueConstraint(fields=["user", "played_at"], name="one_team_trials_match_per_moment"),
+            models.CheckConstraint(
+                condition=Q(races_won__lte=TEAM_TRIALS_RACES_PER_MATCH), name="team_trials_match_races_won_in_range"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} - Team Trials match of {self.played_at:%Y-%m-%d %H:%M}"
+
+
+class TeamTrialsMatchRunner(models.Model):
+    """One of the player's runners in a stored match: where she ran, how she
+    placed and what she scored.
+
+    THE STATISTICS' KEY IS `import_key`, the game's own id for the veteran
+    (the Collection's TrainedUma.import_key), not `trained_uma`: a re-import
+    can delete a veteran and bring her back as a new row, and her figures must
+    not fall off with the old one. `trained_uma` is the link for drawing her,
+    SET_NULL like everything else here, and `card` (the outfit's game id) says
+    who ran even after the site's uma row is gone.
+
+    `score` is her points as the game shows them; `base` is before bonuses,
+    the figure "top of her three" compares. `skills` ([[id, level], ...]) and
+    `fired` ([id, ...]) are the game's skill ids, kept because a file's
+    replay ages out and they cannot be read later; nothing reads them yet.
+    """
+
+    match = models.ForeignKey(TeamTrialsMatch, on_delete=models.CASCADE, related_name="runners")
+    race = models.CharField(max_length=6, choices=TeamTrialsRace.choices)
+    position = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(TEAM_TRIALS_RACE_SIZE)]
+    )
+    card = models.PositiveIntegerField()
+    uma = models.ForeignKey(Uma, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    trained_uma = models.ForeignKey(
+        "TrainedUma", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    import_key = models.PositiveBigIntegerField(null=True, blank=True)
+    # Blank when the file did not say.
+    style = models.CharField(max_length=5, choices=TeamTrialsStyle.choices, blank=True)
+    place = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(TEAM_TRIALS_RACE_FIELD)]
+    )
+    score = models.PositiveIntegerField(validators=[MaxValueValidator(TEAM_TRIALS_MATCH_SCORE_MAX)])
+    base = models.PositiveIntegerField(validators=[MaxValueValidator(TEAM_TRIALS_MATCH_SCORE_MAX)])
+    skills = models.JSONField(default=list, blank=True)
+    fired = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ("match", "race", "position")
+        constraints = [
+            models.UniqueConstraint(fields=["match", "race", "position"], name="unique_team_trials_match_runner"),
+            models.CheckConstraint(
+                condition=Q(position__gte=1, position__lte=TEAM_TRIALS_RACE_SIZE),
+                name="team_trials_match_runner_position_in_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(place__gte=1, place__lte=TEAM_TRIALS_RACE_FIELD),
+                name="team_trials_match_runner_place_in_range",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.race} {self.position}: {self.card}"
