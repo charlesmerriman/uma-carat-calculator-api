@@ -1304,7 +1304,7 @@ the pull planner's.
   `check_cards_on_site`): up to six cards, slot 6 the borrowed one, one card a slot, no card
   twice unless it is a placeholder, every card on the site.
 - **The parents**: positions 1 and 2; each an outfit that can be trained; never the runner's
-  own character, in any outfit (two parents of one character are fine); a linked
+  own character, in any outfit; the two parents never one character (two outfits, or one twice); a linked
   `trained_uma` is the caller's own veteran of that outfit; one veteran is never both parents.
 - **A borrowed parent's `sparks`** (one with no `trained_uma`) are the ones the player typed,
   as factor ids from `GET /team-trials/sparks`: each spark once at one star level, at most one

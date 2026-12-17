@@ -170,8 +170,10 @@ def _check_parents(user, runner, parents):
         no casual outfit, no NPC);
       * no parent is the runner's own character, in any outfit (the game's
         rule, by Uma.character_id; an uma with no game id is matched by
-        herself alone, the way pvp_teams.check_lineup reads it). Two parents
-        of one character ARE allowed;
+        herself alone, the way pvp_teams.check_lineup reads it);
+      * the two parents are never one character, in any outfit or the same
+        outfit twice (the game's rule, Daptrius 2026-12-17; the same test as
+        the runner's);
       * a linked veteran is the player's own and of that parent's outfit
         (trained_umas.check_links);
       * typed sparks follow _check_sparks.
@@ -188,6 +190,12 @@ def _check_parents(user, runner, parents):
         same = uma.id == runner.id or (uma.character_id is not None and uma.character_id == runner.character_id)
         if same:
             raise PlanRefused("An uma can't be her own parent.")
+    # Read from the list, not `umas`: in_bulk took a set, so the same outfit
+    # in both places is one row there.
+    uma_ids = [parent["uma"] for parent in parents]
+    characters = [umas[uma_id].character_id for uma_id in uma_ids if umas[uma_id].character_id is not None]
+    if len(set(uma_ids)) != len(uma_ids) or len(set(characters)) != len(characters):
+        raise PlanRefused("The two parents can't be the same uma.")
     _check_sparks(parents, umas)
     return trained_umas.check_links(user, parents)
 
