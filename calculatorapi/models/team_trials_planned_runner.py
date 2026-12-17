@@ -54,6 +54,11 @@ from .uma import Uma
 TEAM_TRIALS_PLANS_PER_RACE = 30
 # A trainee has two parents.
 TEAM_TRIALS_PARENTS = 2
+# The most sparks a borrowed parent's typed list holds: one blue, one pink,
+# one green and the white ones. The owner's 1,788 umas (veterans and their
+# lineages, 2026-12-17) carried at most 19 whites; this is a ceiling against a
+# runaway script, not a game rule.
+TEAM_TRIALS_TYPED_SPARKS_MAX = 30
 
 
 class TeamTrialsPlannedRunner(models.Model):
@@ -117,6 +122,15 @@ class TeamTrialsPlannedParent(models.Model):
     trained_uma = models.ForeignKey(
         "TrainedUma", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    # A BORROWED parent's own sparks, typed by the player from the game's
+    # screen (a friend's or a rental uma has no file here): a list of the
+    # game's factor ids, which are Spark's primary keys, so each one already
+    # says its kind, name and stars (101 is Speed 1 star, 103 Speed 3 stars).
+    # Empty on a linked veteran: her sparks come from her own game_data, and
+    # team_trials_plans._check_sparks refuses both at once. What the list may
+    # hold is that function's docstring. `db_default` so an insert from the
+    # app still running during `migrate` (which knows no such column) gets [].
+    sparks = models.JSONField(default=list, db_default=[], blank=True)
 
     class Meta:
         ordering = ("planned_runner", "position")

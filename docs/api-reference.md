@@ -1201,6 +1201,19 @@ them as a parameter; nothing on the web hard-codes a score or a rate.
 - `rank_steps`: `name` is what the game draws on the step's icon. It is `null` for a step the
   game has added since the list was last read, never a guess.
 
+### `GET /team-trials/sparks`
+
+Every spark the game has (the `Spark` table), for typing a borrowed parent's sparks on a planned
+runner. Public, `Cache-Control: public, max-age=3600`, ordered by id.
+
+```json
+{"sparks": [{"id": 101, "kind": "stat", "stars": 1, "name": "Speed"},
+            {"id": 103, "kind": "stat", "stars": 3, "name": "Speed"}]}
+```
+
+`id` is the game's factor id (the spark's own number, then its stars); `kind` is `stat`,
+`aptitude`, `unique`, `skill`, `race`, `scenario` or `carnival`.
+
 ### `/team-trials/lineups`
 
 A player's two Team Trials lineups (`views/team_trials.py`, `team_trials_lineups.py`). Token
@@ -1277,7 +1290,8 @@ the pull planner's.
 {"key": "3f0c2a8e-5d1b-4c7e-9a62-1b0d7e4f9c31", "race": "mile", "uma": 12, "style": "late",
  "target_score": 21000, "order": 0, "updated_at": "2026-12-17T09:12:00Z",
  "cards": [{"slot": 1, "support_card": 501}, {"slot": 6, "support_card": 77}],
- "parents": [{"position": 1, "uma": 31, "trained_uma": 340}, {"position": 2, "uma": 8, "trained_uma": null}]}
+ "parents": [{"position": 1, "uma": 31, "trained_uma": 340, "sparks": []},
+             {"position": 2, "uma": 8, "trained_uma": null, "sparks": [103, 3202, 10040102, 2000101]}]}
 ```
 
 - **`key` is a UUID the page makes**, unique per account, so a plan made and slotted in one
@@ -1292,6 +1306,12 @@ the pull planner's.
 - **The parents**: positions 1 and 2; each an outfit that can be trained; never the runner's
   own character, in any outfit (two parents of one character are fine); a linked
   `trained_uma` is the caller's own veteran of that outfit; one veteran is never both parents.
+- **A borrowed parent's `sparks`** (one with no `trained_uma`) are the ones the player typed,
+  as factor ids from `GET /team-trials/sparks`: each spark once at one star level, at most one
+  blue (`stat`), one pink (`aptitude`) and one green (`unique`, her own outfit's), up to 30.
+  Refused on a linked veteran, whose sparks are read from her game data. Always a list on the
+  way out. A parent sent **without** the key (a page older than the field) keeps the sparks she
+  had when she is the same outfit in the same place; `[]` clears them.
 - **Refused** with `400 {"error": "<a sentence>"}`, changing nothing: the rules above, a 31st
   plan in one race (a full bench can still be edited), and a DELETE while a slot in either
   lineup holds her ("Take her off the lineup first.").

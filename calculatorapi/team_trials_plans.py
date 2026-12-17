@@ -20,6 +20,8 @@ from calculatorapi import pvp_teams, trained_umas
 from calculatorapi.models import (
     TEAM_TRIALS_PLANS_PER_RACE,
     CustomUser,
+    Spark,
+    SparkKind,
     TeamTrialsPlannedCard,
     TeamTrialsPlannedParent,
     TeamTrialsPlannedRunner,
@@ -59,7 +61,8 @@ def save_plan(user, key, data):
 
     Refuses (REFUSALS):
       * an uma not on the site, or one that cannot race (pvp_teams.check_lineup);
-      * a parent who breaks _check_parents' rules;
+      * a parent who breaks _check_parents' rules, or typed sparks that break
+        _check_sparks';
       * a card not on the site (pvp_teams.check_cards_on_site; the deck's own
         rules, pvp_teams.check_deck, ran in the serializer);
       * a changed uma or race on an existing plan (KEEPS_UMA_AND_RACE);
@@ -76,10 +79,11 @@ def save_plan(user, key, data):
         CustomUser.objects.select_for_update().get(pk=user.pk)
         plan = TeamTrialsPlannedRunner.objects.filter(user=user, key=key).first()
         created = plan is None
+        kept = {}
         if created:
             plan = _create(user, key, data)
         else:
-            _replace(plan, data)
+            kept = _replace(plan, data)
         TeamTrialsPlannedCard.objects.bulk_create(
             TeamTrialsPlannedCard(planned_runner=plan, slot=card["slot"], support_card_id=card["support_card"])
             for card in data["cards"]
@@ -90,10 +94,27 @@ def save_plan(user, key, data):
                 position=parent["position"],
                 uma_id=parent["uma"],
                 trained_uma=veterans.get(parent.get("trained_uma")),
+                sparks=_sparks_to_write(parent, kept),
             )
             for parent in parents
         )
     return owned(user).get(pk=plan.pk), created
+
+
+def _sparks_to_write(parent, kept):
+    """The typed sparks a parent row is written with.
+
+    SENT (a list, `[]` included): that list, as _check_sparks passed it.
+    LEFT OUT: a page older than the field (absent is not null). It keeps what
+    the row it replaces held when that row was the same outfit in the same
+    place and she is still a borrowed parent; anything else starts empty, so
+    a parent swapped for another outfit never inherits the last one's sparks.
+    """
+    if "sparks" in parent:
+        return parent["sparks"]
+    if parent.get("trained_uma"):
+        return []
+    return kept.get((parent["position"], parent["uma"]), [])
 
 
 def _create(user, key, data):
@@ -117,7 +138,9 @@ def _create(user, key, data):
 
 def _replace(plan, data):
     """Rewrite an existing plan in place: its style and target, and a clean
-    slate for the deck and parents save_plan writes next."""
+    slate for the deck and parents save_plan writes next. Returns the typed
+    sparks the old parents held, {(position, uma): [ids]}, read before the
+    delete, for a save that leaves the key out (_sparks_to_write)."""
     if plan.race != data["race"] or plan.uma_id != data["uma"]:
         raise PlanRefused(KEEPS_UMA_AND_RACE)
     if plan.style != data["style"]:
@@ -128,8 +151,14 @@ def _replace(plan, data):
     plan.style = data["style"]
     plan.target_score = data["target_score"]
     plan.save(update_fields=["style", "target_score", "updated_at"])
+    kept = {
+        (parent.position, parent.uma_id): parent.sparks
+        for parent in plan.parents.all()
+        if parent.sparks and parent.trained_uma_id is None
+    }
     plan.cards.all().delete()
     plan.parents.all().delete()
+    return kept
 
 
 def _check_parents(user, runner, parents):
@@ -144,7 +173,8 @@ def _check_parents(user, runner, parents):
         herself alone, the way pvp_teams.check_lineup reads it). Two parents
         of one character ARE allowed;
       * a linked veteran is the player's own and of that parent's outfit
-        (trained_umas.check_links).
+        (trained_umas.check_links);
+      * typed sparks follow _check_sparks.
     """
     linked = [parent["trained_uma"] for parent in parents if parent.get("trained_uma")]
     if len(set(linked)) != len(linked):
@@ -158,7 +188,58 @@ def _check_parents(user, runner, parents):
         same = uma.id == runner.id or (uma.character_id is not None and uma.character_id == runner.character_id)
         if same:
             raise PlanRefused("An uma can't be her own parent.")
+    _check_sparks(parents, umas)
     return trained_umas.check_links(user, parents)
+
+
+# Kinds an uma carries at most one of (a blue, a pink, a green). Every other
+# kind is white, and she can carry several.
+_ONE_EACH = {
+    SparkKind.STAT: "A parent has one blue spark.",
+    SparkKind.APTITUDE: "A parent has one pink spark.",
+    SparkKind.UNIQUE: "A parent has one green spark.",
+}
+
+
+def _check_sparks(parents, umas):
+    """PlanRefused unless every parent's typed sparks (`sparks`, the game's
+    factor ids) could be one borrowed uma's, as the game hands them out:
+
+      * none on a parent linked to a veteran: hers come from her game file;
+      * each id is a spark the game has (the Spark table, filled from the
+        game's own list by import_game_data). The id carries its stars, so
+        "1 to 3 stars" holds by being one;
+      * each spark once, at one star level (Speed 2 and Speed 3 on one uma
+        is a typing slip);
+      * at most one blue, one pink and one green. The owner's 1,788 umas
+        (2026-12-17) carried exactly one blue and one pink each, and a green
+        on all but 35; typing fewer is fine;
+      * a green spark is her own unique skill's: the game numbers it from
+        her outfit's game id (Special Week's 100101 gives 10010101..03). An
+        outfit with no game id can't be checked, so it takes none.
+
+    `umas` is {id: Uma} for the parents (_check_parents read them). One query
+    for every spark in the request, none when no parent sends any.
+    """
+    typed = [parent for parent in parents if parent.get("sparks")]
+    if not typed:
+        return
+    if any(parent.get("trained_uma") for parent in typed):
+        raise PlanRefused("A veteran's sparks come from your game file.")
+    sparks = Spark.objects.in_bulk({spark for parent in typed for spark in parent["sparks"]})
+    for parent in typed:
+        if any(spark not in sparks for spark in parent["sparks"]):
+            raise PlanRefused("One of those sparks isn't in the game.")
+        rows = [sparks[spark] for spark in parent["sparks"]]
+        if len({(row.kind, row.name) for row in rows}) != len(rows):
+            raise PlanRefused("A parent has each spark once.")
+        for kind, message in _ONE_EACH.items():
+            if sum(row.kind == kind for row in rows) > 1:
+                raise PlanRefused(message)
+        game_id = umas[parent["uma"]].game_id
+        for row in rows:
+            if row.kind == SparkKind.UNIQUE and (game_id is None or row.id // 100 != game_id):
+                raise PlanRefused("A green spark is her own unique skill.")
 
 
 def delete_plan(user, key):

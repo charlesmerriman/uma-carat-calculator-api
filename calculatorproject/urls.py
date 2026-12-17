@@ -98,7 +98,7 @@ from calculatorapi.views.skills import skill_detail, skill_list
 from calculatorapi.views.team_trials import (
     team_trials_lineup_detail, team_trials_lineup_list, team_trials_match_detail, team_trials_match_list,
     team_trials_planned_runner_detail, team_trials_planned_runner_order,
-    team_trials_rules_view, team_trials_week_detail, team_trials_week_list,
+    team_trials_rules_view, team_trials_sparks_view, team_trials_week_detail, team_trials_week_list,
 )
 from calculatorapi.views.encyclopedia import (
     encyclopedia_card, encyclopedia_card_effects, encyclopedia_index, encyclopedia_uma,
@@ -332,6 +332,7 @@ urlpatterns = [
     # bonuses, aptitude rates, Team Rank steps, classes. Public, browser-cached.
     # → views/team_trials.py
     path("team-trials/rules", team_trials_rules_view, name="team-trials-rules"),
+    path("team-trials/sparks", team_trials_sparks_view, name="team-trials-sparks"),
     # A player's two Team Trials lineups (current and goal), each saved whole.
     path("team-trials/lineups", team_trials_lineup_list, name="team-trials-lineup-list"),
     path("team-trials/lineups/<str:kind>", team_trials_lineup_detail, name="team-trials-lineup-detail"),

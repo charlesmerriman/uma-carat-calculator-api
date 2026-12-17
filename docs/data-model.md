@@ -1349,6 +1349,11 @@ own rows, not slot columns, because `save_lineup` recreates every slot on each a
 - **`TeamTrialsPlannedParent`**: `position` 1..2, `uma`, and `trained_uma`, a nullable
   `SET_NULL` LINK to the player's veteran (never a copy of her sparks); unique
   `(planned_runner, position)`. Never the runner's own character (by `Uma.character_id`).
+  `sparks` (`0183`, JSON list, `default=list`, `db_default=[]`) is a BORROWED parent's own
+  sparks as the player typed them: `Spark` ids, so each carries its kind and stars. Empty on a
+  linked veteran (the save refuses both). `team_trials_plans._check_sparks` has the rules:
+  each spark once, at most one blue, one pink and one green (her own unique's), up to
+  `TEAM_TRIALS_TYPED_SPARKS_MAX` (30).
 - Every write locks the account row, as `save_lineup` does. Private (`PRIVATE_MODELS`,
   `_IRRELEVANT_MODELS`), no admin page, no personal text, so `purge_user_pii` and
   `gallery.erase_users` need nothing; `DELETE /account` cascades. The analytics read slots
@@ -1406,7 +1411,8 @@ is 1..3 (the game's `rarity`; the export's own `level` is 0 on every spark) and 
 global's English. Filled by `import_game_data` from `sparks.json` on every deploy, created
 when missing, never deleted. Checked 2026-10-27 against the owner's export: all 256 veterans
 carry exactly one stat, one aptitude and one unique spark, and every id in it and in each
-lineage is in the table. Design: `notes/collection-redesign-plan.md`.
+lineage is in the table. Design: `notes/collection-redesign-plan.md`. `GET /team-trials/sparks`
+serves the whole table for typing a borrowed parent's sparks (`TeamTrialsPlannedParent.sparks`).
 
 ### `OwnedUma` / `OwnedSupportCard`: what a player owns
 
