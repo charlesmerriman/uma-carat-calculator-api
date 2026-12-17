@@ -4,7 +4,7 @@ from django.db import IntegrityError, transaction
 from django.test import override_settings
 from rest_framework.test import APIClient
 
-from calculatorapi import public_payload_cache, pvp_catalogue_cache
+from calculatorapi import public_payload_cache, pvp_catalogue_cache, pvp_teams
 from calculatorapi.models import (
     PVP_TEAM_CAP_PER_EVENT,
     PvpTeam,
@@ -331,3 +331,64 @@ class LifecycleTests(PvpTeamFixture):
         self.assertEqual(self.client.delete("/account").status_code, 204)
         self.assertFalse(PvpTeam.objects.exists())
         self.assertFalse(PvpTeamMember.objects.exists())
+
+
+class CheckDeckTests(PvpTeamFixture):
+    """pvp_teams.check_deck and check_cards_on_site on their own, as a Team
+    Trials planned runner will call them: each rule, its sentence, and its
+    queries. RuleTests above proves the /pvp-teams routes still refuse the same."""
+
+    def assert_refused(self, cards, sentence):
+        with self.assertRaises(pvp_teams.TeamRefused) as caught:
+            pvp_teams.check_deck(cards)
+        self.assertEqual(str(caught.exception), sentence)
+
+    def placeholder(self):
+        any_speed = make_card("SSR Speed", 31000)
+        any_speed.is_placeholder = True
+        any_speed.save(update_fields=["is_placeholder"])
+        return any_speed
+
+    def test_a_full_or_empty_deck_without_a_repeat_passes_and_asks_nothing(self):
+        for cards in (self.deck(), self.deck(3), []):
+            with self.subTest(len(cards)), self.assertNumQueries(0):
+                pvp_teams.check_deck(cards)
+
+    def test_more_than_six_cards(self):
+        cards = self.deck(7)
+        cards[6]["slot"] = 1   # the size rule speaks before the slot rule
+        self.assert_refused(cards, "A deck holds 6 cards.")
+
+    def test_two_cards_in_one_slot(self):
+        cards = self.deck()
+        cards[1]["slot"] = 1
+        self.assert_refused(cards, "Two cards are in the same slot.")
+
+    def test_the_same_card_twice_borrow_slot_included_in_one_query(self):
+        cards = self.deck()
+        cards[5]["support_card"] = self.cards[0].id
+        with self.assertNumQueries(1):
+            self.assert_refused(cards, "A deck can't hold the same card twice.")
+
+    def test_a_placeholder_may_stand_in_twice(self):
+        any_speed = self.placeholder()
+        cards = self.deck()
+        cards[0]["support_card"] = any_speed.id
+        cards[5]["support_card"] = any_speed.id
+        with self.assertNumQueries(1):
+            pvp_teams.check_deck(cards)
+
+    def test_an_unknown_card_twice_is_left_to_the_on_site_check(self):
+        cards = self.deck(2)
+        cards[0]["support_card"] = cards[1]["support_card"] = 99999
+        pvp_teams.check_deck(cards)
+        with self.assertRaises(pvp_teams.TeamRefused) as caught:
+            pvp_teams.check_cards_on_site(card["support_card"] for card in cards)
+        self.assertEqual(str(caught.exception), "One of those support cards isn't on the site any more.")
+
+    def test_every_card_on_the_site_is_one_query_for_any_number_of_decks(self):
+        decks = [self.deck(), self.deck(4), [{"slot": 6, "support_card": self.placeholder().id}]]
+        with self.assertNumQueries(1):
+            pvp_teams.check_cards_on_site(card["support_card"] for deck in decks for card in deck)
+        with self.assertNumQueries(0):
+            pvp_teams.check_cards_on_site([])

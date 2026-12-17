@@ -18,6 +18,7 @@ from calculatorapi.models import (
     ChampionsMeeting,
     CustomUser,
     LeagueOfHeroes,
+    PVP_DECK_SIZE,
     PVP_TEAM_CAP_PER_EVENT,
     SupportCard,
     PvpTeam,
@@ -201,20 +202,77 @@ def check_lineup(uma_ids):
     return umas
 
 
+# ── One deck ─────────────────────────────────────────────────────────────────
+#
+# THE deck rules, for every deck the site saves: a PvP team member's (via
+# views/pvp_team.py _MemberInput.validate_cards) and, from Team Trials PR 5, a
+# planned runner's (notes/team-trials-plan-2.md). Two functions, not one,
+# because the two halves run at different moments of a team save and must keep
+# doing so (moving either would change which sentence a broken save gets):
+#
+#   check_deck           what one deck can say about itself. Runs per member,
+#                        inside the serializer, before any lineup rule.
+#   check_cards_on_site  that every card still exists. ONE query for the whole
+#                        request, however many decks it carries, after the
+#                        lineup and veteran rules (_write_members).
+#
+# A caller with a single deck calls both, in that order. The cards are the
+# plain wire rows, [{"slot": 1..PVP_DECK_SIZE, "support_card": id}, ...], with
+# each row's own field bounds already checked by the caller's serializer
+# (_CardInput: slot in range, id >= 1); these rules are about the deck as a
+# whole. A deck may be empty, and may be partly filled.
+
+
+def check_deck(cards):
+    """Raise TeamRefused if one deck breaks a rule a deck in the game can't:
+
+      * more than PVP_DECK_SIZE cards (five of the player's own plus the
+        borrowed one, slot 6);
+      * two cards in one slot;
+      * the same card twice, the borrow slot included (the game refuses a
+        borrowed copy of a card already in the deck). A placeholder ("your best
+        SSR Speed card") is no one card, so it may stand in twice.
+
+    Queries: none for a deck without a repeated id; one, only to ask whether
+    the repeated ids are placeholders, when there is one. An id that is not on
+    the site is NOT refused here, even twice (it matches no non-placeholder
+    row): that is check_cards_on_site's sentence, asked once per request.
+    """
+    if len(cards) > PVP_DECK_SIZE:
+        raise TeamRefused(f"A deck holds {PVP_DECK_SIZE} cards.")
+    if len({card["slot"] for card in cards}) != len(cards):
+        raise TeamRefused("Two cards are in the same slot.")
+    ids = [card["support_card"] for card in cards]
+    repeated = {card_id for card_id in ids if ids.count(card_id) > 1}
+    if repeated and SupportCard.objects.filter(id__in=repeated, is_placeholder=False).exists():
+        raise TeamRefused("A deck can't hold the same card twice.")
+
+
+def check_cards_on_site(card_ids):
+    """Raise TeamRefused unless every id in `card_ids` is a SupportCard.
+
+    Pass every card of the request at once (a set or any iterable; repeats are
+    fine): it is one count query whatever the number of decks, and none at all
+    for no cards (Django answers an empty `__in` without asking the database).
+    """
+    card_ids = set(card_ids)
+    if SupportCard.objects.filter(id__in=card_ids).count() != len(card_ids):
+        raise TeamRefused("One of those support cards isn't on the site any more.")
+
+
 def _write_members(team, members):
     """Create the member and card rows for already-shaped `members`.
 
     The serializer has checked each row on its own (positions, slots, styles,
-    duplicates inside one deck). What only the whole team can say is checked
-    here: the same uma twice, two outfits of one character, and that a linked
-    veteran is the owner's own and of the member's outfit
-    (trained_umas.VeteranRefused).
+    and each deck through check_deck). What only the whole team can say is
+    checked here: the same uma twice, two outfits of one character, that a
+    linked veteran is the owner's own and of the member's outfit
+    (trained_umas.VeteranRefused), and that every card in every deck is on the
+    site (check_cards_on_site, one query for the team).
     """
     umas = check_lineup([member["uma"] for member in members])
     veterans = trained_umas.check_links(team.user, members)
-    card_ids = {card["support_card"] for member in members for card in member["cards"]}
-    if SupportCard.objects.filter(id__in=card_ids).count() != len(card_ids):
-        raise TeamRefused("One of those support cards isn't on the site any more.")
+    check_cards_on_site(card["support_card"] for member in members for card in member["cards"])
 
     for member in members:
         row = PvpTeamMember.objects.create(
