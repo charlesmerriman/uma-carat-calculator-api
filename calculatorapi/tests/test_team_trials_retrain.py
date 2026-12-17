@@ -152,7 +152,7 @@ class RetrainWireTests(RetrainFixture):
 
 class RetrainOldTabTests(RetrainFixture):
     """A save with no key is read the old way, a target on a Goal veteran,
-    whatever the lineup held before (the owner's choice, 2026-12-17)."""
+    whatever the lineup held before (chosen 2026-12-17)."""
 
     def test_making_a_held_veteran_stronger_on_an_old_tab_sticks(self):
         # The old page's "make stronger" builds the slot fresh, with no key.

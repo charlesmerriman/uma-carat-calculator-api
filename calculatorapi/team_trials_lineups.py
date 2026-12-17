@@ -131,7 +131,7 @@ def _retrain(kind, row):
     keeps the key out rather than defaulting it). Such a tab still means
     "stronger" the old way, a target evaluation on a Goal veteran, so that is
     how its save is read: the same rule as 0181's fill. Not a carry-over of
-    the stored flag (the owner's choice, 2026-12-17): the old page builds a
+    the stored flag (chosen 2026-12-17): the old page builds a
     "make stronger" slot fresh, with no key, so a carried `false` would lose
     the player's click. The cost is that an old tab's save clears a stronger
     with no target, which only the new page can make; the web ships in the
