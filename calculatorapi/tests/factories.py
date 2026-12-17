@@ -126,8 +126,6 @@ def make_champions_meeting(name='Test CM', cm_number=1, jp_start_date=None,
         schedule_offset_days=schedule_offset_days,
         track='Tokyo', surface_type='Turf', distance='Long', length='2400m',
         track_condition='Good', season='Spring', weather='Sunny', direction='Right',
-        speed_recommendation=0, stamina_recommendation=0, power_recommendation=0,
-        guts_recommendation=0, wit_recommendation=0,
     )
 
 

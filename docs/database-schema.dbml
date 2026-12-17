@@ -424,11 +424,6 @@ Table calculatorapi_championsmeeting as ChampionsMeeting {
   season varchar(255) [not null]
   weather varchar(255) [not null]
   direction varchar(255) [not null]
-  speed_recommendation integer [not null, note: 'Django default: 0 since 0084. Unused; dropped in the team-builder release.']
-  stamina_recommendation integer [not null]
-  power_recommendation integer [not null]
-  guts_recommendation integer [not null]
-  wit_recommendation integer [not null]
 
   Note: 'Django model: calculatorapi.ChampionsMeeting. Source: calculatorapi/models/champions_meeting.py.'
 }
@@ -451,11 +446,6 @@ Table calculatorapi_leagueofheroes as LeagueOfHeroes {
   season varchar(255) [not null, note: 'Django default: "TBD".']
   weather varchar(255) [not null, note: 'Django default: "TBD".']
   direction varchar(255) [not null, note: 'Django default: "TBD".']
-  speed_recommendation integer [not null, note: 'Django default: 0.']
-  stamina_recommendation integer [not null, note: 'Django default: 0.']
-  power_recommendation integer [not null, note: 'Django default: 0.']
-  guts_recommendation integer [not null, note: 'Django default: 0.']
-  wit_recommendation integer [not null, note: 'Django default: 0.']
 
   Note: 'Django model: calculatorapi.LeagueOfHeroes. Source: calculatorapi/models/league_of_heroes.py.'
 }

@@ -23,6 +23,7 @@ import gzip
 import json
 from collections import Counter
 
+from django.apps import apps
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import IntegrityError, connection, transaction
@@ -40,6 +41,25 @@ def read_snapshot(path):
     opener = gzip.open if str(path).endswith(".gz") else open
     with opener(path, "rt", encoding="utf-8") as snapshot:
         return json.load(snapshot)
+
+
+def skipped_fields(rows):
+    """The "model.field" names in the snapshot that this checkout's models
+    don't have, which loaddata's ignorenonexistent drops without a word.
+
+    Expected for one release after a field is retired (production's dump still
+    names it). Anything else means this checkout is behind production, and
+    those values never reach the local database. The set of known names is
+    the one Django's deserializer checks against, so the two agree."""
+    known = {}
+    skipped = set()
+    for row in rows:
+        label = row["model"]
+        if label not in known:
+            model = apps.get_model(label)
+            known[label] = {field.name for field in model._meta.get_fields()}  # pylint: disable=protected-access
+        skipped.update(f"{label}.{name}" for name in row["fields"] if name not in known[label])
+    return sorted(skipped)
 
 
 class Command(BaseCommand):
@@ -85,8 +105,9 @@ class Command(BaseCommand):
                     # this code, so after a field leaves a model here (a
                     # retired column, step 1 of 2) its dump still names it for
                     # a release. Skipping that one field beats refusing the
-                    # whole snapshot. Whole tables outside the content list
-                    # are still refused, above.
+                    # whole snapshot, and the load names what it skipped
+                    # (skipped_fields, below). Whole tables outside the
+                    # content list are still refused, above.
                     call_command("loaddata", path, verbosity=0, ignorenonexistent=True)
                 # loaddata checks only the tables it wrote. This checks every
                 # table, which is what finds a local plan row left pointing at
@@ -108,6 +129,12 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"Loaded {len(rows)} rows into {len(counts)} content tables."
         ))
+        skipped = skipped_fields(rows)
+        if skipped:
+            self.stdout.write(self.style.WARNING(
+                "Skipped fields these models don't have (a field retired here, or a "
+                f"checkout behind production): {', '.join(skipped)}"
+            ))
         missing = sorted(allowed - set(counts))
         if missing:
             self.stdout.write(self.style.WARNING(
