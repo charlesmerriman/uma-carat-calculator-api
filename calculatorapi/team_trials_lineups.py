@@ -71,6 +71,10 @@ def save_lineup(user, kind, races):
         away an uma not on the site, a casual outfit and an NPC);
       * a veteran that is not the player's own, or not of the slot's outfit
         (trained_umas.check_links).
+
+    And drops, without refusing, what the lineup never reads: a target on a
+    current-lineup veteran (_targets) and `retrain` anywhere but a goal-lineup
+    veteran (_retrain, which also reads an old tab's save the old way).
     """
     if kind not in KINDS:
         raise LineupRefused("Pick the current lineup or the goal lineup.")
@@ -96,6 +100,7 @@ def save_lineup(user, kind, races):
                 uma=umas[row["uma"]],
                 trained_uma=veterans.get(row.get("trained_uma")),
                 style=row["style"],
+                retrain=_retrain(kind, row),
                 **_targets(kind, row),
             )
             for row in rows
@@ -112,3 +117,29 @@ def _targets(kind, row):
     if kind == TeamTrialsLineupKind.CURRENT and row.get("trained_uma"):
         return {field: None for field in TARGET_FIELDS}
     return {field: row.get(field) for field in TARGET_FIELDS}
+
+
+def _retrain(kind, row):
+    """The slot's `retrain`: "the same uma, stronger".
+
+    It means something only on the GOAL lineup with a veteran, so anywhere
+    else it is saved false, silently, the way _targets drops a target the
+    current lineup never reads (a page that keeps the flag on a slot it moved
+    is not wrong enough to refuse a whole autosave over).
+
+    AN OLD TAB sends no `retrain` key at all (absent is not null: the input
+    keeps the key out rather than defaulting it). Such a tab still means
+    "stronger" the old way, a target evaluation on a Goal veteran, so that is
+    how its save is read: the same rule as 0181's fill. Not a carry-over of
+    the stored flag (chosen 2026-12-17): the old page builds a
+    "make stronger" slot fresh, with no key, so a carried `false` would lose
+    the player's click. The cost is that an old tab's save clears a stronger
+    with no target, which only the new page can make; the web ships in the
+    same release, so only a tab left open across the deploy does it
+    (notes/team-trials-plan-2.md, PR 5.1).
+    """
+    if kind != TeamTrialsLineupKind.GOAL or not row.get("trained_uma"):
+        return False
+    if "retrain" in row:
+        return row["retrain"]
+    return row.get("target_score") is not None

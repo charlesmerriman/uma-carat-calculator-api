@@ -31,13 +31,17 @@ names and art from GET /pvp-catalogue and veterans from GET /trained-umas):
 
     slot = null (an empty place) or
            {uma, style: "front" | "pace" | "late" | "end", trained_uma,
-            target_score, target_distance, target_surface, target_style}
+            target_score, target_distance, target_surface, target_style, retrain}
 
 POSITION IS ORDER: a race's first place is its Ace. Out, every race is three
 places long. In, a race may be shorter or left out (the rest is empty), and
 `updated_at` and `kind` are ignored. `trained_uma` null is a plan: an uma the
 player has not trained yet. The targets are 1..8 (G..S) and a score, all
-nullable; models/team_trials.py says when each is read.
+nullable; models/team_trials.py says when each is read. `retrain` (true or
+false) is "the same uma, stronger", kept only on the goal lineup with a
+veteran and saved false anywhere else. LEFT OUT, it is an old tab's save (one
+loaded before the field), read the old way: true on a Goal veteran with a
+target score (team_trials_lineups._retrain).
 
 GET answers {current: lineup or null, goal: lineup or null}: null for one
 never saved.
@@ -155,6 +159,9 @@ class _SlotInput(serializers.Serializer):  # pylint: disable=abstract-method
     target_distance = _letter()
     target_surface = _letter()
     target_style = _letter()
+    # No default: a key left out stays out of the validated slot, which is how
+    # the save tells an old tab (no key) from a player who switched it off.
+    retrain = serializers.BooleanField(required=False)
 
 
 class _LineupInput(serializers.Serializer):  # pylint: disable=abstract-method
@@ -179,6 +186,7 @@ def _serialize_slot(slot):
         "style": slot.style,
         "trained_uma": slot.trained_uma_id,
         **{field: getattr(slot, field) for field in team_trials_lineups.TARGET_FIELDS},
+        "retrain": slot.retrain,
     }
 
 
