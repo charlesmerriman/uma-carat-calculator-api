@@ -423,7 +423,8 @@ class MatchSkillTallyTests(MatchFixture):
         self.posted(self.match(THIS_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10])]))
         self.assertEqual(self.client_class().get("/team-trials/matches/skills").status_code, 401)
         latecomer, _ = auth_client(make_user("latecomer"))
-        self.assertEqual(latecomer.get("/team-trials/matches/skills").status_code, 403)
+        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", True):
+            self.assertEqual(latecomer.get("/team-trials/matches/skills").status_code, 403)
         rival, _ = auth_client(make_user("rival", is_staff=True))
         self.assertEqual(self.tally(client=rival), {})
 
