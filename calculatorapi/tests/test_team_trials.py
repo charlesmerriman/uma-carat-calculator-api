@@ -329,7 +329,8 @@ class LineupSaveTests(LineupFixture):
         body = res.json()
         self.assertEqual(body["kind"], "current")
         self.assertEqual(sorted(body["races"]), ["dirt", "long", "medium", "mile", "sprint"])
-        blank = {"target_score": None, "target_distance": None, "target_surface": None, "target_style": None}
+        blank = {"target_score": None, "target_distance": None, "target_surface": None, "target_style": None,
+                 "retrain": False}
         self.assertEqual(body["races"]["mile"], [
             {"uma": self.oguri.id, "style": "pace", "trained_uma": self.vet_oguri.id, **blank},
             None,   # an empty place keeps the third runner third

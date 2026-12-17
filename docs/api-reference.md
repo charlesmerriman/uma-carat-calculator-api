@@ -1218,10 +1218,12 @@ auth. While the planner is in early access, both routes answer `403` to an accou
     "sprint": [null, null, null],
     "mile": [
       {"uma": 12, "style": "pace", "trained_uma": 340,
-       "target_score": null, "target_distance": null, "target_surface": null, "target_style": null},
+       "target_score": null, "target_distance": null, "target_surface": null, "target_style": null,
+       "retrain": false},
       null,
       {"uma": 31, "style": "end", "trained_uma": null,
-       "target_score": 18000, "target_distance": 8, "target_surface": 7, "target_style": 7}
+       "target_score": 18000, "target_distance": 8, "target_surface": 7, "target_style": 7,
+       "retrain": false}
     ],
     "medium": [null, null, null], "long": [null, null, null], "dirt": [null, null, null]
   }
@@ -1236,6 +1238,12 @@ auth. While the planner is in early access, both routes answer `403` to an accou
 - `trained_uma` `null` is a plan: an uma the player has not trained yet. The targets are a
   score and three aptitude letters (1..8, G..S), all nullable. On the current lineup a slot
   with a veteran is saved without them.
+- `retrain` (`true`/`false`) is "the same uma, stronger": her veteran trained again. It is kept
+  only on the goal lineup on a slot with a veteran, and saved `false` anywhere else (dropped,
+  not refused); `null` is a `400`. **Left out, it is an old tab's save** (a page loaded before
+  the field): a veteran the lineup already held keeps her stored value wherever she now stands,
+  and one new to it is read the old way, `true` when a target score is set. Out, it is always
+  present.
 - **A save replaces the whole lineup.** Refused with `400 {"error": "<a sentence>"}`: one
   veteran in two places, one character twice whatever the outfit, a veteran that is not the
   caller's or not of the slot's outfit, an uma that cannot race, a fourth runner in a race. A
