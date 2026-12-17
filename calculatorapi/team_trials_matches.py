@@ -63,46 +63,65 @@ def owned(user):
     )
 
 
-def _top_runner(runners, umas):
-    """The match's highest scorer, as the page's loggedMatch picks her: the
-    first of equals, in the order sent. Her score only when the site knows
-    her uma, like the page."""
-    top = None
-    for runner in runners:
-        if top is None or runner["score"] > top["score"]:
-            top = runner
-    uma = umas.get(top["card"]) if top else None
-    return uma, (top["score"] if uma else None)
+def _for_week(match, umas):
+    """The match as its week reads it (team_trials_weeks.tally): its top
+    runner is its highest scorer, as the page's loggedMatch picks her (the
+    first of equals in the order sent; max keeps the first), and her score
+    only when the site knows her uma, like the page."""
+    top = max(match["runners"], key=lambda runner: runner["score"])
+    uma = umas.get(top["card"])
+    return {**match, "top_uma": uma, "top_score": top["score"] if uma else None}
+
+
+def _row_for(user, match, stored):
+    """The match's row with the match's fields set, and whether it is new."""
+    row = stored.get(match["played_at"]) or TeamTrialsMatch(user=user, played_at=match["played_at"])
+    for field in _MATCH_FIELDS:
+        setattr(row, field, match[field])
+    # bulk_update skips auto_now, so the row's time is set here.
+    row.updated_at = timezone.now()
+    return row, row.pk is None
+
+
+def _weeks_of(matches, now):
+    """{played_at: week_start} for each match, refused when two share a moment
+    or a week can't hold a match."""
+    moments = [match["played_at"] for match in matches]
+    if len(set(moments)) != len(moments):
+        raise MatchRefused("The same match is in this list twice.")
+    weeks_of = {}
+    for moment in moments:
+        try:
+            weeks_of[moment] = team_trials_weeks.checked_week(team_trials_weeks.week_start(moment), now)
+        except team_trials_weeks.WeekRefused as refusal:
+            raise MatchRefused(f"A match of {moment:%Y-%m-%d}: {refusal}") from refusal
+    return weeks_of
+
+
+def _links(user, matches):
+    """The site's rows for the runners' game ids, one query each:
+    ({card: Uma}, {import_key: TrainedUma id}), the veterans the caller's own."""
+    runners = [runner for match in matches for runner in match["runners"]]
+    cards = {runner["card"] for runner in runners}
+    keys = {runner["import_key"] for runner in runners if runner["import_key"] is not None}
+    umas = {uma.game_id: uma for uma in Uma.trainees().filter(game_id__in=cards)}
+    veterans = dict(
+        TrainedUma.objects.filter(user=user, import_key__in=keys).values_list("import_key", "id")
+    ) if keys else {}
+    return umas, veterans
 
 
 def save_matches(user, matches, now=None):
     """Store `matches` (as views/team_trials.py validated them) for `user` and
     count each new one into its week. Returns (stored, weeks): each match as
     (row, new), in the order sent, and the week rows that changed."""
-    moments = [match["played_at"] for match in matches]
-    if len(set(moments)) != len(moments):
-        raise MatchRefused("The same match is in this list twice.")
-    weeks_of = {}
-    for moment in moments:
-        week = team_trials_weeks.week_start(moment)
-        try:
-            weeks_of[moment] = team_trials_weeks.checked_week(week, now)
-        except team_trials_weeks.WeekRefused as refusal:
-            raise MatchRefused(f"A match of {moment:%Y-%m-%d}: {refusal}") from refusal
-
-    runners_in = [runner for match in matches for runner in match["runners"]]
-    cards = {runner["card"] for runner in runners_in}
-    keys = {runner["import_key"] for runner in runners_in if runner["import_key"] is not None}
-
+    weeks_of = _weeks_of(matches, now)
     with transaction.atomic():
         # Two tabs posting the same file wait for each other here, so a match
         # is new to exactly one of them.
         CustomUser.objects.select_for_update().filter(pk=user.pk).first()
-        stored = {row.played_at: row for row in TeamTrialsMatch.objects.filter(user=user, played_at__in=moments)}
-        umas = {uma.game_id: uma for uma in Uma.trainees().filter(game_id__in=cards)}
-        veterans = dict(
-            TrainedUma.objects.filter(user=user, import_key__in=keys).values_list("import_key", "id")
-        ) if keys else {}
+        stored = {row.played_at: row for row in TeamTrialsMatch.objects.filter(user=user, played_at__in=weeks_of)}
+        umas, veterans = _links(user, matches)
         weeks = {
             row.week_start: row
             for row in TeamTrialsWeek.objects.select_for_update().filter(
@@ -110,50 +129,46 @@ def save_matches(user, matches, now=None):
             )
         }
 
-        stamp = timezone.now()
-        new_rows, seen_rows, results, changed = [], [], [], {}
+        results, changed = [], {}
         for match in sorted(matches, key=lambda each: each["played_at"]):
-            row = stored.get(match["played_at"])
-            new = row is None
-            if new:
-                row = TeamTrialsMatch(user=user, played_at=match["played_at"])
-                new_rows.append(row)
-            else:
-                seen_rows.append(row)
-            for field in _MATCH_FIELDS:
-                setattr(row, field, match[field])
-            row.updated_at = stamp
-            top_uma, top_score = _top_runner(match["runners"], umas)
+            row, new = _row_for(user, match, stored)
             week_row = team_trials_weeks.tally(
-                weeks, user, weeks_of[match["played_at"]],
-                {**match, "top_uma": top_uma, "top_score": top_score},
+                weeks, user, weeks_of[match["played_at"]], _for_week(match, umas),
                 count=new and not match["counted"],
             )
             if week_row is not None:
                 changed[week_row.week_start] = week_row
             results.append((match, row, new))
 
-        TeamTrialsMatch.objects.bulk_create(new_rows)
-        if seen_rows:
-            TeamTrialsMatch.objects.bulk_update(seen_rows, [*_MATCH_FIELDS, "updated_at"])
-            TeamTrialsMatchRunner.objects.filter(match__in=seen_rows).delete()
-        TeamTrialsMatchRunner.objects.bulk_create([
-            TeamTrialsMatchRunner(
-                match=row,
-                uma=umas.get(runner["card"]),
-                trained_uma_id=veterans.get(runner["import_key"]),
-                **{field: runner[field] for field in _RUNNER_FIELDS},
-            )
-            for match, row, _ in results
-            for runner in match["runners"]
-        ])
+        _write(results, umas, veterans)
         for week_row in changed.values():
             week_row.save()
 
-    by_moment = {match["played_at"]: (row, new) for match, row, new in results}
-    return [by_moment[moment] for moment in moments], sorted(
+    # In the order sent; `results` is oldest first.
+    order = {match["played_at"]: index for index, match in enumerate(matches)}
+    return [(row, new) for match, row, new in sorted(results, key=lambda each: order[each[0]["played_at"]])], sorted(
         changed.values(), key=lambda row: row.week_start, reverse=True
     )
+
+
+def _write(results, umas, veterans):
+    """The match rows and their runners, in four queries whatever the count:
+    new matches, seen matches, the seen ones' old runners, every runner."""
+    TeamTrialsMatch.objects.bulk_create([row for _, row, new in results if new])
+    seen = [row for _, row, new in results if not new]
+    if seen:
+        TeamTrialsMatch.objects.bulk_update(seen, [*_MATCH_FIELDS, "updated_at"])
+        TeamTrialsMatchRunner.objects.filter(match__in=seen).delete()
+    TeamTrialsMatchRunner.objects.bulk_create([
+        TeamTrialsMatchRunner(
+            match=row,
+            uma=umas.get(runner["card"]),
+            trained_uma_id=veterans.get(runner["import_key"]),
+            **{field: runner[field] for field in _RUNNER_FIELDS},
+        )
+        for match, row, _ in results
+        for runner in match["runners"]
+    ])
 
 
 def delete_match(user, match_id):
