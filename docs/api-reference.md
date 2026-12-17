@@ -2554,6 +2554,14 @@ and outfit rows, the skill pages' umas, and the gallery `poster`. `GET /umas` ro
 `GET /account`'s `oshis` (as `layers`) and the profile card's `favorites` (as `layers`)
 carry it too, and `GET /account` sends `avatar_layers` beside `avatar_url`.
 
+**`trained_icon`** rides beside `portrait` on every route that sends an uma's `portrait`
+(`/calculator-data`, the PvP catalogue and guide umas and mentions, the Daily Legend Races,
+story event and legend race umas, the Encyclopedia's uma page and outfit rows, and the
+skills' `owner_umas`): a URL or `null` (`Uma.trained_icon`, notes/team-trials-plan-2.md PR 3). It
+is the game's own portrait already inside its gold (or silver) horseshoe frame, which only
+the Team Trials page draws, in place of its drawn ring. A person's picture (`GET /account`,
+a `poster`, `GET /umas`) doesn't carry it.
+
 `support_cards` are the banner's SSRs (rarity 3 or null), the cards a planner row draws;
 `other_rate_ups` its SR and R rate-ups, SRs first, each with `display`, how the Timeline
 shows it (`data-model.md`, "Rate-up rates"). A Timeline row's `banner_supports` carry both lists

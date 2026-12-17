@@ -73,13 +73,14 @@ class StoryEventUmaSerializer(serializers.ModelSerializer):
     image = serializers.ImageField(source="uma.image")
     portrait = serializers.ImageField(source="uma.portrait")
     portrait_layers = serializers.ReadOnlyField(source="uma.portrait_layers")
+    trained_icon = serializers.ImageField(source="uma.trained_icon")
     rarity = serializers.IntegerField(source="uma.rarity")
     purpose = serializers.CharField(source="uma.purpose")
     game_id = serializers.IntegerField(source="uma.game_id")
 
     class Meta:
         model = StoryEventCard
-        fields = ("id", "name", "title", "image", "portrait", "portrait_layers", "rarity",
+        fields = ("id", "name", "title", "image", "portrait", "portrait_layers", "trained_icon", "rarity",
                   "purpose", "game_id", "must_get", "note")
 
 

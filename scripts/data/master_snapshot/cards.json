@@ -14,6 +14,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 100101,
   "stars": [
    {
     "star": 3,
@@ -123,6 +124,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 100130,
   "stars": [
    {
     "star": 3,
@@ -232,6 +234,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 100102,
   "stars": [
    {
     "star": 3,
@@ -341,6 +344,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 100201,
   "stars": [
    {
     "star": 3,
@@ -450,6 +454,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 100301,
   "stars": [
    {
     "star": 3,
@@ -559,6 +564,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 100302,
   "stars": [
    {
     "star": 3,
@@ -668,6 +674,7 @@
    "guts": 0,
    "wit": 20
   },
+  "race_dress_id": 100401,
   "stars": [
    {
     "star": 3,
@@ -777,6 +784,7 @@
    "guts": 0,
    "wit": 15
   },
+  "race_dress_id": 100430,
   "stars": [
    {
     "star": 3,
@@ -886,6 +894,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 100501,
   "stars": [
    {
     "star": 3,
@@ -995,6 +1004,7 @@
    "guts": 0,
    "wit": 8
   },
+  "race_dress_id": 100520,
   "stars": [
    {
     "star": 3,
@@ -1104,6 +1114,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 100601,
   "stars": [
    {
     "star": 3,
@@ -1213,6 +1224,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 100646,
   "stars": [
    {
     "star": 3,
@@ -1322,6 +1334,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 100701,
   "stars": [
    {
     "star": 2,
@@ -1461,6 +1474,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 100730,
   "stars": [
    {
     "star": 3,
@@ -1570,6 +1584,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 100801,
   "stars": [
    {
     "star": 2,
@@ -1709,6 +1724,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 100846,
   "stars": [
    {
     "star": 3,
@@ -1818,6 +1834,7 @@
    "guts": 20,
    "wit": 0
   },
+  "race_dress_id": 100901,
   "stars": [
    {
     "star": 2,
@@ -1957,6 +1974,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 100946,
   "stars": [
    {
     "star": 3,
@@ -2066,6 +2084,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 101001,
   "stars": [
    {
     "star": 3,
@@ -2175,6 +2194,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 101023,
   "stars": [
    {
     "star": 3,
@@ -2284,6 +2304,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 101101,
   "stars": [
    {
     "star": 2,
@@ -2423,6 +2444,7 @@
    "guts": 0,
    "wit": 15
   },
+  "race_dress_id": 101116,
   "stars": [
    {
     "star": 3,
@@ -2532,6 +2554,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 101201,
   "stars": [
    {
     "star": 3,
@@ -2641,6 +2664,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 101301,
   "stars": [
    {
     "star": 3,
@@ -2750,6 +2774,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 101302,
   "stars": [
    {
     "star": 3,
@@ -2859,6 +2884,7 @@
    "guts": 0,
    "wit": 14
   },
+  "race_dress_id": 101330,
   "stars": [
    {
     "star": 3,
@@ -2968,6 +2994,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 101401,
   "stars": [
    {
     "star": 2,
@@ -3107,6 +3134,7 @@
    "guts": 15,
    "wit": 0
   },
+  "race_dress_id": 101416,
   "stars": [
    {
     "star": 3,
@@ -3216,6 +3244,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 101501,
   "stars": [
    {
     "star": 3,
@@ -3325,6 +3354,7 @@
    "guts": 0,
    "wit": 8
   },
+  "race_dress_id": 101510,
   "stars": [
    {
     "star": 3,
@@ -3434,6 +3464,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 101601,
   "stars": [
    {
     "star": 3,
@@ -3543,6 +3574,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 101602,
   "stars": [
    {
     "star": 3,
@@ -3652,6 +3684,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 101701,
   "stars": [
    {
     "star": 3,
@@ -3761,6 +3794,7 @@
    "guts": 0,
    "wit": 8
   },
+  "race_dress_id": 101743,
   "stars": [
    {
     "star": 3,
@@ -3870,6 +3904,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 101801,
   "stars": [
    {
     "star": 2,
@@ -4009,6 +4044,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 101826,
   "stars": [
    {
     "star": 3,
@@ -4118,6 +4154,7 @@
    "guts": 0,
    "wit": 7
   },
+  "race_dress_id": 101901,
   "stars": [
    {
     "star": 3,
@@ -4227,6 +4264,7 @@
    "guts": 8,
    "wit": 0
   },
+  "race_dress_id": 101940,
   "stars": [
    {
     "star": 3,
@@ -4336,6 +4374,7 @@
    "guts": 0,
    "wit": 20
   },
+  "race_dress_id": 102001,
   "stars": [
    {
     "star": 3,
@@ -4445,6 +4484,7 @@
    "guts": 14,
    "wit": 0
   },
+  "race_dress_id": 102020,
   "stars": [
    {
     "star": 3,
@@ -4554,6 +4594,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 102101,
   "stars": [
    {
     "star": 3,
@@ -4663,6 +4704,7 @@
    "guts": 8,
    "wit": 0
   },
+  "race_dress_id": 102143,
   "stars": [
    {
     "star": 3,
@@ -4772,6 +4814,7 @@
    "guts": 0,
    "wit": 15
   },
+  "race_dress_id": 102201,
   "stars": [
    {
     "star": 3,
@@ -4881,6 +4924,7 @@
    "guts": 10,
    "wit": 20
   },
+  "race_dress_id": 102226,
   "stars": [
    {
     "star": 3,
@@ -4990,6 +5034,7 @@
    "guts": 10,
    "wit": 20
   },
+  "race_dress_id": 102301,
   "stars": [
    {
     "star": 3,
@@ -5099,6 +5144,7 @@
    "guts": 0,
    "wit": 6
   },
+  "race_dress_id": 102346,
   "stars": [
    {
     "star": 3,
@@ -5208,6 +5254,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 102401,
   "stars": [
    {
     "star": 2,
@@ -5347,6 +5394,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 102426,
   "stars": [
    {
     "star": 3,
@@ -5456,6 +5504,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 102501,
   "stars": [
    {
     "star": 3,
@@ -5565,6 +5614,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 102601,
   "stars": [
    {
     "star": 3,
@@ -5674,6 +5724,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 102613,
   "stars": [
    {
     "star": 3,
@@ -5783,6 +5834,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 102701,
   "stars": [
    {
     "star": 1,
@@ -5952,6 +6004,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 102713,
   "stars": [
    {
     "star": 3,
@@ -6061,6 +6114,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 102801,
   "stars": [
    {
     "star": 3,
@@ -6170,6 +6224,7 @@
    "guts": 20,
    "wit": 0
   },
+  "race_dress_id": 102901,
   "stars": [
    {
     "star": 3,
@@ -6279,6 +6334,7 @@
    "guts": 20,
    "wit": 0
   },
+  "race_dress_id": 103001,
   "stars": [
    {
     "star": 3,
@@ -6388,6 +6444,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 103040,
   "stars": [
    {
     "star": 3,
@@ -6497,6 +6554,7 @@
    "guts": 15,
    "wit": 0
   },
+  "race_dress_id": 103101,
   "stars": [
    {
     "star": 3,
@@ -6606,6 +6664,7 @@
    "guts": 8,
    "wit": 8
   },
+  "race_dress_id": 103113,
   "stars": [
    {
     "star": 3,
@@ -6715,6 +6774,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 103201,
   "stars": [
    {
     "star": 1,
@@ -6884,6 +6944,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 103301,
   "stars": [
    {
     "star": 3,
@@ -6993,6 +7054,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 103401,
   "stars": [
    {
     "star": 3,
@@ -7102,6 +7164,7 @@
    "guts": 0,
    "wit": 8
   },
+  "race_dress_id": 103443,
   "stars": [
    {
     "star": 3,
@@ -7211,6 +7274,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 103501,
   "stars": [
    {
     "star": 1,
@@ -7380,6 +7444,7 @@
    "guts": 8,
    "wit": 0
   },
+  "race_dress_id": 103516,
   "stars": [
    {
     "star": 3,
@@ -7489,6 +7554,7 @@
    "guts": 0,
    "wit": 30
   },
+  "race_dress_id": 103601,
   "stars": [
    {
     "star": 3,
@@ -7598,6 +7664,7 @@
    "guts": 0,
    "wit": 20
   },
+  "race_dress_id": 103701,
   "stars": [
    {
     "star": 3,
@@ -7707,6 +7774,7 @@
    "guts": 0,
    "wit": 14
   },
+  "race_dress_id": 103713,
   "stars": [
    {
     "star": 3,
@@ -7816,6 +7884,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 103801,
   "stars": [
    {
     "star": 3,
@@ -7925,6 +7994,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 103826,
   "stars": [
    {
     "star": 3,
@@ -8034,6 +8104,7 @@
    "guts": 20,
    "wit": 0
   },
+  "race_dress_id": 103901,
   "stars": [
    {
     "star": 3,
@@ -8143,6 +8214,7 @@
    "guts": 20,
    "wit": 0
   },
+  "race_dress_id": 104001,
   "stars": [
    {
     "star": 3,
@@ -8252,6 +8324,7 @@
    "guts": 0,
    "wit": 14
   },
+  "race_dress_id": 104043,
   "stars": [
    {
     "star": 3,
@@ -8361,6 +8434,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 104101,
   "stars": [
    {
     "star": 1,
@@ -8530,6 +8604,7 @@
    "guts": 0,
    "wit": 20
   },
+  "race_dress_id": 104201,
   "stars": [
    {
     "star": 3,
@@ -8639,6 +8714,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 104301,
   "stars": [
    {
     "star": 3,
@@ -8748,6 +8824,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 104401,
   "stars": [
    {
     "star": 3,
@@ -8857,6 +8934,7 @@
    "guts": 0,
    "wit": 20
   },
+  "race_dress_id": 104501,
   "stars": [
    {
     "star": 2,
@@ -8996,6 +9074,7 @@
    "guts": 8,
    "wit": 0
   },
+  "race_dress_id": 104540,
   "stars": [
    {
     "star": 3,
@@ -9105,6 +9184,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 104601,
   "stars": [
    {
     "star": 3,
@@ -9214,6 +9294,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 104602,
   "stars": [
    {
     "star": 3,
@@ -9323,6 +9404,7 @@
    "guts": 0,
    "wit": 20
   },
+  "race_dress_id": 104701,
   "stars": [
    {
     "star": 3,
@@ -9432,6 +9514,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 104801,
   "stars": [
    {
     "star": 3,
@@ -9541,6 +9624,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 104901,
   "stars": [
    {
     "star": 3,
@@ -9650,6 +9734,7 @@
    "guts": 20,
    "wit": 0
   },
+  "race_dress_id": 105001,
   "stars": [
    {
     "star": 3,
@@ -9759,6 +9844,7 @@
    "guts": 8,
    "wit": 14
   },
+  "race_dress_id": 105016,
   "stars": [
    {
     "star": 3,
@@ -9868,6 +9954,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 105101,
   "stars": [
    {
     "star": 3,
@@ -9977,6 +10064,7 @@
    "guts": 20,
    "wit": 0
   },
+  "race_dress_id": 105201,
   "stars": [
    {
     "star": 1,
@@ -10146,6 +10234,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 105210,
   "stars": [
    {
     "star": 3,
@@ -10255,6 +10344,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 105301,
   "stars": [
    {
     "star": 3,
@@ -10364,6 +10454,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 105601,
   "stars": [
    {
     "star": 1,
@@ -10533,6 +10624,7 @@
    "guts": 10,
    "wit": 10
   },
+  "race_dress_id": 105623,
   "stars": [
    {
     "star": 3,
@@ -10642,6 +10734,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 105701,
   "stars": [
    {
     "star": 3,
@@ -10751,6 +10844,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 105801,
   "stars": [
    {
     "star": 3,
@@ -10860,6 +10954,7 @@
    "guts": 0,
    "wit": 15
   },
+  "race_dress_id": 105840,
   "stars": [
    {
     "star": 3,
@@ -10969,6 +11064,7 @@
    "guts": 0,
    "wit": 20
   },
+  "race_dress_id": 105901,
   "stars": [
    {
     "star": 3,
@@ -11078,6 +11174,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 105923,
   "stars": [
    {
     "star": 3,
@@ -11187,6 +11284,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 106001,
   "stars": [
    {
     "star": 1,
@@ -11356,6 +11454,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 106050,
   "stars": [
    {
     "star": 3,
@@ -11465,6 +11564,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 106101,
   "stars": [
    {
     "star": 1,
@@ -11634,6 +11734,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 106150,
   "stars": [
    {
     "star": 3,
@@ -11743,6 +11844,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 106201,
   "stars": [
    {
     "star": 2,
@@ -11882,6 +11984,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 106401,
   "stars": [
    {
     "star": 3,
@@ -11991,6 +12094,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 106501,
   "stars": [
    {
     "star": 3,
@@ -12100,6 +12204,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 106601,
   "stars": [
    {
     "star": 1,
@@ -12269,6 +12374,7 @@
    "guts": 0,
    "wit": 15
   },
+  "race_dress_id": 106701,
   "stars": [
    {
     "star": 3,
@@ -12378,6 +12484,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 106710,
   "stars": [
    {
     "star": 3,
@@ -12487,6 +12594,7 @@
    "guts": 0,
    "wit": 0
   },
+  "race_dress_id": 106801,
   "stars": [
    {
     "star": 3,
@@ -12596,6 +12704,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 106810,
   "stars": [
    {
     "star": 3,
@@ -12705,6 +12814,7 @@
    "guts": 10,
    "wit": 10
   },
+  "race_dress_id": 106901,
   "stars": [
    {
     "star": 3,
@@ -12814,6 +12924,7 @@
    "guts": 0,
    "wit": 20
   },
+  "race_dress_id": 107101,
   "stars": [
    {
     "star": 3,
@@ -12923,6 +13034,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 107201,
   "stars": [
    {
     "star": 3,
@@ -13032,6 +13144,7 @@
    "guts": 8,
    "wit": 8
   },
+  "race_dress_id": 107401,
   "stars": [
    {
     "star": 3,
@@ -13141,6 +13254,7 @@
    "guts": 10,
    "wit": 10
   },
+  "race_dress_id": 107801,
   "stars": [
    {
     "star": 3,
@@ -13250,6 +13364,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 108501,
   "stars": [
    {
     "star": 3,
@@ -13359,6 +13474,7 @@
    "guts": 10,
    "wit": 0
   },
+  "race_dress_id": 108701,
   "stars": [
    {
     "star": 3,
@@ -13468,6 +13584,7 @@
    "guts": 0,
    "wit": 20
   },
+  "race_dress_id": 109801,
   "stars": [
    {
     "star": 3,
@@ -13577,6 +13694,7 @@
    "guts": 0,
    "wit": 10
   },
+  "race_dress_id": 109901,
   "stars": [
    {
     "star": 3,
@@ -13686,6 +13804,7 @@
    "guts": 15,
    "wit": 15
   },
+  "race_dress_id": 110001,
   "stars": [
    {
     "star": 3,
