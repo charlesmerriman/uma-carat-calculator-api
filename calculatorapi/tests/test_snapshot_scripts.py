@@ -1,6 +1,6 @@
 """
 The game-data scripts under scripts/: rebuilding a JP mdb from a CSV export,
-the extractor's effects and evolutions, the UmaTL slice, and the borderless
+the extractor's effects, evolutions and race dresses, the UmaTL slice, and the borderless
 card upload's file picking, naming and resize.
 
 The scripts are not a package, so each is loaded from its path. Everything
@@ -351,6 +351,21 @@ class FirstReleaseTests(CalculatorTestCase):
 
     def test_a_client_with_neither_table_set_gives_none(self):
         self.assertIsNone(extractor.first_release_dates(sqlite3.connect(":memory:")))
+
+
+class RaceDressTests(CalculatorTestCase):
+    """cards.json's race_dress_id, which the trained-icon linker joins on."""
+
+    def test_the_top_stars_dress_never_the_card_id(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE card_rarity_data (card_id INTEGER, rarity INTEGER, race_dress_id INTEGER)")
+        conn.executemany("INSERT INTO card_rarity_data VALUES (?, ?, ?)", [
+            # A ★2 outfit races in the common tracksuit until ★3.
+            (101101, 5, 101101), (101101, 2, 101), (101101, 3, 101101), (101101, 4, 101101),
+            # Air Groove (Wedding): the dress is not her card id.
+            (102602, 3, 102613), (102602, 4, 102613), (102602, 5, 102613),
+        ])
+        self.assertEqual(extractor.race_dresses(conn), {101101: 101101, 102602: 102613})
 
 
 class UmaTLSliceTests(CalculatorTestCase):

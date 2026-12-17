@@ -826,6 +826,7 @@ class UmaAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
             "name", "game_id", "image", "image_preview",
             "image_borderless", "borderless_preview",
             "image_layer_base", "image_layer_foreground", "layered_preview",
+            "trained_icon",
             "admin_comments",
         )}),
         PURPOSE_FIELDSET,

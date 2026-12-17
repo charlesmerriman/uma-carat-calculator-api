@@ -165,6 +165,19 @@ class Uma(models.Model):
             "the same set as the base. Shown only when both are set."
         ),
     )
+    # The game's own "trained character" icon (notes/team-trials-plan-2.md,
+    # PR 3): her portrait already inside the game's horseshoe frame, gold
+    # (`_02`) or silver (`_01`), 232x256. Only the Team Trials page draws it,
+    # in place of its drawn gold ring (RoundPortrait), so it is the one uma
+    # picture with a frame baked in. Linked from the outfit's race dress by
+    # `manage.py link_borderless_art --kind trained`.
+    trained_icon = models.ImageField(
+        upload_to="umas_trained/",
+        blank=True,
+        null=True,
+        verbose_name="trained icon",
+        help_text="The game's round portrait in its horseshoe frame, for Team Trials. Optional.",
+    )
     admin_comments = models.TextField(blank=True, null=True, help_text="Notes for editors.")
 
     # PUBLIC, and rendered -- unlike admin_comments above, which nothing on the
