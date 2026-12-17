@@ -316,11 +316,6 @@ erDiagram
         string season
         string weather
         string direction
-        int speed_recommendation "unused; drops with the team builder"
-        int stamina_recommendation "unused"
-        int power_recommendation "unused"
-        int guts_recommendation "unused"
-        int wit_recommendation "unused"
     }
 
     LeagueOfHeroes {
@@ -341,11 +336,6 @@ erDiagram
         string season
         string weather
         string direction
-        int speed_recommendation "unused; drops with the team builder"
-        int stamina_recommendation "unused"
-        int power_recommendation "unused"
-        int guts_recommendation "unused"
-        int wit_recommendation "unused"
     }
 
     UserOshi }o--|| CustomUser : "user"
@@ -985,9 +975,9 @@ would mix those anchors. The fields are duplicated rather than pulled into an ab
 
 The course columns are non-null, so "not announced yet" is encoded as a **sentinel**:
 `"TBD"`. The frontend translates it into a pending state rather than rendering it raw.
-The five `*_recommendation` int columns are still on both tables but off the admin, the
-API and the client since the PvP guide shipped; they drop in the team-builder release
-(R2 of the PvP plan) once production confirms they are all zero.
+The five `*_recommendation` int columns left both models in `0186` (Django's state only:
+the columns stay, with a database default of 0, for the release before it); the PvP
+guide's stat rows replaced them, and a later release drops the columns.
 
 Both carry a nullable `course` FK to `RaceCourse` (below), `on_delete=PROTECT`, set by the
 admin's "Link courses". The typed course columns stay beside it until every event has a

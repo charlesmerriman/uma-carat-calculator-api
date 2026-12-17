@@ -35,15 +35,14 @@ class LeagueOfHeroes(SourceNotes):
                   "global has slipped its schedule. Ignored once global dates are confirmed.",
     )
     image = models.ImageField(upload_to="league_of_heroes/", blank=True, null=True)
-    # Course details and stat recommendations, mirroring ChampionsMeeting field
-    # for field so the two render through the same timeline card.
+    # Course details, mirroring ChampionsMeeting field for field so the two
+    # render through the same timeline card.
     #
     # These are entered by hand in the admin and are unknown until the event is
-    # announced, so "unknown" is a sentinel rather than NULL: "TBD" for text and
-    # 0 for the recommendations. That's the same convention championsMeetings
-    # fixtures use, and the frontend already translates both into a "Not
-    # announced" / "TBD" pending state (see isTrackDetailAvailable and
-    # isRecommendationAvailable in components/timeline/RaceEventCard.tsx).
+    # announced, so "unknown" is a sentinel rather than NULL: "TBD". That's the
+    # same convention championsMeetings fixtures use, and the frontend
+    # translates it into a pending state (isTrackDetailAvailable in
+    # utils/courseDetails.ts).
     # The defaults double as the migration's value for pre-existing rows.
     track = models.CharField(max_length=255, default="TBD")
     surface_type = models.CharField(max_length=255, default="TBD")
@@ -58,13 +57,7 @@ class LeagueOfHeroes(SourceNotes):
         "RaceCourse", null=True, blank=True, on_delete=models.PROTECT,
         related_name="league_of_heroes_events", verbose_name="course (the map)",
     )
-    # The five recommendations: see the note on ChampionsMeeting. Unused, and
-    # dropped in the team-builder release.
-    speed_recommendation = models.IntegerField(default=0)
-    stamina_recommendation = models.IntegerField(default=0)
-    power_recommendation = models.IntegerField(default=0)
-    guts_recommendation = models.IntegerField(default=0)
-    wit_recommendation = models.IntegerField(default=0)
+    # The five *_recommendation columns: see the note on ChampionsMeeting.
 
     class Meta:
         # Fixes the auto-generated plural "league of heroess".
