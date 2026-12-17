@@ -19,8 +19,9 @@ from calculatorapi.content_snapshot import (
     content_models,
 )
 from calculatorapi.management.commands import pull_prod_content
-from calculatorapi.models import BannerTimeline, ClubRank, Plan
+from calculatorapi.models import BannerTimeline, ClubRank, Plan, PvpGuide
 from .base import CalculatorTestCase
+from .factories import make_champions_meeting
 
 
 def write_snapshot(folder, rows):
@@ -118,6 +119,21 @@ class LoadContentSnapshotTests(CalculatorTestCase):
 
         placed = BannerTimeline.objects.get(name="Transcend")
         self.assertEqual(placed.offset_relative_to.name, "Duramente")
+
+    def test_a_field_retired_from_the_model_still_loads(self):
+        """Production runs the release before a field leaves the model, so its
+        dump still names the field (PvpGuide.is_published, 0185). The load
+        skips it rather than refusing the whole snapshot, and the column that
+        stays behind fills from its database default."""
+        guide = PvpGuide.objects.create(champions_meeting=make_champions_meeting(), visibility="public")
+        rows = dump("calculatorapi.ChampionsMeeting", "calculatorapi.PvpGuide")
+        for row in rows:
+            if row["model"] == "calculatorapi.pvpguide":
+                row["fields"]["is_published"] = True
+
+        self.load(rows)
+
+        self.assertEqual(PvpGuide.objects.get(pk=guide.pk).visibility, "public")
 
     def test_local_accounts_and_their_rows_survive(self):
         user = get_user_model().objects.create(username="local")

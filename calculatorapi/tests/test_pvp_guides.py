@@ -4,11 +4,9 @@ and the track green filler."""
 # the sheet loader in it.
 # pylint: disable=too-many-lines
 
-import importlib
 from html.parser import HTMLParser
 from io import StringIO
 
-from django.apps import apps as django_apps
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
@@ -161,7 +159,6 @@ class GuideEndpointTests(CalculatorTestCase):
         res = self.client.get(url("cm", self.cm.id))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["visibility"], "private")
-        self.assertIs(res.json()["is_published"], False)  # TRANSITIONAL alias
 
     def test_a_supporters_guide_is_refused_without_early_access(self):
         """Enforced on the server (owner, 2026-11-02): a 403 that says so,
@@ -191,7 +188,7 @@ class GuideEndpointTests(CalculatorTestCase):
         self.guide.tools_public = True
         self.guide.save()
         body = self.client.get(url("cm", self.cm.id)).json()
-        self.assertEqual((body["visibility"], body["tools_public"], body["is_published"]), ("public", True, True))
+        self.assertEqual((body["visibility"], body["tools_public"]), ("public", True))
 
     def test_league_of_heroes_guides_answer_on_loh(self):
         loh = make_league_of_heroes()
@@ -221,7 +218,7 @@ class GuideEndpointTests(CalculatorTestCase):
         body = self.client.get(url("cm", self.cm.id)).json()
 
         self.assertEqual(set(body), {
-            "event_type", "event", "visibility", "tools_public", "is_published", "updated_at", "scenario",
+            "event_type", "event", "visibility", "tools_public", "updated_at", "scenario",
             "style_ranking",
             "short_description", "meta_analysis", "under_construction", "team_comps",
             "stat_configs", "uma_recommendations", "skill_recommendations", "style_notes",
@@ -383,38 +380,6 @@ class HasGuideTests(CalculatorTestCase):
         flags = {cm["name"]: cm["has_guide"]
                  for cm in self.client.get("/calculator-data").json()["champions_meeting_data"]}
         self.assertIs(flags["Published"], False)
-
-
-class VisibilityMigrationTests(CalculatorTestCase):
-    """0126 carries each guide's access over as it was the moment before the
-    deploy (guide-visibility-plan.md): a draft is Private, a published guide
-    Supporters, and CM 21, which the old code opened in full, Public with My
-    team and the Gallery."""
-
-    def guide(self, published, **event):
-        guide = PvpGuide.objects.create(**event)
-        # The state before the migration: the old column set, the new one at
-        # its default (update(), since save() keeps the old column in step).
-        PvpGuide.objects.filter(pk=guide.pk).update(is_published=published, visibility="private")
-        return guide
-
-    def test_the_mapping(self):
-        migration = importlib.import_module("calculatorapi.migrations.0126_pvp_guide_visibility")
-        open_cm = self.guide(True, champions_meeting=make_champions_meeting(
-            name="Champions Meeting 21 Capricorn Cup", cm_number=21))
-        renamed = self.guide(True, champions_meeting=make_champions_meeting(name="Champions Meeting 21", cm_number=21))
-        published = self.guide(True, champions_meeting=make_champions_meeting(name="CM 20", cm_number=20))
-        draft = self.guide(False, champions_meeting=make_champions_meeting(name="CM 19", cm_number=19))
-        loh = self.guide(True, league_of_heroes=make_league_of_heroes())
-
-        migration.fill_visibility(django_apps, None)
-
-        rows = dict(PvpGuide.objects.values_list("pk", "visibility"))
-        self.assertEqual(
-            [rows[g.pk] for g in (open_cm, renamed, published, draft, loh)],
-            ["public", "supporters", "supporters", "private", "supporters"],
-        )
-        self.assertEqual(list(PvpGuide.objects.filter(tools_public=True).values_list("pk", flat=True)), [open_cm.pk])
 
 
 class MilestoneConstantsTests(CalculatorTestCase):

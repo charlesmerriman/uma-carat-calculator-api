@@ -258,8 +258,8 @@ class PvpGuideVisibility(models.TextChoices):
     PUBLIC = "public", "Public"
 
 
-# Out of draft: readable by someone besides staff. What `is_published=True`
-# meant before; a lookup through a related row filters on it
+# Out of draft: readable by someone besides staff. What the retired
+# `is_published=True` meant; a lookup through a related row filters on it
 # (`guide__visibility__in=PUBLISHED_VISIBILITIES`).
 PUBLISHED_VISIBILITIES = (PvpGuideVisibility.SUPPORTERS, PvpGuideVisibility.PUBLIC)
 
@@ -352,11 +352,6 @@ class PvpGuide(SkillMentionsMixin, models.Model):
         verbose_name="My team and Gallery open to everyone",
         help_text="Public guides only. Supporters always have them.",
     )
-    # TRANSITIONAL (guide-visibility-plan.md, PR 3 drops it): the column the
-    # code before `visibility` reads. save() and pvp_guide_editing.set_visibility
-    # keep it equal to "not Private", so the old code still serving during the
-    # deploy, and a rollback, see the same drafts. Nothing new reads it.
-    is_published = models.BooleanField(default=False, editable=False)
     # Henry, 2026-10-24: a guide published early, before its author has
     # updated it for the event, says so in a banner instead of passing off
     # last event's picks as this one's. Part of the document, so it autosaves
@@ -423,14 +418,6 @@ class PvpGuide(SkillMentionsMixin, models.Model):
     @property
     def is_out_of_draft(self):
         return self.visibility != PvpGuideVisibility.PRIVATE
-
-    def save(self, *args, **kwargs):
-        # TRANSITIONAL: the old column follows the new one (see is_published).
-        self.is_published = self.is_out_of_draft
-        update_fields = kwargs.get("update_fields")
-        if update_fields is not None and "visibility" in update_fields:
-            kwargs["update_fields"] = {*update_fields, "is_published"}
-        super().save(*args, **kwargs)
 
     def clean(self):
         # The constraint again, as a form error an editor can read instead of a
