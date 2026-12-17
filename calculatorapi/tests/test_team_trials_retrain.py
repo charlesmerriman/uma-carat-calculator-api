@@ -6,7 +6,7 @@ it over. team_trials_lineups._retrain has the rules."""
 from importlib import import_module
 
 from django.apps import apps
-from django.db import migrations
+from django.db import connection, migrations
 
 from calculatorapi.models import TeamTrialsLineup, TeamTrialsSlot, TrainedUma
 
@@ -88,13 +88,14 @@ class RetrainFillTests(RetrainFixture):
 
     def test_a_new_row_is_false_from_the_database_itself(self):
         # db_default: what an insert that never names the column gets, like the
-        # old app's while `migrate` runs.
-        self.make("goal", self.oguri, self.vet_oguri, target=21000)
-        TeamTrialsSlot.objects.update(retrain=True)
-        lineup = TeamTrialsLineup.objects.get(kind="goal")
-        TeamTrialsSlot.objects.bulk_create([
-            TeamTrialsSlot(lineup=lineup, race="long", position=1, uma=self.gold_ship, style="end"),
-        ])
+        # old app's while `migrate` runs. Raw SQL, since the ORM always names it.
+        lineup = TeamTrialsLineup.objects.create(user=self.user, kind="goal")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"INSERT INTO {TeamTrialsSlot._meta.db_table} (lineup_id, race, position, uma_id, style)"
+                " VALUES (%s, 'long', 1, %s, 'end')",
+                [lineup.id, self.gold_ship.id],
+            )
         self.assertFalse(self.retrain(self.gold_ship))
 
 

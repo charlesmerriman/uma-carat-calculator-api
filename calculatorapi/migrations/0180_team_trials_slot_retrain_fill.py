@@ -14,7 +14,8 @@ and deletes nothing, and on a database with no such slot it is a no-op.
 
 ONE UPDATE, never a loop over rows: the deploy's readiness window is about
 95 s, and a slow migration fails it. Django writes the lineup join as
-`WHERE lineup_id IN (SELECT ...)`, which SQLite and PostgreSQL both run.
+`WHERE id IN (SELECT ... INNER JOIN lineup ...)`, one statement that SQLite
+and PostgreSQL both run.
 
 Its own migration, apart from 0179's ALTER: PostgreSQL refuses to alter a
 table whose rows the same transaction has rewritten.
