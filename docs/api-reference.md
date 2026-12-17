@@ -1338,9 +1338,13 @@ carries the same map as a top-level key for the planner's, Timeline's, Legend Ra
 Selectors' searches, which is why its cards carry `character_id` and `/umas` and the legend
 races' umas carry `game_id`.
 
+An uma's `trained_icon` (`Uma.trained_icon`, notes/team-trials-plan-2.md PR 3) is the game's
+own portrait already inside its gold (or silver) horseshoe frame, or `null` until linked. Only
+the Team Trials page draws it, in place of its drawn ring, so this is the one route that sends it.
+
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",
-            "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
+            "trained_icon": "url | null", "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
             "apt": {"turf": 8, "dirt": 1, "short": 6, "mile": 8, "medium": 7, "long": 4,
                     "front": 8, "pace": 5, "late": 2, "end": 1},
             "skills": [{"skill": 210, "source": "unique", "level": 1}]}],

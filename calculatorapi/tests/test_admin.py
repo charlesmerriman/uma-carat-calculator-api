@@ -330,7 +330,7 @@ class ImageLibraryTests(CalculatorTestCase):
                 'umas/', 'support_cards/', 'banner_timelines/',
                 'champions_meetings/', 'league_of_heroes/',
                 'anniversary_events/', 'step_up_banners/', 'scenarios/',
-                'skills/', 'umas_borderless/', 'umas_layered/base/', 'umas_layered/foreground/',
+                'skills/', 'umas_borderless/', 'umas_layered/base/', 'umas_layered/foreground/', 'umas_trained/',
                 'daily_legend_races/',
                 'support_cards_borderless/', 'story_events/',
                 'event_kinds/', 'legend_races/',

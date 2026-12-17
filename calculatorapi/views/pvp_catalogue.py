@@ -4,7 +4,8 @@ GET /pvp-catalogue: everything the PvP team builder's picker searches.
 Public, read-only, the same for everyone, and cached (pvp_catalogue_cache.py).
 Fetched once by the builder the first time a picker opens, never on /app load.
 
-    umas           Uma.trainees(): id, name, image, portrait, rarity,
+    umas           Uma.trainees(): id, name, image, portrait, trained_icon
+                   (the game's horseshoe portrait, null until linked), rarity,
                    running_style, character_id, is_variant, on_global, apt
                    ({turf, dirt, ..., end}, 1..8 = G..S, null when unknown)
                    and skills [{skill, source, level}]
@@ -152,6 +153,9 @@ def build_catalogue():
             "portrait": _url(uma.portrait.name),
             # The layered art for every framed tile, or None (Uma.portrait_layers).
             "portrait_layers": uma.portrait_layers,
+            # The game's horseshoe portrait (Uma.trained_icon), or None: the
+            # Team Trials page draws it in place of its drawn ring.
+            "trained_icon": _url(uma.trained_icon.name if uma.trained_icon else ""),
             # Global's or an editor's title, else UmaTL's (Uma.shown_title):
             # the Encyclopedia's search matches on it, and its lists credit UmaTL.
             "title": uma.shown_title,
