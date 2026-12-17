@@ -287,6 +287,10 @@ class MatchRefusalTests(MatchFixture):
     def test_refused_a_skill_that_is_not_an_id_and_level(self):
         self.refused(None, self.match(THIS_TUESDAY, runners=[self.runner(self.oguri, skills=[[200012]])]))
 
+    def test_refused_an_id_past_its_column(self):
+        self.refused(None, self.match(THIS_TUESDAY, runners=[{**self.runner(self.oguri), "card": 2**31}]))
+        self.refused(None, self.match(THIS_TUESDAY, runners=[self.runner(self.oguri, key=2**63)]))
+
     def test_refused_an_empty_list(self):
         self.refused(None)
 

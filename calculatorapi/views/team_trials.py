@@ -312,11 +312,19 @@ def _skill_ids():
     )
 
 
+# The columns' own ceilings, so an oversized id is a 400 and never a database
+# error (PostgreSQL refuses it; the SQLite the tests run on would not).
+_INTEGER_MAX = 2**31 - 1
+_BIG_INTEGER_MAX = 2**63 - 1
+
+
 class _MatchRunnerInput(serializers.Serializer):  # pylint: disable=abstract-method
     race = serializers.ChoiceField(choices=TeamTrialsRace.choices)
     position = serializers.IntegerField(min_value=1, max_value=TEAM_TRIALS_RACE_SIZE)
-    card = serializers.IntegerField(min_value=1)
-    import_key = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
+    card = serializers.IntegerField(min_value=1, max_value=_INTEGER_MAX)
+    import_key = serializers.IntegerField(
+        min_value=1, max_value=_BIG_INTEGER_MAX, allow_null=True, required=False, default=None,
+    )
     style = serializers.ChoiceField(
         choices=TeamTrialsStyle.choices, allow_blank=True, allow_null=True, required=False, default="",
     )
