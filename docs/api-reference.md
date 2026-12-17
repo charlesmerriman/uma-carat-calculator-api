@@ -736,7 +736,7 @@ These endpoints return static rank tables. All are public and support `list` and
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus Henry's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
-| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant }`, **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
+| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
 
 All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object with two halves; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters` and `/site-content` have no retrieve action.
 
@@ -1273,21 +1273,73 @@ week, the week's best match. Token auth, and the same early-access `403` as the 
   not started or is before the game, an ending for the week still running, a top runner that
   cannot race, an address that is no date.
 
+### `/team-trials/matches`
+
+A player's stored Team Trials matches, read from umadump files in their browser, for a runner's
+figures over many matches (`views/team_trials.py`, `team_trials_matches.py`). Token auth, any
+account, behind the same `EARLY_ACCESS_ONLY` switch as the lineups. A guest has no stored matches.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /team-trials/matches` | | `{"matches": [...]}`, the newest 500, newest first |
+| `POST /team-trials/matches` | `{"matches": [match, ...]}`, 1 to 50 | `{"matches": [{id, played_at, new}], "weeks": [week, ...]}` |
+| `DELETE /team-trials/matches/<id>` | | `204`, also when there was no row; its week stays as it is |
+
+```json
+{ "played_at": "2026-12-15T09:15:00Z", "score": 905945, "victory": 26829, "races_won": 4,
+  "won_races": ["sprint", "mile", "long", "dirt"], "support": 1229, "class_name": "Class 6",
+  "counted": false,
+  "runners": [{ "race": "sprint", "position": 1, "card": 100601, "import_key": 7001,
+                "style": "front", "place": 1, "score": 45000, "base": 36000,
+                "skills": [[200012, 1]], "fired": [200012] }] }
+```
+
+- **`played_at` is the match's address**: posting it again updates the match (its runners
+  replaced). `new` in the answer says which were new to the account.
+- **A new match counts into its week once** (matches + 1, the best and its top runner raised
+  when beaten, a tie keeps the row), oldest first. A match seen before only raises the best. A
+  match sent with `counted: true` (the page logged it before this route) is stored and not
+  counted. A match never starts a week that is not counted, and a week is never rebuilt from
+  stored matches. `weeks` is every week row the save changed, in the `/team-trials/weeks`
+  shape.
+- **The server links**: `card` is the outfit's game id and `import_key` the veteran's; the
+  answer's runners carry `uma` and `trained_uma` (the caller's own veterans only), `null`
+  when the site has no such row. `style` may be `""`.
+- `score` is the game's total with the Victory line; a runner's `score` is hers as the game
+  shows it, `base` before bonuses. `skills` (`[id, level]` pairs) and `fired` are stored and
+  not sent back: nothing reads them yet.
+- GET's match also carries `id` and `week_start`; its runners are in the game's race order,
+  Ace first: `{race, position, card, uma, trained_uma, import_key, style, place, score, base}`.
+- Refused with `400 {"error": "<a sentence>"}`, nothing saved: a match from a week that has
+  not started or is before the game, the same `played_at` twice, two runners in one place,
+  more than 50 matches, a place past 12.
+
 ### `GET /pvp-catalogue`
 
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and
 **cached** in `pvp_catalogue_cache.py` (key `pvp_catalogue:v4`, TTL 300, dropped by any
-save or delete of an Uma, SupportCard, Skill, SkillAlias, UmaSkill or SupportCardSkill; the same
+save or delete of an Uma, SupportCard, Skill, SkillAlias, CharacterNicknames, UmaSkill or SupportCardSkill; the same
 one-process caveat as `/calculator-data`). About 540 KB raw, 50 KB gzipped; the client
 fetches it once, when a picker first opens. Beside `umas`, `support_cards` and `skills` it
 carries `character_colours`: `{"1006": ["#3A7AD2", "#ECE7E7"], ...}`, every character's two
 colours from the game files, looked up by an uma's or a card's `character_id`, and
 `skill_count`, how many skills `GET /skills` lists (JP-only ones included), for the
-Encyclopedia's Skills tab.
+Encyclopedia's Skills tab, and
+`character_nicknames`: `{"1007": ["Golshi", ...]}`, the names the team typed for a character
+(`CharacterNicknames`), which every uma and card search matches by `character_id` and nothing
+shows. A character with none is absent. Never on an uma's or a card's own row, or on any
+`/encyclopedia/*` payload (those are embedded in prerendered pages). `/calculator-data`
+carries the same map as a top-level key for the planner's, Timeline's, Legend Races' and
+Selectors' searches, which is why its cards carry `character_id` and `/umas` and the legend
+races' umas carry `game_id`.
+
+An uma's `trained_icon` (`Uma.trained_icon`, notes/team-trials-plan-2.md PR 3) is the game's
+own portrait already inside its gold (or silver) horseshoe frame, or `null` until linked. Only
+the Team Trials page draws it, in place of its drawn ring, so this is the one route that sends it.
 
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",
-            "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
+            "trained_icon": "url | null", "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
             "apt": {"turf": 8, "dirt": 1, "short": 6, "mile": 8, "medium": 7, "long": 4,
                     "front": 8, "pace": 5, "late": 2, "end": 1},
             "skills": [{"skill": 210, "source": "unique", "level": 1}]}],
@@ -1811,7 +1863,7 @@ Every row and post says its `kind`: `"pvp_team"` or `"plan"` (a Community plans 
 `notes/pull-plan-database-plan.md`). The common keys are the same for both. A team adds
 `umas` (and `team`, `event` in full). A plan adds `plan: {row_count, pull_count, step_count,
 lead: [{banner_uma, banner_support, banner_step_up}], has_notes, has_income}`, `spending`,
-`sweat` (a value or null), `strategies` (a list), `range` (`{id, label}` of the scenario it
+`sweat`, `sticker` (`advice`, `plan_guide` or `oshi`; each a value or null), `strategies` (a list), `range` (`{id, label}` of the scenario it
 runs up to, or null) and `stats.copies` on the row too (the list has a Copies column); in full also `rows` (the share link's row shape, with `note` only when
 the author posted notes) and `income` (the eleven income settings in `user_stats_data`'s shape,
 or null; never a balance). `lead` is the first four banners still ahead, else the first four.
@@ -1824,12 +1876,15 @@ for a plan post.
 | `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, eighteen cards, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error` |
 | `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas: [{uma, count}]}`: the top `limit` rows (20 by default, at most 200) |
 | `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30. A PRIVATE plan post answers every route but its author's exactly as a missing id (`404`, same body); a link-only one answers anyone holding its address |
-| `PATCH /gallery/posts/<public_id>` `{visibility: "private" \| "link" \| "public", confirm_public_identity?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team or guide post (only a plan has levels); `404` for anyone but the author |
+| `PATCH /gallery/posts/<public_id>` `{visibility?: "private" \| "link" \| "public", confirm_public_identity?, sticker?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). `sticker` (`advice`, `plan_guide`, `oshi` or `""`) changes a plan's sticker alone or with the level, moving no date (`plan_gallery.set_sticker`); a body with neither key is refused as a level change. The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team or guide post (only a plan has levels); `404` for anyone but the author |
 | `DELETE /gallery/posts/<public_id>` | author | `204`, the post with its votes, comments and reports |
 | `PUT` / `DELETE /gallery/posts/<public_id>/vote` | signed in | PUT takes `{value: "up" \| "down"}` (no body = up; a second PUT switches); answers `{score, my_vote}`, plus `split` for staff; `400` on another value, `403` on your own post |
 | `POST /gallery/posts/<public_id>/view` | anyone | always `204`; counted once per viewer per day |
 | `POST /gallery/posts/<public_id>/copy` | anyone | a team post: `{kind, event, members}` (here `kind` is the event's, `cm` or `loh`); the client adds the team through its own path. `404` for a plan post |
 | `GET /gallery/my-posts` | signed in | the caller's team posts, hidden ones too (`"hidden": true`) |
+| `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past 200 is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Throttled at `gallery_save` (120/hour) |
+| `GET /gallery/saved?limit=N` | signed in | `{results: [post in full], has_more}`, newest save first, every kind, link-only plans included; a post now private, hidden or by a blocked author is left out with no count of what was left out. `limit` 20 by default, at most 200 |
+| `GET /gallery/upvoted?limit=N` | signed in | the same shape, the posts you upvoted, newest vote first, from your newest 200 upvotes. Taking one off is `DELETE .../vote` |
 | `GET /gallery/posts/<public_id>/comments?page=N` | anyone | `{count, page, has_more, results: [comment]}`, 50 top comments per page |
 | `POST /gallery/posts/<public_id>/comments` `{body, parent?}` | signed in, display name | `201` the comment |
 | `PATCH` / `DELETE /gallery/comments/<id>` `{body}` | its author | the comment / `204` |
@@ -1837,8 +1892,8 @@ for a plan post.
 | `GET /pvp-guides/<kind>/<event_id>/comments?section=<style>&page=N` | anyone who can read the guide | a guide section's thread, the same shape as a post's; no `section` = the whole guide |
 | `POST /pvp-guides/<kind>/<event_id>/comments` `{body, parent?, section}` | signed in, display name | `201` the comment; `400` for a section that isn't `""` or a running style |
 | `POST /gallery/reports` `{post: public_id}` or `{comment: id}`, `reason`, `note?` | signed in | `201`, no body; `409` on a repeat |
-| `POST /plans/<id>/publish` `{caption, strategy?, spending?, sweat?, strategies?: [style], include_notes?, include_income?, confirm_public_identity, as_new?, visibility?}` | the plan's owner, with a display name | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `visibility` is the level (`private`, `link` or `public`, notes/pull-plan-database-plan-3.md); left out, a new post is `public` and an update keeps its level. `caption` is the title, required for `public` only (an untitled post is sent to readers as "Pull plan, N banners" with `untitled: true`); `strategy` is "About this plan"; the two include flags and the agree flag count only when literally `true`, and the agree flag is needed for `link` and `public`. Refusals name a `field` (`caption`, `strategy`, `spending`, `sweat`, `strategies`, `notes`, `visibility`); a note refusal names its banner. At most 5 plan posts per person in the Library and 10 at every level together |
-| `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spending=<v>&sweat=<v>&limit=N` | anyone | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one. Unknown values are ignored. `filters` lists every choice with its `label` (a spending level also its `meaning`) and the scenarios some visible plan reaches |
+| `POST /plans/<id>/publish` `{caption, strategy?, spending?, sweat?, sticker?, strategies?: [style], include_notes?, include_income?, confirm_public_identity, as_new?, visibility?}` | the plan's owner, with a display name | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `sticker` is one of `advice`, `plan_guide`, `oshi` or `""` for none; left out, an update keeps the post's sticker. `visibility` is the level (`private`, `link` or `public`, notes/pull-plan-database-plan-3.md); left out, a new post is `public` and an update keeps its level. `caption` is the title, required for `public` only (an untitled post is sent to readers as "Pull plan, N banners" with `untitled: true`); `strategy` is "About this plan"; the two include flags and the agree flag count only when literally `true`, and the agree flag is needed for `link` and `public`. Refusals name a `field` (`caption`, `strategy`, `spending`, `sweat`, `sticker`, `strategies`, `notes`, `visibility`); a note refusal names its banner. At most 5 plan posts per person in the Library and 10 at every level together |
+| `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spending=<v>&sweat=<v>&sticker=<v>&limit=N` | anyone | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one. Unknown values are ignored. `filters` lists every choice with its `label` (a spending level also its `meaning`) and the scenarios some visible plan reaches |
 | `POST /plan-gallery/posts/<public_id>/copy` `{name}` | anyone | signed in: `201` `PlanWithRows` of a new, inactive plan with the posted rows (and notes, if posted), never an income profile; `400` at the plan cap. A guest (once open): `{user_planned_banner_data, user_stats_data: null, user_planned_purchase_data: null}`. Counts a copy unless it is the author's own; `404` for a team post |
 | `GET /post/<public_id>` | anyone | HTML: link-preview tags, then on to the post in the app. **Not under `/api`** |
 | `GET /post/<public_id>/preview.jpg?v=<version>` | anyone | the 1200x630 preview JPEG: the brand strip with the event's name, then the three umas (`gallery_preview.py`). The version is the team's hash plus the drawing's `LAYOUT`; an old one redirects |
@@ -1868,7 +1923,8 @@ non-number is ignored); `count` and `has_more` follow the filter, and `umas` is 
 event's tally either way (each uma once per post, most-used first, catalogue umas only), so
 the filter menu only offers umas that find something.
 
-`my_vote` is `"up"`, `"down"` or `"none"`, and `null` for a guest. `score` is ups minus downs,
+`my_vote` is `"up"`, `"down"` or `"none"`, and `null` for a guest; `my_save` is `true` or
+`false`, `null` for a guest, and the only place a save is ever on the wire. `score` is ups minus downs,
 blocked accounts not counted, and never below `0` for anyone; the ranking uses the real number
 (`gallery_ranking.py`). Staff also get `stats.split`, `{up, down}`. `poster` is
 `public_identity.poster_block`: `tier_name` and `gallery_style` (`ssr` / `sr` / `rose`) are

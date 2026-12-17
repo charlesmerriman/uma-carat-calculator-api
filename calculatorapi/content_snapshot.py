@@ -37,6 +37,8 @@ CONTENT_MODELS = (
     "SupportCard",
     "Skill",
     "SkillAlias",
+    # Search-only names for a character, typed by the team (never shown).
+    "CharacterNicknames",
     "SkillEvolutionCondition",
     "Spark",
     "UmaSkill",
@@ -113,6 +115,8 @@ PRIVATE_MODELS = (
     "TeamTrialsLineup",
     "TeamTrialsSlot",
     "TeamTrialsWeek",
+    "TeamTrialsMatch",
+    "TeamTrialsMatchRunner",
     # What the player owns (the Collection page's Umas and Support cards).
     "OwnedUma",
     "OwnedSupportCard",
@@ -126,6 +130,8 @@ PRIVATE_MODELS = (
     # database starts with an empty list rather than a copy of prod's.
     "GalleryPost",
     "GalleryVote",
+    # Which posts a person saved: theirs alone, never shown to anyone else.
+    "GallerySave",
     "GalleryCommentVote",
     "GalleryComment",
     "GalleryReport",

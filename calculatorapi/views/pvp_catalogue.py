@@ -4,7 +4,8 @@ GET /pvp-catalogue: everything the PvP team builder's picker searches.
 Public, read-only, the same for everyone, and cached (pvp_catalogue_cache.py).
 Fetched once by the builder the first time a picker opens, never on /app load.
 
-    umas           Uma.trainees(): id, name, image, portrait, rarity,
+    umas           Uma.trainees(): id, name, image, portrait, trained_icon
+                   (the game's horseshoe portrait, null until linked), rarity,
                    running_style, character_id, is_variant, on_global, apt
                    ({turf, dirt, ..., end}, 1..8 = G..S, null when unknown)
                    and skills [{skill, source, level}]
@@ -29,6 +30,14 @@ Fetched once by the builder the first time a picker opens, never on /app load.
                    the Encyclopedia paints her tiles and pages with. Looked up
                    by an uma's or a card's `character_id`; a character the
                    files don't cover is simply absent
+
+    character_nicknames  {character id: [nickname, ...]}: the names players
+                   call a character by (models/character_nicknames.py), which
+                   every uma and card search box matches but NEVER shows. A
+                   map beside the catalogue, never a field of an uma or a card,
+                   so nothing that draws one has a nickname to print; and this
+                   route is never embedded in a prerendered page, so they reach
+                   no page's source. A character nobody typed for is absent
 
 Skills are a lookup table rather than embedded in each card: one skill is
 taught by dozens of cards, and the picker's "search by skill" walks from a
@@ -68,7 +77,7 @@ from rest_framework.decorators import api_view, permission_classes
 
 from calculatorapi import character_colours, pvp_catalogue_cache
 from calculatorapi.global_release import game_release_passed, released_cards, released_umas
-from calculatorapi.models import Skill, SupportCard, SupportCardSkill, Uma, UmaSkill
+from calculatorapi.models import CharacterNicknames, Skill, SupportCard, SupportCardSkill, Uma, UmaSkill
 
 # The uma's ten aptitude columns, keyed by the short names the client uses.
 APTITUDE_FIELDS = (
@@ -144,6 +153,9 @@ def build_catalogue():
             "portrait": _url(uma.portrait.name),
             # The layered art for every framed tile, or None (Uma.portrait_layers).
             "portrait_layers": uma.portrait_layers,
+            # The game's horseshoe portrait (Uma.trained_icon), or None: the
+            # Team Trials page draws it in place of its drawn ring.
+            "trained_icon": _url(uma.trained_icon.name if uma.trained_icon else ""),
             # Global's or an editor's title, else UmaTL's (Uma.shown_title):
             # the Encyclopedia's search matches on it, and its lists credit UmaTL.
             "title": uma.shown_title,
@@ -190,6 +202,7 @@ def build_catalogue():
     return {
         "umas": umas, "support_cards": support_cards, "skills": skills,
         "character_colours": character_colours.table(),
+        "character_nicknames": CharacterNicknames.as_map(),
         # The Encyclopedia's Skills tab shows how many there are before its
         # list is opened (Daptrius, board, 2026-11-17): the same rule as
         # GET /skills (Skill.objects.shown()), so the two numbers agree.

@@ -12,6 +12,7 @@ from .support_card import SupportCard, SupportCardRarity, SupportCardType
 from .uma import Uma, UmaKind, Rarity, RunningStyle, Aptitude
 from .skill import Skill, SkillAvailability, SkillRarity, SkillTier
 from .skill_alias import SkillAlias
+from .character_nicknames import CharacterNicknames
 from .skill_evolution_condition import SkillEvolutionCondition
 from .spark import Spark, SparkKind
 from .uma_skill import UmaSkill, UmaSkillSource
@@ -107,6 +108,12 @@ from .team_trials import (
     TEAM_TRIALS_MATCH_SCORE_MAX,
     TEAM_TRIALS_RACES_PER_MATCH,
     TEAM_TRIALS_WEEK_MATCHES_MAX,
+    TeamTrialsMatch,
+    TeamTrialsMatchRunner,
+    TEAM_TRIALS_MATCH_RUNNERS,
+    TEAM_TRIALS_RACE_FIELD,
+    TEAM_TRIALS_RUNNER_SKILLS_MAX,
+    TEAM_TRIALS_SUPPORT_MAX,
 )
 from .roster import (
     OwnedUma,
@@ -145,9 +152,11 @@ from .gallery import (
     GalleryReport,
     GalleryReportReason,
     GalleryReportResolution,
+    GallerySave,
     GalleryVote,
     PlanSpending,
     PlanSweat,
+    PlanSticker,
     PLAN_STRATEGIES,
     VoteValue,
     GALLERY_CAPTION_MAX_LENGTH,

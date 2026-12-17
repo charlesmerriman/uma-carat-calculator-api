@@ -261,6 +261,19 @@ gets a gold star in the calculator's banner dropdown. The uma banner and the
 support banner in the same window are separate, so ticking one leaves the other
 alone. Use it sparingly — a star on everything is a star on nothing.
 
+### Nicknames for search
+
+Players call characters by nicknames ("Golshi" for Gold Ship). Type them once per
+character and the site's search boxes find every outfit and support card of hers by any of
+them. Nobody sees the nicknames themselves.
+
+In Admin view, open any of her outfits or cards in the Encyclopedia and choose
+**Nicknames** in the admin bar's menu: the card opens on her nicknames, or on a new
+record with her id filled in. One nickname per line. Spelling and capitals are up to you;
+repeats and blank lines are dropped when you save. For a long list at once, use the Lab: its
+Sheet has a **Character nicknames** table under Characters, and a script can add records for
+characters who have none yet.
+
 ### A card's purpose
 
 Every uma and support card has a **Purpose** box, under **Shown to players**.

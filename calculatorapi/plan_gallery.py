@@ -88,6 +88,7 @@ from calculatorapi.models import (
     GalleryPostKind,
     GalleryPostVisibility,
     PlanSpending,
+    PlanSticker,
     PlanSweat,
     Scenario,
 )
@@ -335,7 +336,7 @@ def _level_fields(post, visibility, now):
 
 def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
                  include_notes=False, include_income=False, confirm_public_identity=False, as_new=False,
-                 visibility=None):
+                 visibility=None, sticker=None):
     """Post `plan` at a level, or update its post. Returns (post, created).
 
     A plan may have several posts (owner, 2026-11-24). `as_new=True` always
@@ -356,6 +357,10 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
     settings. A re-post keeps the link, the comments and the votes, and moves
     `content_updated_at` (the "Edited" mark) only when what readers see of the
     plan changed: its rows or its income. A hidden post stays hidden.
+
+    `sticker` (PlanSticker, "" for none) left out keeps an updated post's
+    sticker, the way a left-out level does: a client from before stickers
+    must not strip one its author set on the post.
     """
     if not can_use(user):
         raise gallery.GalleryRefused(REFUSED_TEXT, status=403)
@@ -373,6 +378,8 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
     )
     sweat = _clean_choice(sweat, PlanSweat.values, field="sweat", message="Pick a sweat level from the list.")
     strategies = clean_strategies(strategies)
+    if sticker is not None:
+        sticker = clean_sticker(sticker)
     snapshot, plan_range = snapshot_from_plan(
         plan, include_notes=include_notes is True, include_income=include_income is True
     )
@@ -406,6 +413,8 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
             user, visibility=visibility, caption=caption,
             confirm_public_identity=confirm_public_identity, post=post, reposting=True,
         )
+        if sticker is not None:
+            fields["plan_sticker"] = sticker
         if post is None:
             listed = visibility == GalleryPostVisibility.PUBLIC
             post = GalleryPost.objects.create(
@@ -464,6 +473,31 @@ def set_visibility(user, post, visibility, *, confirm_public_identity=False):
             setattr(post, name, value)
         post.save(update_fields=list(fields))
     forget_ranking()
+    return post
+
+
+def clean_sticker(value):
+    """A PlanSticker value, or "" for none."""
+    return _clean_choice(value, PlanSticker.values, field="sticker", message="Pick a sticker from the list.")
+
+
+def set_sticker(user, post, sticker):
+    """Change `user`'s own plan post's sticker without posting the plan again
+    (the open post's control, the account page). Moves no date: readers still
+    see the same plan, so it is neither a bump nor an edit. Returns the post."""
+    if not post.is_plan:
+        # The model's gallery_post_plan_matches_kind holds a sticker to plans.
+        raise gallery.GalleryRefused("Only a pull plan can carry a sticker.")
+    if post.author_id != user.pk:
+        # The view answers someone else's post as a missing one; this is the
+        # backstop for any other caller.
+        raise gallery.GalleryRefused("That post isn't yours.", status=403)
+    sticker = clean_sticker(sticker)
+    if post.plan_sticker != sticker:
+        post.plan_sticker = sticker
+        post.save(update_fields=["plan_sticker"])
+        # The remembered feed holds each post's sticker for the filter.
+        forget_ranking()
     return post
 
 
@@ -570,7 +604,12 @@ def _rank(sort, window, now):
         ).order_by("-points", "-published_at", "-id")
     else:
         posts = posts.order_by("-published_at", "-id")
-    entries = list(posts.values_list("id", "plan_spending", "plan_sweat", "plan_strategies", "plan_range_id"))
+    # One tuple per post, read by position in filtered(). The cache lives in
+    # the process and empties on deploy, so no tuple of an older shape
+    # survives a change to this list.
+    entries = list(
+        posts.values_list("id", "plan_spending", "plan_sweat", "plan_strategies", "plan_range_id", "plan_sticker")
+    )
     reached = {entry[4] for entry in entries if entry[4] is not None}
     # Release order, by the launch banner's JP date: the same order the
     # site's predicted dates give, without building the date maps per minute.
@@ -592,8 +631,8 @@ def ranked(sort, window, now=None):
     return bundle
 
 
-def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat=""):
-    """The entries that match. Spending and sweat: that value. Strategies: ANY
+def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sticker=""):  # pylint: disable=too-many-arguments,too-many-locals
+    """The entries that match. Spending, sweat and sticker: that value. Strategies: ANY
     of the ticked styles. Range: plans that run up to that scenario or an
     earlier one. An unset filter matches everything; a post that left a field
     blank matches only when that filter is unset. In memory, never a query."""
@@ -602,7 +641,9 @@ def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat=""):
     wanted = set(strategies)
     matches = []
     for entry in bundle["entries"]:
-        _, entry_spending, entry_sweat, entry_strategies, entry_range = entry
+        _, entry_spending, entry_sweat, entry_strategies, entry_range, entry_sticker = entry
+        if sticker and entry_sticker != sticker:
+            continue
         if spending and entry_spending != spending:
             continue
         if sweat and entry_sweat != sweat:
@@ -624,6 +665,7 @@ def filter_choices(bundle):
             for value, label in PlanSpending.choices
         ],
         "sweat": [{"value": value, "label": label} for value, label in PlanSweat.choices],
+        "stickers": [{"value": value, "label": label} for value, label in PlanSticker.choices],
         "strategies": [{"value": style, "label": PvpStyle(style).label} for style in PLAN_STRATEGIES],
         "ranges": [{"value": scenario_id, "label": name} for scenario_id, name in bundle["ranges"]],
     }

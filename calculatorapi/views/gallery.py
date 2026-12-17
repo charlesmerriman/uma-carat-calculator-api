@@ -8,6 +8,10 @@ DELETE /gallery/posts/<public_id>/vote    take the vote back          (signed in
 POST   /gallery/posts/<public_id>/view    count a view                (anyone)
 POST   /gallery/posts/<public_id>/copy    the team, for "Copy to my teams" (anyone)
 GET    /gallery/my-posts                  the caller's own posts, hidden too (signed in)
+PUT    /gallery/posts/<public_id>/save    keep it in your saved list  (signed in)
+DELETE /gallery/posts/<public_id>/save    take it out of the list     (signed in)
+GET    /gallery/saved                     the caller's saved posts     (signed in)
+GET    /gallery/upvoted                   the posts the caller upvoted (signed in)
 GET    /gallery/posts/<public_id>/comments   the thread, oldest first (anyone)
 POST   /gallery/posts/<public_id>/comments   comment or reply      (signed in)
 PATCH  /gallery/comments/<id>             edit your comment       (its author)
@@ -44,6 +48,13 @@ real number. `my_vote` is "up", "down" or "none", null for a guest (who
 cannot vote). Staff also get `split`, {"up", "down"}, to spot a pile-on
 either way: how many, never who. vote_fields() builds all three.
 
+SAVES ARE THE SAVER'S ALONE (notes/saved-posts-plan.md)
+-------------------------------------------------------
+`my_save` is true or false for the viewer, null for a guest, and the only
+place a save is ever on the wire: no count, no list of savers, for anyone,
+staff included. The saved and upvoted lists read gallery.readable_posts()
+and then ask gallery_access.can_open per post, like every route to a post.
+
 A hidden post, a post by a blocked account and a post that does not exist all
 answer the same 404, except to the post's own author, who sees theirs with
 "hidden": true so the account page can say it is under review.
@@ -63,7 +74,7 @@ from calculatorapi import (
     gallery, gallery_access, gallery_ranking, guide_access, guide_gallery, plan_gallery, public_identity,
 )
 from calculatorapi.models import (
-    GalleryComment, GalleryPost, GalleryPostKind, GalleryVote, PvpGuide, SupportCard, Uma, VoteValue,
+    GalleryComment, GalleryPost, GalleryPostKind, GallerySave, GalleryVote, PvpGuide, SupportCard, Uma, VoteValue,
 )
 from calculatorapi.models.pvp_guide import PvpStyle
 from calculatorapi.views.pvp_guide import EVENT_FIELD_FOR_KIND
@@ -124,6 +135,13 @@ class GalleryViewThrottle(GalleryThrottle):
     because the client fires it and forgets."""
 
     scope = "gallery_view"
+
+
+class GallerySaveThrottle(GalleryThrottle):
+    """Saving and un-saving, at the vote's rate: clicking around a feed is
+    honest use, a script filling the table is capped (by SAVED_POST_CAP too)."""
+
+    scope = "gallery_save"
 
 
 class GalleryCopyThrottle(GalleryThrottle):
@@ -264,6 +282,8 @@ def _plan_fields(post, full, known):
         "visibility": post.visibility,
         "spending": post.plan_spending or None,
         "sweat": post.plan_sweat or None,
+        # What the post is for (models.PlanSticker), its author's pick.
+        "sticker": post.plan_sticker or None,
         "strategies": plan_gallery.strategies_of(post),
         "range": {"id": post.plan_range_id, "label": post.plan_range.name} if post.plan_range_id else None,
     }
@@ -315,6 +335,10 @@ def serialize_posts(posts, viewer, *, full=False):
     voted = dict(
         GalleryVote.objects.filter(user=viewer, post__in=posts).values_list("post_id", "value")
     ) if signed_in else {}
+    # The viewer's own saves among these posts, one query for the batch.
+    saved = set(
+        GallerySave.objects.filter(user=viewer, post__in=posts).values_list("post_id", flat=True)
+    ) if signed_in else set()
     blocks = public_identity.poster_blocks([post.author for post in posts])
     comments = _comment_counts(posts)
     known = {
@@ -341,6 +365,8 @@ def serialize_posts(posts, viewer, *, full=False):
             # null for a guest: "not voted" and "cannot vote" are different
             # things to draw.
             "my_vote": votes["my_vote"],
+            # Whether the viewer saved it; null for a guest, like my_vote.
+            "my_save": (post.pk in saved) if signed_in else None,
             "poster": blocks[post.author_id],
         }
         if full or post.is_plan:
@@ -387,17 +413,23 @@ class _LevelThrottle(GalleryThrottle):
 
 
 def _move_level(request, post):
-    """The author's PATCH: a plan post's level (plan_gallery.set_visibility),
-    answered with the post in full."""
+    """The author's PATCH: a plan post's level (plan_gallery.set_visibility)
+    and its sticker (plan_gallery.set_sticker), either or both, answered with
+    the post in full. A body with neither key is refused as a level change
+    with no level, as it always was."""
     if not _LevelThrottle().allow_request(request, None):
         return Response({"error": "Too many changes. Try again in a while."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    data = request.data
     try:
-        post = plan_gallery.set_visibility(
-            request.user,
-            post,
-            request.data.get("visibility"),
-            confirm_public_identity=request.data.get("confirm_public_identity", False),
-        )
+        if "sticker" in data:
+            post = plan_gallery.set_sticker(request.user, post, data.get("sticker"))
+        if "visibility" in data or "sticker" not in data:
+            post = plan_gallery.set_visibility(
+                request.user,
+                post,
+                data.get("visibility"),
+                confirm_public_identity=data.get("confirm_public_identity", False),
+            )
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
     return Response(post_payload(post, request.user))
@@ -408,7 +440,8 @@ def _move_level(request, post):
 @throttle_classes([GalleryReadThrottle])
 def gallery_post_detail(request, public_id):
     """GET the post; its author may PATCH `visibility` (a plan's level, with
-    `confirm_public_identity` when it starts showing their name) or DELETE
+    `confirm_public_identity` when it starts showing their name) and
+    `sticker` (a plan's, "" to remove it), or DELETE
     it (take it down)."""
     post = _post_or_404(public_id, request.user, gated=False)
     if post is None:
@@ -501,6 +534,71 @@ def gallery_my_posts(request):
         )
     ).order_by("-content_updated_at", "-id")
     return Response(serialize_posts(list(posts), request.user, full=True))
+
+
+# ── Saved and upvoted ───────────────────────────────────────────────────────
+
+# The account page's two lists grow by "Load more" (a longer limit), never by
+# a page: the gallery's rule.
+SAVED_PAGE_SIZE = 20
+
+
+@api_view(["PUT", "DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([GallerySaveThrottle])
+def gallery_post_save(request, public_id):
+    """Save the post, or take it out of the saved list. Reached through the
+    same gate as a vote, so a post the caller cannot open is a 404."""
+    post = _post_or_404(public_id, request.user)
+    if post is None:
+        return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    try:
+        if request.method == "PUT":
+            gallery.save_post(request.user, post)
+        else:
+            gallery.unsave_post(request.user, post)
+    except gallery.GalleryRefused as refusal:
+        return refused(refusal)
+    return Response({"my_save": request.method == "PUT"})
+
+
+def _own_list(request, posts):
+    """One of the caller's lists, as {results, has_more}: the posts they may
+    open, the first `limit` of them, in full (the account page draws a
+    team's umas and a plan's banners). Nothing says how many were left out:
+    that would tell the reader a private post still exists."""
+    try:
+        limit = int(request.query_params.get("limit", SAVED_PAGE_SIZE))
+    except ValueError:
+        limit = SAVED_PAGE_SIZE
+    limit = min(max(limit, 1), gallery.SAVED_POST_CAP)
+    opened = [post for post in posts if gallery_access.can_open(post, request.user)]
+    shown = [post.pk for post in opened[:limit]]
+    annotated = gallery_ranking.with_points(GalleryPost.objects.filter(pk__in=shown)).select_related(
+        "author", "champions_meeting", "league_of_heroes", "plan_range"
+    )
+    by_id = {post.pk: post for post in annotated}
+    rows = serialize_posts([by_id[pk] for pk in shown if pk in by_id], request.user, full=True)
+    return Response({"results": rows, "has_more": len(opened) > limit})
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([GalleryReadThrottle])
+def gallery_saved(request):
+    """GET /gallery/saved?limit=N: the caller's saved posts, newest save
+    first, every kind, link-only plans included."""
+    return _own_list(request, gallery.saved_posts(request.user))
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([GalleryReadThrottle])
+def gallery_upvoted(request):
+    """GET /gallery/upvoted?limit=N: the posts the caller upvoted, newest
+    vote first. Taking one off the list is taking the vote back (DELETE
+    /gallery/posts/<id>/vote)."""
+    return _own_list(request, gallery.upvoted_posts(request.user))
 
 
 # ── Comments ────────────────────────────────────────────────────────────────

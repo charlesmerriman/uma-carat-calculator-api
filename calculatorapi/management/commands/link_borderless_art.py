@@ -26,14 +26,29 @@ SSR Speed card") have a made-up id and never have a file, so they are skipped.
 (umas_layered/base/ and umas_layered/foreground/, put there by
 scripts/upload_layered_umas.py), setting both fields of a row together.
 
+`--kind trained` links `Uma.trained_icon`, the game's portrait in its
+horseshoe frame (Team Trials), from umas_trained/. Those files keep the game's
+own names, `trained_chr_icon_<character>_<dress>_<variant>.png` (or .webp,
+and with or without the `__<number>` the Drive export adds before the dot),
+and the dress is the outfit's RACE DRESS, not its card id: the two differ on
+some outfits (card 102602 races in dress 102613). The dress comes from the
+committed snapshots' cards.json (`race_dress_id`, global first, JP for an
+outfit global doesn't have yet). Variant `_02` is the gold frame and `_01` the
+silver one; gold is linked where there is one, silver otherwise (the owner,
+2026-12-17). Like every kind it only fills a blank, so an outfit linked silver
+stays silver when its gold file arrives later: clear the field to relink.
+
 Usage:
+    python manage.py link_borderless_art --kind trained --dry-run
     python manage.py link_borderless_art --kind layers --dry-run
     python manage.py link_borderless_art --kind cards --dry-run
     python manage.py link_borderless_art --kind cards
     python manage.py link_borderless_umas    # the older name, umas only
 """
 
+import json
 import re
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -42,6 +57,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from calculatorapi import pvp_catalogue_cache, pvp_guide_cache
+from calculatorapi.game_data_sources import SNAPSHOT_DIR
 from calculatorapi.models import SupportCard, Uma
 
 # A deploy log should stay readable while a whole set waits for its upload.
@@ -226,14 +242,136 @@ def _report_leftovers(stdout, style, files, rows):
         ))
 
 
+# The game's trained-character icons (notes/team-trials-plan-2.md, PR 3).
+TRAINED_FOLDER = "umas_trained"
+# Daptrius's Drive export adds "__<a long number>" before the extension; a file
+# uploaded as it came from there matches as well as one renamed.
+TRAINED_FILE = re.compile(r"^trained_chr_icon_(\d{4})_(\d{6})_(\d{2})(?:__\d+)?\.(?:png|webp)$")
+# Gold first, silver when an outfit has no gold. `_03` exists on a few
+# outfits and is never linked.
+TRAINED_VARIANTS = ("02", "01")
+# Where each outfit's race dress is read from, in order: the first that names
+# a card wins (the two agree on every card both have).
+DRESS_SNAPSHOTS = (SNAPSHOT_DIR / "cards.json", SNAPSHOT_DIR.parent / "jp_snapshot" / "cards.json")
+
+
+def race_dresses(paths=None):
+    """{card id: race dress id} from the snapshots' cards.json.
+
+    A snapshot that is missing, unreadable or from before the extractor wrote
+    `race_dress_id` adds nothing; the caller reports the outfits left without
+    a dress, so a gap shows in the log instead of failing the deploy.
+    """
+    dresses = {}
+    # Read at call time, so a test can point it at a cards.json of its own.
+    for path in paths or DRESS_SNAPSHOTS:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                cards = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        for card in cards:
+            if card.get("race_dress_id") is not None:
+                dresses.setdefault(card["id"], card["race_dress_id"])
+    return dresses
+
+
+def trained_files():
+    """{(character, dress): {variant: path}} for every icon in umas_trained/."""
+    try:
+        _folders, filenames = default_storage.listdir(TRAINED_FOLDER)
+    except FileNotFoundError:
+        return {}
+    found = defaultdict(dict)
+    for filename in sorted(filenames):
+        match = TRAINED_FILE.match(filename)
+        if match:
+            character, dress, variant = (int(match.group(1)), int(match.group(2)), match.group(3))
+            # Sorted, so a .png wins over a .webp of the same icon, stably.
+            found[(character, dress)].setdefault(variant, f"{TRAINED_FOLDER}/{filename}")
+    return found
+
+
+def trained_pick(row, dresses, files):
+    """(path, variant) for the icon an uma should get, or None.
+
+    The character is the outfit id without its last two digits (Gold Ship's
+    outfits are 1007xx); the file must name both her character and the dress
+    her top star races in.
+    """
+    dress = dresses.get(row.game_id)
+    variants = files.get((row.game_id // 100, dress), {}) if dress is not None else {}
+    for variant in TRAINED_VARIANTS:
+        if variant in variants:
+            return variants[variant], variant
+    return None
+
+
+def link_trained(dry_run, stdout, style):
+    """The whole run for --kind trained."""
+    try:
+        files = trained_files()
+    except Exception as error:  # pylint: disable=broad-except
+        # The deploy rule in link(): a Space that can't be listed skips the link.
+        stdout.write(style.WARNING(f"Link skipped, {TRAINED_FOLDER}/ could not be listed: {error!r}"))
+        return
+    dresses = race_dresses()
+    rows = {row.game_id: row for row in KINDS["umas"].rows()}
+
+    picks = {game_id: trained_pick(row, dresses, files) for game_id, row in rows.items()}
+    planned = [
+        (row, picks[game_id]) for game_id, row in sorted(rows.items())
+        if picks[game_id] and not row.trained_icon
+    ]
+    gold = sum(1 for _row, (_path, variant) in planned if variant == "02")
+
+    verb = "Would link" if dry_run else "Linking"
+    stdout.write(
+        f"{verb} {len(planned)} uma(s) ({gold} gold, {len(planned) - gold} silver) "
+        f"from {sum(len(v) for v in files.values())} file(s) in {TRAINED_FOLDER}/."
+    )
+    _report_trained(stdout, style, rows, dresses, picks)
+
+    if dry_run or not planned:
+        return
+
+    with transaction.atomic():
+        for row, (path, _variant) in planned:
+            row.trained_icon = path
+            row.save(update_fields=["trained_icon"])
+    pvp_catalogue_cache.invalidate()
+    pvp_guide_cache.invalidate()
+    stdout.write(style.SUCCESS(f"Linked {len(planned)} uma(s)."))
+
+
+def _report_trained(stdout, style, rows, dresses, picks):
+    """Each leftover of --kind trained worth chasing: umas the snapshots give
+    no dress (an outfit newer than both), and umas with a dress and no file."""
+    no_dress = [row for game_id, row in sorted(rows.items()) if game_id not in dresses]
+    no_file = [
+        row for game_id, row in sorted(rows.items()) if game_id in dresses and not picks[game_id]
+    ]
+    if no_dress:
+        stdout.write(style.WARNING(
+            f"{len(no_dress)} uma(s) have no race dress in the snapshots: "
+            f"{_listed([f'{row.name} ({row.game_id})' for row in no_dress])}"
+        ))
+    if no_file:
+        stdout.write(style.WARNING(
+            f"{len(no_file)} uma(s) have no trained icon: "
+            f"{_listed([f'{row.name} ({row.game_id}, dress {dresses[row.game_id]})' for row in no_file])}"
+        ))
+
+
 class Command(BaseCommand):
     help = (
         "Set image_borderless from game_id for every uma or support card that has none yet, "
-        "or (--kind layers) both layered uma images."
+        "or (--kind layers) both layered uma images, or (--kind trained) the game's "
+        "trained icon for Team Trials."
     )
 
     def add_arguments(self, parser):
-        parser.add_argument("--kind", choices=sorted([*KINDS, "layers"]), required=True)
+        parser.add_argument("--kind", choices=sorted([*KINDS, "layers", "trained"]), required=True)
         parser.add_argument(
             "--dry-run", action="store_true",
             help="Report what would change without writing anything.",
@@ -242,5 +380,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options["kind"] == "layers":
             link_layers(options["dry_run"], self.stdout, self.style)
+        elif options["kind"] == "trained":
+            link_trained(options["dry_run"], self.stdout, self.style)
         else:
             link(options["kind"], options["dry_run"], self.stdout, self.style)

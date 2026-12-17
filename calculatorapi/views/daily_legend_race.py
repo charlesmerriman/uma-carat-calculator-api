@@ -26,7 +26,9 @@ class DailyLegendRaceUmaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Uma
-        fields = ("id", "name", "image", "portrait", "portrait_layers", "rarity")
+        # game_id: the outfit id, `<character><outfit>`, so the tab's search
+        # finds a character by her nicknames.
+        fields = ("id", "name", "image", "portrait", "portrait_layers", "rarity", "game_id")
 
     def get_rarity(self, obj):
         return obj.rarity or 3

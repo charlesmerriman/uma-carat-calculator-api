@@ -253,6 +253,11 @@ UNFOLD = {
                         "icon": "bolt",
                         "link": reverse_lazy("admin:calculatorapi_skill_changelist"),
                     },
+                    {
+                        "title": _("Character nicknames"),
+                        "icon": "badge",
+                        "link": reverse_lazy("admin:calculatorapi_characternicknames_changelist"),
+                    },
                 ],
             },
             {
@@ -521,6 +526,8 @@ REST_FRAMEWORK = {
         # Every upvote and take-back. Generous: clicking around a feed is
         # honest use; a script running votes up is capped.
         "gallery_vote": "120/hour",
+        # Saving a post and taking it back, at the vote's rate.
+        "gallery_save": "120/hour",
         # Checked by hand, so an over-limit view is dropped rather than
         # answered 429 (the client fires and forgets).
         "gallery_view": "300/hour",

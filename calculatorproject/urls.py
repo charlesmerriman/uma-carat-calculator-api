@@ -96,8 +96,8 @@ from calculatorapi.views.rankings import (
 )
 from calculatorapi.views.skills import skill_detail, skill_list
 from calculatorapi.views.team_trials import (
-    team_trials_lineup_detail, team_trials_lineup_list, team_trials_rules_view, team_trials_week_detail,
-    team_trials_week_list,
+    team_trials_lineup_detail, team_trials_lineup_list, team_trials_match_detail, team_trials_match_list,
+    team_trials_rules_view, team_trials_week_detail, team_trials_week_list,
 )
 from calculatorapi.views.encyclopedia import (
     encyclopedia_card, encyclopedia_card_effects, encyclopedia_index, encyclopedia_uma,
@@ -111,6 +111,9 @@ from calculatorapi.views.gallery import (
     gallery_comment_vote,
     guide_comments,
     gallery_my_posts,
+    gallery_post_save,
+    gallery_saved,
+    gallery_upvoted,
     gallery_post_comments,
     gallery_post_copy,
     gallery_post_detail,
@@ -333,6 +336,8 @@ urlpatterns = [
     path("team-trials/lineups/<str:kind>", team_trials_lineup_detail, name="team-trials-lineup-detail"),
     path("team-trials/weeks", team_trials_week_list, name="team-trials-week-list"),
     path("team-trials/weeks/<str:week_start>", team_trials_week_detail, name="team-trials-week-detail"),
+    path("team-trials/matches", team_trials_match_list, name="team-trials-match-list"),
+    path("team-trials/matches/<int:match_id>", team_trials_match_detail, name="team-trials-match-detail"),
     # Every skill a player may read about, and one skill in full: the Skills
     # page and the guide editor's picker. Public, cached. → views/skills.py
     path("skills", skill_list, name="skill-list"),
@@ -390,8 +395,11 @@ urlpatterns = [
     # One gallery post, whatever gallery it is in: read, take down, vote,
     # count a view, copy. → views/gallery.py
     path("gallery/my-posts", gallery_my_posts, name="gallery-my-posts"),
+    path("gallery/saved", gallery_saved, name="gallery-saved"),
+    path("gallery/upvoted", gallery_upvoted, name="gallery-upvoted"),
     path("gallery/posts/<str:public_id>", gallery_post_detail, name="gallery-post-detail"),
     path("gallery/posts/<str:public_id>/vote", gallery_post_vote, name="gallery-post-vote"),
+    path("gallery/posts/<str:public_id>/save", gallery_post_save, name="gallery-post-save"),
     path("gallery/posts/<str:public_id>/view", gallery_post_view, name="gallery-post-view"),
     path("gallery/posts/<str:public_id>/copy", gallery_post_copy, name="gallery-post-copy"),
     path("gallery/posts/<str:public_id>/comments", gallery_post_comments, name="gallery-post-comments"),

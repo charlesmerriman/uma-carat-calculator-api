@@ -28,7 +28,8 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   skill_text_ahead.json  global only: skills the client has official English
                       text for but does not define yet: id, name, description
   cards.json          every uma outfit ("card"): names, initial stars, running
-                      style, growth bonuses, and per-star stats + aptitudes
+                      style, growth bonuses, per-star stats + aptitudes, and
+                      the race dress she wears at her top star (race_dresses)
   card_skills.json    which skills each outfit has: unique / innate / awakening
   support_cards.json  every support card: names, rarity, type, character, and
                       a group card's `members` (the umas it stands for)
@@ -494,6 +495,24 @@ def first_release_dates(conn):
     return first
 
 
+def race_dresses(conn):
+    """{card id: the race dress of the outfit's top star}.
+
+    card_rarity_data carries a dress per star: a ★1/★2 outfit races in the
+    common tracksuit (dress 101) until ★3, and from ★3 up every row of a card
+    names its own outfit. So the top star's row is the outfit's dress. It is
+    usually the card id, but not always: card 102602 races in dress 102613 and
+    100402 in 100430, which is why the icon linker reads this and never the id.
+    """
+    dresses = {}
+    # Ordered by star, so each card ends on its top star's row.
+    for card_id, dress_id in conn.execute(
+        "SELECT card_id, race_dress_id FROM card_rarity_data ORDER BY card_id, rarity"
+    ):
+        dresses[card_id] = dress_id
+    return dresses
+
+
 def extract_cards(conn):  # pylint: disable=too-many-locals
     """Outfits with their per-star rows. Also returns the unique-skill rows."""
     full_names = text_map(conn, TEXT_CARD_FULL)
@@ -523,6 +542,7 @@ def extract_cards(conn):  # pylint: disable=too-many-locals
         })
 
     first_release = first_release_dates(conn)
+    dresses = race_dresses(conn)
 
     cards, card_skills = [], []
     for row in conn.execute("SELECT * FROM card_data ORDER BY id"):
@@ -539,6 +559,10 @@ def extract_cards(conn):  # pylint: disable=too-many-locals
             "default_rarity": row["default_rarity"],
             "running_style": RUNNING_STYLES.get(row["running_style"], str(row["running_style"])),
             "growth": stat_block(row, "talent_"),
+            # The outfit she races in at her top star (race_dresses). Not the
+            # card id: link_borderless_art --kind trained joins the game's
+            # trained_chr_icon_<character>_<dress>_<variant> files on it.
+            "race_dress_id": dresses.get(card_id),
             "stars": stars,
             # When the outfit first became obtainable on this region (a gacha
             # or a main story reward), as unix seconds: card_data carries no

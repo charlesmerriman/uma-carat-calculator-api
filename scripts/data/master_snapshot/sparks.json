@@ -4716,6 +4716,24 @@
   "name": "Graceful Gait"
  },
  {
+  "id": 2025401,
+  "kind": "skill",
+  "stars": 1,
+  "name": "Creeping Pressure"
+ },
+ {
+  "id": 2025402,
+  "kind": "skill",
+  "stars": 2,
+  "name": "Creeping Pressure"
+ },
+ {
+  "id": 2025403,
+  "kind": "skill",
+  "stars": 3,
+  "name": "Creeping Pressure"
+ },
+ {
   "id": 2025501,
   "kind": "skill",
   "stars": 1,
@@ -7396,6 +7414,24 @@
   "kind": "unique",
   "stars": 3,
   "name": "Sunny Breeze"
+ },
+ {
+  "id": 10850101,
+  "kind": "unique",
+  "stars": 1,
+  "name": "Ever Supreme"
+ },
+ {
+  "id": 10850102,
+  "kind": "unique",
+  "stars": 2,
+  "name": "Ever Supreme"
+ },
+ {
+  "id": 10850103,
+  "kind": "unique",
+  "stars": 3,
+  "name": "Ever Supreme"
  },
  {
   "id": 10870101,

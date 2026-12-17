@@ -24,7 +24,7 @@ from django.core.management.base import BaseCommand
 
 from calculatorapi.models import (
     RaceCourse,
-    Uma, SupportCard, Skill,
+    Uma, SupportCard, Skill, CharacterNicknames,
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     UmasOnUmaBanner, SupportsOnSupportBanner,
     StoryEvent, StoryEventCard, EventKind, LegendRaceEntry,
@@ -49,6 +49,8 @@ GROUP_NAME = "Content editors"
 # on those models themselves.
 CONTENT_MODELS = [
     Uma, SupportCard, Skill,
+    # The names search finds a character by (models/character_nicknames.py).
+    CharacterNicknames,
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     UmasOnUmaBanner, SupportsOnSupportBanner,
     # Events on the Timeline, their free rewards, the kinds of event and a

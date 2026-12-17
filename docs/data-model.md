@@ -99,6 +99,7 @@ erDiagram
         string image_borderless "the same art without the rarity border; umas_borderless/ in the Space; drawn through Uma.portrait"
         string image_layer_base "layered art, the square base under the frame; umas_layered/base/ (WebP)"
         string image_layer_foreground "layered art, what sticks out past the frame, drawn over it; 392x420; umas_layered/foreground/ (WebP); sent only with the base, as Uma.portrait_layers"
+        string trained_icon "the game's trained-character icon, her portrait inside the horseshoe frame (gold _02, else silver _01); umas_trained/; Team Trials only; linked by race dress"
         string admin_comments
         string purpose "PUBLIC, max 100, never null; the Timeline tile's hover overlay"
         bool is_time_limited
@@ -1331,6 +1332,29 @@ because only a week's best counts toward the class.
   one before it sends. Same early-access gate as the lineups.
 - Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry, no personal text;
   `DELETE /account` cascades.
+- Stored matches add to it (`team_trials_weeks.tally`, the page's `addMatch` on the server);
+  they never rebuild it. See `TeamTrialsMatch` below.
+
+### `TeamTrialsMatch` / `TeamTrialsMatchRunner`: stored Team Trials matches
+
+One row per match an account read from an umadump file, with its runners (`models/team_trials.py`,
+`0178`; `notes/team-trials-plan-2.md` PR 7): the page works out a runner's figures over many
+matches from them (average, median, best).
+
+- **`played_at` is the address**, unique with `user`: reading a file again updates the row.
+  `score` is the game's total with Victory; `victory`, `races_won`, `won_races` (race keys),
+  `support` (hundredths of a percent) and `class_name` as text.
+- **A runner's statistics key is `import_key`**, the game's id for the veteran, not
+  `trained_uma`: a re-import can delete a veteran and bring her back as a new row. `card` is
+  the outfit's game id; `uma` and `trained_uma` are links the server sets from them, both
+  `SET_NULL`, so a record outlives the site's rows. `score` as the game shows it, `base`
+  before bonuses, `place` 1..12. `skills` / `fired` (JSON, the game's skill ids) are kept
+  because a file's replay ages out; nothing reads them yet.
+- **A record, not a tally**: a new match counts into its `TeamTrialsWeek` once when the server
+  first sees it (`team_trials_matches.save_matches`), and typed matches leave no row here, so
+  the weekly log is never rebuilt from these. Removing a match leaves its week alone.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry, no personal text;
+  `DELETE /account` cascades. `purge_user_pii` keeps them, as it keeps plans and lineups.
 
 ### `Spark`: what a veteran's spark ids mean
 
@@ -1423,7 +1447,10 @@ always their own).
   (`one_gallery_post_per_author_cm` / `_loh`). Plan columns (`0144`): `plan_snapshot` (JSON,
   the plan as posted: `{"rows": [...]}` plus `"income"` when the author chose to show it),
   the sidebar's filter values `plan_spending` / `plan_sweat` (`PlanSpending`, `PlanSweat`,
-  blank for "not said"), `plan_strategies` (`PLAN_STRATEGIES` keys joined by commas, a
+  blank for "not said"), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
+  `plan_guide` "Guide", `oshi` "Oshi Player", blank for none; what the post is FOR, one at
+  most, which its author may change on the post without re-posting and which moves no date,
+  `notes/plan-post-stickers-plan.md`), `plan_strategies` (`PLAN_STRATEGIES` keys joined by commas, a
   scalar so it can sit in the check constraint), `plan_range` (the `Scenario` the plan runs
   up to, worked out at posting, SET_NULL) and `source_plan` (SET_NULL, never serialized;
   a plan may have several posts since `0145`, 2026-11-24). `caption` is a plan's title and `strategy`
@@ -1450,6 +1477,13 @@ always their own).
   (Henry, 2026-10-26; until `0123` a team change cleared them). The post reads "Edited" once
   `content_updated_at` passes `published_at`, and the ranking ages it from `published_at`, so
   a re-post is never a bump. A hidden post stays hidden when re-posted.
+- **`GallerySave`** (`0176`, `notes/saved-posts-plan.md`): `(post, user)` unique, `created_at`;
+  CASCADE both ways. Any kind of post, a link-only plan included. **Private to the saver**:
+  never counted or listed for anyone else, no admin page or inline, in `PRIVATE_MODELS` and
+  `_IRRELEVANT_MODELS`, deleted by `gallery.erase_users`. At most `gallery.SAVED_POST_CAP`
+  (200) per account, checked on a new save. The saver's list reads `gallery.readable_posts()`,
+  so a post that turned private, was hidden or whose author is blocked drops out silently
+  and its row stays, bringing it back once it is readable again.
 - **`GalleryVote`**: `(post, user)` unique, `value` +1 or -1 (`VoteValue`, a check
   constraint; `0123` made every earlier vote +1). Switching is an update of the one row.
   **Every vote counts the same** (the owner, 2026-10-30, removing the supporter vote weight
@@ -2047,6 +2081,19 @@ below, on purpose: patch notes describe the code, these pages do not.
 
 All three are in `public_payload_cache._IRRELEVANT_MODELS`, since they have
 their own endpoint and are absent from `/calculator-data`.
+
+### `CharacterNicknames`: search-only names for a character
+
+`notes/character-nicknames-plan.md` (`0177`). One record per character: `character_id` (the
+game's 4-digit id, unique, no foreign key since there is no character table; an uma's is
+`game_id // 100`, a card's is its own column) and `names`, one nickname per line. `clean()`
+trims each line, drops blanks and repeats ignoring case, and holds a line to 60 characters and a
+record to 30. Typed by the team by hand in Admin view (the admin bar on a character's
+Encyclopedia page), the Django admin or the Lab; never imported, and a character nobody typed
+for has no record. **Never shown**: it travels only as the `character_nicknames` map on
+`/pvp-catalogue` and `/calculator-data` (`CharacterNicknames.as_map()`), which search matches.
+Content (`CONTENT_MODELS`, tier A, in the Lab's Characters group), in the catalogue cache's
+`_RELEVANT_MODELS`, and not in `_IRRELEVANT_MODELS`, so a save drops both payloads.
 
 ### `Skill` is imported, and "versions" are a group, not a table
 
