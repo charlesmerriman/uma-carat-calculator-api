@@ -212,10 +212,22 @@ class PlanPutTests(PlanFixture):
         self.refused("An uma can't be her own parent.", parents=[{"position": 1, "uma": self.oguri_xmas.id}])
         self.refused("An uma can't be her own parent.", parents=[{"position": 2, "uma": self.oguri.id}])
 
-    def test_two_parents_of_one_character_are_allowed(self):
-        self.plan(parents=[{"position": 1, "uma": self.maruzensky.id}, {"position": 2, "uma": self.maru_summer.id}])
+    def test_refused_two_parents_of_one_character(self):
+        self.refused("The two parents can't be the same uma.",
+                     parents=[{"position": 1, "uma": self.maruzensky.id}, {"position": 2, "uma": self.maru_summer.id}])
+        self.refused("The two parents can't be the same uma.", uma=self.gold_ship,
+                     parents=[{"position": 1, "uma": self.oguri.id}, {"position": 2, "uma": self.oguri.id}])
+        # The other parent's veteran counts as her outfit.
+        self.refused("The two parents can't be the same uma.", uma=self.gold_ship,
+                     parents=[{"position": 1, "uma": self.oguri.id, "trained_uma": self.vet_oguri.id},
+                              {"position": 2, "uma": self.oguri_xmas.id}])
+
+    def test_two_parents_of_different_characters_are_allowed(self):
+        self.plan(parents=[{"position": 1, "uma": self.maruzensky.id}, {"position": 2, "uma": self.gold_ship.id}])
+        # No game id, so no character id: each is matched by herself alone.
         self.plan(uma=self.gold_ship,
-                  parents=[{"position": 1, "uma": self.oguri.id}, {"position": 2, "uma": self.oguri.id}])
+                  parents=[{"position": 1, "uma": make_uma("Unlisted A", None).id},
+                           {"position": 2, "uma": make_uma("Unlisted B", None).id}])
 
     def test_refused_parents_the_game_would_not_take(self):
         same_place = [{"position": 1, "uma": self.gold_ship.id}, {"position": 1, "uma": self.maruzensky.id}]
