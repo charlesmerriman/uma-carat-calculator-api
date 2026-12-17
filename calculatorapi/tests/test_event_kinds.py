@@ -105,7 +105,8 @@ class EventKindPayloadTests(CalculatorTestCase):
         self.assertEqual([card["id"] for card in entry["cards"]], [self.card.id])
         self.assertEqual(entry["umas"], [{
             "id": self.uma.id, "name": "Special Week (Commander)", "title": "[Ruler of Japan]",
-            "image": None, "portrait": None, "portrait_layers": None, "rarity": 3,
+            "image": None, "portrait": None, "portrait_layers": None, "trained_icon": None,
+            "rarity": 3,
             "purpose": "A long-distance ace.", "game_id": 100103,
             "must_get": False, "note": "",
         }])

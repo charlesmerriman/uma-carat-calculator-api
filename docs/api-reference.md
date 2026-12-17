@@ -851,7 +851,8 @@ may hold `==highlight==` spans the client renders red.
                                      "rarity": 2, "unique_of": null, "version": "◎ gold", "tier": 2,
                                      "is_evolved": false, "versions": []}},
   "uma_mentions": {"oguri cap (christmas)": {"id": 61, "name": "Oguri Cap (Christmas)",
-                                             "portrait": "url | null", "portrait_layers": "object | null"}} }
+                                             "portrait": "url | null", "portrait_layers": "object | null",
+                                             "trained_icon": "url | null"}} }
 ```
 
 Each guide uma carries `apt`, its ten aptitudes as `/pvp-catalogue` sends them (1..8 for
@@ -865,7 +866,7 @@ its plain name. The admin refuses to save a mention that matches no global skill
 missing key means the skill went stale since.
 
 `uma_mentions` does the same for every `((Uma name))` in the guide's text, the style
-ranking included: `{lower-case name: {id, name, portrait, portrait_layers}}`, matched
+ranking included: `{lower-case name: {id, name, portrait, portrait_layers, trained_icon}}`, matched
 ignoring case against the trainee outfits' exact names (`Uma.trainees()`, what
 `/pvp-catalogue` offers; a nickname never matches). An outfit's own brackets sit inside:
 `((Oguri Cap (Christmas)))`. The client draws a mention it finds here as her framed
@@ -2560,7 +2561,8 @@ story event and legend race umas, the Encyclopedia's uma page and outfit rows, a
 skills' `owner_umas`): a URL or `null` (`Uma.trained_icon`, notes/team-trials-plan-2.md PR 3). It
 is the game's own portrait already inside its gold (or silver) horseshoe frame, which only
 the Team Trials page draws, in place of its drawn ring. A person's picture (`GET /account`,
-a `poster`, `GET /umas`) doesn't carry it.
+a `poster`, `GET /umas`) doesn't carry it, nor does a skill page's `umas` list, which sends
+her portrait as `image`.
 
 `support_cards` are the banner's SSRs (rarity 3 or null), the cards a planner row draws;
 `other_rate_ups` its SR and R rate-ups, SRs first, each with `display`, how the Timeline
