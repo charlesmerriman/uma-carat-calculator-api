@@ -1,7 +1,10 @@
 """
 GET /team-trials/rules             the game's Team Trials tables, whole. Public.
-GET /team-trials/lineups           the caller's two lineups: {current, goal}.
+GET /team-trials/lineups           the caller's two lineups and plans: {current, goal, planned_runners}.
 PUT /team-trials/lineups/<kind>    save one whole: {races}. kind: current | goal.
+PUT /team-trials/planned-runners/<key>     create or replace one plan.
+DELETE /team-trials/planned-runners/<key>  remove one (not while a slot holds her).
+PUT /team-trials/planned-runners/order     reorder one race's bench: {race, keys}.
 GET /team-trials/weeks             the caller's weekly log: {this_week, weeks}.
 PUT /team-trials/weeks/<monday>    create or replace one week's row.
 DELETE /team-trials/weeks/<monday> remove it.
@@ -31,16 +34,50 @@ names and art from GET /pvp-catalogue and veterans from GET /trained-umas):
 
     slot = null (an empty place) or
            {uma, style: "front" | "pace" | "late" | "end", trained_uma,
-            target_score, target_distance, target_surface, target_style}
+            target_score, target_distance, target_surface, target_style, retrain,
+            planned_runner}
 
 POSITION IS ORDER: a race's first place is its Ace. Out, every race is three
 places long. In, a race may be shorter or left out (the rest is empty), and
 `updated_at` and `kind` are ignored. `trained_uma` null is a plan: an uma the
 player has not trained yet. The targets are 1..8 (G..S) and a score, all
-nullable; models/team_trials.py says when each is read.
+nullable; models/team_trials.py says when each is read. `retrain` (true or
+false) is "the same uma, stronger", kept only on the goal lineup with a
+veteran and saved false anywhere else. LEFT OUT, it is an old tab's save (one
+loaded before the field), read the old way: true on a Goal veteran with a
+target score, or one that keeps her plan (team_trials_lineups._retrain).
 
-GET answers {current: lineup or null, goal: lineup or null}: null for one
-never saved.
+`planned_runner` is the key of the plan the slot runs (below), or null. In,
+it must be one of the caller's plans, of the slot's race and uma; the slot
+then takes the plan's style, and its own `target_score` is saved null (the
+plan holds it). A plain veteran (no `retrain`, or the current lineup) holds no
+plan: one sent is dropped. LEFT OUT, it is an old tab's save: each slot keeps
+the plan its old slot held in the same race (the same veteran, or for a plan
+slot the same uma), and a target score it sends is written to that plan
+(team_trials_lineups._plans).
+
+GET answers {current: lineup or null, goal: lineup or null,
+planned_runners: [plan, ...]}: null for a lineup never saved, and every plan
+the caller holds, in each race's bench order.
+
+PLANNED RUNNERS (team_trials_plans.py has the rules)
+
+    plan = {key, race, uma, style, target_score, order, updated_at,
+            cards: [{slot, support_card}], parents: [{position, uma, trained_uma}]}
+
+An uma planned for one race, with the deck (slot 6 borrowed) and the two
+parents she is to be trained with. One list per race, shared by both lineups;
+a slot points at a plan by `key`, a UUID the page makes. PUT takes the plan
+without `key`, `order` and `updated_at`, creates it (201, at the foot of its
+race's bench) or replaces it whole (200), and answers the plan. Refused: a
+changed race or uma, a 31st plan in a race, a deck PvP teams would refuse, a
+parent of the runner's own character or that cannot be trained, a veteran
+that is not the caller's or not of that outfit, one veteran as both parents.
+A new style is copied onto every slot holding her. DELETE answers 204 (also
+for a key already gone), or 400 while a slot holds her. The order PUT names
+the race's keys in their new order and answers {planned_runners: [plan, ...]},
+that race's bench; a key it does not know is skipped, and one it leaves out
+follows the listed ones.
 
 THE WEEKLY LOG (team_trials_weeks.py has the week's rule)
 
@@ -89,8 +126,8 @@ Runners in the game's race order, Ace first. `skills` and `fired` are stored
 but not sent: nothing reads them yet.
 
 Token auth, any account. (EARLY_ACCESS_ONLY, off since the page opened, makes
-the lineup, week and match routes answer 403 to an account without early
-access.) A refusal is a 400 with
+the lineup, week, match and planned-runner routes answer 403 to an account
+without early access.) A refusal is a 400 with
 {"error": "<one sentence for the player>"}.
 """
 
@@ -100,8 +137,13 @@ from rest_framework import permissions, serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from calculatorapi import benefits, team_trials_lineups, team_trials_matches, team_trials_rules, team_trials_weeks
+from calculatorapi import (
+    benefits, team_trials_lineups, team_trials_matches, team_trials_plans, team_trials_rules, team_trials_weeks,
+)
 from calculatorapi.models import (
+    PVP_DECK_SIZE,
+    TEAM_TRIALS_PARENTS,
+    TEAM_TRIALS_PLANS_PER_RACE,
     TEAM_TRIALS_MATCH_RUNNERS,
     TEAM_TRIALS_MATCH_SCORE_MAX,
     TEAM_TRIALS_RACE_FIELD,
@@ -115,6 +157,7 @@ from calculatorapi.models import (
     TeamTrialsStyle,
     TeamTrialsWeekEnd,
 )
+from calculatorapi import pvp_teams
 from calculatorapi.views.pvp_team import _first_error
 
 # The tables change only with a game update, which reaches the site as a
@@ -156,6 +199,12 @@ class _SlotInput(serializers.Serializer):  # pylint: disable=abstract-method
     target_distance = _letter()
     target_surface = _letter()
     target_style = _letter()
+    # No default: a key left out stays out of the validated slot, which is how
+    # the save tells an old tab (no key) from a player who switched it off.
+    retrain = serializers.BooleanField(required=False)
+    # The plan's key, or null for none. No default, for the same reason:
+    # an old tab sends no key, and its save keeps the slot's plan.
+    planned_runner = serializers.UUIDField(allow_null=True, required=False)
 
 
 class _LineupInput(serializers.Serializer):  # pylint: disable=abstract-method
@@ -180,6 +229,9 @@ def _serialize_slot(slot):
         "style": slot.style,
         "trained_uma": slot.trained_uma_id,
         **{field: getattr(slot, field) for field in team_trials_lineups.TARGET_FIELDS},
+        "retrain": slot.retrain,
+        # Joined in by team_trials_lineups._slots, so no query per slot.
+        "planned_runner": slot.planned_runner.key if slot.planned_runner_id else None,
     }
 
 
@@ -211,8 +263,9 @@ def team_trials_lineup_list(request):
         return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
     lineups = team_trials_lineups.owned(request.user)
     return Response({
-        kind: serialize_lineup(lineups[kind]) if kind in lineups else None
-        for kind in team_trials_lineups.KINDS
+        **{kind: serialize_lineup(lineups[kind]) if kind in lineups else None for kind in team_trials_lineups.KINDS},
+        # In the same read, so every slot's plan key resolves.
+        "planned_runners": [serialize_plan(plan) for plan in team_trials_plans.owned(request.user)],
     })
 
 
@@ -229,6 +282,102 @@ def team_trials_lineup_detail(request, kind):
     except team_trials_lineups.REFUSALS as refusal:
         return Response({"error": str(refusal)}, status=status.HTTP_400_BAD_REQUEST)
     return Response(serialize_lineup(lineup))
+
+
+# ── Planned runners ──────────────────────────────────────────────────────────
+
+class _PlanCardInput(serializers.Serializer):  # pylint: disable=abstract-method
+    slot = serializers.IntegerField(min_value=1, max_value=PVP_DECK_SIZE)
+    support_card = serializers.IntegerField(min_value=1)
+
+
+class _PlanParentInput(serializers.Serializer):  # pylint: disable=abstract-method
+    position = serializers.IntegerField(min_value=1, max_value=TEAM_TRIALS_PARENTS)
+    uma = serializers.IntegerField(min_value=1)
+    # The player's veteran of this outfit, or null for the outfit alone.
+    trained_uma = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
+
+
+class _PlanInput(serializers.Serializer):  # pylint: disable=abstract-method
+    race = serializers.ChoiceField(choices=TeamTrialsRace.choices)
+    uma = serializers.IntegerField(min_value=1)
+    style = serializers.ChoiceField(choices=TeamTrialsStyle.choices)
+    target_score = serializers.IntegerField(
+        min_value=0, max_value=TEAM_TRIALS_TARGET_SCORE_MAX, allow_null=True, required=False, default=None,
+    )
+    cards = _PlanCardInput(many=True, required=False, default=list)
+    parents = _PlanParentInput(many=True, required=False, default=list)
+
+    def validate_cards(self, cards):
+        # The deck rules are PvP teams' (pvp_teams.check_deck), asked here so a
+        # broken deck is a field error like a team member's. "Every card on
+        # the site" waits for team_trials_plans.save_plan, once.
+        try:
+            pvp_teams.check_deck(cards)
+        except pvp_teams.TeamRefused as refusal:
+            raise serializers.ValidationError(str(refusal)) from refusal
+        return cards
+
+    def validate_parents(self, parents):
+        if len(parents) > TEAM_TRIALS_PARENTS:
+            raise serializers.ValidationError(f"A plan has {TEAM_TRIALS_PARENTS} parents.")
+        if len({parent["position"] for parent in parents}) != len(parents):
+            raise serializers.ValidationError("Two parents are in the same place.")
+        return parents
+
+
+class _PlanOrderInput(serializers.Serializer):  # pylint: disable=abstract-method
+    race = serializers.ChoiceField(choices=TeamTrialsRace.choices)
+    keys = serializers.ListField(child=serializers.UUIDField(), max_length=TEAM_TRIALS_PLANS_PER_RACE)
+
+
+def serialize_plan(plan):
+    """One plan on the wire. Reads `cards` and `parents` through the prefetch
+    (team_trials_plans.owned)."""
+    return {
+        "key": plan.key,
+        "race": plan.race,
+        "uma": plan.uma_id,
+        "style": plan.style,
+        "target_score": plan.target_score,
+        "order": plan.order,
+        "updated_at": plan.updated_at,
+        "cards": [{"slot": card.slot, "support_card": card.support_card_id} for card in plan.cards.all()],
+        "parents": [
+            {"position": parent.position, "uma": parent.uma_id, "trained_uma": parent.trained_uma_id}
+            for parent in plan.parents.all()
+        ],
+    }
+
+
+@api_view(["PUT", "DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+def team_trials_planned_runner_detail(request, key):
+    if _locked(request.user):
+        return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
+    try:
+        if request.method == "DELETE":
+            team_trials_plans.delete_plan(request.user, key)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        payload = _PlanInput(data=request.data)
+        if not payload.is_valid():
+            return Response({"error": _first_error(payload.errors)}, status=status.HTTP_400_BAD_REQUEST)
+        plan, created = team_trials_plans.save_plan(request.user, key, payload.validated_data)
+    except team_trials_plans.REFUSALS as refusal:
+        return Response({"error": str(refusal)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(serialize_plan(plan), status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+@api_view(["PUT"])
+@permission_classes([permissions.IsAuthenticated])
+def team_trials_planned_runner_order(request):
+    if _locked(request.user):
+        return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
+    payload = _PlanOrderInput(data=request.data)
+    if not payload.is_valid():
+        return Response({"error": _first_error(payload.errors)}, status=status.HTTP_400_BAD_REQUEST)
+    plans = team_trials_plans.reorder(request.user, payload.validated_data["race"], payload.validated_data["keys"])
+    return Response({"planned_runners": [serialize_plan(plan) for plan in plans]})
 
 
 # ── The weekly log ───────────────────────────────────────────────────────────

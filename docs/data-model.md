@@ -1302,18 +1302,59 @@ The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
   aptitude scale) say what a slot aims for. Read on a plan, and on the GOAL lineup for a slot
   with a veteran ("the same uma, stronger"). The current lineup never reads them on a slot
   with a veteran, so `save_lineup` clears them there.
+- **`retrain`** (`0180`, `default=False` and `db_default=False`, so the old app's inserts while
+  `migrate` runs get `false`) says "the same uma, stronger" outright; before it, a target on a
+  goal veteran implied it. `0181` set it on every goal slot with a veteran and a target score,
+  in one `UPDATE`. It means something only on the goal lineup with a veteran: `save_lineup`
+  saves it `false` anywhere else, and a reader treats it without a veteran (a deleted one) as a
+  plan. Not a CHECK, since `kind` is on the lineup and the veteran FK is `SET_NULL`. A save
+  with no `retrain` key (an old tab) reads it from the target score, the fill's rule, never
+  from the stored flag (`team_trials_lineups._retrain`; `notes/team-trials-plan-2.md` PR 5.1).
 - **A lineup is saved whole** (`team_trials_lineups.save_lineup`): delete every slot, create
   the ones sent, one transaction, no slot ids on the wire; position is the order in each
   race's list. It refuses what the game refuses: one veteran in two places (also a partial
   unique constraint), **one character twice whatever the outfit** (`pvp_teams.check_lineup`,
   reused), a veteran that is not the player's own or not of the slot's outfit
   (`trained_umas.check_links`, reused). An incomplete lineup is fine.
+- **`planned_runner`** (`0182`, nullable `SET_NULL`) points a slot at a plan on the account's
+  bench (`TeamTrialsPlannedRunner`, below), which then owns her style and target: a partial
+  unique `(lineup, planned_runner)` keeps one plan to one place in a lineup, and a CHECK keeps
+  a linked slot's `target_score` NULL. A plain veteran holds no plan (`save_lineup` drops it);
+  a stronger one and a slot with no veteran may. A save with no `planned_runner` key (an old
+  tab) keeps the plan the old slot held in the same race, the same veteran or the same uma,
+  read inside the save's lock before the delete (`team_trials_lineups._plans`); a goal veteran
+  that keeps one stays stronger, whatever target the tab sends.
 - **Open to every account** since the page opened (PR 6 of the plan; early access first
   before). `views/team_trials.EARLY_ACCESS_ONLY` is the switch, off: on, it answers 403 to an
   account without early access. A guest's lineup lives on their device and reaches the server
   only when they sign in, into a lineup the account has empty.
 - Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry, no
   personal text, so `purge_user_pii` needs nothing; `DELETE /account` cascades.
+
+### `TeamTrialsPlannedRunner` / `TeamTrialsPlannedCard` / `TeamTrialsPlannedParent`: planned runners
+
+The umas a player plans for each race, with a deck and two parents
+(`models/team_trials_planned_runner.py`, `0182`; `notes/team-trials-plan-2.md` PR 5.2). Their
+own rows, not slot columns, because `save_lineup` recreates every slot on each autosave.
+
+- **One list per account and race**, shared by both lineups; a slot points at a plan
+  (`TeamTrialsSlot.planned_runner`). `key` is a UUID the page makes, unique `(user, key)`;
+  ordered `(user, race, order, id)` with no unique on `order` (a reorder would fight it).
+- **The plan owns what it and a slot both carry**: `uma` and `race`, fixed at creation;
+  `style`, copied onto every slot holding her when it changes (`team_trials_plans.save_plan`,
+  one transaction); `target_score` (nullable, at most `TEAM_TRIALS_TARGET_SCORE_MAX`).
+- **The bench** may hold the same uma twice in a race (one character once is the fifteen
+  slots' rule only), up to `TEAM_TRIALS_PLANS_PER_RACE` (30). Deleting a plan a slot holds is
+  refused by the route; the FK stays `SET_NULL` so erasing an account never trips on it.
+- **`TeamTrialsPlannedCard`**: `slot` 1..6 (6 borrowed) and `support_card`, unique
+  `(planned_runner, slot)`, named like `PvpTeamCard`'s so `pvp_teams.check_deck` takes it.
+- **`TeamTrialsPlannedParent`**: `position` 1..2, `uma`, and `trained_uma`, a nullable
+  `SET_NULL` LINK to the player's veteran (never a copy of her sparks); unique
+  `(planned_runner, position)`. Never the runner's own character (by `Uma.character_id`).
+- Every write locks the account row, as `save_lineup` does. Private (`PRIVATE_MODELS`,
+  `_IRRELEVANT_MODELS`), no admin page, no personal text, so `purge_user_pii` and
+  `gallery.erase_users` need nothing; `DELETE /account` cascades. The analytics read slots
+  only, so a plan on the bench is counted nowhere.
 
 ### `TeamTrialsWeek`: the Team Trials weekly log
 
