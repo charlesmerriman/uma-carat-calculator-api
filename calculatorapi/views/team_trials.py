@@ -308,7 +308,8 @@ def _points():
 
 def _skill_ids():
     return serializers.ListField(
-        child=serializers.IntegerField(min_value=1), max_length=TEAM_TRIALS_RUNNER_SKILLS_MAX, required=False, default=list,
+        child=serializers.IntegerField(min_value=1),
+        max_length=TEAM_TRIALS_RUNNER_SKILLS_MAX, required=False, default=list,
     )
 
 
