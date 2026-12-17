@@ -44,12 +44,12 @@ Discord, user id, address, phone and every money column stay unread.
 
 CONSENT
 -------
-An import NEVER sets `is_public`. New rows are created with the model default
-(False, i.e. counted anonymously) and existing rows keep whatever the editor
-chose. So re-importing the monthly export can add and remove supporters, but it
-can never publish a name, and it can never un-publish one either.
+An import can never publish a name. The supporter list shows only the display
+name a person set on their own site account (`NAMED_ON_SUPPORTER_LIST`), and
+nothing here writes to an account. The `display_name` an import stores on the
+supporter row is for the admin only, and never reaches the site.
 
-This holds for the API sync too, which runs unattended on a schedule — so it is
+This holds for the API sync too, which runs unattended on a schedule, so it is
 the rule that keeps an automated job from publishing a real billing name at 6am
 with nobody watching. Patreon has no field recording consent to be named on
 someone else's website, so that decision cannot be automated from their data.
@@ -216,10 +216,7 @@ def _resolve_tier(tier_name, tiers_by_name, created_tiers):
 def _update_supporter(supporter, row, tier, summary):
     """Bring one existing supporter into line with its row.
 
-    Returns True if anything was written. Note what is NOT here: `is_public` is
-    never assigned, on any path. That is the consent rule in the module
-    docstring, and it holds for the unattended API sync as much as for a manual
-    upload.
+    Returns True if anything was written.
     """
     changed_fields = []
 
@@ -379,8 +376,6 @@ def apply_patreon_import(rows, deactivate_missing=False, dry_run=False):
             continue
 
         if supporter is None:
-            # NOTE: is_public is left at the model default (False). An import
-            # must never publish a name — see the module docstring.
             supporter = PatreonSupporter.objects.create(
                 display_name=row["display_name"],
                 patreon_user_id=(row.get("patreon_user_id") or "").strip(),

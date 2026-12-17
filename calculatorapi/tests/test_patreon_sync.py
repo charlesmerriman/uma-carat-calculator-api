@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from calculatorapi import patreon_api
 from calculatorapi.models import PatreonTier, PatreonSupporter, PatreonCredentials
+from calculatorapi.models.patreon_supporter import NAMED_ON_SUPPORTER_LIST
 from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import make_ranks, make_user, FakeResponse
 
@@ -381,16 +382,9 @@ class PatreonSyncCommandTests(CalculatorTestCase):
         """The rule the whole feature depends on. This job runs unattended."""
         self.run_command([self.row("Rhondal")])
         supporter = PatreonSupporter.objects.get(display_name="Rhondal")
-        self.assertFalse(supporter.is_public)
+        self.assertFalse(
+            PatreonSupporter.objects.filter(NAMED_ON_SUPPORTER_LIST, pk=supporter.pk).exists())
         self.assertEqual(supporter.tier.name, "Junior Class")
-
-    def test_sync_preserves_an_editors_publish_decision(self):
-        tier = PatreonTier.objects.create(name="Junior Class", order=10)
-        PatreonSupporter.objects.create(
-            display_name="Rhondal", tier=tier, is_public=True, is_active=True)
-
-        self.run_command([self.row("Rhondal")])
-        self.assertTrue(PatreonSupporter.objects.get(display_name="Rhondal").is_public)
 
     def test_missing_supporters_are_deactivated_by_default(self):
         """Opposite default to the CSV form, because an API response is complete."""
@@ -504,7 +498,8 @@ class PatreonSyncEndpointTests(CalculatorTestCase):
     @override_settings(PATREON_SYNC_SECRET="s3cret")
     def test_the_endpoint_cannot_publish_a_name(self):
         self.post("s3cret")
-        self.assertFalse(PatreonSupporter.objects.get(display_name="Rhondal").is_public)
+        self.assertTrue(PatreonSupporter.objects.filter(display_name="Rhondal").exists())
+        self.assertFalse(PatreonSupporter.objects.filter(NAMED_ON_SUPPORTER_LIST).exists())
 
     @override_settings(PATREON_SYNC_SECRET="s3cret")
     def test_the_response_carries_counts_and_no_names(self):
@@ -574,7 +569,8 @@ class PatreonSyncAdminViewTests(CalculatorTestCase):
 
         self.assertEqual(response.status_code, 200)
         supporter = PatreonSupporter.objects.get(display_name="Rhondal")
-        self.assertFalse(supporter.is_public)
+        self.assertFalse(
+            PatreonSupporter.objects.filter(NAMED_ON_SUPPORTER_LIST, pk=supporter.pk).exists())
         self.assertEqual(supporter.tier.name, "Junior Class")
         self.assertEqual(supporter.patron_since, datetime.date(2025, 3, 4))
 

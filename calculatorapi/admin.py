@@ -2336,9 +2336,7 @@ class PatreonSupporterAdmin(ModelAdmin):
 
     # No "Show name publicly" column: the supporter list names people only by
     # the display name they set on their own account (Henry, 2026-12-11,
-    # notes/supporter-names-plan.md), so `is_public` decides nothing and an
-    # editor must not be offered a box that does nothing. The column itself is
-    # dropped in a later release.
+    # notes/supporter-names-plan.md), so there is no consent box to tick.
     list_display = (
         "display_name", "email", "tier", "is_active",
         "has_website_account", "patron_since",
