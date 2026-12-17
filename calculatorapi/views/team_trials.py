@@ -40,8 +40,8 @@ player has not trained yet. The targets are 1..8 (G..S) and a score, all
 nullable; models/team_trials.py says when each is read. `retrain` (true or
 false) is "the same uma, stronger", kept only on the goal lineup with a
 veteran and saved false anywhere else. LEFT OUT, it is an old tab's save (one
-loaded before the field), and the save carries the stored value over per
-veteran (team_trials_lineups._retrain).
+loaded before the field), read the old way: true on a Goal veteran with a
+target score (team_trials_lineups._retrain).
 
 GET answers {current: lineup or null, goal: lineup or null}: null for one
 never saved.

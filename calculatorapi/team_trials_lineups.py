@@ -74,7 +74,7 @@ def save_lineup(user, kind, races):
 
     And drops, without refusing, what the lineup never reads: a target on a
     current-lineup veteran (_targets) and `retrain` anywhere but a goal-lineup
-    veteran (_retrain, which also carries it over for an old tab).
+    veteran (_retrain, which also reads an old tab's save the old way).
     """
     if kind not in KINDS:
         raise LineupRefused("Pick the current lineup or the goal lineup.")
@@ -91,10 +91,6 @@ def save_lineup(user, kind, races):
         # creates. PostgreSQL honours it; SQLite serialises writes anyway.
         CustomUser.objects.select_for_update().get(pk=user.pk)
         lineup, _ = TeamTrialsLineup.objects.get_or_create(user=user, kind=kind)
-        # Read before the delete: an old tab's save carries these over.
-        stored = dict(
-            lineup.slots.filter(trained_uma__isnull=False).values_list("trained_uma_id", "retrain")
-        )
         lineup.slots.all().delete()
         TeamTrialsSlot.objects.bulk_create(
             TeamTrialsSlot(
@@ -104,7 +100,7 @@ def save_lineup(user, kind, races):
                 uma=umas[row["uma"]],
                 trained_uma=veterans.get(row.get("trained_uma")),
                 style=row["style"],
-                retrain=_retrain(kind, row, stored),
+                retrain=_retrain(kind, row),
                 **_targets(kind, row),
             )
             for row in rows
@@ -123,9 +119,8 @@ def _targets(kind, row):
     return {field: row.get(field) for field in TARGET_FIELDS}
 
 
-def _retrain(kind, row, stored):
-    """The slot's `retrain`: "the same uma, stronger". `stored` is
-    {veteran id: retrain} from the lineup as it was before this save.
+def _retrain(kind, row):
+    """The slot's `retrain`: "the same uma, stronger".
 
     It means something only on the GOAL lineup with a veteran, so anywhere
     else it is saved false, silently, the way _targets drops a target the
@@ -133,17 +128,18 @@ def _retrain(kind, row, stored):
     is not wrong enough to refuse a whole autosave over).
 
     AN OLD TAB sends no `retrain` key at all (absent is not null: the input
-    keeps the key out rather than defaulting it). Such a tab cannot see the
-    flag, so its save must not wipe it: a veteran the lineup already held
-    keeps her stored value, wherever she now stands, and a veteran new to the
-    lineup is read the way the page read "stronger" before the flag, a target
-    evaluation on her (notes/team-trials-plan-2.md, PR 5.1).
+    keeps the key out rather than defaulting it). Such a tab still means
+    "stronger" the old way, a target evaluation on a Goal veteran, so that is
+    how its save is read: the same rule as 0181's fill. Not a carry-over of
+    the stored flag (the owner's choice, 2026-12-17): the old page builds a
+    "make stronger" slot fresh, with no key, so a carried `false` would lose
+    the player's click. The cost is that an old tab's save clears a stronger
+    with no target, which only the new page can make; the web ships in the
+    same release, so only a tab left open across the deploy does it
+    (notes/team-trials-plan-2.md, PR 5.1).
     """
-    veteran = row.get("trained_uma")
-    if kind != TeamTrialsLineupKind.GOAL or not veteran:
+    if kind != TeamTrialsLineupKind.GOAL or not row.get("trained_uma"):
         return False
     if "retrain" in row:
         return row["retrain"]
-    if veteran in stored:
-        return stored[veteran]
     return row.get("target_score") is not None

@@ -22,9 +22,9 @@ runner from a wish.
 `target_*` is what a slot aims for. It is read when the slot has no veteran (a
 plan counts at its target on the goal lineup) and, on the GOAL lineup only,
 when it has one and `retrain` is set: that is "the same uma, stronger" (owner,
-2026-12-11), counted at the target instead of her own evaluation. Until 0179
+2026-12-11), counted at the target instead of her own evaluation. Until 0180
 "stronger" was implied by a target on a Goal veteran; `retrain` says it
-outright (notes/team-trials-plan-2.md, PR 5.1), and 0180 set it on every slot
+outright (notes/team-trials-plan-2.md, PR 5.1), and 0181 set it on every slot
 that drew as stronger. The current lineup never reads a target or `retrain` on
 a slot with a veteran, so the save clears both there
 (team_trials_lineups.save_lineup).
@@ -136,7 +136,7 @@ class TeamTrialsSlot(models.Model):
     # there and nowhere else. Not a CHECK: `kind` is on the lineup, and the
     # veteran FK is SET_NULL, so deleting her would trip one. A reader treats
     # it without a veteran as a plan. `db_default` so the old app's inserts
-    # while `migrate` runs get false from the database (0179).
+    # while `migrate` runs get false from the database (0180).
     retrain = models.BooleanField(default=False, db_default=False)
 
     class Meta:

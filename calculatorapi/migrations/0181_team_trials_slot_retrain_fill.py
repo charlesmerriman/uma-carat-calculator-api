@@ -1,7 +1,7 @@
 """
-Set TeamTrialsSlot.retrain (added by 0179) on every slot that draws as "the
+Set TeamTrialsSlot.retrain (added by 0180) on every slot that draws as "the
 same uma, stronger" today: a GOAL lineup's slot with a veteran and a target
-evaluation. Until 0179 that pairing was the only way the page said "stronger"
+evaluation. Until 0180 that pairing was the only way the page said "stronger"
 (the web's slotSubject: a veteran and `target_score` set); from here the flag
 says it, and the target letters can go in a later release
 (notes/team-trials-plan-2.md, PR 5.1).
@@ -17,7 +17,7 @@ ONE UPDATE, never a loop over rows: the deploy's readiness window is about
 `WHERE id IN (SELECT ... INNER JOIN lineup ...)`, one statement that SQLite
 and PostgreSQL both run.
 
-Its own migration, apart from 0179's ALTER: PostgreSQL refuses to alter a
+Its own migration, apart from 0180's ALTER: PostgreSQL refuses to alter a
 table whose rows the same transaction has rewritten.
 """
 
@@ -37,10 +37,10 @@ def fill(apps, schema_editor):  # pylint: disable=unused-argument
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("calculatorapi", "0179_team_trials_slot_retrain"),
+        ("calculatorapi", "0180_team_trials_slot_retrain"),
     ]
 
     operations = [
-        # Nothing to undo: the column goes with 0179.
+        # Nothing to undo: the column goes with 0180.
         migrations.RunPython(fill, migrations.RunPython.noop),
     ]

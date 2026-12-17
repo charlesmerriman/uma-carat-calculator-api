@@ -1,7 +1,7 @@
 """Team Trials' "the same uma, stronger" flag, TeamTrialsSlot.retrain
-(notes/team-trials-plan-2.md, PR 5.1): 0180's fill, the flag on the wire,
-where the save keeps it, and how an old tab's save (no `retrain` key) carries
-it over. team_trials_lineups._retrain has the rules."""
+(notes/team-trials-plan-2.md, PR 5.1): 0181's fill, the flag on the wire,
+where the save keeps it, and how an old tab's save (no `retrain` key) is
+read. team_trials_lineups._retrain has the rules."""
 
 from importlib import import_module
 
@@ -15,7 +15,7 @@ from .factories import auth_client, make_user
 from .test_pvp_teams import make_uma
 from .test_team_trials import STATS
 
-FILL = import_module("calculatorapi.migrations.0180_team_trials_slot_retrain_fill")
+FILL = import_module("calculatorapi.migrations.0181_team_trials_slot_retrain_fill")
 
 
 class RetrainFixture(CalculatorTestCase):
@@ -46,7 +46,7 @@ class RetrainFixture(CalculatorTestCase):
         return TeamTrialsSlot.objects.get(lineup__kind=kind, uma=uma).retrain
 
 
-# ── 0180: the fill ───────────────────────────────────────────────────────────
+# ── 0181: the fill ───────────────────────────────────────────────────────────
 
 class RetrainFillTests(RetrainFixture):
 
@@ -151,41 +151,31 @@ class RetrainWireTests(RetrainFixture):
 # ── An old tab: no `retrain` key ─────────────────────────────────────────────
 
 class RetrainOldTabTests(RetrainFixture):
+    """A save with no key is read the old way, a target on a Goal veteran,
+    whatever the lineup held before (the owner's choice, 2026-12-17)."""
 
-    def test_a_stored_flag_is_carried_over_per_veteran_wherever_she_stands(self):
-        # A new tab made her stronger with no target of her own (a plan will
-        # hold it, PR 5.2), which an old tab cannot see.
-        self.put({"mile": [self.slot(self.oguri, self.vet_oguri, retrain=True)]})
-        # The old tab moves her to the Dirt and saves without the key.
-        self.put({"dirt": [self.slot(self.oguri, self.vet_oguri)]})
-        slot = TeamTrialsSlot.objects.get(uma=self.oguri)
-        self.assertEqual((slot.race, slot.retrain), ("dirt", True))
-
-    def test_a_stored_false_is_carried_over_even_with_a_target(self):
-        # The plan's rule as written: a veteran the lineup already held keeps
-        # her stored value, so an old tab that gives her a target now does not
-        # make her stronger. (The inference below is only for a newcomer.)
+    def test_making_a_held_veteran_stronger_on_an_old_tab_sticks(self):
+        # The old page's "make stronger" builds the slot fresh, with no key.
         self.put({"mile": [self.slot(self.oguri, self.vet_oguri, retrain=False)]})
         self.put({"mile": [self.slot(self.oguri, self.vet_oguri, target_score=21000)]})
+        self.assertTrue(self.retrain(self.oguri))
+
+    def test_switching_stronger_off_on_an_old_tab_sticks(self):
+        self.put({"mile": [self.slot(self.oguri, self.vet_oguri, retrain=True, target_score=21000)]})
+        self.put({"mile": [self.slot(self.oguri, self.vet_oguri)]})
         self.assertFalse(self.retrain(self.oguri))
 
-    def test_a_veteran_new_to_the_lineup_is_read_the_old_way(self):
-        self.put({"mile": [self.slot(self.oguri, self.vet_oguri, target_score=21000)]})
-        self.assertTrue(self.retrain(self.oguri))
-        # She was stored true, so she stays true though the target goes; a
-        # second veteran with no target is as she is.
-        self.put({"mile": [self.slot(self.oguri, self.vet_oguri), self.slot(self.maruzensky, self.vet_maru)]})
-        self.assertTrue(self.retrain(self.oguri))
-        self.assertFalse(self.retrain(self.maruzensky))
-
-    def test_the_carry_over_reads_this_lineup_only(self):
-        # The Current never holds the flag, so a veteran stronger on the Goal
-        # is still false on the Current after an old tab saves it.
+    def test_the_stored_flag_is_not_read(self):
+        # The cost of the rule: a stronger with no target, which only the new
+        # page makes, goes back to a veteran when a tab left open across the
+        # deploy saves. The web ships in the same release.
         self.put({"mile": [self.slot(self.oguri, self.vet_oguri, retrain=True)]})
-        self.put({"mile": [self.slot(self.oguri, self.vet_oguri, target_score=21000)]}, kind="current")
-        self.assertFalse(self.retrain(self.oguri, kind="current"))
-        self.assertTrue(self.retrain(self.oguri, kind="goal"))
+        self.put({"dirt": [self.slot(self.oguri, self.vet_oguri)]})
+        slot = TeamTrialsSlot.objects.get(uma=self.oguri)
+        self.assertEqual((slot.race, slot.retrain), ("dirt", False))
 
-    def test_a_plan_from_an_old_tab_stays_false(self):
+    def test_a_current_veteran_or_a_plan_from_an_old_tab_stays_false(self):
+        self.put({"mile": [self.slot(self.oguri, self.vet_oguri, target_score=21000)]}, kind="current")
         self.put({"mile": [self.slot(self.gold_ship, target_score=18000)]})
+        self.assertFalse(self.retrain(self.oguri, kind="current"))
         self.assertFalse(self.retrain(self.gold_ship))

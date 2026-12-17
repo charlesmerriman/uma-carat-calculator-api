@@ -1301,14 +1301,14 @@ The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
   aptitude scale) say what a slot aims for. Read on a plan, and on the GOAL lineup for a slot
   with a veteran ("the same uma, stronger"). The current lineup never reads them on a slot
   with a veteran, so `save_lineup` clears them there.
-- **`retrain`** (`0179`, `default=False` and `db_default=False`, so the old app's inserts while
+- **`retrain`** (`0180`, `default=False` and `db_default=False`, so the old app's inserts while
   `migrate` runs get `false`) says "the same uma, stronger" outright; before it, a target on a
-  goal veteran implied it. `0180` set it on every goal slot with a veteran and a target score,
+  goal veteran implied it. `0181` set it on every goal slot with a veteran and a target score,
   in one `UPDATE`. It means something only on the goal lineup with a veteran: `save_lineup`
   saves it `false` anywhere else, and a reader treats it without a veteran (a deleted one) as a
   plan. Not a CHECK, since `kind` is on the lineup and the veteran FK is `SET_NULL`. A save
-  with no `retrain` key (an old tab) carries the stored value over per veteran, else infers it
-  from the target score (`team_trials_lineups._retrain`; `notes/team-trials-plan-2.md` PR 5.1).
+  with no `retrain` key (an old tab) reads it from the target score, the fill's rule, never
+  from the stored flag (`team_trials_lineups._retrain`; `notes/team-trials-plan-2.md` PR 5.1).
 - **A lineup is saved whole** (`team_trials_lineups.save_lineup`): delete every slot, create
   the ones sent, one transaction, no slot ids on the wire; position is the order in each
   race's list. It refuses what the game refuses: one veteran in two places (also a partial
