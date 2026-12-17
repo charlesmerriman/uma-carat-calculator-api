@@ -470,7 +470,6 @@ Table calculatorapi_pvpguide as PvpGuide {
   style_ranking varchar(120) [not null]
   short_description text [not null, note: 'Markdown.']
   meta_analysis text [not null, note: 'Markdown.']
-  is_published boolean [not null, note: 'Django default: False. Unpublished guides 404 for everyone but staff.']
   admin_comments text [not null, note: 'Never serialized.']
   updated_at "timestamp with time zone" [not null]
 

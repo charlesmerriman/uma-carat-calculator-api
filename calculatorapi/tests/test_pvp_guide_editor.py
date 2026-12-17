@@ -611,8 +611,6 @@ class PublishTests(CalculatorTestCase):
         self.assertEqual(res.json()["version"], 1)
         self.assertIsNone(public_payload_cache.read(), "a new setting kept a stale payload")
         self.assertEqual(visitor.get(public).status_code, 403)
-        self.guide.refresh_from_db()
-        self.assertTrue(self.guide.is_published)  # TRANSITIONAL: kept in step
 
         visitor.get("/calculator-data")
         res = self.patch(visibility="public", tools_public=True)
@@ -623,8 +621,6 @@ class PublishTests(CalculatorTestCase):
         res = self.patch(visibility="private")
         self.assertEqual((res.json()["visibility"], res.json()["tools_public"]), ("private", False))
         self.assertEqual(visitor.get(public).status_code, 404)
-        self.guide.refresh_from_db()
-        self.assertFalse(self.guide.is_published)
         self.assertEqual(
             list(self.guide.revisions.values_list("source", flat=True)), ["unpublish", "publish", "publish"],
         )
@@ -752,7 +748,7 @@ class RevisionTests(CalculatorTestCase):
         self.client.post(change_url, data)
         self.assertEqual(self.guide.revisions.order_by("-number").first().source, "publish")
         self.guide.refresh_from_db()
-        self.assertEqual((self.guide.visibility, self.guide.is_published), ("supporters", True))
+        self.assertEqual(self.guide.visibility, "supporters")
 
     def test_the_admin_bulk_action_publishes_through_the_same_path(self):
         admin = make_user(username="admin", is_staff=True)
@@ -767,7 +763,7 @@ class RevisionTests(CalculatorTestCase):
         )
         self.assertEqual(res.status_code, 302)
         self.guide.refresh_from_db()
-        self.assertEqual((self.guide.visibility, self.guide.is_published), ("supporters", True))
+        self.assertEqual(self.guide.visibility, "supporters")
         self.assertEqual(self.guide.revisions.get().source, "publish")
         self.assertIsNone(public_payload_cache.read())
 

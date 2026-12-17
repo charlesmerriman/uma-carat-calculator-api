@@ -567,9 +567,6 @@ def serialize_guide(guide, request=None, *, comment_counts=True):
         "event": event_id,
         "visibility": guide.visibility,
         "tools_public": guide.tools_public,
-        # TRANSITIONAL (guide-visibility-plan.md, PR 3 drops it): what the web
-        # build from before `visibility` reads to draw its draft banner.
-        "is_published": guide.is_out_of_draft,
         "updated_at": serializers.DateTimeField().to_representation(guide.updated_at),
         "scenario": (
             _ScenarioSerializer(guide.scenario, context=context).data

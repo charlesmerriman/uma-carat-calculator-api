@@ -1112,9 +1112,10 @@ erDiagram
   `guide_access.py` is the one place the API decides (`can_read`, `open_to_everyone`); it
   replaced `pvp_gate.py`, a hand-kept copy of the frontend's old rule (the rolling free
   guide, `PVP_OPEN_CM_NUMBER`). `PvpGuide.objects.published()` and
-  `PUBLISHED_VISIBILITIES` are "out of draft", what `is_published=True` meant.
-  **`is_published` is TRANSITIONAL**: `save()` and `set_visibility` keep it equal to
-  "not Private" for the old code during the deploy; release 2 drops it.
+  `PUBLISHED_VISIBILITIES` are "out of draft", what the retired `is_published=True`
+  meant. `is_published` left the model in `0185` (Django's state only: the column stays,
+  with a database default of false, for the release before it); a later release drops the
+  column (`notes/guide-visibility-plan.md`, PR 3).
 - **`has_guide`, `guide_visibility`, `guide_tools_public`** on both race serializers are
   annotations over the guide (`views.pvp_guide.annotate_has_guide`). That is why
   `PvpGuide` is NOT in `public_payload_cache._IRRELEVANT_MODELS` while its eight children

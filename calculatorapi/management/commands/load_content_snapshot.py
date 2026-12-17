@@ -81,7 +81,13 @@ class Command(BaseCommand):
                         table = connection.ops.quote_name(model._meta.db_table)
                         cursor.execute(f"DELETE FROM {table}")
                 if rows:
-                    call_command("loaddata", path, verbosity=0)
+                    # ignorenonexistent: production runs the release BEFORE
+                    # this code, so after a field leaves a model here (a
+                    # retired column, step 1 of 2) its dump still names it for
+                    # a release. Skipping that one field beats refusing the
+                    # whole snapshot. Whole tables outside the content list
+                    # are still refused, above.
+                    call_command("loaddata", path, verbosity=0, ignorenonexistent=True)
                 # loaddata checks only the tables it wrote. This checks every
                 # table, which is what finds a local plan row left pointing at
                 # a banner that production has since deleted.

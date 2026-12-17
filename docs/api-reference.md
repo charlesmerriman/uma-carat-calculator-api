@@ -823,7 +823,7 @@ may hold `==highlight==` spans the client renders red.
 
 ```json
 { "event_type": "champions_meeting", "event": 12, "visibility": "public", "tools_public": false,
-  "is_published": true, "updated_at": "ISO8601",
+  "updated_at": "ISO8601",
   "scenario": {"id": 3, "name": "Grand Live", "image": "url | null"},
   "style_ranking": "Front >> Runaway >= End > Late > Pace",
   "short_description": "markdown", "meta_analysis": "markdown", "under_construction": false,
