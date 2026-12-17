@@ -5,6 +5,9 @@ PUT /team-trials/lineups/<kind>    save one whole: {races}. kind: current | goal
 GET /team-trials/weeks             the caller's weekly log: {this_week, weeks}.
 PUT /team-trials/weeks/<monday>    create or replace one week's row.
 DELETE /team-trials/weeks/<monday> remove it.
+GET /team-trials/matches           the caller's stored matches: {matches}.
+POST /team-trials/matches          store up to 50: {matches}. Counts new ones into their weeks.
+DELETE /team-trials/matches/<id>   remove one. Its week stays as it is.
 
 THE RULES
 
@@ -52,6 +55,39 @@ works the reset out for "today" on its own. `ended` is "up", "stayed", "down"
 or "" (still running, or not said). A PUT replaces the row; which of two
 matches is the better one is the page's to decide before it sends.
 
+STORED MATCHES (team_trials_matches.py has the save's rules)
+
+In, one POST:
+
+    {matches: [{played_at, score, victory, races_won, won_races: ["sprint", ...],
+                support, class_name, counted, runners: [runner, ...]}]}
+    runner = {race, position, card, import_key, style, place, score, base,
+              skills: [[id, level], ...], fired: [id, ...]}
+
+`played_at` is an ISO moment and the match's address: posting it again
+updates the match. `score` is the game's total with Victory; a runner's
+`score` is hers as the game shows it, `base` before bonuses. `card` is the
+outfit's game id and `import_key` the veteran's; the server links both.
+`style` may be "" when the file does not say. `counted` (default false) marks
+a match the page logged into its week before; it is stored and not counted
+again. Out:
+
+    {matches: [{id, played_at, new}], weeks: [week, ...]}
+
+in the order sent, `new` true for a match the account had not stored, and
+`weeks` the weekly log's rows the save changed (the shape above), so the page
+needs no second read.
+
+GET answers the newest 500, newest first:
+
+    {matches: [{id, played_at, week_start, score, victory, races_won, won_races,
+                support, class_name,
+                runners: [{race, position, card, uma, trained_uma, import_key,
+                           style, place, score, base}]}]}
+
+Runners in the game's race order, Ace first. `skills` and `fired` are stored
+but not sent: nothing reads them yet.
+
 Token auth. While the page is in early access (EARLY_ACCESS_ONLY) the lineup
 and week routes answer 403 to an account without it. A refusal is a 400 with
 {"error": "<one sentence for the player>"}.
@@ -63,13 +99,18 @@ from rest_framework import permissions, serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from calculatorapi import benefits, team_trials_lineups, team_trials_rules, team_trials_weeks
+from calculatorapi import benefits, team_trials_lineups, team_trials_matches, team_trials_rules, team_trials_weeks
 from calculatorapi.models import (
+    TEAM_TRIALS_MATCH_RUNNERS,
     TEAM_TRIALS_MATCH_SCORE_MAX,
+    TEAM_TRIALS_RACE_FIELD,
     TEAM_TRIALS_RACE_SIZE,
     TEAM_TRIALS_RACES_PER_MATCH,
     TEAM_TRIALS_TARGET_SCORE_MAX,
+    TEAM_TRIALS_RUNNER_SKILLS_MAX,
+    TEAM_TRIALS_SUPPORT_MAX,
     TEAM_TRIALS_WEEK_MATCHES_MAX,
+    TeamTrialsRace,
     TeamTrialsStyle,
     TeamTrialsWeekEnd,
 )
@@ -257,3 +298,127 @@ def team_trials_week_detail(request, week_start):
     except team_trials_weeks.WeekRefused as refusal:
         return Response({"error": str(refusal)}, status=status.HTTP_400_BAD_REQUEST)
     return Response(serialize_week(saved))
+
+
+# ── Stored matches ───────────────────────────────────────────────────────────
+
+def _points():
+    return serializers.IntegerField(min_value=0, max_value=TEAM_TRIALS_MATCH_SCORE_MAX)
+
+
+def _skill_ids():
+    return serializers.ListField(
+        child=serializers.IntegerField(min_value=1), max_length=TEAM_TRIALS_RUNNER_SKILLS_MAX, required=False, default=list,
+    )
+
+
+class _MatchRunnerInput(serializers.Serializer):  # pylint: disable=abstract-method
+    race = serializers.ChoiceField(choices=TeamTrialsRace.choices)
+    position = serializers.IntegerField(min_value=1, max_value=TEAM_TRIALS_RACE_SIZE)
+    card = serializers.IntegerField(min_value=1)
+    import_key = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
+    style = serializers.ChoiceField(
+        choices=TeamTrialsStyle.choices, allow_blank=True, allow_null=True, required=False, default="",
+    )
+    place = serializers.IntegerField(min_value=1, max_value=TEAM_TRIALS_RACE_FIELD)
+    score = _points()
+    base = _points()
+    # [[id, level], ...]: a pair each, nothing else from the file.
+    skills = serializers.ListField(
+        child=serializers.ListField(child=serializers.IntegerField(min_value=0), min_length=2, max_length=2),
+        max_length=TEAM_TRIALS_RUNNER_SKILLS_MAX, required=False, default=list,
+    )
+    fired = _skill_ids()
+
+    def validate_style(self, style):
+        return style or ""
+
+
+class _MatchInput(serializers.Serializer):  # pylint: disable=abstract-method
+    played_at = serializers.DateTimeField()
+    score = _points()
+    victory = serializers.IntegerField(min_value=0, max_value=TEAM_TRIALS_MATCH_SCORE_MAX, required=False, default=0)
+    races_won = serializers.IntegerField(min_value=0, max_value=TEAM_TRIALS_RACES_PER_MATCH)
+    won_races = serializers.ListField(
+        child=serializers.ChoiceField(choices=TeamTrialsRace.choices),
+        max_length=TEAM_TRIALS_RACES_PER_MATCH, required=False, default=list,
+    )
+    support = serializers.IntegerField(min_value=0, max_value=TEAM_TRIALS_SUPPORT_MAX, required=False, default=0)
+    class_name = serializers.CharField(max_length=20, allow_blank=True, required=False, default="")
+    counted = serializers.BooleanField(required=False, default=False)
+    runners = serializers.ListField(child=_MatchRunnerInput(), min_length=1, max_length=TEAM_TRIALS_MATCH_RUNNERS)
+
+    def validate_runners(self, runners):
+        places = [(runner["race"], runner["position"]) for runner in runners]
+        if len(set(places)) != len(places):
+            raise serializers.ValidationError("Two runners in one place.")
+        return runners
+
+
+class _MatchesInput(serializers.Serializer):  # pylint: disable=abstract-method
+    matches = serializers.ListField(
+        child=_MatchInput(), min_length=1, max_length=team_trials_matches.MATCHES_PER_SAVE,
+    )
+
+
+_RACE_ORDER = {race: index for index, race in enumerate(team_trials_lineups.RACES)}
+
+
+def serialize_match(match):
+    """One stored match on the wire. Reads `runners` through the prefetch."""
+    runners = sorted(match.runners.all(), key=lambda runner: (_RACE_ORDER[runner.race], runner.position))
+    return {
+        "id": match.id,
+        "played_at": match.played_at,
+        "week_start": team_trials_weeks.week_start(match.played_at),
+        "score": match.score,
+        "victory": match.victory,
+        "races_won": match.races_won,
+        "won_races": match.won_races,
+        "support": match.support,
+        "class_name": match.class_name,
+        "runners": [
+            {
+                "race": runner.race,
+                "position": runner.position,
+                "card": runner.card,
+                "uma": runner.uma_id,
+                "trained_uma": runner.trained_uma_id,
+                "import_key": runner.import_key,
+                "style": runner.style,
+                "place": runner.place,
+                "score": runner.score,
+                "base": runner.base,
+            }
+            for runner in runners
+        ],
+    }
+
+
+@api_view(["GET", "POST"])
+@permission_classes([permissions.IsAuthenticated])
+def team_trials_match_list(request):
+    if _locked(request.user):
+        return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
+    if request.method == "GET":
+        return Response({"matches": [serialize_match(match) for match in team_trials_matches.owned(request.user)]})
+    payload = _MatchesInput(data=request.data)
+    if not payload.is_valid():
+        return Response({"error": _first_error(payload.errors)}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        stored, weeks = team_trials_matches.save_matches(request.user, payload.validated_data["matches"])
+    except team_trials_matches.MatchRefused as refusal:
+        return Response({"error": str(refusal)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response({
+        "matches": [{"id": row.id, "played_at": row.played_at, "new": new} for row, new in stored],
+        "weeks": [serialize_week(week) for week in weeks],
+    })
+
+
+@api_view(["DELETE"])
+@permission_classes([permissions.IsAuthenticated])
+def team_trials_match_detail(request, match_id):
+    if _locked(request.user):
+        return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
+    team_trials_matches.delete_match(request.user, match_id)
+    return Response(status=status.HTTP_204_NO_CONTENT)

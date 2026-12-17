@@ -12,16 +12,18 @@ week_start() is the ONE place a moment becomes a week. Worked examples:
     Monday    2026-12-14 03:00 UTC   the week of 2026-12-07
 
 ONE ROW A WEEK, THE BEST MATCH. Only a week's best match counts toward the
-class, so the row holds that match and how many were logged. Deciding which of
-two matches is the better one is the page's job (utils/teamTrialsWeeks.ts); a
-save here replaces the week's row with what it is given.
+class, so the row holds that match and how many were logged. A PUT replaces the
+week's row with what it is given: deciding which of two matches is the better
+one is then the page's job (utils/teamTrialsWeeks.ts). A match the server
+stores (team_trials_matches.py) is added here instead, by tally(), the page's
+addMatch done on the server.
 """
 
 import datetime
 
 from django.utils import timezone
 
-from calculatorapi.models import TeamTrialsWeek, Uma
+from calculatorapi.models import TEAM_TRIALS_WEEK_MATCHES_MAX, TeamTrialsWeek, Uma
 
 RESET_HOUR_UTC = 15
 # The game launched in Japan on 2021-02-24; this is that week's Monday. A week
@@ -49,7 +51,7 @@ def owned(user):
     return list(TeamTrialsWeek.objects.filter(user=user).order_by("-week_start"))
 
 
-def _checked_week(week, now=None):
+def checked_week(week, now=None):
     """`week` when it is a week a match can have been played in."""
     if week.weekday() != 0:
         raise WeekRefused("A Team Trials week starts on a Monday.")
@@ -68,7 +70,7 @@ def save_week(user, week, fields, now=None):
     started; a top runner that is not an uma that can race; and a week marked
     as ended while it is still running.
     """
-    _checked_week(week, now)
+    checked_week(week, now)
     top_uma = None
     if fields.get("top_uma") is not None:
         top_uma = Uma.trainees().filter(pk=fields["top_uma"]).first()
@@ -81,6 +83,45 @@ def save_week(user, week, fields, now=None):
         defaults={**{field: fields[field] for field in FIELDS if field in fields}, "top_uma": top_uma},
     )
     return row
+
+
+def tally(rows, user, week, match, count):
+    """Add one match to its week, the way the page's addMatch does
+    (utils/teamTrialsWeeks.ts), and return the row when it changed, else None.
+
+    `rows` is {week_start: TeamTrialsWeek} for the weeks in play, changed in
+    place (a new row is added to it, unsaved). `match` carries score,
+    races_won, top_uma (an Uma or None), top_score and class_name.
+
+    A COUNTED match (`count`) adds one to the week's matches, starts the week
+    when it has no row, and fills a blank class. Either way a better score
+    takes the best: the match's races won and top runner come with it, and a
+    tie keeps the row. A match that is not counted never starts a week (the
+    player may have removed it) and never touches `matches` or `ended`.
+    """
+    best = {
+        "best_score": match["score"],
+        "races_won": match["races_won"],
+        "top_uma": match["top_uma"],
+        "top_score": match["top_score"],
+    }
+    row = rows.get(week)
+    if row is None:
+        if not count:
+            return None
+        row = TeamTrialsWeek(user=user, week_start=week, class_name=match["class_name"], matches=1, **best)
+        rows[week] = row
+        return row
+    changed = False
+    if match["score"] > row.best_score:
+        for field, value in best.items():
+            setattr(row, field, value)
+        changed = True
+    if count:
+        row.matches = min(TEAM_TRIALS_WEEK_MATCHES_MAX, row.matches + 1)
+        row.class_name = row.class_name or match["class_name"]
+        changed = True
+    return row if changed else None
 
 
 def delete_week(user, week):
