@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 
 from calculatorapi.admin_patreon_import import apply_patreon_import, parse_patreon_csv
 from calculatorapi.models import PatreonTier, PatreonSupporter
+from calculatorapi.models.patreon_supporter import NAMED_ON_SUPPORTER_LIST
 from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import make_ranks, make_user
 
@@ -57,7 +58,7 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         """An active supporter linked to an account called `name` ("" for none).
 
         The account's switches (show_name_on_supporters, publishing_blocked)
-        come out of `flags`; the rest (is_active, is_public, patron_since) go
+        come out of `flags`; the rest (is_active, patron_since) go
         to the supporter row.
         """
         user = make_user(username)
@@ -74,20 +75,20 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         return [row["display_name"] for row in self.client.get("/supporters").data["supporters"]]
 
     def test_a_linked_supporter_is_named_by_their_site_name(self):
-        # Their Patreon name was ticked public; the site name wins anyway.
-        self._linked("egg", "Egg", patreon_name="egg_irl", is_public=True)
+        # They have a Patreon name too; the site name wins.
+        self._linked("egg", "Egg", patreon_name="egg_irl")
         self.assertEqual(self._names(), ["Egg"])
 
     def test_a_site_name_shows_by_default_without_any_tick(self):
-        self._linked("tylina", "Tylina", is_public=False)
+        self._linked("tylina", "Tylina")
         self.assertEqual(self._names(), ["Tylina"])
 
     def test_a_patreon_name_is_never_shown(self):
-        """Not linked, or linked with no site name: counted, ticked or not.
+        """Not linked, or linked with no site name: counted.
         The Patreon name is often a billing name (Henry, 2026-12-11)."""
         PatreonSupporter.objects.create(
-            display_name="Jonathan Reyes", tier=self.junior, is_public=True, is_active=True)
-        self._linked("fox", "", patreon_name="Fox", is_public=True)
+            display_name="Jonathan Reyes", tier=self.junior, is_active=True)
+        self._linked("fox", "", patreon_name="Fox")
         response = self.client.get("/supporters")
         self.assertEqual(response.data["supporters"], [])
         self.assertEqual(response.data["anonymous_count"], 2)
@@ -95,7 +96,7 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         self.assertNotIn(b"Fox", response.content)
 
     def test_the_persons_switch_takes_them_off_the_list(self):
-        self._linked("nora", "Nora", show_name_on_supporters=False, is_public=True)
+        self._linked("nora", "Nora", show_name_on_supporters=False)
         response = self.client.get("/supporters")
         self.assertEqual(response.data["supporters"], [])
         self.assertEqual(response.data["anonymous_count"], 1)
@@ -254,18 +255,8 @@ class PatreonCsvImportTests(CalculatorTestCase):
         upload = patreon_csv(
             ("Jonathan Reyes", "j@example.com", "", "Active patron", "Junior Class"))
         apply_patreon_import(parse_patreon_csv(upload))
-        self.assertFalse(PatreonSupporter.objects.get(display_name="Jonathan Reyes").is_public)
-
-    def test_reimport_preserves_an_editors_publish_decision(self):
-        tier = PatreonTier.objects.create(name="Junior Class", order=10)
-        PatreonSupporter.objects.create(
-            display_name="Rhondal", tier=tier, is_public=True, is_active=True)
-
-        upload = patreon_csv(("Rhondal", "r@example.com", "", "Active patron", "Junior Class"))
-        apply_patreon_import(parse_patreon_csv(upload))
-
-        self.assertTrue(PatreonSupporter.objects.get(display_name="Rhondal").is_public)
-        self.assertEqual(PatreonSupporter.objects.count(), 1)
+        self.assertTrue(PatreonSupporter.objects.filter(display_name="Jonathan Reyes").exists())
+        self.assertFalse(PatreonSupporter.objects.filter(NAMED_ON_SUPPORTER_LIST).exists())
 
     def test_matching_is_case_insensitive_so_reimport_does_not_duplicate(self):
         PatreonSupporter.objects.create(display_name="rhondal")
@@ -368,7 +359,8 @@ class PatreonImportAdminViewTests(CalculatorTestCase):
 
         self.assertEqual(response.status_code, 200)
         supporter = PatreonSupporter.objects.get(display_name="Rhondal")
-        self.assertFalse(supporter.is_public)
+        self.assertFalse(
+            PatreonSupporter.objects.filter(NAMED_ON_SUPPORTER_LIST, pk=supporter.pk).exists())
         self.assertEqual(supporter.tier.name, "Junior Class")
 
     def test_preview_checkbox_writes_nothing(self):

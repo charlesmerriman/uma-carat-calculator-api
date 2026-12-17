@@ -58,16 +58,15 @@ class PatreonEntitlementTests(CalculatorTestCase):
         self.assertTrue(benefits.is_supporter(self.user))
 
     def test_a_lapse_drops_entitlement_and_keeps_the_row(self):
-        """Nothing is deleted and no consent decision is touched — a lapsed
-        patron who resumes must not have to opt in to being thanked again."""
-        supporter = self._supporter(linked_user=self.user, is_public=True)
+        """Nothing is deleted and the link is kept, so a lapsed patron who
+        resumes is entitled again without relinking."""
+        supporter = self._supporter(linked_user=self.user)
 
         supporter.is_active = False
         supporter.save(update_fields=["is_active"])
 
         self.assertFalse(benefits.is_supporter(self.user))
         supporter.refresh_from_db()
-        self.assertTrue(supporter.is_public)
         self.assertEqual(supporter.linked_user_id, self.user.pk)
 
     def test_a_linked_patron_on_no_tier_is_not_a_supporter(self):
@@ -141,28 +140,28 @@ class PatreonEntitlementTests(CalculatorTestCase):
         self.assertIsNone(benefits.link_supporter_to_user(self.user, "7"))
         self.assertFalse(benefits.is_supporter(self.user))
 
-    def test_unlinking_keeps_the_row_and_its_consent(self):
-        supporter = self._supporter(linked_user=self.user, is_public=True,
+    def test_unlinking_keeps_the_row_and_its_history(self):
+        supporter = self._supporter(linked_user=self.user,
                                     patron_since=datetime.date(2025, 1, 1))
 
         self.assertTrue(benefits.unlink_supporter(self.user))
 
         supporter.refresh_from_db()
         self.assertIsNone(supporter.linked_user_id)
-        self.assertTrue(supporter.is_public)
+        self.assertIsNotNone(supporter.tier_id)
         self.assertEqual(supporter.patron_since, datetime.date(2025, 1, 1))
         self.assertFalse(benefits.is_supporter(self.user))
 
     def test_deleting_an_account_keeps_the_supporter_row(self):
         """SET_NULL, not CASCADE. They are still a patron — they just have no
         account here any more."""
-        self._supporter(linked_user=self.user, is_public=True)
+        self._supporter(linked_user=self.user)
 
         self.user.delete()
 
         supporter = PatreonSupporter.objects.get(patreon_user_id="7")
         self.assertIsNone(supporter.linked_user_id)
-        self.assertTrue(supporter.is_public)
+        self.assertIsNotNone(supporter.tier_id)
 
 
 class SupporterAccountEndpointTests(CalculatorTestCase):
@@ -382,7 +381,7 @@ class PatreonLinkEntitlementTests(CalculatorTestCase):
             self._complete()
         supporter = PatreonSupporter.objects.create(
             display_name="Rhondal", patreon_user_id="7", tier=self.tier,
-            is_active=True, is_public=True)
+            is_active=True)
         benefits.link_supporter_to_user(self.user, "7")
 
         response = self.client.delete("/account/link/patreon")
@@ -390,7 +389,7 @@ class PatreonLinkEntitlementTests(CalculatorTestCase):
         self.assertEqual(response.status_code, 204)
         supporter.refresh_from_db()
         self.assertIsNone(supporter.linked_user_id)
-        self.assertTrue(supporter.is_public)
+        self.assertEqual(supporter.tier, self.tier)
 
 
 @override_settings(
@@ -446,7 +445,7 @@ class PurgeClearsSupporterLinkTests(CalculatorTestCase):
         user = CustomUser.objects.create(username="user_abc123")
         supporter = PatreonSupporter.objects.create(
             display_name="Rhondal", patreon_user_id="7", tier=tier,
-            is_active=True, is_public=True, email="r@example.com",
+            is_active=True, email="r@example.com",
             linked_user=user)
 
         call_command("purge_user_pii", "--no-input", stdout=StringIO())
@@ -455,5 +454,4 @@ class PurgeClearsSupporterLinkTests(CalculatorTestCase):
         self.assertIsNone(supporter.linked_user_id)
         # Not behind --include-patreon: severing a link is not touching data.
         self.assertEqual(supporter.email, "r@example.com")
-        self.assertTrue(supporter.is_public)
         self.assertFalse(benefits.is_supporter(user))

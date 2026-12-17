@@ -884,15 +884,15 @@ class AccountDeleteTests(CalculatorTestCase):
     def test_the_supporter_row_survives_with_its_link_cleared(self):
         """A pledge is a fact about Patreon, not about this account. Same
         treatment as an unlink, a lapse and a purge: the row stays, the pointer
-        goes, and the publication consent it carries is untouched."""
+        goes, and the rest of the row is untouched."""
         supporter = PatreonSupporter.objects.create(
-            display_name='Rhondal', linked_user=self.user, is_public=True)
+            display_name='Rhondal', linked_user=self.user, email='r@example.com')
 
         self.client.delete('/account')
 
         supporter.refresh_from_db()
         self.assertIsNone(supporter.linked_user)
-        self.assertTrue(supporter.is_public)
+        self.assertEqual(supporter.email, 'r@example.com')
 
     def test_staff_are_refused_and_untouched(self):
         """Admin accounts are deleted in the admin, deliberately and logged —

@@ -819,7 +819,6 @@ Table calculatorapi_patreonsupporter as PatreonSupporter {
   patreon_user_id varchar(64) [not null, note: 'Django default: "". Admin only — never shown on the website. Patreon\'s own id for this person; filled by the API sync and used to match them to a site account.']
   linked_user_id bigint [null, unique, note: 'The site account this patron signed in with, if they have linked one. Django on_delete: SET_NULL.']
   tier_id bigint [null, note: 'Django on_delete: SET_NULL.']
-  is_public boolean [not null, note: 'Django default: False. Off by default. While off they are counted anonymously instead. Only tick this for a name they chose to be shown by.']
   is_active boolean [not null, note: 'Django default: True. Untick when a pledge lapses. Keeps the row instead of deleting it.']
   patron_since date [null, note: 'Optional. Used only to order supporters within a tier, longest-standing first.']
 

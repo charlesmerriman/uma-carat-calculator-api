@@ -2671,7 +2671,7 @@ deliberate exception to the paragraph above, on four grounds:
 must not delete a supporter row — they are still a patron, they just have no
 account here any more — and the same holds when they unlink by hand or
 `purge_user_pii` runs. In every one of those cases the row survives with its
-`is_public` consent and `patron_since` intact. Identical treatment to a lapse.
+tier and `patron_since` intact. Identical treatment to a lapse.
 
 **Entitlement is derived from these, never stored as a flag.**
 `is_supporter = linked_user is set AND is_active AND tier is not None`, computed
@@ -2715,28 +2715,29 @@ Three things keep it contained, and all three are load-bearing:
 are not accounts, and wiping the field the admin identifies them by should not be
 a side effect of the legacy account purge. Pass **`--include-patreon`** to blank
 supporter emails deliberately — for a takedown request, or when decommissioning
-the Patreon integration. It blanks the email only; rows, tiers and publication
-decisions survive.
+the Patreon integration. It blanks the email only; rows, tiers and `patron_since`
+survive.
 
-**`is_public` is UNREAD since 2026-12-11** (the list no longer shows Patreon names) and
-is off the admin; a later release drops it (`notes/supporter-names-plan.md`, PR 3). What
-follows is why it existed, and still why a Patreon name must never reach the site.
-**`is_public` defaults to `False` and no import ever touches it.** Patreon's
+**A Patreon name never reaches the site, and no import can publish one.** Patreon's
 `full_name` is frequently a real billing name rather than a chosen handle, so
-"is a patron" cannot mean "is publishable" — and Patreon has no field recording
-consent to be named on someone else's website, so the decision is not derivable
-from their data at all. A supporter is counted in `anonymous_count` until an
-editor ticks the box on their row; a sync can add, deactivate and re-tier people,
-but it can neither publish a name nor un-publish one. **This is the rule that
-makes the unattended daily sync safe** — without it, an automated job would put a
-stranger's legal name on the home page at 06:17 UTC with nobody watching.
+"is a patron" cannot mean "is publishable", and Patreon has no field recording
+consent to be named on someone else's website. So the list names a supporter only
+by the display name they set on their own account (`NAMED_ON_SUPPORTER_LIST`), and
+everyone else is counted in `anonymous_count`. A sync can add, deactivate and
+re-tier people, but it never writes to an account, so it can neither publish a
+name nor un-publish one. **This is the rule that makes the unattended daily sync
+safe**: without it, an automated job would put a stranger's legal name on the home
+page at 06:17 UTC with nobody watching. (Before 2026-12-11 an editor's
+"Show name publicly" tick, `is_public`, did this job. Migration `0184` took it out
+of the model; the column stays in the database, with a default, until a release
+later drops it: `notes/supporter-names-plan.md`, PR 3.)
 
 **`patron_since` is filled, never overwritten.** Only the API supplies it; a date
 an editor corrected by hand survives every later sync.
 
 **Lapsed supporters are deactivated, not deleted** (`is_active`), so a returning
-patron keeps their `patron_since` and — more importantly — the consent decision
-already made about them, instead of silently reverting to the default.
+patron keeps their `patron_since` and their account link, instead of being
+re-entered from scratch.
 
 **Two uniqueness constraints, and which one applies depends on where the row
 came from.** `unique_patreon_supporter_patreon_user_id` covers rows that HAVE an

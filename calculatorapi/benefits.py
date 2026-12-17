@@ -334,7 +334,7 @@ def unlink_supporter(user):
     """Detach whatever supporter row points at `user`. Returns True if one did.
 
     Called when a Patreon login is removed from an account. The ROW SURVIVES,
-    with its `is_public` consent and `patron_since` intact — they are still a
+    with its tier and `patron_since` intact — they are still a
     patron, they just have no account here to be entitled through. Identical
     treatment to a lapse, and for the same reason: this table is not ours to
     delete from.

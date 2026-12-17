@@ -55,7 +55,8 @@ supporter whose Patreon is linked to an account with a display name, whose
 to be seen by it) and who is not `publishing_blocked`. That rule is ONE `Q`,
 `NAMED_ON_SUPPORTER_LIST` in `models/patreon_supporter.py`, shared with the admin
 analytics. Everyone else is counted. The Patreon-side name is never shown (it is often a
-billing name), so `PatreonSupporter.is_public` is unread and goes in a later release.
+billing name), so `PatreonSupporter` has no publish flag (its old `is_public` column left
+the model in migration `0184`; the column itself is dropped a release later).
 
 **Extra oshi slots are entitlement-gated, and entitlement is derived.** How
 many a person may hold is `benefits.oshi_slots(user)` — 1 for any signed-in

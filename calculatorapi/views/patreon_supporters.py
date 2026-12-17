@@ -60,10 +60,9 @@ class PatreonSupporterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PatreonSupporter
-        # `is_public`, `is_active` and `patron_since` are editorial state, not
-        # content, and none of them belong on the wire. (`is_public` is no
-        # longer read at all; it is dropped in a later release.) `patron_since`
-        # in particular is a fact about a person that the page does not display.
+        # `is_active` and `patron_since` are editorial state, not content, and
+        # neither belongs on the wire. `patron_since` in particular is a fact
+        # about a person that the page does not display.
         #
         # `email` is admin-only and NEVER goes on the wire. This endpoint is
         # public and unauthenticated, so adding it here would publish the
@@ -80,7 +79,8 @@ class PatreonSupporterViewSet(ViewSet):
     misconfigured permission away from letting the internet publish a name.
 
     `patreon_sync` below is not an exception to that: it is a separate keyed
-    route that takes no caller-supplied content and cannot set `is_public`.
+    route that takes no caller-supplied content and never writes to an account,
+    so it cannot put a name on the list.
     """
 
     permission_classes = [permissions.AllowAny]

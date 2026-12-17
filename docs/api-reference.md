@@ -2242,8 +2242,8 @@ supporters have not been cleared for publication. Throttled at 12/hour
 (`patreon_sync` scope).
 
 This endpoint **cannot publish a name**: it takes no caller-supplied content and
-runs the same `apply_patreon_import` as every other path, which never writes
-`is_public`. The worst a stolen key achieves is an early refresh and some spent
+runs the same `apply_patreon_import` as every other path, which never writes to
+an account, and only an account's own display name is ever listed. The worst a stolen key achieves is an early refresh and some spent
 Patreon quota.
 
 ---

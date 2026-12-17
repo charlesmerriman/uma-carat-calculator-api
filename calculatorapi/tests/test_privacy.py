@@ -91,12 +91,11 @@ class PurgeUserPiiTests(CalculatorTestCase):
     def test_include_patreon_blanks_supporter_emails(self):
         supporter = PatreonSupporter.objects.create(
             display_name='Rhondal', email='rtibplays@gmail.com',
-            is_public=True, patron_since=datetime.date(2025, 1, 1))
+            patron_since=datetime.date(2025, 1, 1))
         self._run(include_patreon=True)
         supporter.refresh_from_db()
         self.assertEqual(supporter.email, '')
-        # Blanked, not deleted — the thank-you list and its consent survive.
-        self.assertTrue(supporter.is_public)
+        # Blanked, not deleted: the rest of the row survives.
         self.assertEqual(supporter.patron_since, datetime.date(2025, 1, 1))
 
     def test_include_patreon_dry_run_changes_nothing(self):
