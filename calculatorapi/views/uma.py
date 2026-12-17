@@ -16,9 +16,6 @@ class UmaSerializer(FirstJpDateMixin, serializers.ModelSerializer):
     # The layered art, {"base", "foreground"} or null (Uma.portrait_layers):
     # every framed uma draws it in place of `portrait` when it is set.
     portrait_layers = serializers.ReadOnlyField()
-    # The game's horseshoe portrait (Uma.trained_icon), or null: the Team Trials
-    # page draws it in place of its drawn ring. Sent wherever `portrait` is.
-    trained_icon = serializers.ImageField(read_only=True)
 
     class Meta:
         model = Uma
@@ -28,7 +25,6 @@ class UmaSerializer(FirstJpDateMixin, serializers.ModelSerializer):
             "image",
             "portrait",
             "portrait_layers",
-            "trained_icon",
             "admin_comments",
             # Public and rendered: the Timeline tile's hover overlay.
             "purpose",

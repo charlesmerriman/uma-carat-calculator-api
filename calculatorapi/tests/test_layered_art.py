@@ -256,9 +256,9 @@ class LinkTrainedTests(ScratchStorage):
         self.assertIn("Linking 0 uma(s)", out)
 
 
-class RoutesSendTrainedIconTests(ScratchStorage):
-    """`trained_icon` rides beside `portrait`: the Team Trials page reads the
-    PvP catalogue's."""
+class CatalogueSendsTrainedIconTests(ScratchStorage):
+    """`trained_icon` rides on the PvP catalogue's umas, the one route the
+    Team Trials page reads them from, and nowhere else."""
 
     def setUp(self):
         super().setUp()
@@ -266,21 +266,22 @@ class RoutesSendTrainedIconTests(ScratchStorage):
             name="Special Week", game_id=100101, image="umas/100101.png",
             trained_icon="umas_trained/trained_chr_icon_1001_100101_02.png",
         )
-        self.url = default_storage.url("umas_trained/trained_chr_icon_1001_100101_02.png")
 
-    def test_the_calculator_payload_uma(self):
-        self.assertEqual(UmaSerializer(self.uma).data["trained_icon"], self.url)
-
-    def test_the_encyclopedia_uma_page(self):
-        page = self.client.get(f"/encyclopedia/umas/{self.uma.game_id}")
-        self.assertEqual(page.json()["trained_icon"], self.url)
-
-    def test_the_pvp_catalogue(self):
+    def _catalogue_uma(self):
         with mock.patch("calculatorapi.views.pvp_catalogue.released_umas", return_value={self.uma.pk}):
             umas = self.client.get("/pvp-catalogue").json()["umas"]
-        self.assertEqual(next(row for row in umas if row["id"] == self.uma.pk)["trained_icon"], self.url)
+        return next(row for row in umas if row["id"] == self.uma.pk)
+
+    def test_the_pvp_catalogue(self):
+        self.assertEqual(
+            self._catalogue_uma()["trained_icon"],
+            default_storage.url("umas_trained/trained_chr_icon_1001_100101_02.png"),
+        )
 
     def test_null_until_linked(self):
         self.uma.trained_icon = None
         self.uma.save()
-        self.assertIsNone(UmaSerializer(self.uma).data["trained_icon"])
+        self.assertIsNone(self._catalogue_uma()["trained_icon"])
+
+    def test_not_on_the_calculator_payload(self):
+        self.assertNotIn("trained_icon", UmaSerializer(self.uma).data)

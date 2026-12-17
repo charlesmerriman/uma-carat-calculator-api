@@ -851,8 +851,7 @@ may hold `==highlight==` spans the client renders red.
                                      "rarity": 2, "unique_of": null, "version": "◎ gold", "tier": 2,
                                      "is_evolved": false, "versions": []}},
   "uma_mentions": {"oguri cap (christmas)": {"id": 61, "name": "Oguri Cap (Christmas)",
-                                             "portrait": "url | null", "portrait_layers": "object | null",
-                                             "trained_icon": "url | null"}} }
+                                             "portrait": "url | null", "portrait_layers": "object | null"}} }
 ```
 
 Each guide uma carries `apt`, its ten aptitudes as `/pvp-catalogue` sends them (1..8 for
@@ -866,7 +865,7 @@ its plain name. The admin refuses to save a mention that matches no global skill
 missing key means the skill went stale since.
 
 `uma_mentions` does the same for every `((Uma name))` in the guide's text, the style
-ranking included: `{lower-case name: {id, name, portrait, portrait_layers, trained_icon}}`, matched
+ranking included: `{lower-case name: {id, name, portrait, portrait_layers}}`, matched
 ignoring case against the trainee outfits' exact names (`Uma.trainees()`, what
 `/pvp-catalogue` offers; a nickname never matches). An outfit's own brackets sit inside:
 `((Oguri Cap (Christmas)))`. The client draws a mention it finds here as her framed
@@ -1291,9 +1290,13 @@ carries the same map as a top-level key for the planner's, Timeline's, Legend Ra
 Selectors' searches, which is why its cards carry `character_id` and `/umas` and the legend
 races' umas carry `game_id`.
 
+An uma's `trained_icon` (`Uma.trained_icon`, notes/team-trials-plan-2.md PR 3) is the game's
+own portrait already inside its gold (or silver) horseshoe frame, or `null` until linked. Only
+the Team Trials page draws it, in place of its drawn ring, so this is the one route that sends it.
+
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",
-            "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
+            "trained_icon": "url | null", "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
             "apt": {"turf": 8, "dirt": 1, "short": 6, "mile": 8, "medium": 7, "long": 4,
                     "front": 8, "pace": 5, "late": 2, "end": 1},
             "skills": [{"skill": 210, "source": "unique", "level": 1}]}],
@@ -2554,15 +2557,6 @@ the PvP catalogue and guide umas, the Daily Legend Races umas, the Encyclopedia'
 and outfit rows, the skill pages' umas, and the gallery `poster`. `GET /umas` rows,
 `GET /account`'s `oshis` (as `layers`) and the profile card's `favorites` (as `layers`)
 carry it too, and `GET /account` sends `avatar_layers` beside `avatar_url`.
-
-**`trained_icon`** rides beside `portrait` on every route that sends an uma's `portrait`
-(`/calculator-data`, the PvP catalogue and guide umas and mentions, the Daily Legend Races,
-story event and legend race umas, the Encyclopedia's uma page and outfit rows, and the
-skills' `owner_umas`): a URL or `null` (`Uma.trained_icon`, notes/team-trials-plan-2.md PR 3). It
-is the game's own portrait already inside its gold (or silver) horseshoe frame, which only
-the Team Trials page draws, in place of its drawn ring. A person's picture (`GET /account`,
-a `poster`, `GET /umas`) doesn't carry it, nor does a skill page's `umas` list, which sends
-her portrait as `image`.
 
 `support_cards` are the banner's SSRs (rarity 3 or null), the cards a planner row draws;
 `other_rate_ups` its SR and R rate-ups, SRs first, each with `display`, how the Timeline

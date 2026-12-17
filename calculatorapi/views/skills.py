@@ -105,10 +105,9 @@ class Owners:
         rows = (UmaSkill.objects.filter(source__in=("unique", "evolved"))
                 .values_list("skill__game_id", "uma__name", "uma_id", "uma__game_id",
                              "uma__image_borderless", "uma__image",
-                             "uma__image_layer_base", "uma__image_layer_foreground",
-                             "uma__trained_icon")
+                             "uma__image_layer_base", "uma__image_layer_foreground")
                 .order_by("uma__name"))
-        for game_id, name, uma_id, uma_game_id, borderless, image, layer_base, layer_foreground, trained in rows:
+        for game_id, name, uma_id, uma_game_id, borderless, image, layer_base, layer_foreground in rows:
             # Uma.portrait's rule: the frameless cut, else the bordered art.
             portrait = borderless or image
             self.names.setdefault(game_id, []).append(name)
@@ -118,8 +117,6 @@ class Owners:
                 "id": uma_id, "game_id": uma_game_id, "name": name, "portrait": image_url(portrait or ""),
                 # Uma.portrait_layers, from the columns this query already reads.
                 "portrait_layers": layers_from_names(layer_base, layer_foreground),
-                # Uma.trained_icon, sent wherever `portrait` is.
-                "trained_icon": image_url(trained or ""),
             }
         self.shown_ids = set(Skill.objects.shown().values_list("game_id", flat=True))
 

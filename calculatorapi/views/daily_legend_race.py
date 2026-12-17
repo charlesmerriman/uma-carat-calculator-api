@@ -23,15 +23,12 @@ class DailyLegendRaceUmaSerializer(serializers.ModelSerializer):
     portrait = serializers.ImageField(read_only=True)
     # The layered art drawn in that frame when it is set (Uma.portrait_layers).
     portrait_layers = serializers.ReadOnlyField()
-    # The game's horseshoe portrait (Uma.trained_icon), or null: the Team Trials
-    # page draws it in place of its drawn ring. Sent wherever `portrait` is.
-    trained_icon = serializers.ImageField(read_only=True)
 
     class Meta:
         model = Uma
         # game_id: the outfit id, `<character><outfit>`, so the tab's search
         # finds a character by her nicknames.
-        fields = ("id", "name", "image", "portrait", "portrait_layers", "trained_icon", "rarity", "game_id")
+        fields = ("id", "name", "image", "portrait", "portrait_layers", "rarity", "game_id")
 
     def get_rarity(self, obj):
         return obj.rarity or 3
