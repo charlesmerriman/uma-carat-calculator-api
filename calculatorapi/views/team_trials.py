@@ -155,8 +155,9 @@ per veteran and race over the same newest 500, `of` the matches she carried
 the skill in and `fired` how many of those it fired in. A match with no
 replay is left out (team_trials_matches.skill_tally).
 
-Token auth. While the page is in early access (EARLY_ACCESS_ONLY) the lineup
-and week routes answer 403 to an account without it. A refusal is a 400 with
+Token auth, any account. (EARLY_ACCESS_ONLY, off since the page opened, makes
+the lineup, week, match and planned-runner routes answer 403 to an account
+without early access.) A refusal is a 400 with
 {"error": "<one sentence for the player>"}.
 """
 
@@ -196,12 +197,12 @@ from calculatorapi.views.pvp_team import _first_error
 # enough that a new step or score line is on every screen the same evening.
 RULES_CACHE_CONTROL = "public, max-age=3600"
 
-# Supporters, staff and early-access accounts get the planner first (owner,
-# 2026-12-10). The web gates the page; this is the same gate on the data, so
-# an account without it cannot save lineups into the analytics before the
-# page opens. Opening the page to everyone flips this to False
-# (notes/team-trials-plan.md, PR 6).
-EARLY_ACCESS_ONLY = True
+# The planner is open to every account (notes/team-trials-plan.md, PR 6; it was
+# supporters, staff and early-access accounts first, the owner's call of
+# 2026-12-10). The switch stays so the lineup and week routes can be held back
+# again in one line: True answers 403 to an account without early access. A
+# guest never reaches these routes; their lineup lives on their device.
+EARLY_ACCESS_ONLY = False
 _EARLY_ACCESS = {"error": "Team Trials is in early access for supporters right now."}
 
 

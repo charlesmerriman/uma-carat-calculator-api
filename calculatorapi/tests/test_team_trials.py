@@ -458,21 +458,23 @@ class LineupAccessTests(LineupFixture):
         self.assertEqual(self.client_class().get("/team-trials/lineups").status_code, 401)
         self.assertEqual(self.put({}, client=self.client_class()).status_code, 401)
 
-    def test_an_account_without_early_access_is_locked_out_while_the_page_is_gated(self):
+    def test_the_switch_still_locks_out_an_account_without_early_access(self):
+        # The page is open; the switch is kept so it can be held back again in one line.
         client, _ = auth_client(make_user("latecomer"))
-        self.assertEqual(client.get("/team-trials/lineups").status_code, 403)
-        res = self.put({"mile": [self.slot(self.gold_ship)]}, client=client)
-        self.assertEqual(res.status_code, 403)
+        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", True):
+            self.assertEqual(client.get("/team-trials/lineups").status_code, 403)
+            res = self.put({"mile": [self.slot(self.gold_ship)]}, client=client)
+            self.assertEqual(res.status_code, 403)
         self.assertFalse(TeamTrialsLineup.objects.exists())
 
     def test_staff_are_early(self):
         client, _ = auth_client(make_user("editor", is_staff=True))
         self.assertEqual(client.get("/team-trials/lineups").json(), NO_LINEUPS)
 
-    def test_everyone_gets_in_once_the_page_opens(self):
+    def test_every_account_gets_in(self):
         client, _ = auth_client(make_user("latecomer"))
-        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", False):
-            self.assertEqual(client.get("/team-trials/lineups").status_code, 200)
+        self.assertEqual(client.get("/team-trials/lineups").status_code, 200)
+        self.assertEqual(self.put({"mile": [self.slot(self.gold_ship)]}, client=client).status_code, 200)
 
     def test_a_lineup_is_its_owners_alone(self):
         self.put({"mile": [self.slot(self.oguri, "pace", self.vet_oguri)]})
@@ -681,13 +683,13 @@ class WeekAccessTests(WeekFixture):
         self.assertEqual(self.client_class().get("/team-trials/weeks").status_code, 401)
         self.assertEqual(self.put_week(self.LAST_WEEK, client=self.client_class()).status_code, 401)
 
-    def test_locked_while_the_page_is_gated_and_open_after(self):
+    def test_open_to_every_account_and_locked_by_the_switch(self):
         client, _ = auth_client(make_user("latecomer"))
-        self.assertEqual(client.get("/team-trials/weeks").status_code, 403)
-        self.assertEqual(self.put_week(self.LAST_WEEK, client=client).status_code, 403)
-        self.assertEqual(client.delete(f"/team-trials/weeks/{self.LAST_WEEK}").status_code, 403)
-        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", False):
-            self.assertEqual(client.get("/team-trials/weeks").status_code, 200)
+        self.assertEqual(client.get("/team-trials/weeks").status_code, 200)
+        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", True):
+            self.assertEqual(client.get("/team-trials/weeks").status_code, 403)
+            self.assertEqual(self.put_week(self.LAST_WEEK, client=client).status_code, 403)
+            self.assertEqual(client.delete(f"/team-trials/weeks/{self.LAST_WEEK}").status_code, 403)
 
     def test_a_log_is_its_owners_alone(self):
         self.put_week(self.LAST_WEEK)
