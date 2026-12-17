@@ -44,6 +44,7 @@ here returns a match, a veteran or anything of an account.
 """
 
 from collections import Counter, defaultdict
+from itertools import groupby
 
 from django.db.models import Q
 
@@ -87,25 +88,32 @@ def match_tally():
     bonuses in), so total / runs is her average. A runner whose outfit the
     site doesn't have yet (no uma) scores nothing here.
     """
-    runners = list(
-        TeamTrialsMatchRunner.objects.filter(match__user__is_staff=False).values_list(
-            "match_id", "race", "uma_id", "score", "skills", "fired",
-        )
-    )
-    replayed_races = {(match_id, race) for match_id, race, _, _, _, fired in runners if fired}
-    skill_ids = _skill_ids(runners)
-
+    # ONE PASS, ONE RACE OF ONE MATCH AT A TIME. A runner row carries her two
+    # skill lists (about 2.7 KB in Python), so holding every row at once grew
+    # with every stored match: some 270 MB at 100,000 runners, on a 0.5 GB
+    # web container. Rows stream in (match, race) order and only one race's
+    # three runners are held, the most the replay check needs.
+    skill_ids = dict(Skill.objects.on_global().exclude(game_id=None).values_list("game_id", "id"))
     races = {race: _RaceRuns() for race in RACES}
-    for match_id, race, uma_id, score, skills, fired in runners:
+    rows = (
+        TeamTrialsMatchRunner.objects.filter(match__user__is_staff=False)
+        .order_by("match_id", "race")
+        .values_list("match_id", "race", "uma_id", "score", "skills", "fired")
+        .iterator(chunk_size=2000)
+    )
+    for (_, race), group in groupby(rows, key=lambda row: (row[0], row[1])):
+        group = list(group)
         counts = races[race]
-        if uma_id is not None:
-            counts.runs[uma_id] += 1
-            counts.totals[uma_id] += score
-        if (match_id, race) in replayed_races:
-            counts.add_skills(
-                {skill_ids[game_id] for game_id in _carried_ids(skills) if game_id in skill_ids},
-                {skill_ids[game_id] for game_id in _ids(fired) if game_id in skill_ids},
-            )
+        replayed = any(fired for *_, fired in group)
+        for _, _, uma_id, score, skills, fired in group:
+            if uma_id is not None:
+                counts.runs[uma_id] += 1
+                counts.totals[uma_id] += score
+            if replayed:
+                counts.add_skills(
+                    {skill_ids[game_id] for game_id in _carried_ids(skills) if game_id in skill_ids},
+                    {skill_ids[game_id] for game_id in _ids(fired) if game_id in skill_ids},
+                )
 
     everywhere = _RaceRuns()
     for counts in races.values():
@@ -161,16 +169,6 @@ def _carried_ids(skills):
         entry[0] for entry in skills
         if isinstance(entry, list) and entry and _whole(entry[0]) is not None
     }
-
-
-def _skill_ids(runners):
-    """{game id: Skill id} for every skill the runners carry, global's only. One query."""
-    wanted = set()
-    for _, _, _, _, skills, _ in runners:
-        wanted |= _carried_ids(skills)
-    if not wanted:
-        return {}
-    return dict(Skill.objects.on_global().filter(game_id__in=wanted).values_list("game_id", "id"))
 
 
 # ── Veterans ─────────────────────────────────────────────────────────────────
@@ -242,7 +240,9 @@ def _builds(races):
     """(veteran id, uma id, {card ids}, {parent uma ids}) for every fielded
     veteran, by the SITE's ids. Three queries: her deck and lineage (only
     those two keys of her game object, never all of it), and one each to map
-    the game's card and outfit ids. None when nobody is fielded."""
+    the game's card and outfit ids. None when nobody is fielded. A lineage
+    with its sparks is some 20 KB in Python, so the rows stream in and only
+    the ids are kept."""
     if not races:
         return []
     fielded = Q(id__in=_slot_veterans().values("trained_uma_id")) | Q(
@@ -252,7 +252,7 @@ def _builds(races):
         (veteran_id, uma_id, _deck_ids(deck), _parent_ids(lineage))
         for veteran_id, uma_id, deck, lineage in TrainedUma.objects.filter(fielded).values_list(
             "id", "uma_id", "game_data__support_card_list", "game_data__succession_chara_array",
-        )
+        ).iterator(chunk_size=500)
     ]
     card_ids = set().union(*(cards for _, _, cards, _ in rows))
     parent_ids = set().union(*(parents for _, _, _, parents in rows))
