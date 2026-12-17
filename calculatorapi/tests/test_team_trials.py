@@ -231,6 +231,10 @@ class TeamTrialsRulesRouteTests(CalculatorTestCase):
 
 # ── A player's lineups ───────────────────────────────────────────────────────
 
+# GET /team-trials/lineups for an account that has saved nothing.
+NO_LINEUPS = {"current": None, "goal": None, "planned_runners": []}
+
+
 class LineupFixture(CalculatorTestCase):  # pylint: disable=too-many-instance-attributes
     """An early-access account, a few umas (two outfits of one character) and
     a veteran of two of them."""
@@ -330,7 +334,7 @@ class LineupSaveTests(LineupFixture):
         self.assertEqual(body["kind"], "current")
         self.assertEqual(sorted(body["races"]), ["dirt", "long", "medium", "mile", "sprint"])
         blank = {"target_score": None, "target_distance": None, "target_surface": None, "target_style": None,
-                 "retrain": False}
+                 "retrain": False, "planned_runner": None}
         self.assertEqual(body["races"]["mile"], [
             {"uma": self.oguri.id, "style": "pace", "trained_uma": self.vet_oguri.id, **blank},
             None,   # an empty place keeps the third runner third
@@ -339,7 +343,9 @@ class LineupSaveTests(LineupFixture):
         self.assertEqual(body["races"]["sprint"], [None, None, None])
         # The Ace is position 1.
         self.assertEqual(TeamTrialsSlot.objects.get(race="dirt").position, 1)
-        self.assertEqual(self.client.get("/team-trials/lineups").json(), {"current": body, "goal": None})
+        self.assertEqual(
+            self.client.get("/team-trials/lineups").json(), {"current": body, "goal": None, "planned_runners": []},
+        )
 
     def test_a_save_replaces_the_lineup(self):
         self.put({"mile": [self.slot(self.oguri, "pace", self.vet_oguri)]})
@@ -461,7 +467,7 @@ class LineupAccessTests(LineupFixture):
 
     def test_staff_are_early(self):
         client, _ = auth_client(make_user("editor", is_staff=True))
-        self.assertEqual(client.get("/team-trials/lineups").json(), {"current": None, "goal": None})
+        self.assertEqual(client.get("/team-trials/lineups").json(), NO_LINEUPS)
 
     def test_everyone_gets_in_once_the_page_opens(self):
         client, _ = auth_client(make_user("latecomer"))
@@ -472,7 +478,7 @@ class LineupAccessTests(LineupFixture):
         self.put({"mile": [self.slot(self.oguri, "pace", self.vet_oguri)]})
         rival = make_user("rival", is_staff=True)
         client, _ = auth_client(rival)
-        self.assertEqual(client.get("/team-trials/lineups").json(), {"current": None, "goal": None})
+        self.assertEqual(client.get("/team-trials/lineups").json(), NO_LINEUPS)
 
 
 # ── The veteran's trained strategy ───────────────────────────────────────────

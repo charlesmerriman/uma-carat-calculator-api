@@ -29,6 +29,12 @@ that drew as stronger. The current lineup never reads a target or `retrain` on
 a slot with a veteran, so the save clears both there
 (team_trials_lineups.save_lineup).
 
+A SLOT MAY POINT AT A PLANNED RUNNER (`planned_runner`, from 0182): a plan
+on the account's bench for that race, holding her deck and parents
+(models/team_trials_planned_runner.py). The plan then owns her style and
+target, so a linked slot's `target_score` stays NULL (a CHECK). A plain
+veteran holds no plan; a stronger one (Goal, `retrain`) and a plan slot may.
+
 WHAT A SAVE MAY HOLD
 --------------------
 What the game refuses, the save refuses: one veteran in two places (a unique
@@ -138,6 +144,13 @@ class TeamTrialsSlot(models.Model):
     # it without a veteran as a plan. `db_default` so the old app's inserts
     # while `migrate` runs get false from the database (0180).
     retrain = models.BooleanField(default=False, db_default=False)
+    # The plan this slot runs, when the player has opened her deck, parents or
+    # target on the race page (module docstring). SET_NULL, so erasing an
+    # account or a plan never trips on a slot; deleting one a slot holds is
+    # refused by the route instead (team_trials_plans.delete_plan).
+    planned_runner = models.ForeignKey(
+        "TeamTrialsPlannedRunner", on_delete=models.SET_NULL, null=True, blank=True, related_name="slots"
+    )
 
     class Meta:
         ordering = ("lineup", "race", "position")
@@ -150,6 +163,17 @@ class TeamTrialsSlot(models.Model):
                 fields=["lineup", "trained_uma"],
                 condition=Q(trained_uma__isnull=False),
                 name="one_team_trials_slot_per_veteran",
+            ),
+            # One plan, one place in a lineup; the other lineup may hold her too.
+            models.UniqueConstraint(
+                fields=["lineup", "planned_runner"],
+                condition=Q(planned_runner__isnull=False),
+                name="one_team_trials_slot_per_plan",
+            ),
+            # A linked slot's target is its plan's, never both.
+            models.CheckConstraint(
+                condition=Q(planned_runner__isnull=True) | Q(target_score__isnull=True),
+                name="team_trials_slot_target_on_plan_or_slot",
             ),
             models.CheckConstraint(
                 condition=Q(position__gte=1, position__lte=TEAM_TRIALS_RACE_SIZE),
