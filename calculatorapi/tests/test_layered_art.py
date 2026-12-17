@@ -192,7 +192,8 @@ class LinkTrainedTests(ScratchStorage):
             # Her card id as the dress names no file the game ships: never read.
             "trained_chr_icon_1026_102602_02.png", "trained_chr_icon_1026_102613_02.png",
             "trained_chr_icon_1011_101101_01.png",
-            "trained_chr_icon_1001_100101_02.png",
+            # As it comes from the Drive export, with its number on.
+            "trained_chr_icon_1001_100101_02__5527768841782059082.png",
             # The school uniform: no outfit races in it.
             "trained_chr_icon_1046_000001_01.png",
         ):
@@ -218,6 +219,14 @@ class LinkTrainedTests(ScratchStorage):
     def test_the_race_dress_not_the_card_id(self):
         self._run()
         self.assertEqual(self._icon(self.dress), "umas_trained/trained_chr_icon_1026_102613_02.png")
+
+    def test_a_file_named_as_the_drive_exports_it(self):
+        self.picked.trained_icon = None
+        self.picked.save()
+        self._run()
+        self.assertEqual(
+            self._icon(self.picked), "umas_trained/trained_chr_icon_1001_100101_02__5527768841782059082.png",
+        )
 
     def test_never_overwrites(self):
         self._run()

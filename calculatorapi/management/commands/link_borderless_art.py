@@ -28,7 +28,8 @@ scripts/upload_layered_umas.py), setting both fields of a row together.
 
 `--kind trained` links `Uma.trained_icon`, the game's portrait in its
 horseshoe frame (Team Trials), from umas_trained/. Those files keep the game's
-own names, `trained_chr_icon_<character>_<dress>_<variant>.png` (or .webp),
+own names, `trained_chr_icon_<character>_<dress>_<variant>.png` (or .webp,
+and with or without the `__<number>` the Drive export adds before the dot),
 and the dress is the outfit's RACE DRESS, not its card id: the two differ on
 some outfits (card 102602 races in dress 102613). The dress comes from the
 committed snapshots' cards.json (`race_dress_id`, global first, JP for an
@@ -243,7 +244,9 @@ def _report_leftovers(stdout, style, files, rows):
 
 # The game's trained-character icons (notes/team-trials-plan-2.md, PR 3).
 TRAINED_FOLDER = "umas_trained"
-TRAINED_FILE = re.compile(r"^trained_chr_icon_(\d{4})_(\d{6})_(\d{2})\.(?:png|webp)$")
+# Daptrius's Drive export adds "__<a long number>" before the extension; a file
+# uploaded as it came from there matches as well as one renamed.
+TRAINED_FILE = re.compile(r"^trained_chr_icon_(\d{4})_(\d{6})_(\d{2})(?:__\d+)?\.(?:png|webp)$")
 # Gold first, silver when an outfit has no gold. `_03` exists on a few
 # outfits and is never linked.
 TRAINED_VARIANTS = ("02", "01")
