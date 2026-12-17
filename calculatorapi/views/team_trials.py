@@ -1,6 +1,7 @@
 """
 GET /team-trials/rules             the game's Team Trials tables, whole. Public.
 GET /team-trials/sparks            every spark the game has, for typing a borrowed parent's. Public.
+GET /team-trials/affinity          the game's affinity tables, whole. Public.
 GET /team-trials/lineups           the caller's two lineups and plans: {current, goal, planned_runners}.
 PUT /team-trials/lineups/<kind>    save one whole: {races}. kind: current | goal.
 PUT /team-trials/planned-runners/<key>     create or replace one plan.
@@ -27,6 +28,17 @@ Game data, the same for everyone, so it is public and browser-cached. What
 each field means is on scripts/extract_master_snapshot.py's
 extract_team_trials; why this is a file and not models is on
 calculatorapi/team_trials_rules.py.
+
+THE AFFINITY TABLES
+
+    {relations: [{type, point, members: [character id]}],
+     ranks: [{rank, min, max}],
+     saddles: [{id, group, type, grade}]}
+
+What a lineage's affinity (the game's △ ○ ◎) is added up from, as the game's
+file gives it: served as it is, public and browser-cached like the rules.
+What each field means is on extract_affinity; the sum itself is the web's
+(notes/affinity-notes.md says which parts of it are confirmed).
 
 THE SPARKS
 
@@ -209,6 +221,14 @@ _EARLY_ACCESS = {"error": "Team Trials is in early access for supporters right n
 @permission_classes([permissions.AllowAny])
 def team_trials_rules_view(request):  # pylint: disable=unused-argument
     response = Response(team_trials_rules.rules())
+    response["Cache-Control"] = RULES_CACHE_CONTROL
+    return response
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+def team_trials_affinity_view(request):  # pylint: disable=unused-argument
+    response = Response(team_trials_rules.affinity())
     response["Cache-Control"] = RULES_CACHE_CONTROL
     return response
 
