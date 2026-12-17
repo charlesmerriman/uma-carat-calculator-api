@@ -1208,7 +1208,7 @@ auth. While the planner is in early access, both routes answer `403` to an accou
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /team-trials/lineups` | | `{"current": lineup or null, "goal": lineup or null}`; `null` for one never saved |
+| `GET /team-trials/lineups` | | `{"current": lineup or null, "goal": lineup or null, "planned_runners": [plan, ...]}`; `null` for one never saved |
 | `PUT /team-trials/lineups/<kind>` | `{"races": {...}}` | the saved lineup. `kind` is `current` or `goal` |
 
 ```json
@@ -1219,11 +1219,11 @@ auth. While the planner is in early access, both routes answer `403` to an accou
     "mile": [
       {"uma": 12, "style": "pace", "trained_uma": 340,
        "target_score": null, "target_distance": null, "target_surface": null, "target_style": null,
-       "retrain": false},
+       "retrain": false, "planned_runner": null},
       null,
       {"uma": 31, "style": "end", "trained_uma": null,
        "target_score": 18000, "target_distance": 8, "target_surface": 7, "target_style": 7,
-       "retrain": false}
+       "retrain": false, "planned_runner": null}
     ],
     "medium": [null, null, null], "long": [null, null, null], "dirt": [null, null, null]
   }
@@ -1241,12 +1241,61 @@ auth. While the planner is in early access, both routes answer `403` to an accou
 - `retrain` (`true`/`false`) is "the same uma, stronger": her veteran trained again. It is kept
   only on the goal lineup on a slot with a veteran, and saved `false` anywhere else (dropped,
   not refused); `null` is a `400`. **Left out, it is an old tab's save** (a page loaded before
-  the field), read the old way: `true` on a goal veteran with a target score, else `false`.
-  Out, it is always present.
+  the field), read the old way: `true` on a goal veteran with a target score (or, for a slot
+  that keeps a plan, the plan's), else `false`. Out, it is always present.
+- `planned_runner` is the `key` of the plan the slot runs (below), or `null`. In, it must be
+  one of the caller's plans, of the slot's race and uma; the slot then takes the plan's
+  `style`, and its own `target_score` is saved `null` (the plan holds it). A plain veteran (no
+  `retrain`, or any veteran on the current lineup) holds no plan: one sent is dropped. `null`
+  unlinks; the plan stays on the bench. **Left out, it is an old tab's save**: each slot keeps
+  the plan the lineup's old slot held in the same race, matched by the same veteran, or for a
+  slot with no veteran the same uma; a number it sends as `target_score` is written to that
+  plan, and a `null` leaves the plan's target alone (the tab reads a linked slot's target back
+  as `null`). Nothing is refused on that path.
 - **A save replaces the whole lineup.** Refused with `400 {"error": "<a sentence>"}`: one
   veteran in two places, one character twice whatever the outfit, a veteran that is not the
-  caller's or not of the slot's outfit, an uma that cannot race, a fourth runner in a race. A
-  refused save changes nothing.
+  caller's or not of the slot's outfit, an uma that cannot race, a fourth runner in a race, a
+  plan in two places, a plan key the caller does not hold, a plan of another uma or race than
+  its slot's. A refused save changes nothing.
+
+### `/team-trials/planned-runners`
+
+The umas a player plans for each race, with the deck and the two parents she is to be trained
+with (`views/team_trials.py`, `team_trials_plans.py`; notes/team-trials-plan-2.md PR 5.2). One
+list per race, shared by both lineups; a lineup slot points at one by `key`. The list comes with
+`GET /team-trials/lineups`. Token auth and the same early-access gate. Not `/plans`: `Plan` is
+the pull planner's.
+
+| Route | Body | Answer |
+|---|---|---|
+| `PUT /team-trials/planned-runners/<key>` | `{race, uma, style, target_score?, cards?, parents?}` | the plan: `201` created, `200` replaced |
+| `DELETE /team-trials/planned-runners/<key>` | | `204`, also when there was no row; `400` while a slot holds her |
+| `PUT /team-trials/planned-runners/order` | `{"race": "mile", "keys": [key, ...]}` | `{"planned_runners": [plan, ...]}`, that race's bench in its new order |
+
+```json
+{"key": "3f0c2a8e-5d1b-4c7e-9a62-1b0d7e4f9c31", "race": "mile", "uma": 12, "style": "late",
+ "target_score": 21000, "order": 0, "updated_at": "2026-12-17T09:12:00Z",
+ "cards": [{"slot": 1, "support_card": 501}, {"slot": 6, "support_card": 77}],
+ "parents": [{"position": 1, "uma": 31, "trained_uma": 340}, {"position": 2, "uma": 8, "trained_uma": null}]}
+```
+
+- **`key` is a UUID the page makes**, unique per account, so a plan made and slotted in one
+  gesture needs no wait for a server id and a retried PUT never makes a second row. Another
+  account's key is just a key this one has not used.
+- **A PUT saves the plan whole**: the deck and parents it sends replace the stored ones. A new
+  plan goes to the foot of its race's bench (`order`). `race` and `uma` are fixed at creation
+  ("A plan keeps its uma and race."). A new `style` is copied onto every slot holding her.
+- **The deck** follows a PvP team's rules (`pvp_teams.check_deck`, then
+  `check_cards_on_site`): up to six cards, slot 6 the borrowed one, one card a slot, no card
+  twice unless it is a placeholder, every card on the site.
+- **The parents**: positions 1 and 2; each an outfit that can be trained; never the runner's
+  own character, in any outfit (two parents of one character are fine); a linked
+  `trained_uma` is the caller's own veteran of that outfit; one veteran is never both parents.
+- **Refused** with `400 {"error": "<a sentence>"}`, changing nothing: the rules above, a 31st
+  plan in one race (a full bench can still be edited), and a DELETE while a slot in either
+  lineup holds her ("Take her off the lineup first.").
+- **The order PUT** is forgiving: a key the race does not hold is skipped, a repeated key
+  counts once, and a plan it leaves out follows the listed ones in its old order.
 
 ### `/team-trials/weeks`
 
