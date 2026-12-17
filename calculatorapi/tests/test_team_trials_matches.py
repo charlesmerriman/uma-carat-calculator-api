@@ -7,7 +7,7 @@ from unittest import mock
 from django.db import IntegrityError, connection, transaction
 from django.test.utils import CaptureQueriesContext
 
-from calculatorapi import public_payload_cache, team_trials_weeks
+from calculatorapi import public_payload_cache, team_trials_matches, team_trials_weeks
 from calculatorapi.models import TeamTrialsMatch, TeamTrialsMatchRunner, TeamTrialsWeek, TrainedUma
 from calculatorapi.views import team_trials as team_trials_view
 
@@ -346,3 +346,102 @@ class MatchQueryCountTests(MatchFixture):
         TeamTrialsMatch.objects.all().delete()
         TeamTrialsWeek.objects.all().delete()
         self.assertEqual(self.queries(lambda: self.post(*self.matches(5))), one)
+
+
+class MatchSkillTallyTests(MatchFixture):
+    """GET /team-trials/matches/skills: how often each veteran's skills fired,
+    by veteran and race (team_trials_matches.skill_tally)."""
+
+    def ran(self, uma, key, skills, fired, **extra):
+        """A runner carrying `skills` (ids, level 1 each) of whom `fired` fired."""
+        return self.runner(uma, key=key, skills=[[skill, 1] for skill in skills], fired=fired, **extra)
+
+    def tally(self, client=None):
+        res = (client or self.client).get("/team-trials/matches/skills")
+        self.assertEqual(res.status_code, 200, res.content)
+        return {(row["import_key"], row["race"]): row["skills"] for row in res.json()["runners"]}
+
+    def test_the_worked_example(self):
+        """Skills 10 and 20 over three Mile matches: 10 fired twice, 20 once,
+        and the third match had no replay (no runner fired anything)."""
+        carried = [10, 20]
+        self.posted(
+            self.match(LAST_TUESDAY, runners=[self.ran(self.oguri, 7001, carried, [10, 20], race="mile")]),
+            self.match(LAST_FRIDAY, runners=[self.ran(self.oguri, 7001, carried, [10], race="mile")]),
+            self.match(THIS_TUESDAY, runners=[self.ran(self.oguri, 7001, carried, [], race="mile")]),
+        )
+        self.assertEqual(self.tally(), {(7001, "mile"): [[10, 2, 2], [20, 1, 2]]})
+
+    def test_a_team_mate_firing_makes_it_a_replay(self):
+        """Her nothing-fired match counts when anyone else in it fired: it had a replay."""
+        self.posted(self.match(THIS_TUESDAY, runners=[
+            self.ran(self.oguri, 7001, [10], []),
+            self.ran(self.maruzensky, 7002, [30], [30], position=2),
+        ]))
+        self.assertEqual(self.tally(), {(7001, "sprint"): [[10, 0, 1]], (7002, "sprint"): [[30, 1, 1]]})
+
+    def test_by_race_and_by_veteran_never_by_slot(self):
+        self.posted(
+            self.match(LAST_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10], race="mile")]),
+            self.match(THIS_TUESDAY, runners=[
+                self.ran(self.oguri, 7001, [10], [], race="long", position=3),
+                self.ran(self.maruzensky, 7002, [10], [10]),
+            ]),
+        )
+        self.assertEqual(self.tally(), {
+            (7001, "mile"): [[10, 1, 1]], (7001, "long"): [[10, 0, 1]], (7002, "sprint"): [[10, 1, 1]],
+        })
+
+    def test_what_is_left_out(self):
+        """A runner with no veteran, a fired skill she does not carry, a skill fired twice."""
+        self.posted(self.match(THIS_TUESDAY, runners=[
+            self.ran(self.oguri, 7001, [10], [10, 10, 99]),
+            self.runner(self.gold_ship, position=2, skills=[[40, 1]], fired=[40]),
+        ]))
+        self.assertEqual(self.tally(), {(7001, "sprint"): [[10, 1, 1]]})
+
+    def test_her_newest_match_sets_the_order(self):
+        self.posted(
+            self.match(LAST_TUESDAY, runners=[self.ran(self.oguri, 7001, [20, 10], [10])]),
+            self.match(THIS_TUESDAY, runners=[self.ran(self.oguri, 7001, [10, 20], [10])]),
+        )
+        self.assertEqual(self.tally(), {(7001, "sprint"): [[10, 2, 2], [20, 0, 2]]})
+
+    def test_the_same_window_as_the_list(self):
+        """Only the newest MATCHES_LISTED count, like the list's figures."""
+        with mock.patch.object(team_trials_matches, "MATCHES_LISTED", 1):
+            self.posted(
+                self.match(LAST_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10])]),
+                self.match(THIS_TUESDAY, runners=[
+                    self.ran(self.oguri, 7001, [10], []),
+                    self.runner(self.maruzensky, key=7002, position=2, fired=[50]),
+                ]),
+            )
+            self.assertEqual(self.tally()[(7001, "sprint")], [[10, 0, 1]])
+
+    def test_locked_and_private(self):
+        self.posted(self.match(THIS_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10])]))
+        self.assertEqual(self.client_class().get("/team-trials/matches/skills").status_code, 401)
+        latecomer, _ = auth_client(make_user("latecomer"))
+        self.assertEqual(latecomer.get("/team-trials/matches/skills").status_code, 403)
+        rival, _ = auth_client(make_user("rival", is_staff=True))
+        self.assertEqual(self.tally(client=rival), {})
+
+    def test_reads_in_a_fixed_number_of_queries(self):
+        def queries():
+            with CaptureQueriesContext(connection) as captured:
+                self.tally()
+            return len(captured)
+
+        self.posted(self.match(LAST_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10])]))
+        one = queries()
+        self.posted(*[
+            self.match(f"2026-12-{9 + day}T12:00:00Z", runners=[
+                self.ran(self.oguri, 7001, [10], [10]),
+                self.ran(self.maruzensky, 7002, [20], [], race="mile"),
+            ])
+            for day in range(5)
+        ])
+        self.assertEqual(queries(), one)
+        # Token, account, the runners.
+        self.assertLessEqual(one, 3)

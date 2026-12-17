@@ -52,15 +52,70 @@ class MatchRefused(Exception):
     """A save the rules refuse. The message is shown to the player as is."""
 
 
+def _newest(user):
+    """The account's newest MATCHES_LISTED matches, newest first: the one
+    window both the list and the skill tally read, so a skill's "of" can
+    never be more than the runner's match count on the page."""
+    return TeamTrialsMatch.objects.filter(user=user).order_by("-played_at")[:MATCHES_LISTED]
+
+
 def owned(user):
     """The account's newest stored matches, newest first, runners prefetched
-    without their skill lists (nothing on the page reads them yet)."""
+    without their skill lists (skill_tally reads those, on its own route)."""
     runners = TeamTrialsMatchRunner.objects.defer("skills", "fired")
-    return list(
-        TeamTrialsMatch.objects.filter(user=user)
-        .order_by("-played_at")
-        .prefetch_related(Prefetch("runners", queryset=runners))[:MATCHES_LISTED]
+    return list(_newest(user).prefetch_related(Prefetch("runners", queryset=runners)))
+
+
+def skill_tally(user):
+    """How often each veteran's skills fired, by veteran and race, over the
+    same newest matches as `owned` (add-on "Fired in 4 of 6",
+    notes/team-trials-plan-2.md). One query, whatever the count.
+
+    Returns [{import_key, race, skills: [[id, fired, of], ...]}]: `of` is the
+    matches she carried the skill in, `fired` how many of those it fired in.
+    Skills in the order she carries them in her newest match (the game lists
+    her unique first); the page orders them for showing.
+
+    A MATCH WITH NO REPLAY IS LEFT OUT. The page sends `fired: []` for every
+    runner when a file's replay could not be read, and nothing else marks it,
+    so a match where none of the fifteen fired anything is taken as one with
+    no replay: counted, it would read as every skill failing. A fired id she
+    does not carry is ignored (the review page does the same), and a runner
+    the file named no veteran for belongs to nobody, as in the page's figures.
+
+    Worked example, one veteran in the Mile over three matches, carrying
+    skills 10 and 20; skill 10 fired in two, skill 20 in one, and the third
+    match had no replay: [[10, 2, 2], [20, 1, 2]].
+    """
+    rows = (
+        TeamTrialsMatchRunner.objects.filter(match__in=_newest(user).values("id"))
+        .order_by("-match__played_at", "race", "position")
+        .values_list("match_id", "import_key", "race", "skills", "fired")
     )
+    by_match = {}
+    for match_id, import_key, race, skills, fired in rows:
+        by_match.setdefault(match_id, []).append((import_key, race, skills, fired))
+
+    tally = {}
+    for runners in by_match.values():
+        if not any(fired for _, _, _, fired in runners):
+            continue
+        for import_key, race, skills, fired in runners:
+            if import_key is None:
+                continue
+            fired = set(fired)
+            # {skill id: [fired, of]}; a dict keeps the first-seen order (her newest match's).
+            counts = tally.setdefault((import_key, race), {})
+            for skill_id, _level in skills:
+                count = counts.setdefault(skill_id, [0, 0])
+                count[1] += 1
+                if skill_id in fired:
+                    count[0] += 1
+
+    return [
+        {"import_key": import_key, "race": race, "skills": [[skill_id, *count] for skill_id, count in counts.items()]}
+        for (import_key, race), counts in tally.items()
+    ]
 
 
 def _for_week(match, umas):

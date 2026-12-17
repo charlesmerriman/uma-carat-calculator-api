@@ -97,6 +97,7 @@ from calculatorapi.views.rankings import (
 from calculatorapi.views.skills import skill_detail, skill_list
 from calculatorapi.views.team_trials import (
     team_trials_lineup_detail, team_trials_lineup_list, team_trials_match_detail, team_trials_match_list,
+    team_trials_match_skills,
     team_trials_planned_runner_detail, team_trials_planned_runner_order,
     team_trials_rules_view, team_trials_sparks_view, team_trials_week_detail, team_trials_week_list,
 )
@@ -349,6 +350,7 @@ urlpatterns = [
     path("team-trials/weeks", team_trials_week_list, name="team-trials-week-list"),
     path("team-trials/weeks/<str:week_start>", team_trials_week_detail, name="team-trials-week-detail"),
     path("team-trials/matches", team_trials_match_list, name="team-trials-match-list"),
+    path("team-trials/matches/skills", team_trials_match_skills, name="team-trials-match-skills"),
     path("team-trials/matches/<int:match_id>", team_trials_match_detail, name="team-trials-match-detail"),
     # Every skill a player may read about, and one skill in full: the Skills
     # page and the guide editor's picker. Public, cached. → views/skills.py

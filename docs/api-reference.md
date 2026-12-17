@@ -1359,6 +1359,7 @@ the same early-access `403` as the lineups.
 | `GET /team-trials/matches` | | `{"matches": [...]}`, the newest 500, newest first |
 | `POST /team-trials/matches` | `{"matches": [match, ...]}`, 1 to 50 | `{"matches": [{id, played_at, new}], "weeks": [week, ...]}` |
 | `DELETE /team-trials/matches/<id>` | | `204`, also when there was no row; its week stays as it is |
+| `GET /team-trials/matches/skills` | | `{"runners": [{import_key, race, skills: [[id, fired, of], ...]}]}` |
 
 ```json
 { "played_at": "2026-12-15T09:15:00Z", "score": 905945, "victory": 26829, "races_won": 4,
@@ -1382,9 +1383,14 @@ the same early-access `403` as the lineups.
   when the site has no such row. `style` may be `""`.
 - `score` is the game's total with the Victory line; a runner's `score` is hers as the game
   shows it, `base` before bonuses. `skills` (`[id, level]` pairs) and `fired` are stored and
-  not sent back: nothing reads them yet.
+  not sent back here; `/team-trials/matches/skills` sends them as a tally.
 - GET's match also carries `id` and `week_start`; its runners are in the game's race order,
   Ace first: `{race, position, card, uma, trained_uma, import_key, style, place, score, base}`.
+- **The skill tally** (`GET /team-trials/matches/skills`), for the race page's "fired in 4 of
+  6": per veteran (`import_key`) and race, over the same newest 500 matches, each skill she
+  carried as `[game id, fired, of]`, `of` the matches she carried it in. A match where no
+  runner fired anything had no readable replay and is left out; a runner with no
+  `import_key` is left out; a fired id she does not carry is ignored. One query.
 - Refused with `400 {"error": "<a sentence>"}`, nothing saved: a match from a week that has
   not started or is before the game, the same `played_at` twice, two runners in one place,
   more than 50 matches, a place past 12.

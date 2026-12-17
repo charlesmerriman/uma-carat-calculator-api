@@ -322,7 +322,8 @@ class TeamTrialsMatchRunner(models.Model):
     `score` is her points as the game shows them; `base` is before bonuses,
     the figure "top of her three" compares. `skills` ([[id, level], ...]) and
     `fired` ([id, ...]) are the game's skill ids, kept because a file's
-    replay ages out and they cannot be read later; nothing reads them yet.
+    replay ages out and they cannot be read later; the race page's "fired in
+    4 of 6" reads them (team_trials_matches.skill_tally).
     """
 
     match = models.ForeignKey(TeamTrialsMatch, on_delete=models.CASCADE, related_name="runners")

@@ -12,6 +12,7 @@ DELETE /team-trials/weeks/<monday> remove it.
 GET /team-trials/matches           the caller's stored matches: {matches}.
 POST /team-trials/matches          store up to 50: {matches}. Counts new ones into their weeks.
 DELETE /team-trials/matches/<id>   remove one. Its week stays as it is.
+GET /team-trials/matches/skills    how often each veteran's skills fired: {runners}.
 
 THE RULES
 
@@ -143,7 +144,16 @@ GET answers the newest 500, newest first:
                            style, place, score, base}]}]}
 
 Runners in the game's race order, Ace first. `skills` and `fired` are stored
-but not sent: nothing reads them yet.
+but not sent here: the race page reads them as a tally, from its own route
+(500 matches of fifteen runners' skill lists would be megabytes, and the board
+reads this list too):
+
+    GET /team-trials/matches/skills
+    {runners: [{import_key, race, skills: [[id, fired, of], ...]}]}
+
+per veteran and race over the same newest 500, `of` the matches she carried
+the skill in and `fired` how many of those it fired in. A match with no
+replay is left out (team_trials_matches.skill_tally).
 
 Token auth. While the page is in early access (EARLY_ACCESS_ONLY) the lineup
 and week routes answer 403 to an account without it. A refusal is a 400 with
@@ -616,6 +626,14 @@ def team_trials_match_list(request):
         "matches": [{"id": row.id, "played_at": row.played_at, "new": new} for row, new in stored],
         "weeks": [serialize_week(week) for week in weeks],
     })
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def team_trials_match_skills(request):
+    if _locked(request.user):
+        return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
+    return Response({"runners": team_trials_matches.skill_tally(request.user)})
 
 
 @api_view(["DELETE"])
