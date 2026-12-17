@@ -404,12 +404,18 @@ class OldTabTests(PlanFixture):
         self.assertEqual((slot.retrain, slot.planned_runner.key, slot.target_score), (True, uuid.UUID(key), None))
         self.assertEqual(self.stored(key).target_score, 21000)
 
-    def test_a_stronger_veteran_whose_plan_has_no_target_turns_plain(self):
-        key = self.link(self.oguri, self.vet_oguri)
+    def test_a_stronger_veteran_whose_plan_has_no_target_stays_stronger(self):
+        # A deck and parents, no target yet: still hers, still stronger.
+        key = self.link(self.oguri, self.vet_oguri, cards=self.deck())
         self.saved({"mile": [self.old_slot(self.oguri, self.vet_oguri)]})
         slot = self.slot_of(self.oguri)
-        self.assertEqual((slot.retrain, slot.planned_runner), (False, None))
-        self.assertTrue(TeamTrialsPlannedRunner.objects.filter(key=key).exists())
+        self.assertEqual((slot.retrain, slot.planned_runner.key), (True, uuid.UUID(key)))
+
+    def test_a_veteran_with_no_plan_is_still_read_from_her_target(self):
+        self.saved({"mile": [self.old_slot(self.oguri, self.vet_oguri)]})
+        self.assertFalse(self.slot_of(self.oguri).retrain)
+        self.saved({"mile": [self.old_slot(self.oguri, self.vet_oguri, target_score=20000)]})
+        self.assertTrue(self.slot_of(self.oguri).retrain)
 
     def test_a_plan_slot_that_gains_a_veteran_is_a_new_place(self):
         self.link(self.oguri)

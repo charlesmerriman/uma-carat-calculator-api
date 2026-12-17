@@ -1241,8 +1241,9 @@ auth. While the planner is in early access, both routes answer `403` to an accou
 - `retrain` (`true`/`false`) is "the same uma, stronger": her veteran trained again. It is kept
   only on the goal lineup on a slot with a veteran, and saved `false` anywhere else (dropped,
   not refused); `null` is a `400`. **Left out, it is an old tab's save** (a page loaded before
-  the field), read the old way: `true` on a goal veteran with a target score (or, for a slot
-  that keeps a plan, the plan's), else `false`. Out, it is always present.
+  the field), read the old way: `true` on a goal veteran with a target score, else `false`;
+  and `true` on a goal veteran that keeps her plan (below), since only a stronger veteran holds
+  one. Out, it is always present.
 - `planned_runner` is the `key` of the plan the slot runs (below), or `null`. In, it must be
   one of the caller's plans, of the slot's race and uma; the slot then takes the plan's
   `style`, and its own `target_score` is saved `null` (the plan holds it). A plain veteran (no

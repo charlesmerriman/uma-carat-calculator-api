@@ -235,16 +235,16 @@ def _retrain(kind, row, plan=None):
     same release, so only a tab left open across the deploy does it
     (notes/team-trials-plan-2.md, PR 5.1).
 
-    `plan` is the plan the slot would hold (_plans). Once she holds one her
-    target lives on the plan and the slot reads back NULL, so an old tab
-    resends null after its first save: the plan's target counts as hers, or
-    that second save would turn her back into a plain veteran (PR 5.2).
+    `plan` is the plan the slot would hold (_plans). An old tab's veteran
+    that KEEPS a plan is stronger, whatever the targets say: only a stronger
+    veteran holds one, and her target lives on the plan (her slot reads back
+    NULL, and a plan may have a deck and no target at all), so reading the
+    sent target would unlink a plan the tab cannot see (PR 5.2).
     """
     if kind != TeamTrialsLineupKind.GOAL or not row.get("trained_uma"):
         return False
     if "retrain" in row:
         return row["retrain"]
-    target = row.get("target_score")
-    if target is None and plan is not None:
-        target = plan.target_score
-    return target is not None
+    if plan is not None and "planned_runner" not in row:
+        return True
+    return row.get("target_score") is not None

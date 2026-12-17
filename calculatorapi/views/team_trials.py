@@ -45,7 +45,7 @@ nullable; models/team_trials.py says when each is read. `retrain` (true or
 false) is "the same uma, stronger", kept only on the goal lineup with a
 veteran and saved false anywhere else. LEFT OUT, it is an old tab's save (one
 loaded before the field), read the old way: true on a Goal veteran with a
-target score (team_trials_lineups._retrain).
+target score, or one that keeps her plan (team_trials_lineups._retrain).
 
 `planned_runner` is the key of the plan the slot runs (below), or null. In,
 it must be one of the caller's plans, of the slot's race and uma; the slot

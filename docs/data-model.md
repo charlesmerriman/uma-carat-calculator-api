@@ -1322,7 +1322,8 @@ The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
   a linked slot's `target_score` NULL. A plain veteran holds no plan (`save_lineup` drops it);
   a stronger one and a slot with no veteran may. A save with no `planned_runner` key (an old
   tab) keeps the plan the old slot held in the same race, the same veteran or the same uma,
-  read inside the save's lock before the delete (`team_trials_lineups._plans`).
+  read inside the save's lock before the delete (`team_trials_lineups._plans`); a goal veteran
+  that keeps one stays stronger, whatever target the tab sends.
 - **Early access first**: `views/team_trials.EARLY_ACCESS_ONLY` answers 403 to an account
   without it, the same gate the page has, until the page opens to everyone.
 - Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry, no
