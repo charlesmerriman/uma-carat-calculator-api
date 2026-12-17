@@ -1,5 +1,6 @@
 """
 GET /team-trials/rules             the game's Team Trials tables, whole. Public.
+GET /team-trials/sparks            every spark the game has, for typing a borrowed parent's. Public.
 GET /team-trials/lineups           the caller's two lineups and plans: {current, goal, planned_runners}.
 PUT /team-trials/lineups/<kind>    save one whole: {races}. kind: current | goal.
 PUT /team-trials/planned-runners/<key>     create or replace one plan.
@@ -11,6 +12,7 @@ DELETE /team-trials/weeks/<monday> remove it.
 GET /team-trials/matches           the caller's stored matches: {matches}.
 POST /team-trials/matches          store up to 50: {matches}. Counts new ones into their weeks.
 DELETE /team-trials/matches/<id>   remove one. Its week stays as it is.
+GET /team-trials/matches/skills    how often each veteran's skills fired: {runners}.
 
 THE RULES
 
@@ -25,6 +27,16 @@ Game data, the same for everyone, so it is public and browser-cached. What
 each field means is on scripts/extract_master_snapshot.py's
 extract_team_trials; why this is a file and not models is on
 calculatorapi/team_trials_rules.py.
+
+THE SPARKS
+
+    {sparks: [{id, kind, stars, name}]}   by id
+
+The game's spark list (models/spark.py), what a planned runner's borrowed
+parent's typed sparks are picked from. `id` is the game's factor id (Speed 1
+star is 101, Speed 3 stars 103), `kind` one of stat, aptitude, unique, skill,
+race, scenario, carnival, and `stars` 1..3. Public and browser-cached like
+the rules: it changes only when import_game_data runs on a deploy.
 
 A LINEUP, both ways (catalogue ids only, like a PvP team; the client draws
 names and art from GET /pvp-catalogue and veterans from GET /trained-umas):
@@ -63,7 +75,7 @@ the caller holds, in each race's bench order.
 PLANNED RUNNERS (team_trials_plans.py has the rules)
 
     plan = {key, race, uma, style, target_score, order, updated_at,
-            cards: [{slot, support_card}], parents: [{position, uma, trained_uma}]}
+            cards: [{slot, support_card}], parents: [{position, uma, trained_uma, sparks}]}
 
 An uma planned for one race, with the deck (slot 6 borrowed) and the two
 parents she is to be trained with. One list per race, shared by both lineups;
@@ -73,7 +85,16 @@ race's bench) or replaces it whole (200), and answers the plan. Refused: a
 changed race or uma, a 31st plan in a race, a deck PvP teams would refuse, a
 parent of the runner's own character or that cannot be trained, a veteran
 that is not the caller's or not of that outfit, one veteran as both parents.
-A new style is copied onto every slot holding her. DELETE answers 204 (also
+A new style is copied onto every slot holding her.
+
+A parent's `sparks` are a BORROWED parent's own, typed by the player: the
+game's factor ids (GET /team-trials/sparks), at most one blue, one pink and
+one green (her own unique skill's), each spark once, at most
+TEAM_TRIALS_TYPED_SPARKS_MAX. Refused on a parent with `trained_uma`: a
+veteran's sparks are read from her game data. Out, always a list (`[]` for
+none). In, LEFT OUT is a page older than the field: a parent of the same
+outfit in the same place keeps the sparks she had; `[]` clears them
+(team_trials_plans._sparks_to_write). DELETE answers 204 (also
 for a key already gone), or 400 while a slot holds her. The order PUT names
 the race's keys in their new order and answers {planned_runners: [plan, ...]},
 that race's bench; a key it does not know is skipped, and one it leaves out
@@ -123,7 +144,16 @@ GET answers the newest 500, newest first:
                            style, place, score, base}]}]}
 
 Runners in the game's race order, Ace first. `skills` and `fired` are stored
-but not sent: nothing reads them yet.
+but not sent here: the race page reads them as a tally, from its own route
+(500 matches of fifteen runners' skill lists would be megabytes, and the board
+reads this list too):
+
+    GET /team-trials/matches/skills
+    {runners: [{import_key, race, skills: [[id, fired, of], ...]}]}
+
+per veteran and race over the same newest 500, `of` the matches she carried
+the skill in and `fired` how many of those it fired in. A match with no
+replay is left out (team_trials_matches.skill_tally).
 
 Token auth, any account. (EARLY_ACCESS_ONLY, off since the page opened, makes
 the lineup, week, match and planned-runner routes answer 403 to an account
@@ -152,7 +182,9 @@ from calculatorapi.models import (
     TEAM_TRIALS_TARGET_SCORE_MAX,
     TEAM_TRIALS_RUNNER_SKILLS_MAX,
     TEAM_TRIALS_SUPPORT_MAX,
+    TEAM_TRIALS_TYPED_SPARKS_MAX,
     TEAM_TRIALS_WEEK_MATCHES_MAX,
+    Spark,
     TeamTrialsRace,
     TeamTrialsStyle,
     TeamTrialsWeekEnd,
@@ -178,6 +210,17 @@ _EARLY_ACCESS = {"error": "Team Trials is in early access for supporters right n
 @permission_classes([permissions.AllowAny])
 def team_trials_rules_view(request):  # pylint: disable=unused-argument
     response = Response(team_trials_rules.rules())
+    response["Cache-Control"] = RULES_CACHE_CONTROL
+    return response
+
+
+@api_view(["GET"])
+@permission_classes([permissions.AllowAny])
+def team_trials_sparks_view(request):  # pylint: disable=unused-argument
+    # One query over about 1,200 small rows; the browser keeps it an hour, and
+    # only the spark picker asks, so it needs no server cache.
+    sparks = Spark.objects.order_by("id").values("id", "kind", "stars", "name")
+    response = Response({"sparks": list(sparks)})
     response["Cache-Control"] = RULES_CACHE_CONTROL
     return response
 
@@ -296,6 +339,13 @@ class _PlanParentInput(serializers.Serializer):  # pylint: disable=abstract-meth
     uma = serializers.IntegerField(min_value=1)
     # The player's veteran of this outfit, or null for the outfit alone.
     trained_uma = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
+    # A borrowed parent's sparks as the player typed them: the game's factor
+    # ids. No default: a key left out stays out, which is how the save tells
+    # a page older than the field (keep what she had) from an emptied list
+    # (team_trials_plans._sparks_to_write).
+    sparks = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), max_length=TEAM_TRIALS_TYPED_SPARKS_MAX, required=False,
+    )
 
 
 class _PlanInput(serializers.Serializer):  # pylint: disable=abstract-method
@@ -344,7 +394,12 @@ def serialize_plan(plan):
         "updated_at": plan.updated_at,
         "cards": [{"slot": card.slot, "support_card": card.support_card_id} for card in plan.cards.all()],
         "parents": [
-            {"position": parent.position, "uma": parent.uma_id, "trained_uma": parent.trained_uma_id}
+            {
+                "position": parent.position,
+                "uma": parent.uma_id,
+                "trained_uma": parent.trained_uma_id,
+                "sparks": parent.sparks,
+            }
             for parent in plan.parents.all()
         ],
     }
@@ -572,6 +627,14 @@ def team_trials_match_list(request):
         "matches": [{"id": row.id, "played_at": row.played_at, "new": new} for row, new in stored],
         "weeks": [serialize_week(week) for week in weeks],
     })
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def team_trials_match_skills(request):
+    if _locked(request.user):
+        return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
+    return Response({"runners": team_trials_matches.skill_tally(request.user)})
 
 
 @api_view(["DELETE"])

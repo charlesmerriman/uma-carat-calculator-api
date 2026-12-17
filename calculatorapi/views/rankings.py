@@ -78,6 +78,7 @@ from calculatorapi.analytics.banners import (
 from calculatorapi.analytics.income_settings import income_settings, rank_distributions, selector_purchases
 from calculatorapi.analytics.people import engaged_subset, non_staff_users
 from calculatorapi.analytics.team_trials import tally as team_trials_tally
+from calculatorapi.analytics.team_trials_sitewide import match_tally, training_tally
 from calculatorapi.models import (
     PUBLISHED_VISIBILITIES, PVP_DECK_SIZE, PVP_TEAM_SIZE, BannerTimeline, PvpDeckSlot, PvpGuide, PvpRunRace,
     PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember, PvpUmaRecommendation, Scenario, SupportCard,
@@ -651,9 +652,17 @@ def team_trials_payload():
     """The Team Trials tab: every non-staff current lineup's linked runners,
     counted (analytics/team_trials.tally, the staff dashboard's own figures).
     What people plan and their goal lineups stay on the dashboard: the tab is
-    what players run. No Team Rank figure (that module says why)."""
+    what players run. No Team Rank figure (that module says why).
+
+    Beside them, across every player (analytics/team_trials_sitewide.py):
+    `matches`, each uma's scores and each skill's fires from stored matches,
+    and `training`, the decks and parents of the veterans players field."""
     counted = team_trials_tally()
-    return {key: counted[key] for key in ("lineups", "umas", "by_race")}
+    return {
+        **{key: counted[key] for key in ("lineups", "umas", "by_race")},
+        "matches": match_tally(),
+        "training": training_tally(),
+    }
 
 
 @gzip_page

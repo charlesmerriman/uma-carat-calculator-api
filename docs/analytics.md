@@ -237,6 +237,11 @@ counted under "Planned" and nowhere else. There is no Team Rank figure: the
 rating sum lives in the web app, and a second copy here would be a second
 place for it to be wrong. History tracks the lineup count.
 
+**Across every player** (`analytics/team_trials_sitewide.py`) is the Rankings tab's alone,
+not a dashboard table: each uma's average score per race and each skill's fire rate from
+stored matches, and the cards and parents of the veterans players field. The rules are in
+that module's docstring and `docs/api-reference.md` (`GET /rankings/team-trials`).
+
 ### Income settings and shop tickets
 
 Every income toggle a person can switch (all nine booleans on their stats), led

@@ -1201,6 +1201,19 @@ them as a parameter; nothing on the web hard-codes a score or a rate.
 - `rank_steps`: `name` is what the game draws on the step's icon. It is `null` for a step the
   game has added since the list was last read, never a guess.
 
+### `GET /team-trials/sparks`
+
+Every spark the game has (the `Spark` table), for typing a borrowed parent's sparks on a planned
+runner. Public, `Cache-Control: public, max-age=3600`, ordered by id.
+
+```json
+{"sparks": [{"id": 101, "kind": "stat", "stars": 1, "name": "Speed"},
+            {"id": 103, "kind": "stat", "stars": 3, "name": "Speed"}]}
+```
+
+`id` is the game's factor id (the spark's own number, then its stars); `kind` is `stat`,
+`aptitude`, `unique`, `skill`, `race`, `scenario` or `carnival`.
+
 ### `/team-trials/lineups`
 
 A player's two Team Trials lineups (`views/team_trials.py`, `team_trials_lineups.py`). Token
@@ -1279,7 +1292,8 @@ the pull planner's.
 {"key": "3f0c2a8e-5d1b-4c7e-9a62-1b0d7e4f9c31", "race": "mile", "uma": 12, "style": "late",
  "target_score": 21000, "order": 0, "updated_at": "2026-12-17T09:12:00Z",
  "cards": [{"slot": 1, "support_card": 501}, {"slot": 6, "support_card": 77}],
- "parents": [{"position": 1, "uma": 31, "trained_uma": 340}, {"position": 2, "uma": 8, "trained_uma": null}]}
+ "parents": [{"position": 1, "uma": 31, "trained_uma": 340, "sparks": []},
+             {"position": 2, "uma": 8, "trained_uma": null, "sparks": [103, 3202, 10040102, 2000101]}]}
 ```
 
 - **`key` is a UUID the page makes**, unique per account, so a plan made and slotted in one
@@ -1294,6 +1308,12 @@ the pull planner's.
 - **The parents**: positions 1 and 2; each an outfit that can be trained; never the runner's
   own character, in any outfit (two parents of one character are fine); a linked
   `trained_uma` is the caller's own veteran of that outfit; one veteran is never both parents.
+- **A borrowed parent's `sparks`** (one with no `trained_uma`) are the ones the player typed,
+  as factor ids from `GET /team-trials/sparks`: each spark once at one star level, at most one
+  blue (`stat`), one pink (`aptitude`) and one green (`unique`, her own outfit's), up to 30.
+  Refused on a linked veteran, whose sparks are read from her game data. Always a list on the
+  way out. A parent sent **without** the key (a page older than the field) keeps the sparks she
+  had when she is the same outfit in the same place; `[]` clears them.
 - **Refused** with `400 {"error": "<a sentence>"}`, changing nothing: the rules above, a 31st
   plan in one race (a full bench can still be edited), and a DELETE while a slot in either
   lineup holds her ("Take her off the lineup first.").
@@ -1341,6 +1361,7 @@ account, behind the same `EARLY_ACCESS_ONLY` switch as the lineups. A guest has 
 | `GET /team-trials/matches` | | `{"matches": [...]}`, the newest 500, newest first |
 | `POST /team-trials/matches` | `{"matches": [match, ...]}`, 1 to 50 | `{"matches": [{id, played_at, new}], "weeks": [week, ...]}` |
 | `DELETE /team-trials/matches/<id>` | | `204`, also when there was no row; its week stays as it is |
+| `GET /team-trials/matches/skills` | | `{"runners": [{import_key, race, skills: [[id, fired, of], ...]}]}` |
 
 ```json
 { "played_at": "2026-12-15T09:15:00Z", "score": 905945, "victory": 26829, "races_won": 4,
@@ -1364,9 +1385,14 @@ account, behind the same `EARLY_ACCESS_ONLY` switch as the lineups. A guest has 
   when the site has no such row. `style` may be `""`.
 - `score` is the game's total with the Victory line; a runner's `score` is hers as the game
   shows it, `base` before bonuses. `skills` (`[id, level]` pairs) and `fired` are stored and
-  not sent back: nothing reads them yet.
+  not sent back here; `/team-trials/matches/skills` sends them as a tally.
 - GET's match also carries `id` and `week_start`; its runners are in the game's race order,
   Ace first: `{race, position, card, uma, trained_uma, import_key, style, place, score, base}`.
+- **The skill tally** (`GET /team-trials/matches/skills`), for the race page's "fired in 4 of
+  6": per veteran (`import_key`) and race, over the same newest 500 matches, each skill she
+  carried as `[game id, fired, of]`, `of` the matches she carried it in. A match where no
+  runner fired anything had no readable replay and is left out; a runner with no
+  `import_key` is left out; a fired id she does not carry is ignored. One query.
 - Refused with `400 {"error": "<a sentence>"}`, nothing saved: a match from a week that has
   not started or is before the game, the same `played_at` twice, two runners in one place,
   more than 50 matches, a place past 12.
@@ -1651,6 +1677,27 @@ from fewer lineups is not sent, and `needs` says how many more it waits for, at 
 a list that stood under the floor is not kept in `previous` either
 (`rankings_snapshots.ranked_lists`). No Team Rank figure: the rating sum lives in the web
 app (`utils/teamTrialsRating.ts`).
+
+**Across every player** (`analytics/team_trials_sitewide.py`, owner 2026-12-17; no floor):
+each race also carries, and the top level carries for every race together,
+
+```json
+"scores":  [{"uma": 41, "average": 8412, "marks": 2, "ranked": true}],
+"skills":  [{"skill": 310, "rate": 0.62, "carried": 0.4}],
+"cards":   [{"card": 88, "share": 0.71}],
+"parents": [{"uma": 12, "share": 0.33}]
+```
+
+plus `by_uma: [{"uma", "cards", "parents"}]` at the top (each uma's own veterans, her top 6
+cards and 4 parents). `scores` (per race only) is each uma's average score in stored matches,
+the game's figure with bonuses, whole points; from 10 runs she is `ranked` and sorted by
+average, thinner rows follow most runs first, and `marks` is 1, 2 (10 runs) or 3 (50 runs).
+A skill's `rate` is its fires out of the runners carrying it, `carried` its share of runners,
+counting only races of a match with a replay (a race whose three runners fired nothing reads
+as no replay). A card's `share` is out of the fielded veterans with a deck, a parent's out of
+those with a lineage; a fielded veteran is one on a non-staff Current lineup or in a stored
+match, counted once. Every id is the site's. The limited answer cuts each list to 10 after
+what the page can't draw, and `by_uma` to the umas of the race lists it sends.
 
 ### `/pvp-teams`
 
