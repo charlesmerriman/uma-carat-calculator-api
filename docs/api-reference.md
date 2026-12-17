@@ -1201,6 +1201,32 @@ them as a parameter; nothing on the web hard-codes a score or a rate.
 - `rank_steps`: `name` is what the game draws on the step's icon. It is `null` for a step the
   game has added since the list was last read, never a guess.
 
+### `GET /team-trials/affinity`
+
+What a lineage's affinity (the game's △ ○ ◎) is added up from, as the game's own file gives it
+(`affinity.json` in the global snapshot, served whole like the rules). Public,
+`Cache-Control: public, max-age=3600`. The sum is the web's; `notes/affinity-notes.md` says
+which parts of it are confirmed.
+
+```json
+{
+  "relations": [{"type": 301, "point": 2, "members": [1001, 1002]}],
+  "ranks": [{"rank": 1, "min": 0, "max": 50}, {"rank": 2, "min": 51, "max": 150},
+            {"rank": 3, "min": 151, "max": 9999}],
+  "saddles": [{"id": 10, "group": 37, "type": 3, "grade": 100}]
+}
+```
+
+- `relations`: each relation group's points and its members, by character id (`card_id // 100`).
+  Two or three umas score the points of every group holding all of them. Only the characters
+  out on Global are listed, and a group with fewer than two of them is left out; a character in
+  no group is one the file doesn't know yet, not one with no affinity.
+- `ranks`: the three bands, 1 △, 2 ○, 3 ◎.
+- `saddles`: every win saddle, the ids a veteran's `win_saddle_id_array` lists. `group` is shared
+  by the same race at another venue. `type` 3 is a single G1; `type` 0 is a title (Triple
+  Crown and the like), whose `grade` is its first race's, so a G1 is told by `type`. `grade` is
+  `race.grade` (100 G1, 200 G2, 300 G3), `null` if the file lacks the race.
+
 ### `GET /team-trials/sparks`
 
 Every spark the game has (the `Spark` table), for typing a borrowed parent's sparks on a planned

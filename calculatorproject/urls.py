@@ -96,6 +96,7 @@ from calculatorapi.views.rankings import (
 )
 from calculatorapi.views.skills import skill_detail, skill_list
 from calculatorapi.views.team_trials import (
+    team_trials_affinity_view,
     team_trials_lineup_detail, team_trials_lineup_list, team_trials_match_detail, team_trials_match_list,
     team_trials_match_skills,
     team_trials_planned_runner_detail, team_trials_planned_runner_order,
@@ -334,6 +335,7 @@ urlpatterns = [
     # → views/team_trials.py
     path("team-trials/rules", team_trials_rules_view, name="team-trials-rules"),
     path("team-trials/sparks", team_trials_sparks_view, name="team-trials-sparks"),
+    path("team-trials/affinity", team_trials_affinity_view, name="team-trials-affinity"),
     # A player's two Team Trials lineups (current and goal), each saved whole.
     path("team-trials/lineups", team_trials_lineup_list, name="team-trials-lineup-list"),
     path("team-trials/lineups/<str:kind>", team_trials_lineup_detail, name="team-trials-lineup-detail"),

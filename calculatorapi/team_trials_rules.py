@@ -1,5 +1,5 @@
 """
-Team Trials' rule tables, as the game's own files give them.
+Team Trials' rule tables, and affinity's, as the game's own files give them.
 
 scripts/data/master_snapshot/team_trials.json holds six small lists (about 210
 rows): what each line of a race's score pays, the bonuses, how much of a
@@ -19,6 +19,12 @@ extractor. If a later feature needs to query a row, promote that table then
 
 The planner takes these from GET /team-trials/rules as a parameter, never as a
 frontend constant: a game update changes them without a web build.
+
+AFFINITY (affinity.json, GET /team-trials/affinity) is the second file served
+this way, for the same reasons: the relation groups, the three bands and the
+win saddles the planner adds a lineage's affinity up from
+(notes/affinity-notes.md; every field is on extract_affinity). Its own route,
+because only a plan with parents needs it, and the rules load with the page.
 """
 
 import json
@@ -41,4 +47,19 @@ def rules():
     missing = [section for section in SECTIONS if not payload.get(section)]
     if missing:
         raise ValueError(f"{RULES_FILE}: missing or empty: {', '.join(missing)}")
+    return payload
+
+
+AFFINITY_FILE = "affinity.json"
+AFFINITY_SECTIONS = ("relations", "ranks", "saddles")
+
+
+@lru_cache(maxsize=1)
+def affinity():
+    """affinity.json as one dict, read once per process like rules(), and
+    refused whole when a list is missing or empty."""
+    payload = json.loads((SNAPSHOT_DIR / AFFINITY_FILE).read_text(encoding="utf-8"))
+    missing = [section for section in AFFINITY_SECTIONS if not payload.get(section)]
+    if missing:
+        raise ValueError(f"{AFFINITY_FILE}: missing or empty: {', '.join(missing)}")
     return payload

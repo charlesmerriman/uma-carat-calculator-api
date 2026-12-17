@@ -2471,13 +2471,21 @@ id), `team_stadium_score_bonus` (named by 148), `support_card_team_score_bonus`,
 (`extract_team_trials`). `calculatorapi/team_trials_rules.py` reads the file once per process
 and `GET /team-trials/rules` serves it whole.
 
-**It is the one snapshot file the API serves as it is, with no import and no model.** Every
+**It and `affinity.json` are the two snapshot files the API serves as they are, with no import
+and no model.** Every
 other game table goes `master.mdb` → snapshot JSON → `import_game_data` → a model. These are
 only ever read whole, by one page, and never joined to anything, so a model each would be
 five models, five admin decisions and a migration for no query anyone runs. The cost is a
 second way for game data to reach the site, so the file sits beside the other snapshots, is
 written by the same extractor and is refreshed by the same daily check. If a later feature
 needs to query a row, promote that table then.
+
+`affinity.json` (2026-12-17) is the second, for the same reasons: the relation groups with their
+points and members (`succession_relation`, `succession_relation_member`), the three bands
+(`succession_relation_rank`) and every win saddle with its group, type and first race's grade
+(`single_mode_wins_saddle`), written by `extract_affinity` and served by
+`GET /team-trials/affinity`. The Team Trials planner adds a lineage's affinity up from it; what
+is confirmed about that sum is in `notes/affinity-notes.md`.
 
 **A Team Rank step's name is not in the game's database.** It is drawn into the step's icon,
 so `TEAM_RANK_NAMES` in the extractor is a hand list of 75, read off the icons. A step the

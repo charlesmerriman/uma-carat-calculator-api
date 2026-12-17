@@ -135,8 +135,9 @@ live in the admin, and outfits and cards already wait for their release dates. T
 can't say which version is live; whoever marks it decides. Writing `characters.json` also refreshes `calculatorapi/data/character_colours.json`,
 which belongs in the same commit.
 
-The global extract also writes `team_trials.json`, Team Trials' rule tables. Nothing imports
-it: the API serves the file as it is (`GET /team-trials/rules`), so a change to it is live on
+The global extract also writes `team_trials.json`, Team Trials' rule tables, and
+`affinity.json`, the game's affinity tables. Nothing imports them: the API serves each file as
+it is (`GET /team-trials/rules`, `GET /team-trials/affinity`), so a change to either is live on
 the next deploy (`docs/data-model.md`, "Team Trials rules").
 
 **The daily masterdata check does this by itself** (`.github/workflows/masterdata-check.yml`,
