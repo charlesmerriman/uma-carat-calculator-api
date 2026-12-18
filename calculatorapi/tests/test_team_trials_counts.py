@@ -143,7 +143,11 @@ class RankingsTabTests(TeamTrialsCountsFixture):
         body = client.get(URL).json()
         self.assertEqual((body["floor"], body["needs"], body["umas"]), (30, 27, []))
         sprint = next(row for row in body["by_race"] if row["race"] == "sprint")
-        self.assertEqual(sprint, {"race": "sprint", "needs": 27, "umas": [], "aces": [], "styles": {}, "spread": None})
+        # Across every player has no floor (test_team_trials_sitewide); nothing stored here.
+        self.assertEqual(sprint, {
+            "race": "sprint", "needs": 27, "umas": [], "aces": [], "styles": {}, "spread": None,
+            "scores": [], "skills": [], "cards": [], "parents": [],
+        })
 
     def test_at_the_floor_a_race_is_shares_of_the_lineups_holding_it(self):
         both = [("sprint", 1, self.bakushin, "front", True), ("sprint", 2, self.oguri, "pace", True)]

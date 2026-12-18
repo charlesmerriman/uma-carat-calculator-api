@@ -19,8 +19,11 @@ from calculatorapi.content_snapshot import (
     content_models,
 )
 from calculatorapi.management.commands import pull_prod_content
-from calculatorapi.models import BannerTimeline, ClubRank, Plan
+from calculatorapi.models import (
+    BannerTimeline, ChampionsMeeting, ClubRank, LeagueOfHeroes, Plan, PvpGuide,
+)
 from .base import CalculatorTestCase
+from .factories import make_champions_meeting, make_league_of_heroes
 
 
 def write_snapshot(folder, rows):
@@ -72,7 +75,10 @@ class LoadContentSnapshotTests(CalculatorTestCase):
         self.folder = folder.name
 
     def load(self, rows):
-        call_command("load_content_snapshot", write_snapshot(self.folder, rows), stdout=StringIO())
+        """Run the command on these rows; returns what it printed."""
+        out = StringIO()
+        call_command("load_content_snapshot", write_snapshot(self.folder, rows), stdout=out)
+        return out.getvalue()
 
     def test_refuses_a_database_that_is_not_sqlite(self):
         ClubRank.objects.create(name="Local", income_amount=1)
@@ -118,6 +124,47 @@ class LoadContentSnapshotTests(CalculatorTestCase):
 
         placed = BannerTimeline.objects.get(name="Transcend")
         self.assertEqual(placed.offset_relative_to.name, "Duramente")
+
+    def test_a_field_retired_from_the_model_still_loads(self):
+        """Production runs the release before a field leaves the model, so its
+        dump still names the field (PvpGuide.is_published, 0185). The load
+        skips it rather than refusing the whole snapshot, and the column that
+        stays behind fills from its database default."""
+        guide = PvpGuide.objects.create(champions_meeting=make_champions_meeting(), visibility="public")
+        rows = dump("calculatorapi.ChampionsMeeting", "calculatorapi.PvpGuide")
+        for row in rows:
+            if row["model"] == "calculatorapi.pvpguide":
+                row["fields"]["is_published"] = True
+
+        self.load(rows)
+
+        self.assertEqual(PvpGuide.objects.get(pk=guide.pk).visibility, "public")
+
+    def test_the_retired_stat_recommendations_load_and_are_named(self):
+        """The same for the five *_recommendation columns on both race events
+        (0186), with non-zero values so a skip can't pass by matching the
+        default. The load says which fields it skipped, so a checkout behind
+        production can't drop a value without a word."""
+        cm = make_champions_meeting(name="CM Retired")
+        loh = make_league_of_heroes(name="LoH Retired")
+        rows = dump("calculatorapi.ChampionsMeeting", "calculatorapi.LeagueOfHeroes")
+        for row in rows:
+            for stat in ("speed", "stamina", "power", "guts", "wit"):
+                row["fields"][f"{stat}_recommendation"] = 900
+
+        printed = self.load(rows)
+
+        self.assertEqual(ChampionsMeeting.objects.get(pk=cm.pk).name, "CM Retired")
+        self.assertEqual(LeagueOfHeroes.objects.get(pk=loh.pk).name, "LoH Retired")
+        self.assertIn("Skipped fields", printed)
+        for name in ("calculatorapi.championsmeeting.speed_recommendation",
+                     "calculatorapi.leagueofheroes.wit_recommendation"):
+            self.assertIn(name, printed)
+
+    def test_a_snapshot_matching_the_models_skips_nothing(self):
+        make_champions_meeting()
+        printed = self.load(dump("calculatorapi.ChampionsMeeting"))
+        self.assertNotIn("Skipped fields", printed)
 
     def test_local_accounts_and_their_rows_survive(self):
         user = get_user_model().objects.create(username="local")

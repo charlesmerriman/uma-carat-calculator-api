@@ -536,7 +536,7 @@ def pass_text(variable, clauses):  # pylint: disable=too-many-return-statements,
     return None
 
 
-def counted_text(variable, clauses):  # pylint: disable=too-many-return-statements
+def counted_text(variable, clauses):  # pylint: disable=too-many-return-statements,too-many-branches
     """The variables read as a count or a threshold: timers, skills used,
     runners around; then stats and ranks (standing_text)."""
     low, high, equal, not_equal = bounds(clauses)
@@ -553,6 +553,11 @@ def counted_text(variable, clauses):  # pylint: disable=too-many-return-statemen
         return f"Having used {high} or fewer {SKILL_COUNTS[variable]}"  # 110151, the other branch of "at least 7"
     if variable == "activate_count_all_team" and only_low:
         return f"After your team uses {low} or more skills"  # 1300061 チームでスキルを6回以上発動すると
+    # Green skills activated this race (Daptrius, board, 2026-12-17; 熱烈峻厳). Kept out of
+    # SKILL_COUNTS on purpose: that map also feeds the course map's chain_for, and green
+    # skills have no place on the course to chain from.
+    if variable == "activate_count_param_skill" and only_low:
+        return f"With {low} or more green skills activated"
     if variable == "fan_count" and only_low:
         return f"With {number(low)} or more fans"  # 120061 ファンが146,738人以上なら
     if variable == "succession_skill_count" and only_low:

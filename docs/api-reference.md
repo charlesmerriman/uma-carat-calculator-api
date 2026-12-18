@@ -823,7 +823,7 @@ may hold `==highlight==` spans the client renders red.
 
 ```json
 { "event_type": "champions_meeting", "event": 12, "visibility": "public", "tools_public": false,
-  "is_published": true, "updated_at": "ISO8601",
+  "updated_at": "ISO8601",
   "scenario": {"id": 3, "name": "Grand Live", "image": "url | null"},
   "style_ranking": "Front >> Runaway >= End > Late > Pace",
   "short_description": "markdown", "meta_analysis": "markdown", "under_construction": false,
@@ -1201,6 +1201,45 @@ them as a parameter; nothing on the web hard-codes a score or a rate.
 - `rank_steps`: `name` is what the game draws on the step's icon. It is `null` for a step the
   game has added since the list was last read, never a guess.
 
+### `GET /team-trials/affinity`
+
+What a lineage's affinity (the game's △ ○ ◎) is added up from, as the game's own file gives it
+(`affinity.json` in the global snapshot, served whole like the rules). Public,
+`Cache-Control: public, max-age=3600`. The sum is the web's; `notes/affinity-notes.md` says
+which parts of it are confirmed.
+
+```json
+{
+  "relations": [{"type": 301, "point": 2, "members": [1001, 1002]}],
+  "ranks": [{"rank": 1, "min": 0, "max": 50}, {"rank": 2, "min": 51, "max": 150},
+            {"rank": 3, "min": 151, "max": 9999}],
+  "saddles": [{"id": 10, "group": 37, "type": 3, "grade": 100}]
+}
+```
+
+- `relations`: each relation group's points and its members, by character id (`card_id // 100`).
+  Two or three umas score the points of every group holding all of them. Only the characters
+  out on Global are listed, and a group with fewer than two of them is left out; a character in
+  no group is one the file doesn't know yet, not one with no affinity.
+- `ranks`: the three bands, 1 △, 2 ○, 3 ◎.
+- `saddles`: every win saddle, the ids a veteran's `win_saddle_id_array` lists. `group` is shared
+  by the same race at another venue. `type` 3 is a single G1; `type` 0 is a title (Triple
+  Crown and the like), whose `grade` is its first race's, so a G1 is told by `type`. `grade` is
+  `race.grade` (100 G1, 200 G2, 300 G3), `null` if the file lacks the race.
+
+### `GET /team-trials/sparks`
+
+Every spark the game has (the `Spark` table), for typing a borrowed parent's sparks on a planned
+runner. Public, `Cache-Control: public, max-age=3600`, ordered by id.
+
+```json
+{"sparks": [{"id": 101, "kind": "stat", "stars": 1, "name": "Speed"},
+            {"id": 103, "kind": "stat", "stars": 3, "name": "Speed"}]}
+```
+
+`id` is the game's factor id (the spark's own number, then its stars); `kind` is `stat`,
+`aptitude`, `unique`, `skill`, `race`, `scenario` or `carnival`.
+
 ### `/team-trials/lineups`
 
 A player's two Team Trials lineups (`views/team_trials.py`, `team_trials_lineups.py`). Token
@@ -1208,7 +1247,7 @@ auth. While the planner is in early access, both routes answer `403` to an accou
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /team-trials/lineups` | | `{"current": lineup or null, "goal": lineup or null}`; `null` for one never saved |
+| `GET /team-trials/lineups` | | `{"current": lineup or null, "goal": lineup or null, "planned_runners": [plan, ...]}`; `null` for one never saved |
 | `PUT /team-trials/lineups/<kind>` | `{"races": {...}}` | the saved lineup. `kind` is `current` or `goal` |
 
 ```json
@@ -1218,10 +1257,12 @@ auth. While the planner is in early access, both routes answer `403` to an accou
     "sprint": [null, null, null],
     "mile": [
       {"uma": 12, "style": "pace", "trained_uma": 340,
-       "target_score": null, "target_distance": null, "target_surface": null, "target_style": null},
+       "target_score": null, "target_distance": null, "target_surface": null, "target_style": null,
+       "retrain": false, "planned_runner": null},
       null,
       {"uma": 31, "style": "end", "trained_uma": null,
-       "target_score": 18000, "target_distance": 8, "target_surface": 7, "target_style": 7}
+       "target_score": 18000, "target_distance": 8, "target_surface": 7, "target_style": 7,
+       "retrain": false, "planned_runner": null}
     ],
     "medium": [null, null, null], "long": [null, null, null], "dirt": [null, null, null]
   }
@@ -1236,10 +1277,72 @@ auth. While the planner is in early access, both routes answer `403` to an accou
 - `trained_uma` `null` is a plan: an uma the player has not trained yet. The targets are a
   score and three aptitude letters (1..8, G..S), all nullable. On the current lineup a slot
   with a veteran is saved without them.
+- `retrain` (`true`/`false`) is "the same uma, stronger": her veteran trained again. It is kept
+  only on the goal lineup on a slot with a veteran, and saved `false` anywhere else (dropped,
+  not refused); `null` is a `400`. **Left out, it is an old tab's save** (a page loaded before
+  the field), read the old way: `true` on a goal veteran with a target score, else `false`;
+  and `true` on a goal veteran that keeps her plan (below), since only a stronger veteran holds
+  one. Out, it is always present.
+- `planned_runner` is the `key` of the plan the slot runs (below), or `null`. In, it must be
+  one of the caller's plans, of the slot's race and uma; the slot then takes the plan's
+  `style`, and its own `target_score` is saved `null` (the plan holds it). A plain veteran (no
+  `retrain`, or any veteran on the current lineup) holds no plan: one sent is dropped. `null`
+  unlinks; the plan stays on the bench. **Left out, it is an old tab's save**: each slot keeps
+  the plan the lineup's old slot held in the same race, matched by the same veteran, or for a
+  slot with no veteran the same uma; a number it sends as `target_score` is written to that
+  plan, and a `null` leaves the plan's target alone (the tab reads a linked slot's target back
+  as `null`). Nothing is refused on that path.
 - **A save replaces the whole lineup.** Refused with `400 {"error": "<a sentence>"}`: one
   veteran in two places, one character twice whatever the outfit, a veteran that is not the
-  caller's or not of the slot's outfit, an uma that cannot race, a fourth runner in a race. A
-  refused save changes nothing.
+  caller's or not of the slot's outfit, an uma that cannot race, a fourth runner in a race, a
+  plan in two places, a plan key the caller does not hold, a plan of another uma or race than
+  its slot's. A refused save changes nothing.
+
+### `/team-trials/planned-runners`
+
+The umas a player plans for each race, with the deck and the two parents she is to be trained
+with (`views/team_trials.py`, `team_trials_plans.py`; notes/team-trials-plan-2.md PR 5.2). One
+list per race, shared by both lineups; a lineup slot points at one by `key`. The list comes with
+`GET /team-trials/lineups`. Token auth and the same early-access gate. Not `/plans`: `Plan` is
+the pull planner's.
+
+| Route | Body | Answer |
+|---|---|---|
+| `PUT /team-trials/planned-runners/<key>` | `{race, uma, style, target_score?, cards?, parents?}` | the plan: `201` created, `200` replaced |
+| `DELETE /team-trials/planned-runners/<key>` | | `204`, also when there was no row; `400` while a slot holds her |
+| `PUT /team-trials/planned-runners/order` | `{"race": "mile", "keys": [key, ...]}` | `{"planned_runners": [plan, ...]}`, that race's bench in its new order |
+
+```json
+{"key": "3f0c2a8e-5d1b-4c7e-9a62-1b0d7e4f9c31", "race": "mile", "uma": 12, "style": "late",
+ "target_score": 21000, "order": 0, "updated_at": "2026-12-17T09:12:00Z",
+ "cards": [{"slot": 1, "support_card": 501}, {"slot": 6, "support_card": 77}],
+ "parents": [{"position": 1, "uma": 31, "trained_uma": 340, "sparks": []},
+             {"position": 2, "uma": 8, "trained_uma": null, "sparks": [103, 3202, 10040102, 2000101]}]}
+```
+
+- **`key` is a UUID the page makes**, unique per account, so a plan made and slotted in one
+  gesture needs no wait for a server id and a retried PUT never makes a second row. Another
+  account's key is just a key this one has not used.
+- **A PUT saves the plan whole**: the deck and parents it sends replace the stored ones. A new
+  plan goes to the foot of its race's bench (`order`). `race` and `uma` are fixed at creation
+  ("A plan keeps its uma and race."). A new `style` is copied onto every slot holding her.
+- **The deck** follows a PvP team's rules (`pvp_teams.check_deck`, then
+  `check_cards_on_site`): up to six cards, slot 6 the borrowed one, one card a slot, no card
+  twice unless it is a placeholder, every card on the site.
+- **The parents**: positions 1 and 2; each an outfit that can be trained; never the runner's
+  own character, in any outfit; the two parents never one character (two outfits, or one twice); a linked
+  `trained_uma` is the caller's own veteran of that outfit; one veteran is never both parents.
+- **A borrowed parent's `sparks`** (one with no `trained_uma`) are the ones the player typed,
+  as factor ids from `GET /team-trials/sparks`: each spark once at one star level, at most one
+  blue (`stat`), one pink (`aptitude`) and one green (`unique`, her own outfit's), up to 30.
+  Refused on a linked veteran, whose sparks are read from her game data. Always a list on the
+  way out. A parent sent **without** the key (a page older than the field) keeps the sparks she
+  had when she is the same outfit in the same place; `[]` clears them.
+- **Refused** with `400 {"error": "<a sentence>"}`, changing nothing: the rules above, a 31st
+  plan in one race (a full bench can still be edited), and a DELETE while a slot in either
+  lineup holds her ("Take her off the lineup first.").
+- **The order PUT** is forgiving: a key the race does not hold is skipped, a repeated key
+  counts once, and a plan it leaves out follows the listed ones in its old order.
 
 ### `/team-trials/weeks`
 
@@ -1271,6 +1374,53 @@ week, the week's best match. Token auth, and the same early-access `403` as the 
   not started or is before the game, an ending for the week still running, a top runner that
   cannot race, an address that is no date.
 
+### `/team-trials/matches`
+
+A player's stored Team Trials matches, read from umadump files in their browser, for a runner's
+figures over many matches (`views/team_trials.py`, `team_trials_matches.py`). Token auth, and
+the same early-access `403` as the lineups.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /team-trials/matches` | | `{"matches": [...]}`, the newest 500, newest first |
+| `POST /team-trials/matches` | `{"matches": [match, ...]}`, 1 to 50 | `{"matches": [{id, played_at, new}], "weeks": [week, ...]}` |
+| `DELETE /team-trials/matches/<id>` | | `204`, also when there was no row; its week stays as it is |
+| `GET /team-trials/matches/skills` | | `{"runners": [{import_key, race, skills: [[id, fired, of], ...]}]}` |
+
+```json
+{ "played_at": "2026-12-15T09:15:00Z", "score": 905945, "victory": 26829, "races_won": 4,
+  "won_races": ["sprint", "mile", "long", "dirt"], "support": 1229, "class_name": "Class 6",
+  "counted": false,
+  "runners": [{ "race": "sprint", "position": 1, "card": 100601, "import_key": 7001,
+                "style": "front", "place": 1, "score": 45000, "base": 36000,
+                "skills": [[200012, 1]], "fired": [200012] }] }
+```
+
+- **`played_at` is the match's address**: posting it again updates the match (its runners
+  replaced). `new` in the answer says which were new to the account.
+- **A new match counts into its week once** (matches + 1, the best and its top runner raised
+  when beaten, a tie keeps the row), oldest first. A match seen before only raises the best. A
+  match sent with `counted: true` (the page logged it before this route) is stored and not
+  counted. A match never starts a week that is not counted, and a week is never rebuilt from
+  stored matches. `weeks` is every week row the save changed, in the `/team-trials/weeks`
+  shape.
+- **The server links**: `card` is the outfit's game id and `import_key` the veteran's; the
+  answer's runners carry `uma` and `trained_uma` (the caller's own veterans only), `null`
+  when the site has no such row. `style` may be `""`.
+- `score` is the game's total with the Victory line; a runner's `score` is hers as the game
+  shows it, `base` before bonuses. `skills` (`[id, level]` pairs) and `fired` are stored and
+  not sent back here; `/team-trials/matches/skills` sends them as a tally.
+- GET's match also carries `id` and `week_start`; its runners are in the game's race order,
+  Ace first: `{race, position, card, uma, trained_uma, import_key, style, place, score, base}`.
+- **The skill tally** (`GET /team-trials/matches/skills`), for the race page's "fired in 4 of
+  6": per veteran (`import_key`) and race, over the same newest 500 matches, each skill she
+  carried as `[game id, fired, of]`, `of` the matches she carried it in. A match where no
+  runner fired anything had no readable replay and is left out; a runner with no
+  `import_key` is left out; a fired id she does not carry is ignored. One query.
+- Refused with `400 {"error": "<a sentence>"}`, nothing saved: a match from a week that has
+  not started or is before the game, the same `played_at` twice, two runners in one place,
+  more than 50 matches, a place past 12.
+
 ### `GET /pvp-catalogue`
 
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and
@@ -1290,9 +1440,13 @@ carries the same map as a top-level key for the planner's, Timeline's, Legend Ra
 Selectors' searches, which is why its cards carry `character_id` and `/umas` and the legend
 races' umas carry `game_id`.
 
+An uma's `trained_icon` (`Uma.trained_icon`, notes/team-trials-plan-2.md PR 3) is the game's
+own portrait already inside its gold (or silver) horseshoe frame, or `null` until linked. Only
+the Team Trials page draws it, in place of its drawn ring, so this is the one route that sends it.
+
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",
-            "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
+            "trained_icon": "url | null", "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
             "apt": {"turf": 8, "dirt": 1, "short": 6, "mile": 8, "medium": 7, "long": 4,
                     "front": 8, "pace": 5, "late": 2, "end": 1},
             "skills": [{"skill": 210, "source": "unique", "level": 1}]}],
@@ -1547,6 +1701,27 @@ from fewer lineups is not sent, and `needs` says how many more it waits for, at 
 a list that stood under the floor is not kept in `previous` either
 (`rankings_snapshots.ranked_lists`). No Team Rank figure: the rating sum lives in the web
 app (`utils/teamTrialsRating.ts`).
+
+**Across every player** (`analytics/team_trials_sitewide.py`, owner 2026-12-17; no floor):
+each race also carries, and the top level carries for every race together,
+
+```json
+"scores":  [{"uma": 41, "average": 8412, "marks": 2, "ranked": true}],
+"skills":  [{"skill": 310, "rate": 0.62, "carried": 0.4}],
+"cards":   [{"card": 88, "share": 0.71}],
+"parents": [{"uma": 12, "share": 0.33}]
+```
+
+plus `by_uma: [{"uma", "cards", "parents"}]` at the top (each uma's own veterans, her top 6
+cards and 4 parents). `scores` (per race only) is each uma's average score in stored matches,
+the game's figure with bonuses, whole points; from 10 runs she is `ranked` and sorted by
+average, thinner rows follow most runs first, and `marks` is 1, 2 (10 runs) or 3 (50 runs).
+A skill's `rate` is its fires out of the runners carrying it, `carried` its share of runners,
+counting only races of a match with a replay (a race whose three runners fired nothing reads
+as no replay). A card's `share` is out of the fielded veterans with a deck, a parent's out of
+those with a lineage; a fielded veteran is one on a non-staff Current lineup or in a stored
+match, counted once. Every id is the site's. The limited answer cuts each list to 10 after
+what the page can't draw, and `by_uma` to the umas of the race lists it sends.
 
 ### `/pvp-teams`
 
@@ -2067,8 +2242,8 @@ supporters have not been cleared for publication. Throttled at 12/hour
 (`patreon_sync` scope).
 
 This endpoint **cannot publish a name**: it takes no caller-supplied content and
-runs the same `apply_patreon_import` as every other path, which never writes
-`is_public`. The worst a stolen key achieves is an early refresh and some spent
+runs the same `apply_patreon_import` as every other path, which never writes to
+an account, and only an account's own display name is ever listed. The worst a stolen key achieves is an early refresh and some spent
 Patreon quota.
 
 ---

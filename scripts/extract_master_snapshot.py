@@ -28,7 +28,8 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   skill_text_ahead.json  global only: skills the client has official English
                       text for but does not define yet: id, name, description
   cards.json          every uma outfit ("card"): names, initial stars, running
-                      style, growth bonuses, and per-star stats + aptitudes
+                      style, growth bonuses, per-star stats + aptitudes, and
+                      the race dress she wears at her top star (race_dresses)
   card_skills.json    which skills each outfit has: unique / innate / awakening
   support_cards.json  every support card: names, rarity, type, character, and
                       a group card's `members` (the umas it stands for)
@@ -76,8 +77,14 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   team_trials.json    global only: Team Trials' rule tables (see
                       extract_team_trials): the score lines, the bonuses, the
                       aptitude rates, the Team Rank steps and the classes. The
-                      one file the API serves as it is, with no import and no
-                      model (calculatorapi/team_trials_rules.py)
+                      one of two files the API serves as it is, with no import
+                      and no model (calculatorapi/team_trials_rules.py)
+  affinity.json       global only: what the game's affinity (the △ ○ ◎ between
+                      a trainee and her legacies) is built from (see
+                      extract_affinity): the relation groups with their points
+                      and members, the three bands, and every win saddle with
+                      its group and grade. Served as it is, like
+                      team_trials.json (GET /team-trials/affinity)
 
 What the ids encode, because the import asserts on it:
 
@@ -494,6 +501,24 @@ def first_release_dates(conn):
     return first
 
 
+def race_dresses(conn):
+    """{card id: the race dress of the outfit's top star}.
+
+    card_rarity_data carries a dress per star: a ★1/★2 outfit races in the
+    common tracksuit (dress 101) until ★3, and from ★3 up every row of a card
+    names its own outfit. So the top star's row is the outfit's dress. It is
+    usually the card id, but not always: card 102602 races in dress 102613 and
+    100402 in 100430, which is why the icon linker reads this and never the id.
+    """
+    dresses = {}
+    # Ordered by star, so each card ends on its top star's row.
+    for card_id, dress_id in conn.execute(
+        "SELECT card_id, race_dress_id FROM card_rarity_data ORDER BY card_id, rarity"
+    ):
+        dresses[card_id] = dress_id
+    return dresses
+
+
 def extract_cards(conn):  # pylint: disable=too-many-locals
     """Outfits with their per-star rows. Also returns the unique-skill rows."""
     full_names = text_map(conn, TEXT_CARD_FULL)
@@ -523,6 +548,7 @@ def extract_cards(conn):  # pylint: disable=too-many-locals
         })
 
     first_release = first_release_dates(conn)
+    dresses = race_dresses(conn)
 
     cards, card_skills = [], []
     for row in conn.execute("SELECT * FROM card_data ORDER BY id"):
@@ -539,6 +565,10 @@ def extract_cards(conn):  # pylint: disable=too-many-locals
             "default_rarity": row["default_rarity"],
             "running_style": RUNNING_STYLES.get(row["running_style"], str(row["running_style"])),
             "growth": stat_block(row, "talent_"),
+            # The outfit she races in at her top star (race_dresses). Not the
+            # card id: link_borderless_art --kind trained joins the game's
+            # trained_chr_icon_<character>_<dress>_<variant> files on it.
+            "race_dress_id": dresses.get(card_id),
             "stars": stars,
             # When the outfit first became obtainable on this region (a gacha
             # or a main story reward), as unix seconds: card_data carries no
@@ -1412,6 +1442,83 @@ def extract_team_trials(conn):
     }
 
 
+def extract_affinity(conn):
+    """
+    What the game's affinity is built from (notes/affinity-notes.md), whole,
+    for the Team Trials planner. Read only by that page and never joined to
+    anything, so it ships as a file the API serves as it is, like
+    team_trials.json.
+
+      relations   succession_relation + succession_relation_member: each
+                  relation group's `type`, its `point` (1, 2, 7 or 8) and the
+                  character ids that belong to it (`members`, sorted). A pair
+                  or trio of umas scores the points of every group holding all
+                  of them. The file does not name the groups. Global's client
+                  lists only the characters out on Global, so a group with
+                  fewer than two of them can't hold any pair yet and is left
+                  out; a character with no group at all is one the client
+                  doesn't know (the page then treats her parts as unknown,
+                  never as 0).
+      ranks       succession_relation_rank: each band's `rank` (1 △, 2 ○,
+                  3 ◎) and its `min` and `max` total.
+      saddles     single_mode_wins_saddle: every win saddle (a veteran's
+                  `win_saddle_id_array` lists them by id) with its `group`
+                  (the same race at another venue shares one), its `type`
+                  and the `grade` of its first race (race.grade: 100 G1,
+                  200 G2, 300 G3). Type 3 is a single G1 race; type 0 is a
+                  title such as the Triple Crown, whose first race is a G1
+                  too, so a G1 is told by `type`, never by `grade` alone.
+    """
+    members = {}
+    for row in conn.execute(
+        "SELECT relation_type, chara_id FROM succession_relation_member ORDER BY relation_type, chara_id"
+    ):
+        members.setdefault(row["relation_type"], []).append(row["chara_id"])
+    relations = [
+        {"type": row["relation_type"], "point": row["relation_point"], "members": members[row["relation_type"]]}
+        for row in conn.execute("SELECT * FROM succession_relation ORDER BY relation_type")
+        if len(members.get(row["relation_type"], ())) >= 2
+    ]
+    ranks = [
+        {"rank": row["relation_rank"], "min": row["rank_value_min"], "max": row["rank_value_max"]}
+        for row in conn.execute("SELECT * FROM succession_relation_rank ORDER BY relation_rank")
+    ]
+    # LEFT JOIN: a saddle whose race the file lacks keeps a null grade rather
+    # than vanishing (none does in 10008900).
+    saddles = [
+        {"id": row["id"], "group": row["group_id"], "type": row["win_saddle_type"], "grade": row["grade"]}
+        for row in conn.execute(
+            """
+            SELECT s.id, s.group_id, s.win_saddle_type, r.grade
+            FROM single_mode_wins_saddle s
+            LEFT JOIN race_instance ri ON ri.id = s.race_instance_id_1
+            LEFT JOIN race r ON r.id = ri.race_id
+            ORDER BY s.id
+            """
+        )
+    ]
+    return {"relations": relations, "ranks": ranks, "saddles": saddles}
+
+
+# The snapshot files the API serves as they are, with no import and no model
+# (calculatorapi/team_trials_rules.py): the table that says the client has
+# them, and the reader.
+SERVED_FILES = {
+    "team_trials.json": ("team_stadium_raw_score", extract_team_trials),
+    "affinity.json": ("succession_relation", extract_affinity),
+}
+# What meta.json counts of each (count name: list): the lists that grow with the game.
+SERVED_COUNTS = {
+    "team_trials.json": {"team_trials_scores": "scores", "team_trials_rank_steps": "rank_steps"},
+    "affinity.json": {"affinity_relations": "relations", "affinity_saddles": "saddles"},
+}
+
+
+def served_files(conn):
+    """Every served file whose tables this client has."""
+    return {name: reader(conn) for name, (table, reader) in SERVED_FILES.items() if has_table(conn, table)}
+
+
 def merged_character_colours(snapshot_dirs):
     """Both snapshots' characters.json as one map. Global's pair wins where
     both have a character: it is the client a player here looks at."""
@@ -1460,9 +1567,8 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
                 },
                 "support_effect_types.json": extract_support_effect_types(conn),
             }
-            # Team Trials' rule tables, served as they are (no import).
-            if has_table(conn, "team_stadium_raw_score"):
-                region_only["team_trials.json"] = extract_team_trials(conn)
+            # Team Trials' rule tables and affinity's, served as they are (no import).
+            region_only.update(served_files(conn))
         # The course links come from JP's tables: they know every event
         # global will run, while global's stop at the events it has run.
         if region == "jp":
@@ -1520,15 +1626,14 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
         if "campaigns.json" in region_only:
             counts["campaigns"] = len(region_only["campaigns.json"])
     else:
-        team_trials = region_only.get("team_trials.json")
         counts.update({
             name.removesuffix(".json"): len(payload)
-            for name, payload in region_only.items() if payload is not team_trials
+            for name, payload in region_only.items() if name not in SERVED_FILES
         })
-        if team_trials is not None:
-            # One file of six lists: the two that grow with the game are counted.
-            counts["team_trials_scores"] = len(team_trials["scores"])
-            counts["team_trials_rank_steps"] = len(team_trials["rank_steps"])
+        # A served file is one object of several lists, counted by SERVED_COUNTS.
+        for name, counted in SERVED_COUNTS.items():
+            if name in region_only:
+                counts.update({key: len(region_only[name][section]) for key, section in counted.items()})
     files.update(region_only)
     meta = {
         "region": region,

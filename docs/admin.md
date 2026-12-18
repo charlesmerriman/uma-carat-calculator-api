@@ -303,8 +303,7 @@ API sync, the CSV upload, the management command and the scheduled endpoint alik
 change to what a sync *means* belongs in `admin_patreon_import.py`, never in a caller.
 
 - **Neither can put a name on the site.** The list shows only names people set on their own
-  accounts, so a sync never publishes anyone (`is_public`, which it also never wrote, is
-  unread and leaving).
+  accounts, so a sync never publishes anyone.
 - **Preview only** is ticked by default on both. The dry run executes the real reconcile
   inside the atomic block and then `set_rollback(True)`s it, so the preview cannot drift
   from what a live run would do — there is no parallel "what if" code path.

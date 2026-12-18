@@ -41,7 +41,6 @@ from calculatorapi.models import (
     PvpNoteColor,
     PvpStyle,
     PvpTeam,
-    SupportCard,
 )
 
 _NOT_FOUND = {"error": "Team not found"}
@@ -76,17 +75,15 @@ class _MemberInput(serializers.Serializer):  # pylint: disable=abstract-method
     trained_uma = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
 
     def validate_cards(self, cards):
-        if len(cards) > PVP_DECK_SIZE:
-            raise serializers.ValidationError(f"A deck holds {PVP_DECK_SIZE} cards.")
-        if len({card["slot"] for card in cards}) != len(cards):
-            raise serializers.ValidationError("Two cards are in the same slot.")
-        ids = [card["support_card"] for card in cards]
-        repeated = {card_id for card_id in ids if ids.count(card_id) > 1}
-        # The borrow slot included: the game refuses a borrowed copy of a card
-        # already in the deck. A placeholder ("your best SSR Speed card") is no
-        # one card, so it may stand in twice. One query, only for a repeat.
-        if repeated and SupportCard.objects.filter(id__in=repeated, is_placeholder=False).exists():
-            raise serializers.ValidationError("A deck can't hold the same card twice.")
+        # The deck rules are pvp_teams.check_deck's (shared with a Team Trials
+        # planned runner). They run HERE, inside the serializer, so a broken
+        # deck is still refused before the lineup rules and before any write,
+        # in DRF's field order; the refusal becomes a field error for
+        # _first_error. "Every card on the site" waits for _write_members.
+        try:
+            pvp_teams.check_deck(cards)
+        except pvp_teams.TeamRefused as refusal:
+            raise serializers.ValidationError(str(refusal)) from refusal
         return cards
 
 

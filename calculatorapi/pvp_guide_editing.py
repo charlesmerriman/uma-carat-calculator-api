@@ -129,17 +129,12 @@ def set_visibility(guide, user, visibility, tools_public=False):
         raise GuideRefused("Pick Private, Supporters or Public.")
     if tools_public and visibility != PvpGuideVisibility.PUBLIC:
         raise GuideRefused("My team and the Gallery can only be opened on a Public guide.")
-    is_published = visibility != PvpGuideVisibility.PRIVATE
-    # is_published is TRANSITIONAL (models/pvp_guide.py): kept in step until
-    # the column goes.
-    PvpGuide.objects.filter(pk=guide.pk).update(
-        visibility=visibility, tools_public=tools_public, is_published=is_published,
-    )
-    guide.visibility, guide.tools_public, guide.is_published = visibility, tools_public, is_published
+    PvpGuide.objects.filter(pk=guide.pk).update(visibility=visibility, tools_public=tools_public)
+    guide.visibility, guide.tools_public = visibility, tools_public
     stamp_public(guide)
     pvp_guide_revisions.record(
         guide, user,
-        PvpGuideRevisionSource.PUBLISH if is_published else PvpGuideRevisionSource.UNPUBLISH,
+        PvpGuideRevisionSource.PUBLISH if guide.is_out_of_draft else PvpGuideRevisionSource.UNPUBLISH,
     )
     public_payload_cache.invalidate()
 

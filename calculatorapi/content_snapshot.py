@@ -115,6 +115,11 @@ PRIVATE_MODELS = (
     "TeamTrialsLineup",
     "TeamTrialsSlot",
     "TeamTrialsWeek",
+    "TeamTrialsMatch",
+    "TeamTrialsMatchRunner",
+    "TeamTrialsPlannedRunner",
+    "TeamTrialsPlannedCard",
+    "TeamTrialsPlannedParent",
     # What the player owns (the Collection page's Umas and Support cards).
     "OwnedUma",
     "OwnedSupportCard",

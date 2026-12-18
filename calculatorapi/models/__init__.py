@@ -108,6 +108,20 @@ from .team_trials import (
     TEAM_TRIALS_MATCH_SCORE_MAX,
     TEAM_TRIALS_RACES_PER_MATCH,
     TEAM_TRIALS_WEEK_MATCHES_MAX,
+    TeamTrialsMatch,
+    TeamTrialsMatchRunner,
+    TEAM_TRIALS_MATCH_RUNNERS,
+    TEAM_TRIALS_RACE_FIELD,
+    TEAM_TRIALS_RUNNER_SKILLS_MAX,
+    TEAM_TRIALS_SUPPORT_MAX,
+)
+from .team_trials_planned_runner import (
+    TeamTrialsPlannedRunner,
+    TeamTrialsPlannedCard,
+    TeamTrialsPlannedParent,
+    TEAM_TRIALS_PLANS_PER_RACE,
+    TEAM_TRIALS_PARENTS,
+    TEAM_TRIALS_TYPED_SPARKS_MAX,
 )
 from .roster import (
     OwnedUma,
