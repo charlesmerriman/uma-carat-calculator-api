@@ -32,6 +32,16 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: course-map-strip-and-team-trials-planning
+  date: 2026-12-17
+  title: "A strip for the stuck course map on phones, and more Team Trials planning"
+  version: "v2.36"
+  changes:
+    - added: "Team Trials (early access) got a big round: plan a runner's retrain with her deck, her parents, the letters she starts with and her affinity, read a whole folder of match files for averages and skill fire rates, open each race on its own page, and see the game's own ACE, MVP and portrait art."
+    - changed: "On a phone, the course map stuck to the top can show the strip as well as the track. A skill's popup no longer covers it, and a long one scrolls."
+    - fixed: "PvP guides: the marks between styles in the style ranking are easier to see, and the selected style no longer looks cut off."
+    - changed: "One more skill condition reads in plain words now."
+
 - key: team-trials-and-pvp-new-look
   date: 2026-12-15
   title: "The Team Trials planner, a new look for PvP guides, and saved posts"
