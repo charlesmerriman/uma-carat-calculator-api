@@ -316,7 +316,15 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
     """
     # Creates the account's first plan if it has none, so everything below can
     # assume one exists. A write on a GET, deliberately: see get_active_plan.
-    active_plan = plans.get_active_plan(user)
+    # The list and the active plan come from ONE read (plans.plans_with_active),
+    # and a first plan it just created is in the list.
+    user_plans, active_plan = plans.plans_with_active(user)
+    # The plan was read by `user=user`, so its owner IS this user, whose row
+    # this request's sign-in lookup loaded a moment ago. Saying so here keeps
+    # stats_target() and purchase_scope() below from fetching that same row a
+    # second time through `plan.user` (one round trip less per signed-in load).
+    # Read-only: nothing on this path saves the plan or the user.
+    active_plan.user = user
 
     # Ordered by the model's own Meta.ordering (banner, then slot) so the client
     # can render the ten slots without re-sorting. Cards are joined for nothing
@@ -324,10 +332,7 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
     step_up_selections = UserStepUpSelection.objects.filter(user=user)
 
     return {
-        # Read AFTER get_active_plan so a first plan it just created is listed.
-        "user_plans": PlanSerializer(
-            Plan.objects.filter(user=user).prefetch_related("gallery_posts"), many=True
-        ).data,
+        "user_plans": PlanSerializer(user_plans, many=True).data,
         "active_plan_id": active_plan.id,
         "user_planned_banner_data": serialize_planned_banners(
             active_plan, emap=emap, card_context=card_context
