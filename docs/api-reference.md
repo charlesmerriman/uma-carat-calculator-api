@@ -1864,13 +1864,16 @@ the requests that drop from thirty to one. A single ticket's edits stay on the s
 
 A signed-in player's veterans, for the Collection page (`views/trained_uma.py`, rules in
 `trained_umas.py`). All `IsAuthenticated`, account only. Every id goes through
-`trained_umas.get_owned()`: somebody else's is `404 {"error": "Veteran not found"}`.
+`trained_umas.get_owned()`: somebody else's is `404 {"error": "Veteran not found"}`. Every
+read on these routes starts from one ownership queryset (`trained_umas._held_by`), the batch
+included.
 
 | Route | Body | Returns |
 |---|---|---|
 | `GET /trained-umas` | | every veteran, newest first (`trained_at`, the game's own time, else when it was added) |
 | `POST /trained-umas` | `{uma, label?, speed, stamina, power, guts, wit, apt?, skills?, rank_score?}` | `201` the veteran (`source: "manual"`) |
 | `GET /trained-umas/<id>` | | the veteran, with `game_data` (the raw game object; the list leaves it out) and `sparks`: `{"<factor_id>": {name, kind, stars}}` for every spark in it, hers and her lineage's (`{}` for a hand entry; an id the `Spark` table doesn't know is left out) |
+| `GET /trained-umas/details?ids=1,2,3` | | a list of veterans, each exactly as `GET /trained-umas/<id>` returns her (`game_data` and `sparks` included), newest first. See "The batch" below |
 | `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` only; nobody changes `uma` |
 | `DELETE /trained-umas/<id>` | | `204`. Teams and runs that linked it keep their uma, link `null` |
 | `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}]}`, plain or gzipped | `{created, updated, removed, kept, veterans}` |
@@ -1907,6 +1910,25 @@ unpack, with `400`. **`400 {"error": "<one sentence>"}`** for: a stat over 2000,
 1..8, an unknown uma or skill, a skill twice, more than 80 skills, a label over 40, the same
 `import_key` twice in one file, a `game_data` over 64 KB. **There is no limit on how many
 veterans an account keeps** (owner, 2026-10-26).
+
+**The batch**, `GET /trained-umas/details?ids=1,2,3`: many veterans in one request, for a
+page that needs several at once (Team Trials reads every plan's linked parents and each
+Stronger runner's veteran). It answers a plain list, newest first like `GET /trained-umas`
+and never in the order asked, so match them up by `id`. Each item comes from the same
+serializer call as `GET /trained-umas/<id>`, so the two shapes cannot drift.
+
+- **Who may read what** is the one-veteran route's own read (`trained_umas.owned_in_full`).
+  An id that is somebody else's, or that doesn't exist, is **left out of the list**: there is
+  no `404` for the request, and the two cases look the same. Treat an id missing from the
+  answer as that route's `404`.
+- **At most 100 ids a request** (`DETAILS_MAX_IDS`; an id sent twice counts once). More is
+  `400 {"error": ...}`: ask again with the rest. Each veteran carries about 7 KB of game data
+  (64 KB at the very most), so a full answer is usually under 1 MB.
+- `ids` is whole numbers with commas between them and nothing else. Anything else (a
+  letter, a space, an empty piece, a number over 18 digits) is `400`. No `ids`, or an empty
+  one, is `200 []`.
+- **At most four queries however many ids**: the token, the veterans, their skills, and
+  every spark they hold named once (no spark query when none of them has a spark).
 
 ### `/roster`
 

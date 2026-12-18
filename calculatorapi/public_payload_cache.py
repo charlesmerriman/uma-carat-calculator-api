@@ -240,7 +240,7 @@ _IRRELEVANT_MODELS = frozenset({
     "customuser",
     "socialaccount",
     # Their own endpoints; absent from /calculator-data entirely.
-    # A spark is named only on one veteran's GET /trained-umas/<id>.
+    # A spark is named only on a veteran's own GET (/trained-umas/<id>, /trained-umas/details).
     "spark",
     "changelogentry",
     "changelogchange",

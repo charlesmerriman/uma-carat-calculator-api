@@ -32,10 +32,35 @@ class VeteranRefused(Exception):
     (.claude/rules/copy.md)."""
 
 
+def _held_by(user):
+    """THE ACCESS RULE, in one place: the veterans `user` may read or change
+    are the ones `user` holds, and nobody else's.
+
+    Every lookup of somebody's veterans in this module starts from this
+    queryset (the list, one veteran, a batch, a team's or run's link, the
+    import's own), so the rule cannot be right on one route and wrong on
+    another. A new one builds on it too, in place of another `filter(user=...)`.
+    """
+    return TrainedUma.objects.filter(user=user)
+
+
 def owned(user):
     """Every veteran `user` holds, newest first, with skills in one prefetch.
     `game_data` is deferred: about 7 KB each, and only one veteran's page reads it."""
-    return TrainedUma.objects.filter(user=user).defer("game_data").prefetch_related("skills")
+    return _held_by(user).defer("game_data").prefetch_related("skills")
+
+
+def owned_in_full(user, veteran_ids):
+    """`user`'s veterans among `veteran_ids`, newest first, each WHOLE: her
+    `game_data` loaded (not deferred, or reading it would cost a query a row)
+    and her skills in one prefetch. Two queries however many ids.
+
+    An id that is somebody else's, or that does not exist, is simply not in
+    the result. The two look the same from outside, as in get_owned().
+    GET /trained-umas/<id> and GET /trained-umas/details both read through
+    this, so one veteran and a batch are served by the same rows.
+    """
+    return _held_by(user).filter(id__in=veteran_ids).prefetch_related("skills")
 
 
 def strip_other_players(game_data):
@@ -68,15 +93,14 @@ def strip_other_players(game_data):
     return clean(game_data), borrowed
 
 
-def spark_names(game_data):
-    """{"<factor_id>": {name, kind, stars}} for every spark in a veteran's
-    raw game object: hers (`factor_info_array`) and each parent's and
-    grandparent's (`succession_chara_array[].factor_info_array`). One query.
+def spark_ids(game_data):
+    """The id of every spark in a veteran's raw game object, as a set: hers
+    (`factor_info_array`) and each parent's and grandparent's
+    (`succession_chara_array[].factor_info_array`). No query.
 
     `game_data` came from the player's file, so nothing about its shape is
     trusted: anything that isn't a list of objects with a whole `factor_id`
-    is passed over. An id the Spark table doesn't know is left out, and the
-    page doesn't draw it.
+    is passed over.
     """
     def ids_in(row):
         factors = row.get("factor_info_array") if isinstance(row, dict) else None
@@ -86,24 +110,47 @@ def spark_names(game_data):
                 yield factor_id
 
     if not isinstance(game_data, dict):
-        return {}
+        return set()
     lineage = game_data.get("succession_chara_array")
     ids = set(ids_in(game_data))
     for relative in lineage if isinstance(lineage, list) else []:
         ids.update(ids_in(relative))
+    return ids
+
+
+def name_sparks(ids):
+    """{id: {name, kind, stars}} for these spark ids. ONE query, none when
+    there are no ids. An id the Spark table doesn't know is left out."""
     if not ids:
         return {}
     return {
-        str(spark.id): {"name": spark.name, "kind": spark.kind, "stars": spark.stars}
+        spark.id: {"name": spark.name, "kind": spark.kind, "stars": spark.stars}
         for spark in Spark.objects.filter(id__in=ids)
     }
+
+
+def spark_names(game_data, named=None):
+    """{"<factor_id>": {name, kind, stars}} for every spark in a veteran's
+    raw game object (spark_ids). An id the Spark table doesn't know is left
+    out, and the page doesn't draw it.
+
+    One query on its own. A read of MANY veterans names all of their sparks
+    once (name_sparks over the union of their ids) and passes the answer in as
+    `named`, so this picks out one veteran's share and asks the database
+    nothing: without that, every veteran in a batch would cost a query.
+    """
+    ids = spark_ids(game_data)
+    if named is None:
+        named = name_sparks(ids)
+    # Sorted so the answer reads the same whichever path named the sparks.
+    return {str(spark_id): named[spark_id] for spark_id in sorted(ids) if spark_id in named}
 
 
 def get_owned(user, veteran_id):
     """The veteran with this id IF it is `user`'s, else TrainedUma.DoesNotExist.
     Somebody else's and one that does not exist are the same error."""
     try:
-        return TrainedUma.objects.get(id=int(veteran_id), user=user)
+        return _held_by(user).get(id=int(veteran_id))
     except (TypeError, ValueError) as exc:
         raise TrainedUma.DoesNotExist from exc
 
@@ -120,7 +167,7 @@ def check_links(user, rows):
     wanted = {row["trained_uma"] for row in rows if row.get("trained_uma")}
     if not wanted:
         return {}
-    found = {veteran.id: veteran for veteran in TrainedUma.objects.filter(user=user, id__in=wanted)}
+    found = {veteran.id: veteran for veteran in _held_by(user).filter(id__in=wanted)}
     if len(found) != len(wanted):
         raise VeteranRefused("That veteran isn't in your collection any more.")
     for row in rows:
@@ -253,7 +300,7 @@ def import_veterans(user, items):
         CustomUser.objects.select_for_update().get(pk=user.pk)
         imported = {
             veteran.import_key: veteran
-            for veteran in TrainedUma.objects.filter(user=user, source=TrainedUmaSource.IMPORT)
+            for veteran in _held_by(user).filter(source=TrainedUmaSource.IMPORT)
         }
         gone = [veteran for key, veteran in imported.items() if key not in set(keys)]
         linked = set(

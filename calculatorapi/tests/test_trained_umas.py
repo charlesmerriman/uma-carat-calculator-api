@@ -431,3 +431,122 @@ class SparkNameTests(VeteranFixture):
         }), {})
         body = self.add().json()
         self.assertEqual(self.client.get(f"/trained-umas/{body['id']}").json()["sparks"], {})
+
+
+class BatchReadTests(VeteranFixture):
+    """GET /trained-umas/details?ids=: many veterans in one request, each as
+    GET /trained-umas/<id> serves her, under that route's own access rule."""
+
+    def setUp(self):
+        super().setUp()
+        # A spark of her own for each of twelve veterans (ids 9001..9012), and
+        # one they all share (103), so a per-veteran spark query would show.
+        Spark.objects.bulk_create(
+            [Spark(id=103, kind="stat", stars=3, name="Speed")]
+            + [Spark(id=9000 + n, kind="skill", stars=1, name=f"Spark {n}") for n in range(1, 13)]
+        )
+
+    def game_item(self, key, **extra):
+        """An import item with skills and game data whose sparks are her own."""
+        return self.item(key, game_data=game_object(
+            trained_chara_id=key,
+            factor_info_array=[{"factor_id": 103, "level": 0}, {"factor_id": 9000 + key, "level": 0}],
+            **extra,
+        ))
+
+    def import_veterans(self, count):
+        """`count` game veterans for the fixture's player; their ids, oldest first."""
+        response = self.run_import(*(self.game_item(key) for key in range(1, count + 1)))
+        self.assertEqual(response.status_code, 200, response.content)
+        return list(TrainedUma.objects.filter(user=self.user).order_by("import_key").values_list("id", flat=True))
+
+    def details(self, ids, client=None):
+        return (client or self.client).get("/trained-umas/details", {"ids": ",".join(str(each) for each in ids)})
+
+    def test_each_veteran_is_the_one_veteran_routes_own_answer(self):
+        ids = self.import_veterans(3)
+        by_hand = self.add().json()["id"]  # no game data: `game_data` null, `sparks` {}
+        response = self.details([*ids, by_hand])
+        self.assertEqual(response.status_code, 200, response.content)
+        batch = response.json()
+        self.assertEqual(len(batch), 4)
+        for veteran in batch:
+            self.assertEqual(veteran, self.client.get(f"/trained-umas/{veteran['id']}").json())
+        # Her own spark and the shared one, named: the batch's one spark query serves every veteran.
+        first = next(veteran for veteran in batch if veteran["id"] == ids[0])
+        self.assertEqual(first["sparks"], {
+            "103": {"name": "Speed", "kind": "stat", "stars": 3},
+            "9001": {"name": "Spark 1", "kind": "skill", "stars": 1},
+        })
+        # Newest first, like the list, whatever order was asked.
+        listed = self.client.get("/trained-umas").json()
+        self.assertEqual([veteran["id"] for veteran in batch], [veteran["id"] for veteran in listed])
+
+    def test_someone_elses_veteran_and_a_missing_one_are_left_out(self):
+        mine = self.import_veterans(2)
+        rival_user = make_user("rival")
+        rival, _ = auth_client(rival_user)
+        imported = rival.post(
+            "/trained-umas/import", {"items": [self.game_item(7, memo="Rival's own memo")]}, format="json"
+        )
+        self.assertEqual(imported.status_code, 200, imported.content)
+        theirs = TrainedUma.objects.get(user=rival_user).id
+        gone = theirs + 1000
+
+        response = self.details([mine[0], theirs, gone, mine[1]])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(sorted(veteran["id"] for veteran in response.json()), sorted(mine))
+        # Nothing of the rival's veteran is anywhere in the answer, not just absent from the ids.
+        self.assertNotIn("Rival's own memo", response.content.decode())
+        # Her spark (9007) was never named for this caller: the one spark query
+        # only covers the veterans the ownership rule let through.
+        self.assertTrue(all("9007" not in veteran["sparks"] for veteran in response.json()))
+
+        # Asked for ONLY somebody else's and a missing one: an empty list, the same for both,
+        # where the one-veteran route answers both with the same 404.
+        self.assertEqual(self.details([theirs]).json(), [])
+        self.assertEqual(self.details([gone]).json(), [])
+        self.assertEqual(self.client.get(f"/trained-umas/{theirs}").status_code, 404)
+        # And the other way round: the rival reads their own, never the player's.
+        self.assertEqual([veteran["id"] for veteran in self.details([*mine, theirs], client=rival).json()], [theirs])
+
+    def test_a_guest_cannot_reach_it(self):
+        ids = self.import_veterans(1)
+        self.assertEqual(self.details(ids, client=APIClient()).status_code, 401)
+
+    def test_more_ids_than_the_cap_is_refused(self):
+        cap = trained_uma_view.DETAILS_MAX_IDS
+        self.assertEqual(cap, 100)
+        ids = self.import_veterans(1)
+        over = self.details(range(1, cap + 2))
+        self.assertEqual(over.status_code, 400)
+        self.assertIn("100", over.json()["error"])
+        self.assertEqual(self.details(range(1, cap + 1)).status_code, 200)
+        # The same id many times is one veteran: it counts once, and comes back once.
+        repeated = self.details(ids * (cap + 50))
+        self.assertEqual(repeated.status_code, 200)
+        self.assertEqual([veteran["id"] for veteran in repeated.json()], ids)
+
+    def test_ids_that_are_not_a_list_of_whole_numbers_are_refused(self):
+        self.import_veterans(1)
+        for bad in ("abc", "1,abc", "1,,2", "1, 2", "1,", "-1", "1.5", "9" * 19):
+            with self.subTest(ids=bad):
+                response = self.client.get("/trained-umas/details", {"ids": bad})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("error", response.json())
+        # Nothing asked for is nothing answered, and an id far past any real one is just not there.
+        self.assertEqual(self.client.get("/trained-umas/details").json(), [])
+        self.assertEqual(self.client.get("/trained-umas/details", {"ids": ""}).json(), [])
+        huge = self.client.get("/trained-umas/details", {"ids": "9" * 18})
+        self.assertEqual((huge.status_code, huge.json()), (200, []))
+
+    def test_the_query_count_is_the_same_for_one_veteran_and_for_many(self):
+        ids = self.import_veterans(12)
+        # The token, the veterans, their skills (one prefetch), every spark named once.
+        with self.assertNumQueries(4):
+            one = self.details(ids[:1]).json()
+        with self.assertNumQueries(4):
+            many = self.details(ids).json()
+        self.assertEqual((len(one), len(many)), (1, 12))
+        # Each really carried what a per-veteran query would have fetched: skills and her own spark.
+        self.assertTrue(all(veteran["skills"] and len(veteran["sparks"]) == 2 for veteran in many))

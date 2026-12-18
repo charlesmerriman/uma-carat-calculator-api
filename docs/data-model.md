@@ -1396,7 +1396,8 @@ matches from them (average, median, best).
 `models/spark.py`, CONTENT and in `_IRRELEVANT_MODELS`, no admin page. A veteran's
 `game_data` lists her sparks (the game's "factors") and each parent's and grandparent's as
 bare ids; `GET /trained-umas/<id>` names them from this table (`trained_umas.spark_names`,
-one query). The primary key is the game's `factor_id`; `kind` is `stat`, `aptitude`,
+one query), and so does its batch, `GET /trained-umas/details` (one query for every veteran
+asked for, `trained_umas.name_sparks`). The primary key is the game's `factor_id`; `kind` is `stat`, `aptitude`,
 `unique`, `skill`, `race`, `scenario` or `carnival` (the game's `factor_type` 1..7), `stars`
 is 1..3 (the game's `rarity`; the export's own `level` is 0 on every spark) and `name` is
 global's English. Filled by `import_game_data` from `sparks.json` on every deploy, created
