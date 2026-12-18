@@ -330,6 +330,15 @@ services:
     scope: RUN_TIME
     type: SECRET
     value: ""
+  # Since 2026-12-18. A request whose X-Build-Key header matches skips the
+  # per-visitor request limit (calculatorapi/rate_limit.py): the web build
+  # fetches about 3,080 Encyclopedia pages from this API in a minute or two,
+  # which would trip the address limit and fail the deploy. Must equal the
+  # static site's PRERENDER_API_KEY below. Blank: no request is exempt.
+  - key: RATE_LIMIT_BUILD_KEY
+    scope: RUN_TIME
+    type: SECRET
+    value: ""
   # Since 2026-11-10. glibc gives each thread its own malloc arena (up to 8 per
   # core), and memory freed inside an arena is rarely handed back to the OS, so
   # gunicorn's 4 threads ratcheted RSS up after every busy spell (45% after a
@@ -418,6 +427,13 @@ static_sites:
   - key: VITE_API_URL
     scope: BUILD_TIME
     value: https://umacaratcalculator.com/api
+  # Since 2026-12-18. scripts/prerender.mjs (web repo) sends it as X-Build-Key
+  # so the build's page fetches skip the API's request limit. Must equal the
+  # API component's RATE_LIMIT_BUILD_KEY.
+  - key: PRERENDER_API_KEY
+    scope: BUILD_TIME
+    type: SECRET
+    value: ""
   github:
     branch: master
     deploy_on_push: true
