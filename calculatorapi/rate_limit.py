@@ -34,13 +34,38 @@ a value that isn't an address: no address key, so no address limit. Falling
 back to REMOTE_ADDR instead would put every visitor behind DO's proxy on ONE
 counter and refuse the whole site at once.
 
-THE RULES (settings.RATE_LIMIT_WINDOWS, RATE_LIMIT_BLOCK_SECONDS)
+THE RULES (settings.RATE_LIMIT_ACCOUNT_WINDOWS, RATE_LIMIT_ADDRESS_WINDOWS,
+RATE_LIMIT_BLOCK_SECONDS)
 ------------------------------------------------------------------
-Each rule is "at most N requests in a window of S seconds": 300 a minute
-catches a flood fast, 1,200 in ten minutes catches a script tuned to stay just
-under 300. Crossing either blocks the key for ten minutes. A request made while
-blocked is refused without being counted, and doesn't extend the block, so a
-tab that keeps retrying is free again ten minutes later.
+Each rule is "at most N requests in a window of S seconds", and each kind of
+key has its own rules. For an ADDRESS: 300 a minute catches a flood fast,
+1,200 in ten minutes catches a script tuned to stay just under 300. For an
+ACCOUNT: 240 a minute, and the same 1,200 in ten. Crossing either rule blocks
+that key for ten minutes. A request made while blocked is refused without
+being counted, and doesn't extend the block, so a tab that keeps retrying is
+free again ten minutes later.
+
+Why the account's minute is lower (2026-12-18). That morning one signed-in
+browser reloaded /app about 145 times a minute for three and a half minutes,
+which filled the server's one CPU (a five-minute outage), and the account
+limit never tripped. A page load is three requests and only two carry the
+token (/site-content doesn't), so the account saw at most 291 in a minute: a
+busy server can't serve one browser 300. A limit above what the server can
+serve is no limit. An address has to stay high because many people can share
+one; an account is one person.
+
+Why not lower still. Three places in the web app make one request per thing
+instead of gathering them into one (read from its code on 2026-12-18; these
+are estimates, not measurements):
+- the Collection's grids save one PATCH per uma or card tapped, so about 120
+  in a minute for someone filling theirs in by hand at two taps a second;
+- CM Runs saves one PUT per pick, and "use this team for every ticket" sends
+  up to 30 at once, and as many again for its Undo;
+- the Team Trials page fetches each plan's linked parents one veteran at a
+  time, on every full reload: about 30 to 50 requests a load for a player
+  with a full lineup of plans, so 100 to 150 for two or three reloads.
+240 is about twice those. It is the floor, not a comfortable number: before
+lowering it, batch those three in the web app.
 
 The windows are FIXED (12:00:00-12:00:59, then 12:01:00-...): one number per
 key per window, `add` then `incr`. DRF's throttles instead keep a list of every
@@ -208,6 +233,18 @@ def _keys_for(request):
     return keys
 
 
+def _windows_for(kind):
+    """The rules for one kind of key: ((window seconds, limit), ...).
+
+    Read from settings on every call, not once at import, so a test's
+    override_settings takes effect. The two kinds have separate settings
+    because they are different things: an address may be a whole dorm, an
+    account is one person (the module docstring, "The rules")."""
+    if kind == ACCOUNT:
+        return settings.RATE_LIMIT_ACCOUNT_WINDOWS
+    return settings.RATE_LIMIT_ADDRESS_WINDOWS
+
+
 def _is_build(request):
     expected = settings.RATE_LIMIT_BUILD_KEY
     if not expected:
@@ -277,26 +314,43 @@ def _block(cache, request, entry, rule, now):
     return until
 
 
+def _count_key(cache, request, entry, now):
+    """Count the request on ONE key (`entry` is (kind, mode, key)) under its
+    kind's rules. Returns when the block it caused ends, or None when the key
+    is still under every rule."""
+    kind, _, key = entry
+    # This KIND's rules: the same request is held to the account's limits on
+    # its account key and to the address's limits on its address key.
+    windows = _windows_for(kind)
+    # The summary counts a key as new on its first request in its longest
+    # window (Summary.saw_count), so it needs to know which one that is.
+    longest = max(seconds for seconds, _ in windows)
+    for seconds, limit in windows:
+        count = _count(cache, key, seconds, now)
+        SUMMARY.saw_count(kind, seconds, count, longest)
+        if count > limit:
+            # `limit` is this kind's own, so the log line names the number
+            # that was actually crossed. One block is enough: the later
+            # windows aren't counted for this request.
+            return _block(cache, request, entry, (seconds, limit, count), now)
+    return None
+
+
 def _count_all(cache, request, keys, now):
     """Count the request on each key, blocking any key it takes past a rule.
     Returns (when an ENFORCED block it caused ends, or None; whether it caused
     an observed one)."""
-    longest = max(seconds for seconds, _ in settings.RATE_LIMIT_WINDOWS)
     enforced_until = None
     observed = False
     for entry in keys:
-        kind, mode, key = entry
-        for seconds, limit in settings.RATE_LIMIT_WINDOWS:
-            count = _count(cache, key, seconds, now)
-            SUMMARY.saw_count(kind, seconds, count, longest)
-            if count <= limit:
-                continue
-            until = _block(cache, request, entry, (seconds, limit, count), now)
-            if mode == ENFORCE:
-                enforced_until = max(enforced_until or until, until)
-            else:
-                observed = True
-            break
+        until = _count_key(cache, request, entry, now)
+        if until is None:
+            continue
+        # entry[1] is the kind's mode: only an enforcing kind refuses.
+        if entry[1] == ENFORCE:
+            enforced_until = max(enforced_until or until, until)
+        else:
+            observed = True
     return enforced_until, observed
 
 
@@ -383,6 +437,14 @@ class RateLimitMiddleware:  # pylint: disable=too-few-public-methods
             if getattr(settings, name) not in MODES:
                 raise ImproperlyConfigured(
                     f"{name} must be one of {', '.join(MODES)}, not {getattr(settings, name)!r}"
+                )
+        # A kind with no rules would crash on its first request (max() of
+        # nothing in _count_key), and so would a missing setting. Fail here
+        # instead, at boot, like a bad mode.
+        for kind in (ACCOUNT, ADDRESS):
+            if not _windows_for(kind):
+                raise ImproperlyConfigured(
+                    f"RATE_LIMIT_{kind.upper()}_WINDOWS needs at least one (seconds, limit) rule"
                 )
         self.get_response = get_response
 
