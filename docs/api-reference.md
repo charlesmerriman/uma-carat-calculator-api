@@ -1784,6 +1784,7 @@ auto-save is idempotent; every query is scoped to the caller.
 | `PUT /pvp-runs/<kind>/<event_id>/day/<d>/ticket/<t>` | `{runners?, races?, note?, skipped?, team?}` | the run. Creates it on the first save; replaces its runners and races after. `team`: the caller's team it was filled from; left out keeps the link, `null` drops it |
 | `PUT /pvp-runs/<kind>/<event_id>/final` | `{runners?, races?, finals_group?, placement?, note?}` | the run. On LoH this is the Top 96: `{runners?, placement?, note?}`, no races |
 | `DELETE` either path | | `204`, also when nothing was logged there |
+| `PUT /pvp-runs/<kind>/<event_id>/slots` | `{slots: [{stage, day?, ticket?, run}]}` | the event's runs afterwards, as the `GET` returns them. Writes or clears many slots, all or nothing (below) |
 
 A run, out (a `PUT` body is the part the URL does not already say):
 
@@ -1821,6 +1822,43 @@ sentence>"}`** for: more than 3 runners or two in one spot, the team rules on th
 winner in a spot with no runner, a group or placement on a day's ticket, a placement
 outside 1..3 (a LoH Top 96: 1..1,000,000, since every player is ranked), a note over 120 characters, `skipped` on the final or on a ticket with all 5
 races listed. A refused `PUT` leaves the slot as it was.
+
+**Many slots in one request** (`pvp_run_slots`, `pvp_runs.write_slots`). "Use Team 1 for all
+of them", "Clear them", their Undo and "Fill from replays" change up to 30 slots at a click
+(a League of Heroes' tickets; 17 in a Champions Meeting, its 16 tickets and the final). Sent
+one `PUT` each, a click and its Undo were 60 requests in a few seconds, which is why the
+account request limit could not be lowered (`calculatorapi/rate_limit.py`). This route takes
+them as one list:
+
+```json
+{ "slots": [
+    { "stage": "day", "day": 1, "ticket": 1, "run": { "runners": [...], "team": 7 } },
+    { "stage": "day", "day": 1, "ticket": 2, "run": null },
+    { "stage": "final", "run": { "runners": [...], "placement": 1, "finals_group": "A" } } ] }
+```
+
+- `run` is **exactly the single route's `PUT` body** for that slot, or `null` to clear the
+  slot (what a `DELETE` does). The key is required: left out is a `400`, never a clear.
+- A day's ticket names its `day` and `ticket`; the final names neither.
+- **One code path.** Each `run` is read by the single route's serializer and saved by the
+  single route's function, in list order, so the list leaves what the same requests sent one
+  by one would leave. That includes a veteran picked on an unraced ticket going to its team
+  and that team's other unraced tickets.
+- **All or nothing.** The list is one transaction. If any slot is refused, nothing is saved,
+  and the answer is the single route's `400 {"error": "<one sentence>"}` plus the slot it
+  was about: `"slot": {"stage": "day", "day": 1, "ticket": 3}` (`day` and `ticket` are
+  `null` for the final). A slot the kind does not have is refused this way too (it is a
+  `404` on the single route, where the slot is the URL). An unknown kind or event is still
+  **`404`**.
+- **A slot appears once**, and a list holds **at most 40** (`pvp_runs.BULK_SLOT_CAP`; the
+  largest event has 31 slots, a League of Heroes' 30 tickets and its Top 96). Either mistake
+  is a `400` with nothing saved.
+- The answer is every run the caller has in the event after the write, cleared slots gone,
+  in the shape above.
+
+Cost: a fixed 7 queries plus 16 a slot (23 for one, 487 for thirty; the same thirty as single
+`PUT`s are 690). Each slot still runs the single save, so the cost grows with the list; it is
+the requests that drop from thirty to one. A single ticket's edits stay on the single routes.
 
 ### `/trained-umas`
 
