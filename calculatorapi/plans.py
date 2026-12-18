@@ -108,6 +108,50 @@ def _adopt_planless_rows(user, plan):
     UserPlannedBanner.objects.filter(user=user, plan__isnull=True).update(plan=plan)
 
 
+def _plans_for_listing(user):
+    """Every plan of the account, oldest first (Meta.ordering), each with what
+    a reader of the list goes on to ask for: its Community plans post
+    (PlanSerializer's post_public_id) and its income profile (stats_target,
+    purchase_scope), so neither costs a query per plan."""
+    return list(
+        Plan.objects.filter(user=user)
+        .select_related("income_profile")
+        .prefetch_related("gallery_posts")
+    )
+
+
+def plans_with_active(user):
+    """(every plan of the account, the active one): get_active_plan() for a
+    caller that lists the plans as well, which is GET /calculator-data.
+
+    That route called get_active_plan() and then read the list, two round
+    trips to the database for rows the second one already holds, on the
+    busiest signed-in route the site has (a round trip is ~4 ms on production,
+    whatever the query). Here the list is read once and the active plan is
+    picked out of it. The plan returned is one of the objects in the list.
+
+    The promises get_active_plan() makes all still hold:
+
+      * An account with no plan, or with plans and none active, is handed to
+        get_active_plan() itself, the one place that creates or repairs, and
+        the list is read again so it shows what was just written. Both are
+        rare: a first visit, and the repair after a crash.
+      * Planless rows are adopted either way (_adopt_planless_rows).
+
+    one_active_plan_per_user means there is never a second active plan to
+    choose between.
+    """
+    user_plans = _plans_for_listing(user)
+    active = next((plan for plan in user_plans if plan.is_active), None)
+    if active is None:
+        active_id = get_active_plan(user).id
+        user_plans = _plans_for_listing(user)
+        active = next(plan for plan in user_plans if plan.id == active_id)
+    else:
+        _adopt_planless_rows(user, active)
+    return user_plans, active
+
+
 def get_owned_plan(user, plan_id):
     """The plan with this id IF it belongs to `user`, else Plan.DoesNotExist.
 
