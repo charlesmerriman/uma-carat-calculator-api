@@ -13350,6 +13350,116 @@
   "start_date": 1677240000
  },
  {
+  "id": 108301,
+  "chara_id": 1083,
+  "chara_name": "Symboli Kris S",
+  "name": "[Onyx Soldier] Symboli Kris S",
+  "title": "[Onyx Soldier]",
+  "default_rarity": 3,
+  "running_style": "late",
+  "growth": {
+   "speed": 0,
+   "stamina": 15,
+   "power": 15,
+   "guts": 0,
+   "wit": 0
+  },
+  "race_dress_id": 108301,
+  "stars": [
+   {
+    "star": 3,
+    "unique_skill_id": 100831,
+    "stats": {
+     "speed": 85,
+     "stamina": 95,
+     "power": 102,
+     "guts": 84,
+     "wit": 84
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 1,
+     "mile": 3,
+     "medium": 7,
+     "long": 7,
+     "front": 1,
+     "pace": 7,
+     "late": 7,
+     "end": 4
+    }
+   },
+   {
+    "star": 4,
+    "unique_skill_id": 100831,
+    "stats": {
+     "speed": 94,
+     "stamina": 106,
+     "power": 114,
+     "guts": 93,
+     "wit": 93
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 1,
+     "mile": 3,
+     "medium": 7,
+     "long": 7,
+     "front": 1,
+     "pace": 7,
+     "late": 7,
+     "end": 4
+    }
+   },
+   {
+    "star": 5,
+    "unique_skill_id": 100831,
+    "stats": {
+     "speed": 104,
+     "stamina": 117,
+     "power": 125,
+     "guts": 102,
+     "wit": 102
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 1,
+     "mile": 3,
+     "medium": 7,
+     "long": 7,
+     "front": 1,
+     "pace": 7,
+     "late": 7,
+     "end": 4
+    }
+   }
+  ],
+  "start_date": 1797804000
+ },
+ {
   "id": 108501,
   "chara_id": 1085,
   "chara_name": "Daiichi Ruby",

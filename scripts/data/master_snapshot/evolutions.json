@@ -6937,6 +6937,86 @@
    ]
   },
   {
+   "skill_id": 108301111,
+   "card_id": 108301,
+   "rank": 3,
+   "start_date": 1797804000,
+   "conditions": [
+    {
+     "id": 10830101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win both the Tenno Sho (Autumn) and Arima Kinen 2 years in a row"
+    },
+    {
+     "id": 10830102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10830103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Late Surger skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 108301211,
+   "card_id": 108301,
+   "rank": 5,
+   "start_date": 1797804000,
+   "conditions": [
+    {
+     "id": 10830104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 2,
+     "text": "Get Symboli Kris S to enjoy some shopping in the Career event \"Charge! Battle of the Bargain Hunters\""
+    },
+    {
+     "id": 10830105,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    },
+    {
+     "id": 10830106,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 long race skills"
+    },
+    {
+     "id": 10830107,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 medium race skills"
+    },
+    {
+     "id": 10830108,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    }
+   ]
+  },
+  {
    "skill_id": 108501111,
    "card_id": 108501,
    "rank": 3,
