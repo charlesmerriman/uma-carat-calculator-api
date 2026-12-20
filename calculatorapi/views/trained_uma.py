@@ -26,8 +26,13 @@ GET /pvp-catalogue):
     {id, uma, label, speed, stamina, power, guts, wit,
      apt: {turf, dirt, short, mile, medium, long, front, pace, late, end},
      rank_score, rank_grade, source: "import" | "manual", import_key, missing_from_import,
-     memo, is_locked, is_borrowed, trained_at, running_style, has_game_data, skills: [{skill, level}],
-     created_at, updated_at}
+     memo, is_locked, favorite_icon, is_borrowed, trained_at, running_style, has_game_data,
+     skills: [{skill, level}], created_at, updated_at}
+
+`is_locked` is the game's lock, which the game calls a favorite, and
+`favorite_icon` the icon the player gave that favorite: the game's asset
+number 1..15, null when she is no favorite (trained_umas._GAME_FAVORITE_ICON).
+Both are read in SQL out of game_data, so the list still defers it.
 
 plus, on GET /trained-umas/<id> and /trained-umas/details, `game_data` (the raw game object, or
 null; about 7 KB a veteran, so the list leaves it out) and `sparks`, the names
@@ -231,6 +236,8 @@ def serialize_veteran(veteran, with_game_data=False, named_sparks=None):
         # The game's lock: annotated by every read serialised here
         # (trained_umas.owned and owned_in_full), never game_data read in Python.
         "is_locked": veteran.game_locked,
+        # The icon of the game's favorite, its asset number 1..15 or null; annotated likewise.
+        "favorite_icon": veteran.game_favorite_icon,
         "is_borrowed": veteran.is_borrowed,
         "trained_at": veteran.trained_at,
         # The strategy she was trained on, the game's 1..4; null for a hand entry.
