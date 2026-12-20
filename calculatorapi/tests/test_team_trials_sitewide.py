@@ -261,6 +261,7 @@ class RouteTests(SitewideFixture):
         user = self.player()
         star = self.veteran(user, self.bakushin, cards=[30028], parents=[100201])
         star.memo = "my secret build"
+        star.note = "my secret note"
         star.save()
         self.match(user, [("sprint", 1, self.bakushin, 8123, [200011], [200011], star)])
         client, _ = auth_client(make_user("staff", is_staff=True))
@@ -270,7 +271,8 @@ class RouteTests(SitewideFixture):
         self.assertEqual(sprint["skills"], [{"skill": self.groundwork.id, "rate": 1, "carried": 1}])
         text = str(body)
         kept_private = (
-            "my secret build", user.username, "'user'", "'trained_uma'", "'match'", "played_at", "import_key",
+            "my secret build", "my secret note", user.username,
+            "'user'", "'trained_uma'", "'match'", "played_at", "import_key",
         )
         for private in kept_private:
             self.assertNotIn(private, text)

@@ -86,7 +86,7 @@ the caller holds, in each race's bench order.
 
 PLANNED RUNNERS (team_trials_plans.py has the rules)
 
-    plan = {key, race, uma, style, target_score, order, updated_at,
+    plan = {key, race, uma, style, target_score, note, order, updated_at,
             cards: [{slot, support_card}], parents: [{position, uma, trained_uma, sparks}]}
 
 An uma planned for one race, with the deck (slot 6 borrowed) and the two
@@ -98,6 +98,12 @@ changed race or uma, a 31st plan in a race, a deck PvP teams would refuse, a
 parent of the runner's own character or that cannot be trained, a veteran
 that is not the caller's or not of that outfit, one veteran as both parents.
 A new style is copied onto every slot holding her.
+
+`note` is the player's own text about her (up to PLAYER_NOTE_MAX_LENGTH
+characters; notes/team-trials-plan-3.md, T13). A planned uma's note is her
+plan's; a veteran's is on the veteran (PATCH /trained-umas/<id>). Out, always
+a string. In, LEFT OUT keeps the note the plan holds (a page older than the
+field), and "" clears it; a new plan left without one starts blank.
 
 A parent's `sparks` are a BORROWED parent's own, typed by the player: the
 game's factor ids (GET /team-trials/sparks), at most one blue, one pink and
@@ -116,14 +122,18 @@ THE WEEKLY LOG (team_trials_weeks.py has the week's rule)
 
     {this_week: "2026-12-14",
      weeks: [{week_start, class_name, best_score, races_won, matches,
-              top_uma, top_score, ended, updated_at}]}   newest first
+              top_uma, top_score, ended, note, updated_at}]}   newest first
 
 One row a week, the week's best match. `week_start` is the Monday (UTC) whose
 15:00 reset opened it, and it is the row's address: PUT and DELETE name it in
 the URL as YYYY-MM-DD. `this_week` is the week running now, so the page never
 works the reset out for "today" on its own. `ended` is "up", "stayed", "down"
 or "" (still running, or not said). A PUT replaces the row; which of two
-matches is the better one is the page's to decide before it sends.
+matches is the better one is the page's to decide before it sends. `note` is
+the player's own text about the week (notes/team-trials-plan-3.md, T13): LEFT
+OUT of a PUT, the row keeps the note it has (a page older than the field, or
+one saving another change), and "" clears it. A stored match counted into a
+week never touches it.
 
 STORED MATCHES (team_trials_matches.py has the save's rules)
 
@@ -182,6 +192,7 @@ from calculatorapi import (
     benefits, team_trials_lineups, team_trials_matches, team_trials_plans, team_trials_rules, team_trials_weeks,
 )
 from calculatorapi.models import (
+    PLAYER_NOTE_MAX_LENGTH,
     PVP_DECK_SIZE,
     TEAM_TRIALS_PARENTS,
     TEAM_TRIALS_PLANS_PER_RACE,
@@ -348,6 +359,16 @@ def team_trials_lineup_detail(request, kind):
 
 # ── Planned runners ──────────────────────────────────────────────────────────
 
+def _note_field():
+    """The player's own note on a plan or a week. No default: a key left out
+    stays out of the validated data, which is how a save tells a page older
+    than the field (keep the note) from an emptied box (""). Whitespace kept:
+    the line breaks are the player's."""
+    return serializers.CharField(
+        max_length=PLAYER_NOTE_MAX_LENGTH, allow_blank=True, trim_whitespace=False, required=False,
+    )
+
+
 class _PlanCardInput(serializers.Serializer):  # pylint: disable=abstract-method
     slot = serializers.IntegerField(min_value=1, max_value=PVP_DECK_SIZE)
     support_card = serializers.IntegerField(min_value=1)
@@ -376,6 +397,7 @@ class _PlanInput(serializers.Serializer):  # pylint: disable=abstract-method
     )
     cards = _PlanCardInput(many=True, required=False, default=list)
     parents = _PlanParentInput(many=True, required=False, default=list)
+    note = _note_field()
 
     def validate_cards(self, cards):
         # The deck rules are PvP teams' (pvp_teams.check_deck), asked here so a
@@ -409,6 +431,7 @@ def serialize_plan(plan):
         "uma": plan.uma_id,
         "style": plan.style,
         "target_score": plan.target_score,
+        "note": plan.note,
         "order": plan.order,
         "updated_at": plan.updated_at,
         "cards": [{"slot": card.slot, "support_card": card.support_card_id} for card in plan.cards.all()],
@@ -468,6 +491,7 @@ class _WeekInput(serializers.Serializer):  # pylint: disable=abstract-method
         min_value=0, max_value=TEAM_TRIALS_MATCH_SCORE_MAX, allow_null=True, required=False, default=None,
     )
     ended = serializers.ChoiceField(choices=TeamTrialsWeekEnd.choices, allow_blank=True, required=False, default="")
+    note = _note_field()
 
 
 def serialize_week(week):
@@ -480,6 +504,7 @@ def serialize_week(week):
         "top_uma": week.top_uma_id,
         "top_score": week.top_score,
         "ended": week.ended,
+        "note": week.note,
         "updated_at": week.updated_at,
     }
 

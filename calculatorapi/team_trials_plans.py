@@ -56,7 +56,8 @@ def owned(user, race=None):
 
 def save_plan(user, key, data):
     """Create or replace `user`'s plan `key` from `data` (as views/team_trials.py
-    validated it: race, uma, style, target_score, cards, parents). Returns
+    validated it: race, uma, style, target_score, cards, parents, and maybe
+    note: a save that leaves it out keeps the plan's, see _replace). Returns
     (plan, created), the plan's deck and parents prefetched.
 
     Refuses (REFUSALS):
@@ -132,12 +133,13 @@ def _create(user, key, data):
         uma_id=data["uma"],
         style=data["style"],
         target_score=data["target_score"],
+        note=data.get("note", ""),
         order=0 if last is None else last + 1,
     )
 
 
 def _replace(plan, data):
-    """Rewrite an existing plan in place: its style and target, and a clean
+    """Rewrite an existing plan in place: its style, target and note, and a clean
     slate for the deck and parents save_plan writes next. Returns the typed
     sparks the old parents held, {(position, uma): [ids]}, read before the
     delete, for a save that leaves the key out (_sparks_to_write)."""
@@ -150,7 +152,13 @@ def _replace(plan, data):
         TeamTrialsSlot.objects.filter(planned_runner=plan).update(style=data["style"])
     plan.style = data["style"]
     plan.target_score = data["target_score"]
-    plan.save(update_fields=["style", "target_score", "updated_at"])
+    fields = ["style", "target_score", "updated_at"]
+    # LEFT OUT is a page older than the field (or a copy that never had one):
+    # the plan keeps its note. Sent, "" included, it replaces it.
+    if "note" in data:
+        plan.note = data["note"]
+        fields.append("note")
+    plan.save(update_fields=fields)
     kept = {
         (parent.position, parent.uma_id): parent.sparks
         for parent in plan.parents.all()

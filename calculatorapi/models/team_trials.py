@@ -57,6 +57,7 @@ from django.db import models
 from django.db.models import Q
 
 from .custom_user import CustomUser
+from .trained_uma import PLAYER_NOTE_MAX_LENGTH
 from .uma import Uma
 
 # Three runners a race: the Ace (position 1) and two more.
@@ -237,6 +238,11 @@ class TeamTrialsWeek(models.Model):
         null=True, blank=True, validators=[MaxValueValidator(TEAM_TRIALS_MATCH_SCORE_MAX)]
     )
     ended = models.CharField(max_length=6, choices=TeamTrialsWeekEnd.choices, blank=True)
+    # The player's own note on the week (notes/team-trials-plan-3.md, T13).
+    # Only a PUT that names it changes it: a match counted into the week
+    # (tally) and a save from a page older than the field both keep it.
+    # `db_default` for inserts from the app still running during `migrate`.
+    note = models.CharField(max_length=PLAYER_NOTE_MAX_LENGTH, blank=True, default="", db_default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
