@@ -1,8 +1,8 @@
 """
 GET    /trained-umas          every veteran the caller holds, newest first.
-POST   /trained-umas          add one by hand: {uma, label?, speed..wit, apt?, skills?}.
+POST   /trained-umas          add one by hand: {uma, label?, note?, speed..wit, apt?, skills?}.
 GET    /trained-umas/<id>     one veteran.
-PATCH  /trained-umas/<id>     change it (a game veteran: its label only).
+PATCH  /trained-umas/<id>     change it (a game veteran: its label and note only).
 DELETE /trained-umas/<id>     delete it; a team or run linking it keeps its uma.
 GET    /trained-umas/details?ids=1,2,3   many veterans, each as GET /trained-umas/<id> gives her.
 POST   /trained-umas/import   write a game export: {items: [...]}; see trained_umas.import_veterans.
@@ -23,11 +23,16 @@ honest page load spending a large share of the per-account request limit
 A veteran on the wire (catalogue ids only; the client draws names from
 GET /pvp-catalogue):
 
-    {id, uma, label, speed, stamina, power, guts, wit,
+    {id, uma, label, note, speed, stamina, power, guts, wit,
      apt: {turf, dirt, short, mile, medium, long, front, pace, late, end},
      rank_score, rank_grade, source: "import" | "manual", import_key, missing_from_import,
      memo, is_locked, favorite_icon, is_borrowed, trained_at, running_style, has_game_data,
      skills: [{skill, level}], created_at, updated_at}
+
+`note` is the SITE's note on her, the player's own text, typed in Team Trials
+or the Collection (notes/team-trials-plan-3.md, T13); `memo` is the GAME's,
+copied from the file. Only this account's own routes ever carry either. An
+import never writes `note`: an import item that sends one has it ignored.
 
 `is_locked` is the game's lock, which the game calls a favorite, and
 `favorite_icon` the icon the player gave that favorite: the game's asset
@@ -40,7 +45,7 @@ of the sparks in it: {"<factor_id>": {name, kind, stars}}, hers and her
 lineage's (trained_umas.spark_names; {} for a hand entry).
 
 `apt` values are the game's 1..8 (G..S), null when not known. An import item is
-the same minus id, label, source, memo, is_borrowed and the dates, plus
+the same minus id, label, note, source, memo, is_borrowed and the dates, plus
 `import_key` (the game's trained_chara_id) and `game_data` (the veteran's whole
 game object; the server takes the memo and the borrowed flag from it and strips
 other players' account ids again: trained_umas.strip_other_players).
@@ -66,6 +71,7 @@ from rest_framework.response import Response
 
 from calculatorapi import trained_umas
 from calculatorapi.models import (
+    PLAYER_NOTE_MAX_LENGTH,
     STAT_FIELDS,
     TRAINED_UMA_GAME_DATA_MAX_BYTES,
     TRAINED_UMA_LABEL_MAX_LENGTH,
@@ -153,11 +159,17 @@ def _stat_field(**extra):
     return serializers.IntegerField(min_value=0, max_value=TRAINED_UMA_STAT_MAX, **extra)
 
 
+def _note_field(**extra):
+    # trim_whitespace off: a note's line breaks and spacing are the player's.
+    return serializers.CharField(max_length=PLAYER_NOTE_MAX_LENGTH, allow_blank=True, trim_whitespace=False, **extra)
+
+
 class _VeteranInput(serializers.Serializer):  # pylint: disable=abstract-method
     uma = serializers.IntegerField(min_value=1)
     label = serializers.CharField(
         max_length=TRAINED_UMA_LABEL_MAX_LENGTH, allow_blank=True, required=False, default=""
     )
+    note = _note_field(required=False, default="")
     speed = _stat_field()
     stamina = _stat_field()
     power = _stat_field()
@@ -176,6 +188,7 @@ class _PatchInput(serializers.Serializer):  # pylint: disable=abstract-method
     """Every field optional; only what is sent changes."""
     uma = serializers.IntegerField(min_value=1, required=False)
     label = serializers.CharField(max_length=TRAINED_UMA_LABEL_MAX_LENGTH, allow_blank=True, required=False)
+    note = _note_field(required=False)
     speed = _stat_field(required=False)
     stamina = _stat_field(required=False)
     power = _stat_field(required=False)
@@ -190,6 +203,10 @@ class _PatchInput(serializers.Serializer):  # pylint: disable=abstract-method
 
 
 class _ImportItem(_VeteranInput):  # pylint: disable=abstract-method
+    # Not on an import item: the note is the site's, and an import never
+    # writes it (trained_umas.import_veterans). None removes the inherited field,
+    # so a `note` in a file's item is ignored like any other unknown key.
+    note = None
     import_key = serializers.IntegerField(min_value=1)
     rank_score = serializers.IntegerField(min_value=0, allow_null=True, required=False, default=None)
     # The veteran's whole game object (models/trained_uma.py, "ALL OF IT IS KEPT").
@@ -225,6 +242,8 @@ def serialize_veteran(veteran, with_game_data=False, named_sparks=None):
         "id": veteran.id,
         "uma": veteran.uma_id,
         "label": veteran.label,
+        # The site's own note (never the game's memo below). The player's text, like the label.
+        "note": veteran.note,
         **{stat: getattr(veteran, stat) for stat in STAT_FIELDS},
         "apt": veteran.aptitudes(),
         "rank_score": veteran.rank_score,

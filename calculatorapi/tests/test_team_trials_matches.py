@@ -209,6 +209,13 @@ class MatchWeekTests(MatchFixture):
         row = self.week(self.LAST_WEEK)
         self.assertEqual((row.best_score, row.matches, row.class_name, row.ended), (700000, 5, "Class 5", "stayed"))
 
+    def test_a_counted_match_keeps_the_weeks_note(self):
+        self.put_week(self.LAST_WEEK, best_score=500000, note="Class 6 push")
+        body = self.posted(self.match(LAST_FRIDAY, score=600000))
+        row = self.week(self.LAST_WEEK)
+        self.assertEqual((row.best_score, row.note), (600000, "Class 6 push"))
+        self.assertEqual(body["weeks"][0]["note"], "Class 6 push")
+
     def test_two_matches_of_one_week_in_one_request_count_as_two(self):
         body = self.posted(self.match(LAST_FRIDAY, score=600000), self.match(LAST_TUESDAY, score=500000),
                            self.match(THIS_TUESDAY, score=400000))

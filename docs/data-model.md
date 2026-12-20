@@ -1249,7 +1249,9 @@ for CM Runs").
   set exactly for an import: `trained_uma_source_matches_key`; unique per account),
   `imported_at`, `missing_from_import`, `game_data` (the whole raw game object, NULL for a
   hand entry, deferred by every list), `memo` (the player's own game note, shown only to
-  them), `is_borrowed` (another player's veteran, a rental) and `trained_at` (the game's
+  them), `note` (`0187`, up to 1,000 characters: the SITE's note, typed in Team Trials or the
+  Collection, never written by an import, so a re-import keeps it like the label;
+  `db_default=""`), `is_borrowed` (another player's veteran, a rental) and `trained_at` (the game's
   `create_time`, UTC; NULL for a hand entry). Ordered by `Coalesce(trained_at, created_at)`
   descending: one import saves every row at the same instant, so `created_at` alone would
   not order them.
@@ -1317,8 +1319,9 @@ The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
   that keeps one stays stronger, whatever target the tab sends.
 - **Early access first**: `views/team_trials.EARLY_ACCESS_ONLY` answers 403 to an account
   without it, the same gate the page has, until the page opens to everyone.
-- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry, no
-  personal text, so `purge_user_pii` needs nothing; `DELETE /account` cascades.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry.
+  Its free text (`label`, `memo`, `note`) is served only to the owner's own routes, and
+  `purge_user_pii` handles none of it; `DELETE /account` cascades.
 
 ### `TeamTrialsPlannedRunner` / `TeamTrialsPlannedCard` / `TeamTrialsPlannedParent`: planned runners
 
@@ -1332,6 +1335,9 @@ own rows, not slot columns, because `save_lineup` recreates every slot on each a
 - **The plan owns what it and a slot both carry**: `uma` and `race`, fixed at creation;
   `style`, copied onto every slot holding her when it changes (`team_trials_plans.save_plan`,
   one transaction); `target_score` (nullable, at most `TEAM_TRIALS_TARGET_SCORE_MAX`).
+- **`note`** (`0187`, up to 1,000 characters, `db_default=""`): the player's own text about a
+  PLANNED uma (a veteran's is `TrainedUma.note`). A save that leaves the key out keeps it
+  (`team_trials_plans._replace`), so a page older than the field never wipes it.
 - **The bench** may hold the same uma twice in a race (one character once is the fifteen
   slots' rule only), up to `TEAM_TRIALS_PLANS_PER_RACE` (30). Deleting a plan a slot holds is
   refused by the route; the FK stays `SET_NULL` so erasing an account never trips on it.
@@ -1346,8 +1352,8 @@ own rows, not slot columns, because `save_lineup` recreates every slot on each a
   each spark once, at most one blue, one pink and one green (her own unique's), up to
   `TEAM_TRIALS_TYPED_SPARKS_MAX` (30).
 - Every write locks the account row, as `save_lineup` does. Private (`PRIVATE_MODELS`,
-  `_IRRELEVANT_MODELS`), no admin page, no personal text, so `purge_user_pii` and
-  `gallery.erase_users` need nothing; `DELETE /account` cascades. The analytics read slots
+  `_IRRELEVANT_MODELS`), no admin page; its only free text is `note`, served only to the
+  owner, and `purge_user_pii` and `gallery.erase_users` need nothing; `DELETE /account` cascades. The analytics read slots
   only, so a plan on the bench is counted nowhere.
 
 ### `TeamTrialsWeek`: the Team Trials weekly log
@@ -1361,14 +1367,16 @@ because only a week's best counts toward the class.
 - `class_name` is the class as text ("Class 6"), so a row still reads right after the player
   moves class. `best_score`, `races_won` (0..5, nullable), `matches` (logged that week, the
   best one included), `top_uma` (`SET_NULL`) and `top_score` (the best match's highest
-  scorer), and `ended`: `up` / `stayed` / `down`, blank while the week runs.
+  scorer), and `ended`: `up` / `stayed` / `down`, blank while the week runs. `note` (`0187`,
+  up to 1,000 characters, `db_default=""`) is the player's own text about the week.
 - It hangs off the account, not a lineup: it records what happened, and a lineup is a plan.
-- A save replaces the row (`save_week`); the page decides which of two matches is the better
-  one before it sends. Same early-access gate as the lineups.
-- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry, no personal text;
-  `DELETE /account` cascades.
+- A save replaces the row (`save_week`), bar a `note` it leaves out, which stays; the page
+  decides which of two matches is the better one before it sends. Same early-access gate as
+  the lineups.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry; its only free text is
+  `note`, served only to the owner; `DELETE /account` cascades.
 - Stored matches add to it (`team_trials_weeks.tally`, the page's `addMatch` on the server);
-  they never rebuild it. See `TeamTrialsMatch` below.
+  they never rebuild it, and never touch its `note`. See `TeamTrialsMatch` below.
 
 ### `TeamTrialsMatch` / `TeamTrialsMatchRunner`: stored Team Trials matches
 

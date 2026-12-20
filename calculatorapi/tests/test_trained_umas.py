@@ -251,6 +251,71 @@ class LinkTests(VeteranFixture):
 
 
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class NoteTests(VeteranFixture):
+    """The site's own note on a veteran (notes/team-trials-plan-3.md, T13): the
+    player's text, separate from the game's memo, and never an import's to write."""
+
+    def test_a_hand_entry_takes_a_note_and_every_read_sends_it(self):
+        body = self.add(note="Needs more stamina.\nTry Long.").json()
+        self.assertEqual(body["note"], "Needs more stamina.\nTry Long.")
+        self.assertEqual(self.add().json()["note"], "")
+        listed = {veteran["id"]: veteran["note"] for veteran in self.client.get("/trained-umas").json()}
+        self.assertEqual(listed[body["id"]], "Needs more stamina.\nTry Long.")
+        detail = self.client.get(f"/trained-umas/{body['id']}").json()
+        self.assertEqual(detail["note"], "Needs more stamina.\nTry Long.")
+        batch = self.client.get("/trained-umas/details", {"ids": str(body["id"])}).json()
+        self.assertEqual(batch[0]["note"], "Needs more stamina.\nTry Long.")
+
+    def test_a_note_is_capped(self):
+        self.assertEqual(self.add(note="x" * 1000).status_code, 201)
+        self.assertEqual(self.add(note="x" * 1001).status_code, 400)
+        veteran_id = self.add().json()["id"]
+        too_long = self.client.patch(f"/trained-umas/{veteran_id}", {"note": "x" * 1001}, format="json")
+        self.assertEqual(too_long.status_code, 400)
+
+    def test_a_game_veteran_takes_a_note_and_still_refuses_its_numbers(self):
+        self.run_import(self.item(12, game_data=game_object()))
+        veteran = TrainedUma.objects.get(import_key=12)
+        response = self.client.patch(f"/trained-umas/{veteran.id}", {"note": "Ace for Mile"}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual((response.json()["note"], response.json()["memo"]), ("Ace for Mile", "Ace"))
+        refused = self.client.patch(f"/trained-umas/{veteran.id}", {"note": "x", "speed": 1}, format="json")
+        self.assertEqual(refused.status_code, 400)
+        self.assertEqual(
+            refused.json()["error"],
+            "A veteran from the game keeps the game's numbers. You can change its label and note.",
+        )
+        veteran.refresh_from_db()
+        self.assertEqual((veteran.note, veteran.speed), ("Ace for Mile", STATS["speed"]))
+
+    def test_a_patch_without_a_note_keeps_it(self):
+        veteran_id = self.add(note="Keep me").json()["id"]
+        self.client.patch(f"/trained-umas/{veteran_id}", {"label": "Main"}, format="json")
+        self.assertEqual(TrainedUma.objects.get(id=veteran_id).note, "Keep me")
+        self.client.patch(f"/trained-umas/{veteran_id}", {"note": ""}, format="json")
+        self.assertEqual(TrainedUma.objects.get(id=veteran_id).note, "")
+
+    def test_an_import_never_writes_a_note_and_a_re_import_keeps_it(self):
+        # A note in a file's item is ignored, on a new veteran and on one already here.
+        self.run_import(self.item(12, note="from a file"))
+        veteran = TrainedUma.objects.get(import_key=12)
+        self.assertEqual(veteran.note, "")
+        self.client.patch(f"/trained-umas/{veteran.id}", {"note": "Mine"}, format="json")
+        body = self.run_import(self.item(12, speed=1150, note="from a file")).json()
+        self.assertEqual(body["updated"], 1)
+        veteran.refresh_from_db()
+        self.assertEqual((veteran.speed, veteran.note), (1150, "Mine"))
+        self.assertEqual(body["veterans"][0]["note"], "Mine")
+
+    def test_nobody_else_reads_or_writes_it(self):
+        veteran_id = self.add(note="private").json()["id"]
+        rival, _ = auth_client(make_user("rival"))
+        taken = rival.patch(f"/trained-umas/{veteran_id}", {"note": "mine now"}, format="json")
+        self.assertEqual(taken.status_code, 404)
+        self.assertEqual(rival.get("/trained-umas/details", {"ids": str(veteran_id)}).json(), [])
+        self.assertEqual(TrainedUma.objects.get(id=veteran_id).note, "private")
+
+
 class LifecycleTests(VeteranFixture):
 
     def test_veteran_writes_keep_the_public_payload(self):

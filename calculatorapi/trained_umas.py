@@ -250,26 +250,34 @@ def create_manual(user, data):
     """A hand-entered veteran. VeteranRefused for an unknown uma or skill."""
     _check_catalogue([data["uma"]], [entry["skill"] for entry in data["skills"]])
     with transaction.atomic():
-        veteran = TrainedUma(user=user, uma_id=data["uma"], label=data["label"], source=TrainedUmaSource.MANUAL)
+        veteran = TrainedUma(
+            user=user, uma_id=data["uma"], label=data["label"], note=data.get("note", ""),
+            source=TrainedUmaSource.MANUAL,
+        )
         _apply(veteran, data)
         veteran.save()
         TrainedUmaSkill.objects.bulk_create(_skill_rows(veteran, data["skills"]))
     return veteran
 
 
+# What a player may change on a veteran from the game: the site's own words
+# about her, never the game's numbers.
+_PLAYER_FIELDS = {"label", "note"}
+
+
 def update(veteran, data):
     """Change a veteran. A veteran from the game keeps the game's numbers, so
-    only its label may change; a hand-entered one may change anything but its
-    uma (a different uma is a different veteran: add a new one)."""
-    if veteran.source == TrainedUmaSource.IMPORT and set(data) - {"label"}:
-        raise VeteranRefused("A veteran from the game keeps the game's numbers. You can change its label.")
+    only its label and note may change; a hand-entered one may change anything
+    but its uma (a different uma is a different veteran: add a new one)."""
+    if veteran.source == TrainedUmaSource.IMPORT and set(data) - _PLAYER_FIELDS:
+        raise VeteranRefused("A veteran from the game keeps the game's numbers. You can change its label and note.")
     if "uma" in data and data["uma"] != veteran.uma_id:
         raise VeteranRefused("A veteran can't change uma. Add a new one instead.")
     if "skills" in data:
         _check_catalogue([], [entry["skill"] for entry in data["skills"]])
     with transaction.atomic():
-        if "label" in data:
-            veteran.label = data["label"]
+        for field in _PLAYER_FIELDS & set(data):
+            setattr(veteran, field, data[field])
         _apply(veteran, data)
         veteran.save()
         if "skills" in data:
@@ -325,7 +333,9 @@ def import_veterans(user, items):
     the game's id), add the new ones, and remove the ones the game no longer
     has, EXCEPT any a logged run links: those are kept and flagged
     `missing_from_import`, so a re-import never strips stats off CM history.
-    Hand-entered veterans are never touched. Labels survive a re-import. Each
+    Hand-entered veterans are never touched. Labels and notes survive a
+    re-import: neither is in the bulk_update list below, and a new row starts
+    with a blank one (an import item carries no note: views/trained_uma.py). Each
     item's `game_data` (the raw game object) is kept after
     strip_other_players, with its memo and borrowed flag.
 
@@ -367,6 +377,7 @@ def import_veterans(user, items):
                 changed.append(veteran)
             _apply_import(veteran, item, now)
         TrainedUma.objects.bulk_create(fresh)
+        # Never `label` or `note`: those are the player's, typed on the site.
         TrainedUma.objects.bulk_update(
             changed,
             ["uma", "rank_score", "rank_grade", "imported_at", "missing_from_import", "updated_at",

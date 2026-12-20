@@ -1310,13 +1310,13 @@ the pull planner's.
 
 | Route | Body | Answer |
 |---|---|---|
-| `PUT /team-trials/planned-runners/<key>` | `{race, uma, style, target_score?, cards?, parents?}` | the plan: `201` created, `200` replaced |
+| `PUT /team-trials/planned-runners/<key>` | `{race, uma, style, target_score?, note?, cards?, parents?}` | the plan: `201` created, `200` replaced |
 | `DELETE /team-trials/planned-runners/<key>` | | `204`, also when there was no row; `400` while a slot holds her |
 | `PUT /team-trials/planned-runners/order` | `{"race": "mile", "keys": [key, ...]}` | `{"planned_runners": [plan, ...]}`, that race's bench in its new order |
 
 ```json
 {"key": "3f0c2a8e-5d1b-4c7e-9a62-1b0d7e4f9c31", "race": "mile", "uma": 12, "style": "late",
- "target_score": 21000, "order": 0, "updated_at": "2026-12-17T09:12:00Z",
+ "target_score": 21000, "note": "Wit build", "order": 0, "updated_at": "2026-12-17T09:12:00Z",
  "cards": [{"slot": 1, "support_card": 501}, {"slot": 6, "support_card": 77}],
  "parents": [{"position": 1, "uma": 31, "trained_uma": 340, "sparks": []},
              {"position": 2, "uma": 8, "trained_uma": null, "sparks": [103, 3202, 10040102, 2000101]}]}
@@ -1340,6 +1340,11 @@ the pull planner's.
   Refused on a linked veteran, whose sparks are read from her game data. Always a list on the
   way out. A parent sent **without** the key (a page older than the field) keeps the sparks she
   had when she is the same outfit in the same place; `[]` clears them.
+- **`note`** is the player's own text about her, up to 1,000 characters (notes/team-trials-plan-3.md,
+  T13). A planned uma's note is her plan's; a veteran's is on the veteran (`/trained-umas`).
+  Always a string on the way out. A PUT **without** the key (a page older than the field) keeps
+  the note the plan holds; `""` clears it; a new plan without one starts blank. It reaches no
+  route but the owner's own.
 - **Refused** with `400 {"error": "<a sentence>"}`, changing nothing: the rules above, a 31st
   plan in one race (a full bench can still be edited), and a DELETE while a slot in either
   lineup holds her ("Take her off the lineup first.").
@@ -1354,14 +1359,19 @@ week, the week's best match. Token auth, and the same early-access `403` as the 
 | Route | Body | Answer |
 |---|---|---|
 | `GET /team-trials/weeks` | | `{"this_week": "2026-12-14", "weeks": [...]}`, newest first |
-| `PUT /team-trials/weeks/<monday>` | `{best_score, class_name?, races_won?, matches?, top_uma?, top_score?, ended?}` | the saved week |
+| `PUT /team-trials/weeks/<monday>` | `{best_score, class_name?, races_won?, matches?, top_uma?, top_score?, ended?, note?}` | the saved week |
 | `DELETE /team-trials/weeks/<monday>` | | `204`, also when there was no row |
 
 ```json
 { "week_start": "2026-12-07", "class_name": "Class 6", "best_score": 512640, "races_won": 5,
-  "matches": 5, "top_uma": 41, "top_score": 43110, "ended": "stayed",
+  "matches": 5, "top_uma": 41, "top_score": 43110, "ended": "stayed", "note": "Swapped the Mile Ace",
   "updated_at": "2026-12-14T19:40:00Z" }
 ```
+
+A PUT replaces the row with what it sends, except `note` (the player's own text about the week,
+up to 1,000 characters): **left out, the row keeps its note** (a page older than the field, or a
+save of how the week ended), and `""` clears it. A stored match counted into the week never
+touches it.
 
 - **A week is named by its Monday** (UTC), the day whose 15:00 reset opens it, as
   `YYYY-MM-DD` in the URL. `team_trials_weeks.week_start()` is the one place a moment becomes
@@ -1871,17 +1881,17 @@ included.
 | Route | Body | Returns |
 |---|---|---|
 | `GET /trained-umas` | | every veteran, newest first (`trained_at`, the game's own time, else when it was added) |
-| `POST /trained-umas` | `{uma, label?, speed, stamina, power, guts, wit, apt?, skills?, rank_score?}` | `201` the veteran (`source: "manual"`) |
+| `POST /trained-umas` | `{uma, label?, note?, speed, stamina, power, guts, wit, apt?, skills?, rank_score?}` | `201` the veteran (`source: "manual"`) |
 | `GET /trained-umas/<id>` | | the veteran, with `game_data` (the raw game object; the list leaves it out) and `sparks`: `{"<factor_id>": {name, kind, stars}}` for every spark in it, hers and her lineage's (`{}` for a hand entry; an id the `Spark` table doesn't know is left out) |
 | `GET /trained-umas/details?ids=1,2,3` | | a list of veterans, each exactly as `GET /trained-umas/<id>` returns her (`game_data` and `sparks` included), newest first. See "The batch" below |
-| `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` only; nobody changes `uma` |
+| `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` and `note` only; nobody changes `uma` |
 | `DELETE /trained-umas/<id>` | | `204`. Teams and runs that linked it keep their uma, link `null` |
 | `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}]}`, plain or gzipped | `{created, updated, removed, kept, veterans}` |
 
 A veteran:
 
 ```json
-{ "id": 7, "uma": 41, "label": "", "speed": 1200, "stamina": 800, "power": 1000, "guts": 400, "wit": 900,
+{ "id": 7, "uma": 41, "label": "", "note": "", "speed": 1200, "stamina": 800, "power": 1000, "guts": 400, "wit": 900,
   "apt": {"turf": 8, "dirt": 1, "short": 3, "mile": 7, "medium": 7, "long": 6,
           "front": 2, "pace": 7, "late": 7, "end": 4},
   "rank_score": 12000, "rank_grade": 13, "source": "import", "import_key": 12, "missing_from_import": false,
@@ -1890,6 +1900,9 @@ A veteran:
   "skills": [{"skill": 310, "level": 2}], "created_at": "ISO8601", "updated_at": "ISO8601" }
 ```
 
+`note` is the SITE's note on her, the player's own text, up to 1,000 characters (typed in Team
+Trials or the Collection; notes/team-trials-plan-3.md, T13), never the game's `memo`. An import
+never writes it: an import item's `note` is ignored, and a re-import keeps it like the label.
 `running_style` is the strategy she was trained on, the game's 1..4 (Front Runner, Pace Chaser,
 Late Surger, End Closer), `null` for a hand entry. `is_locked` is the game's lock on her,
 which the game calls a favorite (`game_data["is_locked"]`, read in SQL so the list still
