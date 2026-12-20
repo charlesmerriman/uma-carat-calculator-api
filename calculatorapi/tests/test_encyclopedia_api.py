@@ -112,7 +112,7 @@ class UmaPageTests(EncyclopediaFixture):
         self.assertEqual((gold["conditions"], evolved["conditions"]), ([], []))
 
     def test_evolutions_come_in_release_order_global_first(self):
-        """Daptrius, board, 2026-11-17: a JP-only evolution named earlier in the
+        """Team board, 2026-11-17: a JP-only evolution named earlier in the
         alphabet sat above a global one. Global first, then the game id, which
         numbers an outfit's evolutions of one rank in the order they came out."""
         later = make(100101121, name="Aim Front Row Center!", rarity=6, evolves_from=self.gold,

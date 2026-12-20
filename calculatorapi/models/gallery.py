@@ -40,7 +40,7 @@ THREE LEVELS, FOR A PLAN (notes/pull-plan-database-plan-3.md)
 default and the only level a team or guide post has), `link` (anyone holding
 its address, listed nowhere) or `private` (its author alone: a draft). Since
 2026-12-01 a plan's "Share" and "Post" are one action, and the level is the
-difference between them (Daptrius's design, the owner's answers). Two gates
+difference between them (a teammate's design, the owner's answers). Two gates
 decide it, in gallery.py: visible_posts() is what a LIST may show (public
 only), get_post() is what one ADDRESS may show (private to its author only,
 answered like an id that doesn't exist). The old share links on Plan
@@ -490,7 +490,7 @@ class GalleryVote(models.Model):
 
 
 class GallerySave(models.Model):
-    """One account keeping one post to find again (Daptrius's ask,
+    """One account keeping one post to find again (a tester's ask,
     notes/saved-posts-plan.md): any kind, a link-only plan included.
 
     PRIVATE TO THE SAVER, harder than a vote. Nobody else ever learns of a

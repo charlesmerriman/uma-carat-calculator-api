@@ -51,7 +51,7 @@ REWARD_COLUMNS = {
 
 
 # A story event pays its carats over four days, one equal share a day
-# (Daptrius, 2026-11-03; every Story Events row of the Carat Data Sheet).
+# (a teammate, 2026-11-03; every Story Events row of the Carat Data Sheet).
 STORY_EVENT_PAYOUT_DAYS = 4
 
 def _instant(text):

@@ -244,7 +244,7 @@ def _report_leftovers(stdout, style, files, rows):
 
 # The game's trained-character icons (notes/team-trials-plan-2.md, PR 3).
 TRAINED_FOLDER = "umas_trained"
-# Daptrius's Drive export adds "__<a long number>" before the extension; a file
+# The Drive export adds "__<a long number>" before the extension; a file
 # uploaded as it came from there matches as well as one renamed.
 TRAINED_FILE = re.compile(r"^trained_chr_icon_(\d{4})_(\d{6})_(\d{2})(?:__\d+)?\.(?:png|webp)$")
 # Gold first, silver when an outfit has no gold. `_03` exists on a few

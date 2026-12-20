@@ -10,7 +10,7 @@ Discord's and X's crawlers run no JavaScript, and the static site serves
 every banner unfurled as the plain Timeline. An ingress rule in
 backend/.do/app.yaml sends /banner to this app. A Timeline banner card's
 "Copy link" copies this address; an older /app/timeline?focus=banner-<id>
-link still works, with the plain preview (Daptrius's request, board post
+link still works, with the plain preview (a teammate's request, board post
 1574926713618432050).
 
 WHAT THE PREVIEW SAYS

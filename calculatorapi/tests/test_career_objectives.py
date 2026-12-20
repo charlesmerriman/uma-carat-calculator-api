@@ -62,7 +62,7 @@ class TurnLabelTests(CalculatorTestCase):
         self.assertEqual(hidden, 3)
 
     def test_oguri_caps_two_goals_that_are_not_one_race(self):
-        """As Daptrius read them off the game (board, 2026-11-12): 3,000 fans by
+        """As a teammate read them off the game (board, 2026-11-12): 3,000 fans by
         Junior Year's late December, and 3rd or better in 2 G1s by Senior Year's late June."""
         rows, hidden = shown_goals([
             {"turn": 24, "kind": 3, "condition_id": 0, "value_1": 3000, "value_2": 0},
@@ -77,8 +77,8 @@ class TurnLabelTests(CalculatorTestCase):
         self.assertEqual(hidden, 0)
 
     def test_a_grade_below_g1_means_that_grade_or_higher(self):
-        """As Daptrius read the two in the files (board, 2026-11-13): Tamamo Cross's is
-        "4 G3 or higher", Smart Falcon's "1st in 2 Pre-OP or higher races"."""
+        """As a teammate read the two in the files (board, 2026-11-13): Tamamo Cross's means
+        4 races at G3 or higher, Smart Falcon's a win in 2 races at Pre-OP or higher."""
         self.assertEqual(goal_text({"kind": 2, "condition_id": 300, "value_1": 3, "value_2": 4}),
                          "Place 3rd or better in 4 races at G3 or higher")
         self.assertEqual(goal_text({"kind": 2, "condition_id": 700, "value_1": 1, "value_2": 2}),

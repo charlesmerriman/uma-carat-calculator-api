@@ -5,7 +5,7 @@ Saves GameTora's English skill NAMES, and nothing else of theirs, for search.
 Written to scripts/data/gametora/ and COMMITTED, like the UmaTL slice, so the
 import never reaches the network and a change shows up as a reviewable diff.
 
-WHY ONLY NAMES, AND ONLY FOR SEARCH (owner and Daptrius, 2026-11-12). Players
+WHY ONLY NAMES, AND ONLY FOR SEARCH (owner and a teammate, 2026-11-12). Players
 know many skills by GameTora's translation ("It's Going to Be Me" is global's
 "Certain Victory"), so a search for that name should find the skill. But the
 site never DISPLAYS GameTora's text: their loc files read as meant for

@@ -291,7 +291,7 @@ def load_skill_icons(conn, csv_path):
     from a teammate's `skill_data_processed.csv`.
 
     JP's skill_data has icon_id 0 on some released skills (227 on 2026-12-01),
-    which the game draws some other way; Daptrius's processed CSV is the same
+    which the game draws some other way; the teammate's processed CSV is the same
     table with those filled in. scripts/jp_export_to_mdb.py loads it AS
     skill_data when the mdb is rebuilt from a CSV export. A raw mdb has no
     such step, so the icons come in here.
@@ -1189,12 +1189,12 @@ def extract_story_events(conn):
       story_event_mission          the event's missions
 
     Summed this way the files give the team's figure on 48 of the 57 JP events
-    and on 16 of the 22 Global ones (Daptrius's Carat Data Sheet, checked
+    and on 16 of the 22 Global ones (the Carat Data Sheet, checked
     2026-11-17). Where they differ the team's figure wins: the import writes
     these only as a starting value (see import_game_data).
 
     `cards` is each support card id the event gives, SSRs first. Every event
-    gives five copies of each (Daptrius), so no count is kept.
+    gives five copies of each (a teammate), so no count is kept.
 
     None when the database has no story event tables.
     """

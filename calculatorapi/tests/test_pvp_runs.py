@@ -146,7 +146,7 @@ class WriteTests(PvpRunFixture):
         response = self.put(url, placement=42)
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(len(response.json()["runners"]), 3)
-        # Every LoH player is ranked, Top 96 or not (Daptrius, 2026-11-25).
+        # Every LoH player is ranked, Top 96 or not (a tester, 2026-11-25).
         response = self.client.put(url, {"placement": 1_000_000}, format="json")
         self.assertEqual((response.status_code, response.json()["placement"]), (200, 1_000_000))
         response = self.client.put(url, {"placement": 1_000_001}, format="json")

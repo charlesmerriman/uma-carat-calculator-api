@@ -22,10 +22,10 @@ WHAT A CLAUSE CAN DO
 
 NO GUESSING (standing rule, 2026-10-16): a place variable gets a stretch only
 where its meaning is verified, the same list skill_text.py's phrases are built
-on, plus corner numbers, settled with Daptrius on 2026-11-02 (counted back
+on, plus corner numbers, settled with a teammate on 2026-11-02 (counted back
 from the finish in fours), and `corner_random`, a random point on the LAST
-corner with that number (Daptrius, 2026-11-03: "the last time a corner
-appears in the race").
+corner with that number (a teammate, 2026-11-03: that corner's final appearance
+in the race).
 Anything else narrows nothing, so an alternative made of nothing else reads
 `anywhere`. A variable this module has never seen is
 caught by the test that classifies every variable in the global skills,
@@ -256,7 +256,7 @@ def place_clause(facts, variable, op, value):
         return _corner_clause(facts, op, value)
     if variable == "corner_random":
         # A random point on the last corner with that number: on a course
-        # over one lap, the final lap's (Daptrius, 2026-11-03).
+        # over one lap, the final lap's (a teammate, 2026-11-03).
         numbered = [(start, end) for start, end, number in facts.corners if number == value]
         return (sorted(numbered)[-1:], "random") if op == "==" else None
     if variable in ("distance_rate", "remain_distance", "distance_rate_after_random"):

@@ -154,7 +154,7 @@ def snapshot_from_team(team):
     """The frozen copy a post holds, or GalleryRefused when the team is not
     finished: three umas each with a style, all six card slots filled for
     every uma but a debuffer, and no two outfits of one character (the game's
-    CM rule). A debuffer's deck is optional (Daptrius, 2026-11-28: her deck is
+    CM rule). A debuffer's deck is optional (a tester, 2026-11-28: her deck is
     mostly SR or free cards); what she has is posted.
 
     `is_debuffer` is in a member ONLY when true. Every reader treats a missing

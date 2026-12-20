@@ -3,9 +3,9 @@ What a scaling skill's number or duration depends on, by the game's code.
 
 The game files mark a scaling effect with a code (`value_usage` on an ability,
 `duration_usage` on a slot; 1 means fixed) and never say what the code means.
-The meanings below are Daptrius's, from GameTora's figures (board post "Skill
+The meanings below are a teammate's, from GameTora's figures (board post "Skill
 Effect and Duration Scaling", 2026-11-18). Nobody has checked them in game;
-Daptrius and the owner chose to show them anyway (2026-11-19/20): the figures
+That teammate and the owner chose to show them anyway (2026-11-19/20): the figures
 are readily available game facts, and only GameTora's WORDING is off limits,
 so every label here is our own. Plan: notes/skill-scaling-plan.md.
 
@@ -14,7 +14,7 @@ times a multiplier, or plus a flat amount. A code is shared by a skill and
 its inherited copy (Wisdom of the Sun, 0.35, and Sun's Blessing, 0.15, are
 both code 2), so we store the rule, never a total, and the numbers are
 worked out from each skill's own base. A flat amount is the same on both
-copies (Daptrius, 2026-11-18).
+copies (same board post, 2026-11-18).
 
 A code missing here (value 40 and 41: nobody knows the bands yet) keeps the
 plain "(varies)" mark.
@@ -42,7 +42,7 @@ class Scaling:
 
 def _stat(name):
     # Burning Spirit and Ignited Spirit, one code per stat. All five use the
-    # same bands (Daptrius, 2026-11-18): the team's combined base stat, after
+    # same bands (the board post, 2026-11-18): the team's combined base stat, after
     # mood and before green skills.
     return Scaling(
         f"by your team's combined base {name}", f"Team's base {name}, combined", (
@@ -143,7 +143,7 @@ DURATION = {
         Band("3,200 to 3,499", 3.5), Band("3,500 or more", 4),
     )),
     # +1 s per overtake while it lasts, up to 3; the same second on the
-    # inherited copy (Daptrius, 2026-11-18).
+    # inherited copy (the board post, 2026-11-18).
     4: Scaling("by overtakes while it lasts", "Overtakes", (
         Band("None"), Band("1", plus=1), Band("2", plus=2), Band("3 or more", plus=3),
     )),
@@ -159,7 +159,7 @@ DURATION = {
 }
 
 # An extra effect that fires again during the skill (`additional_activate_type`
-# on the ability): when, and how many times at most (Daptrius, 2026-11-18).
+# on the ability): when, and how many times at most (the board post, 2026-11-18).
 REPEATS = {
     1: ("on each overtake", 3),                  # Red-Hot Discipline!
     2: ("each time another skill activates", 3),  # Ticket to Your Dreams!

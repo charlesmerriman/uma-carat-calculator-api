@@ -273,7 +273,7 @@ with the largest `from_event_number` at or below its own number, and the rank's 
 as in the sheet. The client does the lookup (`raceRewardAmount` in
 `frontend/src/utils/incomeLedger.ts`); the server only stores and serves the rows.
 
-Daptrius's tables (JP history; the source sheet's ranges agree), entered in the admin after
+A teammate's tables (JP history; the source sheet's ranges agree), entered in the admin after
 the release that added the tables:
 
 | LoH | #1 | #2-5 (own) | #6+ |
@@ -307,7 +307,7 @@ itself later raised LoH 1 for ranks above Platinum 1.
 ## Rewards paid day by day
 
 A CM or LoH does not pay its placement reward in one go: an LoH has paid most of it by day 4
-of 9, a CM about 20% before its finals (Daptrius, 2026-10-05; plan
+of 9, a CM about 20% before its finals (a teammate, 2026-10-05; plan
 `race-rewards-daily-plan.md` in the notes repo). So each race ledger row carries `payouts`,
 the instants its days pay (`calculatorapi/race_payouts.py`, the one place that knows them):
 
@@ -316,7 +316,7 @@ the instants its days pay (`calculatorapi/race_payouts.py`, the one place that k
 | CM | 5 | days 1 to 4 at the start of each day (start + N - 1 days, so day 1 pays when the event opens), the finals at the row's `date` |
 | LoH | 8 | main-stage days 1 to 6 at the start of each day, second stage 1 at start + 7 days, second stage 2 at the row's `date` |
 
-Every day pays at the reset that OPENS it (Daptrius, 2026-10-29), so the last payout, the
+Every day pays at the reset that OPENS it (a teammate, 2026-10-29), so the last payout, the
 row's `date`, is 24 hours before the listed end for both kinds. Worked example, CM 22
 (11/21 22:00 UTC to 11/27 21:59:59): rounds on 11/21, 11/22, 11/23 and 11/24, nothing on
 the gap day, the finals with the tickets and shards on 11/26. Until 2026-10-29 the early
@@ -329,7 +329,7 @@ length or one that does not add up to that row's carats. Blank on a rank means e
 the last day (the behaviour before this existed); blank on a row means the rank's own split,
 scaled to the row's total by the client.
 
-A rank's tickets and shards each come on one day (Daptrius, 2026-10-22 and 2026-10-29): a
+A rank's tickets and shards each come on one day (a teammate, 2026-10-22 and 2026-10-29): a
 CM's with the finals, an LoH's shards on day 3 and its tickets on day 4. Each race row
 carries them as `tickets_at` / `shards_at` (`race_payouts.ITEM_PAYOUT_DAYS`), dated like a
 carat day, so each is one of `payouts`. With no start date they fall at `date`.
@@ -516,7 +516,7 @@ by both the Selectors page totals and the per-banner projection. It derives the 
 **When it lands.** At the product's `opens_at`: the start of the part it goes on sale
 with. That is the campaign's main part (`main_start_date`: Part 2 of an anniversary, since
 Part 1 is a run-up that sells nothing) unless the product names a later one
-(`opens_with_part`; an anniversary's 1500 Carat Pack opens with Part 3, Daptrius
+(`opens_with_part`; an anniversary's 1500 Carat Pack opens with Part 3, a teammate,
 2026-11-12, set by migration `0138`; the 2.5th Anniversary's is the exception). The API resolves the date, falling back to the main
 part when the named part isn't linked. That instant is absolute, which is what keeps the banner windows tiling;
 counting purchases per-window instead would inflate totals as soon as a user split their

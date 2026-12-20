@@ -28,7 +28,7 @@ from calculatorapi.predictions import anniversary_event_effective_dates, build_e
 
 # Each bucket starts at its edge and runs to the next one; the last is open
 # ("600 and up"). The edges sit on the numbers people actually plan, which
-# differ by banner kind (Daptrius's read of the live spreads, 2026-11-03):
+# differ by banner kind (a teammate's read of the live spreads, 2026-11-03):
 #   * an uma banner clusters at 133 and at 200 (the spark), so each of those
 #     is a bucket ONE wide ("133", "200") with the ranges around them;
 #   * a support banner clusters at 200, 400 and 600 (one, two and three

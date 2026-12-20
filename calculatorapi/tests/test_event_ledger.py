@@ -40,7 +40,7 @@ class ShareTests(CalculatorTestCase):
         start = _dt(2026, 11, 3, 22)
         self.assertEqual(reward_schedule.payout_instants(start, 3, "start_time"),
                          [start, _dt(2026, 11, 4, 22), _dt(2026, 11, 5, 22)])
-        # Daptrius: Day 2 is the next reset after a 22:00 Day 1.
+        # A 22:00 Day 1 is followed by Day 2 at the next reset (a teammate).
         self.assertEqual(reward_schedule.payout_instants(start, 3, "reset"),
                          [start, _dt(2026, 11, 4, 15), _dt(2026, 11, 5, 15)])
         # A gift that opens AT the reset pays its next days at the next ones.

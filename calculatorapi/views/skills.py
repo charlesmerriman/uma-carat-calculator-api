@@ -4,7 +4,7 @@ for the site's Skills page and the guide editor's skill picker.
 
 WHICH SKILLS: Skill.objects.shown(), any skill with a name (models/skill.py,
 shown_q): global's, UmaTL's, or the Japanese one when it has neither (owner
-and Daptrius, 2026-11-12). A JP-only skill is included and says so
+and a teammate, 2026-11-12). A JP-only skill is included and says so
 (`availability`), and `uses_translation` says when its text is UmaTL's, which
 the site credits.
 
@@ -60,7 +60,7 @@ AVAILABILITY_ORDER = {"global": 0, "announced": 1, "jp": 2}
 
 
 def release_order(row):
-    """Sort key for evolved skills in the order they came out (Daptrius, board
+    """Sort key for evolved skills in the order they came out (team board,
     "Umas, Evolved Skill Order", 2026-11-17): what global has before what it
     doesn't, then the game id. The game numbers an outfit's evolutions of one
     awakening rank in the order it added them: checked against the JP
@@ -96,7 +96,7 @@ class Owners:
     Whose skill a skill is, for a whole build in two queries: the outfits a
     unique or an evolution belongs to (an inherited copy takes its unique's),
     and the unique / inherited pairing. Search matches a unique by the uma's
-    name (Daptrius's item 11), and an evolution names its uma instead of
+    name (the team's list, item 11), and an evolution names its uma instead of
     reading "(evolved)".
     """
 
@@ -198,7 +198,7 @@ def build_list():
 
 def single_circle(skill):
     """The ○ of a ◎ white, or None. A hint for the ○ is a hint for the ◎ too
-    (Daptrius, board "Double Circle Hint Givers", 2026-11-17), so a ◎ lists
+    (team board, "Double Circle Hint Givers", 2026-11-17), so a ◎ lists
     the ○'s givers. A ◎ is a white at tier 2 with a tier-1 white in its
     group (Skill.version_label); a unique's inherited copy is a lone tier-2
     white, with no ○, so it gets nothing here."""
@@ -248,7 +248,7 @@ def sources(skill, shared):
              row.support_card.image_borderless.name if row.support_card.image_borderless else ""
          ),
          "source": row.source, "on_global": row.support_card_id in out_cards,
-         # For "Hide R" / "Hide SR" (Daptrius's item 3) and the type icon.
+         # For "Hide R" / "Hide SR" (the team's list, item 3) and the type icon.
          "rarity": row.support_card.rarity, "card_type": row.support_card.card_type,
          "via": _via(row, skill)}
         for row in sorted(card_rows, key=lambda row: row.support_card_id not in out_cards)
@@ -292,7 +292,7 @@ def evolution(skill, owners):
 def unlock_conditions(skill):
     """What unlocks an evolved skill, worded as a player reads it: global's
     English, else UmaTL's, else the Japanese (flagged). Shared by the skill's
-    page and the uma page, which lists them under each evolution (Daptrius,
+    page and the uma page, which lists them under each evolution (a teammate,
     2026-11-13). Prefetch `evolution_conditions` when calling it in a loop."""
     return [
         {"text": condition.shown_text or condition.jp_text,
@@ -332,7 +332,7 @@ def build_detail(skill, shared):
         # Its white, gold and evolved forms on global (skill_families): the
         # same "other versions" a guide's skill chip lists, less what the page
         # already shows as "Evolves from" and "Evolves into" (an evolved
-        # skill listed its gold twice; Daptrius, board, 2026-11-17).
+        # skill listed its gold twice; team board, 2026-11-17).
         "versions": [
             summary(row) for row in skill_families([skill]).get(skill.pk, [])
             if row.pk != skill.evolves_from_id and row.evolves_from_id != skill.pk

@@ -1,7 +1,7 @@
 """
 Where a record's facts came from, and the team's notes on it: the JP and
 Global announcement links, any other sources, and a notes box
-(notes/admin-mode-plan.md, PR 8; Daptrius's ask in the Carat Data Sheet post).
+(notes/admin-mode-plan.md, PR 8; a teammate's ask in the Carat Data Sheet post).
 
 AN ABSTRACT CLASS, so the records that need it carry the same four fields
 and cannot drift: BannerTimeline, ChampionsMeeting and LeagueOfHeroes (a

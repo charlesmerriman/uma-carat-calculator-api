@@ -25,7 +25,7 @@ tiles, so this is a cap, not a default: an editor's `picture` can't break it.
                                                       listed below", owner 2026-11-27)
     on a banner with one SSR (or none):
       the SR an editor set to `picture`       picture (the first such one)
-      else the banner's first `auto` SR       picture (Daptrius, 2026-11-20; the
+      else the banner's first `auto` SR       picture (a teammate, 2026-11-20; the
                                                       first in the game's rate-up order)
       every other SR                          named
 

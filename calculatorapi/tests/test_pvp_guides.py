@@ -1257,7 +1257,7 @@ class DeckLimitBreakTests(CalculatorTestCase):
 
 
 class InheritedUniqueOwnerTests(CalculatorTestCase):
-    """Daptrius, 2026-11-12: an inherited copy names its uma, as the unique does."""
+    """A tester, 2026-11-12: an inherited copy names its uma, as the unique does."""
 
     def test_the_copy_names_the_uma_of_its_unique(self):
         cm = make_champions_meeting()

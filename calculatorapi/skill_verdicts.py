@@ -66,7 +66,7 @@ THE RULES (each a test in tests/test_skill_verdicts.py):
    full rank; one opening on an earlier straight, Tamamo's, loses it).
 2. A random trigger is one 10 m point picked before the race (the community
    mechanics doc), by length within its stretch, or equal per stretch first
-   for `straight_random` and the slopes (Daptrius, 2026-11-03). A share is given only where that is known and the
+   for `straight_random` and the slopes (a teammate, 2026-11-03). A share is given only where that is known and the
    random clause is the alternative's only place clause; anything else gets
    its `spread` and no share.
 3. Once a race, first point wins: skill_zones.zones_for(once_per_race=True).
@@ -74,7 +74,7 @@ THE RULES (each a test in tests/test_skill_verdicts.py):
 5. An accel lands well when it fires early enough to still run 0.5 s into the
    late race and at most 50 m after its start (proc_window); durations and
    cooldowns stretch by distance / 1000, and seconds become metres at the
-   mid-race speed of the skill's styles (Daptrius's answers, below).
+   mid-race speed of the skill's styles (the team's answers, below).
 6. Every verdict assumes the skill passes its Wit check (`activate_lot`).
 7. A skill whose ways of firing need different things gets a verdict per way
    (`paths`), and a skill set off by other skills with no place of its own
@@ -117,16 +117,16 @@ from .skill_conditions import parse_condition
 from .skill_text import ONCE_PER_RACE, SKILL_COUNTS, ability_text, bounds, describe_condition
 from .skill_zones import PHASE_STARTS, CourseFacts, classify, zones_for
 
-# ── Daptrius's answers (2026-11-03, messages 1567150957861671044,
+# ── A teammate's answers (2026-11-03, messages 1567150957861671044,
 # 1567167972005388289 and 1567219956226199664; notes/course-map-plan-2.md,
-# "Daptrius's answers"). The formulas are uma-skill-tools' RaceSolver.ts. ──
+# the answers section). The formulas are uma-skill-tools' RaceSolver.ts. ──
 
 # An accel lands well when at least this many seconds of it are left once the
-# late race starts (Daptrius: "probably between 0.5 and 1 second into the accel
-# phase. That is a PvPer question"; the owner chose 0.5)...
+# late race starts (somewhere from 0.5 to 1 s into the late race, a teammate said,
+# leaving the exact figure to PvP players; the owner chose 0.5)...
 ACCEL_LEFT_AT_SPURT = 0.5
-# ...and no later than this many metres after it ("100 meters after the accel
-# zone is pretty useless ... ideally within 50 meters of the late race").
+# ...and no later than this many metres after it (100 m into the late race is
+# close to useless; within 50 m of its start is the aim).
 PROC_LATE_EDGE = 50
 # How many trigger points each multi-point variable places: all_corner_random
 # places 4, one after another (rule 8); straight_random can fire
@@ -147,7 +147,7 @@ SETTLED_FAMILIES = ("base_", "running_style_count_")
 CHAIN_BOUNDS = {"middle": PHASE_STARTS[1], "end_after": PHASE_STARTS[2], "later_half": 0.5}
 
 # The stats a verdict assumes where the game's numbers need one: 1200 Wit for
-# the section randomness (Daptrius), 1200 Power to match, A aptitudes.
+# the section randomness (a teammate), 1200 Power to match, A aptitudes.
 ASSUMED_WIT = 1200
 ASSUMED_POWER = 1200
 # Target speed in the mid race, per running style (Speed.StrategyPhaseCoefficient).
@@ -157,8 +157,8 @@ BASE_ACCEL = 0.0006
 
 
 def stretch(distance):
-    """A duration's and a cooldown's multiplier on a course (Daptrius: both
-    "scale by the same formula", distance / 1000)."""
+    """A duration's and a cooldown's multiplier on a course (a teammate: both
+    scale the same way, by distance / 1000)."""
     return distance / 1000
 
 
@@ -190,7 +190,7 @@ def mid_race_accel(power=ASSUMED_POWER):
 # choices of 2026-11-06: physics, per style, with one accel at the spurt).
 # uma-skill-tools' RaceSolver.ts formulas as quoted in notes/course-map-
 # later.md ("What the formulas say"), which marks them "to confirm" with
-# Daptrius: a correction from him replaces these numbers. GameTora's race
+# the team: a correction from them replaces these numbers. GameTora's race
 # mechanics agrees on the shape: 3 m/s at the gate, about 11 s from 20 to
 # 25 m/s for a 1200 Power runner with no skills. ──
 
@@ -281,7 +281,7 @@ BY_LENGTH = frozenset({
     "is_finalcorner_random", "last_straight_random", "distance_rate_after_random", "corner_random",
 })
 # Random variables that pick one stretch first, each as likely as the next,
-# then a point along it (Daptrius, 2026-11-03, for the slopes), by the course
+# then a point along it (a teammate, 2026-11-03, for the slopes), by the course
 # fact holding their stretches.
 PER_STRETCH = {"straight_random": "straights", "up_slope_random": "uphills", "down_slope_random": "downhills"}
 RANDOM_VARIABLES = BY_LENGTH | set(PER_STRETCH) | {"all_corner_random"}
@@ -640,8 +640,8 @@ def accel_strength(effects, distance):
     The base duration alone made every accel's part of `useful` wrong by the
     course's stretch while the carry part (a speed, no duration) wasn't, so
     the two parts were weighed against each other wrongly on every course but
-    1,000 m (Daptrius, board "Accels -> Skills", 2026-11-20: "it is not taking
-    into account course length")."""
+    1,000 m (team board, "Accels -> Skills", 2026-11-20: the course's length was
+    left out)."""
     seconds = (_seconds(effects, "accel") or 0) * stretch(distance)
     for slot in effects or []:
         for ability in slot.get("abilities", []):
@@ -716,7 +716,7 @@ def carry_window(effects, distance, styles=None):
     """[first, last) metres where a speed skill must fire to carry its speed
     into the late race, or None when no point does.
 
-    Daptrius, 2026-11-03: "speed carryover is all about target speed". A skill
+    A teammate, 2026-11-03: carrying speed over comes down to target speed. A skill
     giving target speed alone needs time to reach it, so it must fire early
     enough to get there before the late race starts, and is useless closer in;
     one that also gives current speed or acceleration still helps right up to

@@ -10,7 +10,7 @@ NICKNAMES_MAX_COUNT = 30
 class CharacterNicknames(models.Model):
     """
     The names players call one character by, so search finds her by any of
-    them (Daptrius's ask; notes/character-nicknames-plan.md).
+    them (a teammate's ask; notes/character-nicknames-plan.md).
 
     ONE RECORD PER CHARACTER, keyed by the game's 4-digit character id, so a
     nickname finds every outfit (`Uma.character_id`, `game_id // 100`) and

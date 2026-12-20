@@ -4,7 +4,7 @@ clean-up and path helpers (course_shapes.py), the two admin buttons
 (admin_course_import.py), the race links the extractor writes, and the course
 each event sends.
 
-Fixtures are small made-up records shaped like Daptrius's scraper output; the
+Fixtures are small made-up records shaped like a teammate's scraper output; the
 real Longchamp 2400 and Nakayama 1800 boundaries are copied in where a rule
 exists because of them.
 """
@@ -57,7 +57,7 @@ def scraped(  # pylint: disable=too-many-arguments,too-many-positional-arguments
             game_id=10701, track=10007, distance=1200, ground=1, inout=1, turn=2,
             corners=((300, 250, 3), (550, 238, 4)), straights=((0, 300, 2), (788, 1200, 1)),
             slopes=((100, 775, -10000), (875, 100, 20000)), events=None, warnings=()):
-    """A record shaped like Daptrius's course_data.json entry (Chukyo turf 1200 by default)."""
+    """A record shaped like the scraper's course_data.json entry (Chukyo turf 1200 by default)."""
     if events is None:
         events = []
         for start, end, front in straights:
@@ -122,7 +122,7 @@ def make_course(game_id=10701, **fields):
 # ── course_shapes ────────────────────────────────────────────────────────────
 
 class PairStraightsTests(CalculatorTestCase):
-    def test_longchamp_2400_gets_the_straight_daptrius_described(self):
+    def test_longchamp_2400_gets_the_straight_the_team_described(self):
         # The real boundaries of course 11203. The scraper paired by front
         # type and lost 1617 to 1867 m.
         events = [boundary(0, 1, 2), boundary(1000, 2, 2), boundary(1617, 1, 3),

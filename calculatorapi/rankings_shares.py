@@ -20,7 +20,7 @@ zero but under half a percent is sent as SMALL, so the page can still say
 PUBLIC COUNTS. A gallery post and its copies are on the public post page,
 so the gallery payload keeps `posts`, `decks` and `copies`.
 
-FAVOURITE UMAS SEND COUNTS (owner, 2026-11-13, on Daptrius's board post
+FAVOURITE UMAS SEND COUNTS (owner, 2026-11-13, on a team board post
 "Rankings -> Players -> Favorite Uma"): nearly every share was "<1%", which
 said nothing. The owner chose raw counts knowing their sum is a floor on how
 many people set a favourite. Only this list: everything else stays a share.
