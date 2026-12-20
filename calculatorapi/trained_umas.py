@@ -10,6 +10,7 @@ input validation: views/trained_uma.py.
 from datetime import datetime, timezone as dt_timezone
 
 from django.db import transaction
+from django.db.models import BooleanField, Case, Value, When
 from django.utils import timezone
 
 from calculatorapi.models import (
@@ -44,10 +45,25 @@ def _held_by(user):
     return TrainedUma.objects.filter(user=user)
 
 
+# The lock a player puts on a veteran in the game (`is_locked` in umadump's
+# export, 0 or 1), read by the database out of `game_data`. In SQL so the list keeps deferring the 7 KB object: in
+# Python, reading it would load every row's game_data one query at a time.
+# Strictly true or false, whatever the JSON holds: a hand entry (no
+# game_data) and a key the file lacks are both false. The Team Trials parent
+# picker filters on it (notes/team-trials-plan-3.md, item 6). A real column
+# is the upgrade if a feature ever needs to query or index it.
+_GAME_LOCKED = Case(
+    When(game_data__is_locked=1, then=Value(True)),
+    default=Value(False),
+    output_field=BooleanField(),
+)
+
+
 def owned(user):
     """Every veteran `user` holds, newest first, with skills in one prefetch.
-    `game_data` is deferred: about 7 KB each, and only one veteran's page reads it."""
-    return _held_by(user).defer("game_data").prefetch_related("skills")
+    `game_data` is deferred: about 7 KB each, and only one veteran's page reads it.
+    `game_locked` is the game's lock, read in SQL (_GAME_LOCKED)."""
+    return _held_by(user).defer("game_data").annotate(game_locked=_GAME_LOCKED).prefetch_related("skills")
 
 
 def owned_in_full(user, veteran_ids):
@@ -60,7 +76,7 @@ def owned_in_full(user, veteran_ids):
     GET /trained-umas/<id> and GET /trained-umas/details both read through
     this, so one veteran and a batch are served by the same rows.
     """
-    return _held_by(user).filter(id__in=veteran_ids).prefetch_related("skills")
+    return _held_by(user).filter(id__in=veteran_ids).annotate(game_locked=_GAME_LOCKED).prefetch_related("skills")
 
 
 def strip_other_players(game_data):
