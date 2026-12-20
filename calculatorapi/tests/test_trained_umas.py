@@ -355,6 +355,41 @@ class RawGameDataTests(VeteranFixture):
         batch = self.client.get("/trained-umas/details", {"ids": str(locked.id)}).json()
         self.assertIs(batch[0]["is_locked"], True)
 
+    def test_a_favorite_sends_its_icon_as_the_games_asset_number_and_anything_else_none(self):
+        """The lock is the game's favorite; `icon_type` 0..14 picks asset 01..15. Whatever
+        else the file holds reads as no icon, and the read stays in SQL."""
+        cases = {
+            # import_key: (is_locked, icon_type) as the file has them, and the icon sent
+            12: ((1, 0), 1),
+            13: ((1, 14), 15),
+            14: ((1, 7), 8),
+            15: ((0, 3), None),      # no favorite: the game keeps an icon_type, it draws none
+            16: ((1, 15), None),     # past the fifteen icons
+            17: ((1, -1), None),
+            18: ((1, "3"), None),    # not a number: never cast
+            19: ((1, None), None),
+            20: ((1, 2.5), None),
+        }
+        items = [
+            self.item(key, game_data=game_object(trained_chara_id=key, is_locked=locked, icon_type=icon))
+            for key, ((locked, icon), _sent) in cases.items()
+        ]
+        # A favorite from a file with no icon_type at all.
+        items.append(self.item(21, game_data=game_object(trained_chara_id=21, is_locked=1)))
+        self.assertEqual(self.run_import(*items).status_code, 200)
+        by_hand = self.add().json()
+        self.assertIsNone(by_hand["favorite_icon"])
+
+        with self.assertNumQueries(3):
+            veterans = self.client.get("/trained-umas").json()
+        sent = {veteran["import_key"]: veteran["favorite_icon"] for veteran in veterans}
+        self.assertEqual(sent, {**{key: icon for key, (_file, icon) in cases.items()}, 21: None, None: None})
+
+        favorite = TrainedUma.objects.get(import_key=13)
+        self.assertEqual(self.client.get(f"/trained-umas/{favorite.id}").json()["favorite_icon"], 15)
+        batch = self.client.get("/trained-umas/details", {"ids": str(favorite.id)}).json()
+        self.assertEqual(batch[0]["favorite_icon"], 15)
+
     def test_a_veteran_too_large_to_keep_is_refused(self):
         huge = game_object(race_result_list=[{"turn": n, "note": "x" * 100} for n in range(1000)])
         self.assertEqual(self.run_import(self.item(12, game_data=huge)).status_code, 400)

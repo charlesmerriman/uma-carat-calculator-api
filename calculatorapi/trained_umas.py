@@ -10,7 +10,7 @@ input validation: views/trained_uma.py.
 from datetime import datetime, timezone as dt_timezone
 
 from django.db import transaction
-from django.db.models import BooleanField, Case, Value, When
+from django.db.models import BooleanField, Case, IntegerField, Value, When
 from django.utils import timezone
 
 from calculatorapi.models import (
@@ -58,12 +58,41 @@ _GAME_LOCKED = Case(
     output_field=BooleanField(),
 )
 
+# The lock IS the game's favorite (confirmed against in-game favorites,
+# 2026-12-20), and a favorite wears one of the game's fifteen icons, chosen
+# by the player: `icon_type` 0 to 14 in the export picks asset 01 to 15
+# (asset 00, a grey carrot, is how the game draws a veteran that is no
+# favorite, so it is never sent). Sent as the ASSET number, 1 to 15, so the
+# page names the file directly (frontend public/team-trials/favorite/).
+#
+# Fifteen exact matches, not arithmetic on the JSON value: game_data is the
+# player's file, so `icon_type` may be anything, and a cast of a non-number
+# would be an error on PostgreSQL (SQLite would let it through, so no test
+# would see it). An unlocked veteran, a number out of range, a string, a
+# missing key and a hand entry (no game_data) all read as null.
+FAVORITE_ICON_COUNT = 15
+_GAME_FAVORITE_ICON = Case(
+    *(
+        When(game_data__is_locked=1, game_data__icon_type=icon_type, then=Value(icon_type + 1))
+        for icon_type in range(FAVORITE_ICON_COUNT)
+    ),
+    default=Value(None),
+    output_field=IntegerField(),
+)
+
+
+def _with_game_marks(veterans):
+    """`veterans` with the two marks the game puts on a veteran, read in SQL
+    out of game_data: `game_locked` and `game_favorite_icon`. Every read that
+    views/trained_uma.serialize_veteran serves goes through this."""
+    return veterans.annotate(game_locked=_GAME_LOCKED, game_favorite_icon=_GAME_FAVORITE_ICON)
+
 
 def owned(user):
     """Every veteran `user` holds, newest first, with skills in one prefetch.
     `game_data` is deferred: about 7 KB each, and only one veteran's page reads it.
-    `game_locked` is the game's lock, read in SQL (_GAME_LOCKED)."""
-    return _held_by(user).defer("game_data").annotate(game_locked=_GAME_LOCKED).prefetch_related("skills")
+    The game's lock and favorite icon are read in SQL (_with_game_marks)."""
+    return _with_game_marks(_held_by(user).defer("game_data")).prefetch_related("skills")
 
 
 def owned_in_full(user, veteran_ids):
@@ -76,7 +105,7 @@ def owned_in_full(user, veteran_ids):
     GET /trained-umas/<id> and GET /trained-umas/details both read through
     this, so one veteran and a batch are served by the same rows.
     """
-    return _held_by(user).filter(id__in=veteran_ids).annotate(game_locked=_GAME_LOCKED).prefetch_related("skills")
+    return _with_game_marks(_held_by(user).filter(id__in=veteran_ids)).prefetch_related("skills")
 
 
 def strip_other_players(game_data):
