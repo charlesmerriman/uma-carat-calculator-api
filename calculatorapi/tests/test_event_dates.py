@@ -256,7 +256,7 @@ class EventDatePrecedenceTests(CalculatorTestCase):
 class LegendRaceStepTests(CalculatorTestCase):
 
     def test_race_one_opens_with_the_event_and_each_later_one_three_days_on_at_the_reset(self):
-        # Daptrius's example: Marvelous Sunday, then Air Groove (Wedding).
+        # A teammate's example: Marvelous Sunday, then Air Groove (Wedding).
         four = legend_race_dates(_dt(2028, 4, 10, 22), 4)
         self.assertEqual(four, [
             (_dt(2028, 4, 10, 22), _dt(2028, 4, 13, 14, 59, 59)),

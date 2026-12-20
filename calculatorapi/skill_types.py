@@ -1,6 +1,6 @@
 """
-A skill's TYPE, for the Skills page's Type filter (Daptrius's list, item 1:
-"the icon family is the type"; notes/encyclopedia-plan.md, PR 3).
+A skill's TYPE, for the Skills page's Type filter (the team's list, item 1:
+a skill's type is its icon family; notes/encyclopedia-plan.md, PR 3).
 
 THE RULE: the game draws a skill with one of ~140 icons, and an icon id is a
 family and a variant: `icon_id // 10` is the family, the last digit the
@@ -33,22 +33,22 @@ written (type, who it lands on); "self" is target 1.
   3007  field of view down on other runners, 5
   0     the uniques (197 shown): a unique's icon is its own art
 
-THE SUB-TYPES (Daptrius, board "Dedicated pages for umas, support cards and
-skills", 2026-11-12: "Green skills need to be split out into their sub types.
-Each family has common effects, some of which are desired. Others not. Debuffs
-also need to be split out."). A sub-type's key is its parent's plus a suffix
+THE SUB-TYPES (team board, "Dedicated pages for umas, support cards and
+skills", 2026-11-12: split the greens into their sub-types, since a family's
+common effects include some a player wants and some they don't, and split the
+debuffs the same way). A sub-type's key is its parent's plus a suffix
 ("stat_speed", "debuff_stamina"), so "every green" is a prefix match and a
 client that knows only the parents still files each skill under one.
 
-CURRENT SPEED is the one type that isn't an icon family (same reply: "It
-would be nice to split current speed skills into their own category"). A
+CURRENT SPEED is the one type that isn't an icon family (same reply: current
+speed skills were asked for as a category of their own). A
 skill drawn with the velocity icon that raises its own runner's CURRENT speed
 (ability 21 or 22 on self; skill_text words both "Current speed") is
 "current_speed", whether or not it raises target speed too: 253 of the 1,176
 velocity-family skills. The split is the Speed group's only: a recovery or
 acceleration skill that also raises current speed keeps its family's type.
 
-DAPTRIUS CONFIRMS the names before the Encyclopedia merges into develop. An
+THE TEAM CONFIRMS the names before the Encyclopedia merges into develop. An
 icon this table doesn't place (a new family) is "other", never a guess.
 """
 

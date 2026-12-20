@@ -536,7 +536,7 @@ class ImportGameDataSupportGlobalTests(CalculatorTestCase):
         }
 
     def test_a_card_the_client_dates_2099_is_not_on_global(self):
-        # The global client's "not released here" mark (Daptrius, 2026-10-29:
+        # The global client's "not released here" mark (a teammate, 2026-10-29:
         # the Collection showed Twin Turbo [Constellation of Stars]).
         write_snapshot(self.tmp.name, support_cards=[
             self.card(30060, "Twin Turbo", 4070988000),

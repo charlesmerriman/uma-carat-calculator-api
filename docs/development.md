@@ -71,8 +71,8 @@ result depends on which tests ran before it.
 ## Management commands
 
 **Event pictures** (`notes/carat-data-sheet-plan.md` PR 9): `scripts/data/event_art.csv` lists
-which of Daptrius's Drive files becomes which picture (`scripts/build_event_art_list.py`
-builds it from a listing of his `Output/Event Images` folder). `python
+which of a teammate's Drive files becomes which picture (`scripts/build_event_art_list.py`
+builds it from a listing of the Drive's `Output/Event Images` folder). `python
 scripts/upload_event_art.py` reports; `--upload` fetches each file, converts it to WebP and
 puts it in the Space, skipping names already there: it writes to the production bucket, so
 it runs by hand on the owner's go. `link_event_art` (on every deploy, after the other art
@@ -103,7 +103,7 @@ admin, Admin mode and the Lab. Git history has them.
 | `import_game_data` also adds each support gacha's SR and R rate-ups (`support_gachas.json`, both folders) to the site's banner with the same day and SSRs, as `auto` links the Timeline lists at once. It never removes a link or touches an SSR or an editor's choices, and reports the gachas it couldn't place: `calculatorapi/rate_up_import.py` |
 | `import_game_data` also reads `support_events.json` in both snapshot folders, written by `scripts/convert_jp_support_events.py` from a JP server capture (the mdb has no clean table for support card event skills) |
 | `link_skill_images` | Points every Skill without an image at `skills/<icon_id>.png` in the Space, after `scripts/fetch_skill_icons.py --upload` put the files there |
-| `link_borderless_art --kind umas\|cards` | Points every Uma (six-digit ids, `umas_borderless/`) or SupportCard (five-digit ids, `support_cards_borderless/`) without a borderless image at the file whose name starts with its `game_id`, after `scripts/upload_borderless_umas.py <export.zip> --upload` or `scripts/upload_borderless_cards.py <the Data zips> --upload` put the files there. Never touches a hand pick; reports files with no row and rows with no file; `--dry-run` first. `--kind cards` runs on every deploy (a Space it can't list skips the link, never the deploy). `link_borderless_umas` is the older name for `--kind umas`. **`--kind layers`** sets `Uma.image_layer_base` and `image_layer_foreground` together from `umas_layered/base/` and `umas_layered/foreground/`, only for a full pair and only when both are empty, after `scripts/upload_layered_umas.py <the Characters export> --upload` (lossless WebP; the 392x420 foregrounds); it runs on every deploy too. **`--kind trained`** sets `Uma.trained_icon` (Team Trials' horseshoe portrait) from `umas_trained/`, whose files keep the game's names, `trained_chr_icon_<character>_<dress>_<variant>.png` (or `.webp`; the `__<number>` the Drive export adds before the dot may stay), uploaded by hand from Daptrius's Drive (no upload script). The dress is the outfit's race dress at her top star, read from the snapshots' `cards.json` (`race_dress_id`), never the card id; `_02` (gold) where there is one, else `_01` (silver), `_03` never. Only blanks are filled, so a silver link stays when a gold file arrives later; runs on every deploy too |
+| `link_borderless_art --kind umas\|cards` | Points every Uma (six-digit ids, `umas_borderless/`) or SupportCard (five-digit ids, `support_cards_borderless/`) without a borderless image at the file whose name starts with its `game_id`, after `scripts/upload_borderless_umas.py <export.zip> --upload` or `scripts/upload_borderless_cards.py <the Data zips> --upload` put the files there. Never touches a hand pick; reports files with no row and rows with no file; `--dry-run` first. `--kind cards` runs on every deploy (a Space it can't list skips the link, never the deploy). `link_borderless_umas` is the older name for `--kind umas`. **`--kind layers`** sets `Uma.image_layer_base` and `image_layer_foreground` together from `umas_layered/base/` and `umas_layered/foreground/`, only for a full pair and only when both are empty, after `scripts/upload_layered_umas.py <the Characters export> --upload` (lossless WebP; the 392x420 foregrounds); it runs on every deploy too. **`--kind trained`** sets `Uma.trained_icon` (Team Trials' horseshoe portrait) from `umas_trained/`, whose files keep the game's names, `trained_chr_icon_<character>_<dress>_<variant>.png` (or `.webp`; the `__<number>` the Drive export adds before the dot may stay), uploaded by hand from a teammate's Drive (no upload script). The dress is the outfit's race dress at her top star, read from the snapshots' `cards.json` (`race_dress_id`), never the card id; `_02` (gold) where there is one, else `_01` (silver), `_03` never. Only blanks are filled, so a silver link stays when a gold file arrives later; runs on every deploy too |
 | `merge_duplicate_support_cards` | The same merge for support cards (it subclasses the uma command): folds "Daiichi Ruby (Rerun)", which has no `game_id` and so can never be reached by the import, into the card with the same image id. `--dry-run` first |
 | `merge_duplicate_umas` | Folds a `(Rerun)` copy of an uma into the original by image id, re-pointing every row that referenced it. Run before any migration that makes uma ids unique; `--dry-run` first |
 
@@ -111,7 +111,7 @@ admin, Admin mode and the Lab. Git history has them.
 never a deploy step:
 
 - `scripts/build_course_bundle.py <Data-*.zip ...> --out <scratch>/course_bundle_jp.json`
-  turns Daptrius's Drive zips into the bundle an editor uploads on Race courses ("Import
+  turns a teammate's Drive zips into the bundle an editor uploads on Race courses ("Import
   courses"). It reads the zips directly (the unzipped folders miss files), takes English
   racecourse names from the Global client's `master.mdb`, and prints what it cleaned up; run
   `--report-only` first. `--out` must be outside the workspace.
@@ -164,7 +164,7 @@ unreachable; the log's `::error::` line says which.
 `master.mdb`, reports it to #calc-ops, and opens a JP snapshot PR (`data/jp-masterdata-...`)
 with UmaTL's slice refreshed whenever the build differs from `jp_snapshot/meta.json`. No
 Mark live for JP. Skill icons the game leaves blank are kept from the committed snapshot;
-the PR names any new skill still without one, to fill from Daptrius's
+the PR names any new skill still without one, to fill from a teammate's
 `skill_data_processed.csv` (`--skill-icons`) before merging. If uma.moe or the JP CDN fails,
 Global's part still runs and the run ends red with `::error::JP skipped`. By hand:
 `python scripts/cdn_masterdata.py jp-check`.

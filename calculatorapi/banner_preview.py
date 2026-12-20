@@ -8,7 +8,7 @@ A branded card in the family of the plan's and the guide's pictures: the
 brand strip, "Timeline banner", who the banner features and its dates, over
 the banner's own art blurred and shaded as the backdrop. Unlike those two,
 the art is ALSO drawn sharp at the right: the art is the banner, and
-Daptrius's request was to see it (board post 1574926713618432050). Banner art
+the team asked to see it (board post 1574926713618432050). Banner art
 is 16:9 (1024x576), so the box is 16:9 and nothing is cropped from it.
 
 banner_share.py decides what goes on it, as a Card, from catalogue data only:

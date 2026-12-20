@@ -1276,7 +1276,7 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
             ),
         }),
         # Two rows, so each start sits over the other and each end beside its
-        # start (Daptrius, 2026-12-04); the site's editor draws the rows too
+        # start (a teammate, 2026-12-04); the site's editor draws the rows too
         # (site_admin/engine.py, "row_starts").
         ("Dates from the game", {"fields": (
             ("global_start_at", "global_end_at", "global_claim_end_at"),

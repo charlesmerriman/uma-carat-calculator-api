@@ -307,7 +307,7 @@ class LedgerTests(CalculatorTestCase):
 
     def test_race_rows_pay_day_by_day_and_last_at_their_date(self):
         # race_payouts.py: every day pays at the reset that opens it, day 1
-        # the moment the event opens (Daptrius, 2026-10-29). CM days 1-4, the
+        # the moment the event opens (a teammate, 2026-10-29). CM days 1-4, the
         # finals at the row's date; LoH days 1-6, second stage 1 on day 8,
         # stage 2 at the row's date. The last payout is always the date, 24
         # hours before the listed end. Game event rows carry none.
@@ -337,7 +337,7 @@ class LedgerTests(CalculatorTestCase):
         ])
         self.assertEqual(loh['payouts'][-1], loh['date'])
         self.assertEqual(rows['event']['payouts'], [])
-        # Tickets and shards (Daptrius, 2026-10-22 and 2026-10-29): a CM's both
+        # Tickets and shards (a teammate, 2026-10-22 and 2026-10-29): a CM's both
         # with the finals, an LoH's shards on day 3 and tickets on day 4, each
         # one of the payouts.
         self.assertEqual((cm['tickets_at'], cm['shards_at']), (cm['date'], cm['date']))

@@ -62,7 +62,7 @@ LAYOUT = "3"
 PORTRAIT = 340
 LABEL_GAP = 22
 LABEL_SIZE = 44
-# The layered foreground's canvas, Daptrius's 392x420 scaled to the portrait:
+# The layered foreground's canvas, the export's 392x420 scaled to the portrait:
 # the frame's 360 box plus 60 above and 16 each side.
 FOREGROUND_SIZE = (round(PORTRAIT * 392 / 360), round(PORTRAIT * 420 / 360))
 HEADROOM = FOREGROUND_SIZE[1] - PORTRAIT

@@ -172,7 +172,7 @@ def _check_parents(user, runner, parents):
         rule, by Uma.character_id; an uma with no game id is matched by
         herself alone, the way pvp_teams.check_lineup reads it);
       * the two parents are never one character, in any outfit or the same
-        outfit twice (the game's rule, Daptrius 2026-12-17; the same test as
+        outfit twice (the game's rule, a tester, 2026-12-17; the same test as
         the runner's);
       * a linked veteran is the player's own and of that parent's outfit
         (trained_umas.check_links);

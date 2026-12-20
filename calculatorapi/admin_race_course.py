@@ -6,7 +6,7 @@ Registered here and imported by admin.py for that side effect, like
 admin_gallery, so admin.py doesn't grow another few hundred lines.
 
 What an editor does here, in order (backend/docs/content-editing.md):
-  1. "Import courses" with the bundle Claude builds from Daptrius's zips.
+  1. "Import courses" with the bundle Claude builds from a teammate's zips.
   2. "Link courses", which links every CM and LoH the JP snapshot knows.
   3. Per course, when needed: swap the path where the import had two to
      choose from, set "Later laps" on a course over one lap, or untick

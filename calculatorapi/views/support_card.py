@@ -25,7 +25,7 @@ class SupportCardSerializer(FirstJpDateMixin, serializers.ModelSerializer):
             "rarity",
             "game_id",
             # What the client's FramedCard builds a card from (the game's art
-            # in Daptrius's frame, with its type icon), as the PvP catalogue
+            # in the site's frame, with its type icon), as the PvP catalogue
             # sends it. The borderless art is null until it is uploaded, and
             # the card then keeps its bordered `image`.
             "image_borderless",

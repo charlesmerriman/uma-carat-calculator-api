@@ -39,8 +39,8 @@ def levels_of(effect_type):
 
 
 class ValueAtTests(SimpleTestCase):
-    def test_the_card_daptrius_checked_cell_for_cell(self):
-        """His five levels, every one between named ones (board, 2026-11-12)."""
+    def test_the_card_a_teammate_checked_cell_for_cell(self):
+        """The teammate's five levels, every one between named ones (board, 2026-11-12)."""
         checked = {
             1: (16, 17, 18, 18, 19),    # Friendship Bonus
             2: (45, 46, 50, 51, 52),    # Mood Effect
@@ -111,15 +111,15 @@ class TableTests(SimpleTestCase):
         self.assertEqual(support_effects.table(BRIGHTEST_STAR, None), [])
 
     def test_only_confirmed_formats_carry_a_unit(self):
-        """Seven formats are confirmed from Daptrius's shots and nine from his list
+        """Seven formats are confirmed from a teammate's screenshots and nine from their list
         (2026-11-13); every other type is a plain number."""
         types = support_effects.load_types()
         self.assertEqual(
             {key: row["format"] for key, row in types.items() if row["format_confirmed"]},
             {
-                # His shots of Special Week's SSR.
+                # The screenshots of Special Week's SSR.
                 1: "percent", 2: "percent", 18: "percent", 17: "level", 5: "number", 14: "number", 19: "number",
-                # His list: Training Effectiveness, Race Bonus, Fan Bonus, Event Recovery, Event
+                # The list: Training Effectiveness, Race Bonus, Fan Bonus, Event Recovery, Event
                 # Effectiveness, Failure Protection, Energy Cost Reduction; then Skill Point Bonus
                 # and Wit Friendship Recovery.
                 8: "percent", 15: "percent", 16: "percent", 25: "percent", 26: "percent", 27: "percent",
@@ -127,7 +127,7 @@ class TableTests(SimpleTestCase):
             },
         )
         self.assertTrue(all(row["format"] == "number" for row in types.values() if not row["format_confirmed"]))
-        # Minigame Effectiveness: he has never seen it, so it stays a bare number.
+        # Minigame Effectiveness: the teammate has never seen it, so it stays a bare number.
         self.assertEqual((types[29]["name"], types[29]["format"]), ("Minigame Effectiveness", "number"))
 
     def test_the_committed_names_are_the_snapshots(self):
@@ -197,7 +197,7 @@ class UniqueEffectTests(SimpleTestCase):
                          ["Friendship Bonus"])
 
     def test_a_unique_friendship_bonus_or_specialty_priority_multiplies_with_the_cards_own(self):
-        """Daptrius, 2026-11-13: Specialty Priority 35 with a unique 40 acts like (100 + 35) x 1.4,
+        """A teammate, 2026-11-13: Specialty Priority 35 with a unique 40 acts like (100 + 35) x 1.4,
         not 35 + 40. The page is told which of the two the unique effect names, and only when the
         card has its own to multiply with."""
         unique = {"level": 30, "effects": [], "text": "Gain Specialty Priority (40) when the bond gauge is at least 80"}
@@ -258,7 +258,7 @@ def slot(kind, value, params=()):
 
 class UniqueTypeTests(SimpleTestCase):
     """Types 102 to 122 and the effect types 33 and 41 (notes/unique-effects-plan.md): each reads
-    as the plan's table says, from Daptrius's list and answers on 2026-11-16, and the card list's
+    as the plan's table says, from a teammate's list and answers on 2026-11-16, and the card list's
     sort counts each at its most. Card ids are the game's."""
 
     # (card, stored slot, the line the page shows, what the sort counts)
@@ -321,7 +321,7 @@ class UniqueTypeTests(SimpleTestCase):
                                  {"level": 1, "values": sorted_values, "conditional": False})
 
     def test_a_deck_effect_is_listed_but_never_sorted_or_multiplied(self):
-        """Daptrius, 2026-11-16, on Ryoka Tsurugi: list the amount, never say how it affects
+        """A teammate, 2026-11-16, on Ryoka Tsurugi: list the amount, never say how it affects
         priority. The card's own Specialty Priority doesn't gain it, and no multiply line."""
         ryoka = slot(119, 50, [1, 60, 0, 0])
         page = support_effects.unique_effect(ryoka, [{"type": 19, "levels": {"1": 20}}])

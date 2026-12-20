@@ -1,7 +1,7 @@
 """
 Store a freshly uploaded picture as lossless WebP.
 
-Daptrius exports the layered uma art as PNG (notes/layered-uma-art-plan.md).
+The layered uma art is exported as PNG (notes/layered-uma-art-plan.md).
 A foreground is almost all transparent, yet the PNGs average 185 KB; the same
 pixels as lossless WebP are about 10 KB, and a framed uma loads one of each.
 Lossless, never lossy: lossy WebP halves the colour resolution and greys the

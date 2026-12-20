@@ -379,7 +379,7 @@ second factor gate them), **Preview only** ticked by default, and a preview that
 real writes and rolls them back (`admin_course_import.py`).
 
 - **Import courses** takes the bundle `scripts/build_course_bundle.py` builds locally from
-  Daptrius's zips (~3 MB; the raw ~50 MB never reaches the server). It creates and updates
+  a teammate's Drive zips (~3 MB; the raw ~50 MB never reaches the server). It creates and updates
   courses, keeps an editor's swapped path, `later_laps` and `show_map` (an import may only
   turn a map OFF), never deletes a course, and never links an event. Gated on the
   `add_racecourse` permission; there is no hand "Add" (`has_add_permission` is False),

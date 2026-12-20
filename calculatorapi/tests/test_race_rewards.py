@@ -93,7 +93,7 @@ class RaceRankRewardApiTests(CalculatorTestCase):
             )
 
     def test_day_amounts_are_served_on_the_rank_and_on_each_row(self):
-        # Daptrius's LoH #2-5 Platinum 4 split (race-rewards-daily-plan.md).
+        # A teammate's LoH #2-5 Platinum 4 split (race-rewards-daily-plan.md).
         self.plat4.day_amounts = [390, 300, 600, 1000, 500, 500, 100, 60]
         self.plat4.full_clean()
         self.plat4.save()

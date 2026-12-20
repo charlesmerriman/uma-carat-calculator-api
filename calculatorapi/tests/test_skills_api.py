@@ -129,7 +129,7 @@ class SkillListTests(CalculatorTestCase):
     def test_lists_every_skill_by_the_name_a_player_reads(self):
         rows = self.client.get("/skills").json()
         # A skill with no global or UmaTL name is listed by its Japanese one,
-        # after the English names (owner and Daptrius, 2026-11-12).
+        # after the English names (owner and a teammate, 2026-11-12).
         self.assertEqual([row["name"] for row in rows],
                          ["Bring on the Banquet!", "Fan Skill", "Gourmand", "名前だけ"])
         fan = rows[1]
@@ -212,7 +212,7 @@ class SkillDetailTests(CalculatorTestCase):
 
     def test_an_evolved_skills_gold_is_listed_once(self):
         """Its gold is "Evolves from", so not one of its other versions too
-        (Daptrius, board, 2026-11-17); and the gold's page names it under
+        (team board, 2026-11-17); and the gold's page names it under
         "Evolves into" only."""
         evolved = self.client.get(f"/skills/{self.ruler.game_id}").json()
         self.assertEqual(evolved["evolution"]["from"]["name"], "Gourmand")
@@ -221,7 +221,7 @@ class SkillDetailTests(CalculatorTestCase):
         self.assertNotIn("Gluttonous Ruler", [row["name"] for row in gold["versions"]])
 
     def test_a_double_circle_lists_its_single_circles_givers(self):
-        """A hint for the ○ is a hint for the ◎ (Daptrius, board, 2026-11-17):
+        """A hint for the ○ is a hint for the ◎ (team board, 2026-11-17):
         the ◎ lists the ○'s cards and umas, each marked with the ○'s name; a card
         that gives both is listed once, for the ◎."""
         single = make(200431, name="Mile Corners ○", group_id=20043, tier=1)
@@ -383,7 +383,7 @@ class SkillOwnersAndTypeTests(CalculatorTestCase):
         rows = self.rows()
         self.assertEqual((rows[200011]["cost"], rows[200011]["type"]), (180, "velocity"))
         self.assertEqual((rows[100011]["cost"], rows[100011]["type"]), (None, "unique"))
-        # A green is typed by the stat its family raises (Daptrius, 2026-11-12).
+        # A green is typed by the stat its family raises (a teammate, 2026-11-12).
         self.assertEqual(rows[200501]["type"], "stat_speed")
         # A family nobody placed is "other", never a guess.
         self.assertEqual(rows[200601]["type"], "other")

@@ -72,7 +72,7 @@ class SupportCard(models.Model):
     image = models.ImageField(upload_to="support_cards/", blank=True, null=True)
     # The card's twin of Uma.image_borderless: the game's own card art with no
     # rarity border and no type icon (the game's texture), which the site
-    # frames itself (frontend FramedCard, from Daptrius's overlays). Attached
+    # frames itself (frontend FramedCard, from a teammate's overlays). Attached
     # to the row (matched on game_id) by `manage.py link_borderless_art
     # --kind cards`. Its own folder in the Space, so the image picker lists the
     # two sets apart.
@@ -105,7 +105,7 @@ class SupportCard(models.Model):
         ),
     )
 
-    # Henry and Daptrius, 2026-10-23 (owner's yes 2026-10-27): a stand-in for
+    # Henry and a teammate, 2026-10-23 (owner's yes 2026-10-27): a stand-in for
     # "your best SSR Speed card", for a team shared before the player knows
     # which card. Not a game card: its game_id is made up (31000 is SSR
     # Speed), so the import never touches it. The team builder treats it as

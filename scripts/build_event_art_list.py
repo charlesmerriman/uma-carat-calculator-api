@@ -1,13 +1,13 @@
 """
-Build scripts/data/event_art.csv: which of Daptrius's Drive files becomes which
+Build scripts/data/event_art.csv: which of a teammate's Drive files becomes which
 event picture in the Space (notes/carat-data-sheet-plan.md, PR 9).
 
     python scripts/build_event_art_list.py <usable-sets.csv> > scripts/data/event_art.csv
 
 The input is the list of Drive files that fit an event row, made from a listing
-of his `Output/Event Images` folder (notes/carat-data-sheet/tools/drive_usable_sets.py).
+of the Drive's `Output/Event Images` folder (notes/carat-data-sheet/tools/drive_usable_sets.py).
 Global's file wins where both exist (the rule the story logos already follow);
-JP's stands in until Global has its own (Daptrius, 2026-12-01).
+JP's stands in until Global has its own (a teammate, 2026-12-01).
 
 What it names, and what reads each name (link_event_art):
 

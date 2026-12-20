@@ -5,7 +5,7 @@ Owner, 2026-11-14: "on global" means RELEASED on global, by whatever brings
 it into the game, never just "the global client holds it". The client ships
 outfits and cards ahead of their release, and until this module the tag read
 the client alone, so it ran ahead of the game when the snapshot was fresh and
-behind it when the snapshot was stale (Daptrius, 2026-11-13: Daitaku Helios
+behind it when the snapshot was stale (a teammate, 2026-11-13: Daitaku Helios
 and K.S.Miracle read "JP only" ten days after their Nov 4 banner).
 
 An outfit or card is out on Global once EITHER has happened:

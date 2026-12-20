@@ -102,7 +102,7 @@ class JpExportRebuildTests(CalculatorTestCase):
             rebuild_script.rebuild(self.export, self.out)
 
     def test_a_processed_skill_data_replaces_the_games(self):
-        # Daptrius's copy fills the icons the game leaves at 0 (2026-11-14).
+        # The teammate's copy fills the icons the game leaves at 0 (2026-11-14).
         columns = [("id", "INTEGER", 1), ("icon_id", "INTEGER", 0)]
         write_export(self.export, {"skill_data": (columns, [["101121", "0"]])})
         with (self.export / "skill_data_processed.csv").open("w", encoding="utf-8-sig", newline="") as f:
@@ -421,7 +421,7 @@ class UmaTLSliceTests(CalculatorTestCase):
 
 class UploadBorderlessCardsTests(CalculatorTestCase):
     """scripts/upload_borderless_cards.py, short of the upload itself: which
-    files it takes from Daptrius's download, what it names them, and the resize.
+    files it takes from the Drive download, what it names them, and the resize.
     Tiny made-up PNGs; no game file and no Space."""
 
     @staticmethod
@@ -468,12 +468,12 @@ class UploadBorderlessCardsTests(CalculatorTestCase):
             30081: {"chara_name": "チームシリウス", "card_type": "group"},
             10094: {"chara_name": "佐岳メイ", "card_type": "friend"},
         }
-        daptrius = {30024: "Should Lose", 10089: "Jungle Pocket", 10094: "Mei Satake"}
+        drive_names = {30024: "Should Lose", 10089: "Jungle Pocket", 10094: "Mei Satake"}
 
         def name(game_id):
-            return card_upload.file_name(game_id, global_cards, jp_cards, daptrius)
+            return card_upload.file_name(game_id, global_cards, jp_cards, drive_names)
 
-        # Global's name wins; a JP-only card takes Daptrius's English.
+        # Global's name wins; a JP-only card takes the download's English.
         self.assertEqual(name(30024), "30024-Oguri-Cap-pwr.webp")
         self.assertEqual(name(10089), "10089-Jungle-Pocket-spd.webp")
         self.assertEqual(name(10094), "10094-Mei-Satake-pls.webp")

@@ -23,7 +23,7 @@ class RosterRefused(Exception):
 
 
 # A ceiling on the hint entries read from one uma's game_data. An outfit has
-# about seven skills a hint can raise (Daptrius's export, 2026-11-17: at most
+# about seven skills a hint can raise (a teammate's export, 2026-11-17: at most
 # five per uma), so this only stops a crafted import from making a GET slow.
 _HINTS_MAX = 50
 # Nor do we know the game's top hint level (the export holds only 1 and 3), so

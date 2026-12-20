@@ -76,7 +76,7 @@ class SecondarySources:
     and an import without them behaves exactly as it did before 2026-10-23. A
     path given explicitly must exist.
 
-    GameTora's names are never shown on the site (owner and Daptrius,
+    GameTora's names are never shown on the site (owner and a teammate,
     2026-11-12): the import makes them SkillAlias rows, so search finds a
     skill by the name players know it by. scripts/fetch_gametora_skill_names.py
     has the why.
@@ -308,7 +308,7 @@ def jp_awakening_ahead(global_rows, jp_rows, jp_only_outfits):
     """
     Awakening ranks JP has given an outfit that global's files don't have
     yet, as UmaSkill rows: JP raised the cap to 7 for some outfits (Special
-    Week, Tokai Teio and four more as of the 2026-10-02 export; Daptrius,
+    Week, Tokai Teio and four more as of the 2026-10-02 export; the team
     board "Awakening Level 6 and 7", 2026-11-17).
 
     A global outfit otherwise takes its skills from global's files only, so
