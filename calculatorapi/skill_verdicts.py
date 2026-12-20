@@ -122,11 +122,11 @@ from .skill_zones import PHASE_STARTS, CourseFacts, classify, zones_for
 # the answers section). The formulas are uma-skill-tools' RaceSolver.ts. ──
 
 # An accel lands well when at least this many seconds of it are left once the
-# late race starts (somewhere from 0.5 to 1 s into the late race, a teammate said,
+# late race starts (somewhere from 0.5 to 1 s into the accel phase, a teammate said,
 # leaving the exact figure to PvP players; the owner chose 0.5)...
 ACCEL_LEFT_AT_SPURT = 0.5
-# ...and no later than this many metres after it (100 m into the late race is
-# close to useless; within 50 m of its start is the aim).
+# ...and no later than this many metres after it (100 m after the accel zone is
+# close to useless; within 50 m of the late race is the aim).
 PROC_LATE_EDGE = 50
 # How many trigger points each multi-point variable places: all_corner_random
 # places 4, one after another (rule 8); straight_random can fire

@@ -40,8 +40,8 @@ debuffs the same way). A sub-type's key is its parent's plus a suffix
 ("stat_speed", "debuff_stamina"), so "every green" is a prefix match and a
 client that knows only the parents still files each skill under one.
 
-CURRENT SPEED is the one type that isn't an icon family (same reply: "It
-would be nice to split current speed skills into their own category"). A
+CURRENT SPEED is the one type that isn't an icon family (same reply: current
+speed skills were asked for as a category of their own). A
 skill drawn with the velocity icon that raises its own runner's CURRENT speed
 (ability 21 or 22 on self; skill_text words both "Current speed") is
 "current_speed", whether or not it raises target speed too: 253 of the 1,176
