@@ -1885,13 +1885,15 @@ A veteran:
   "apt": {"turf": 8, "dirt": 1, "short": 3, "mile": 7, "medium": 7, "long": 6,
           "front": 2, "pace": 7, "late": 7, "end": 4},
   "rank_score": 12000, "rank_grade": 13, "source": "import", "import_key": 12, "missing_from_import": false,
-  "memo": "Ace", "is_borrowed": false, "trained_at": "2026-09-01T10:00:00Z", "running_style": 2,
+  "memo": "Ace", "is_locked": true, "is_borrowed": false, "trained_at": "2026-09-01T10:00:00Z", "running_style": 2,
   "has_game_data": true,
   "skills": [{"skill": 310, "level": 2}], "created_at": "ISO8601", "updated_at": "ISO8601" }
 ```
 
 `running_style` is the strategy she was trained on, the game's 1..4 (Front Runner, Pace Chaser,
-Late Surger, End Closer), `null` for a hand entry.
+Late Surger, End Closer), `null` for a hand entry. `is_locked` is the game's lock on her
+(`game_data["is_locked"]`, read in SQL so the list still defers `game_data`), `false` for a
+hand entry.
 `apt` is the game's 1..8 (G..S), `null` when not known. `rank_grade` is the game's grade
 number for `rank_score` (1 G ... 18 SS+, 19 UG, 20 UG1 ... 29 UF), from an import only; a
 hand entry may carry a score but never a grade (the thresholds aren't published). The

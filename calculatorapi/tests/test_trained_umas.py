@@ -335,6 +335,26 @@ class RawGameDataTests(VeteranFixture):
         detail = self.client.get(f"/trained-umas/{veteran.id}").json()
         self.assertEqual(detail["game_data"]["race_result_list"], [{"turn": 12, "result_rank": 1}])
 
+    def test_the_games_lock_is_sent_on_every_read_without_loading_game_data(self):
+        self.run_import(
+            self.item(12, game_data=game_object(trained_chara_id=12, is_locked=1)),
+            self.item(13, game_data=game_object(trained_chara_id=13, is_locked=0)),
+            # An older file, or one the key is missing from, reads as unlocked.
+            self.item(14, game_data=game_object(trained_chara_id=14)),
+        )
+        by_hand = self.add().json()
+        self.assertIs(by_hand["is_locked"], False)
+        # The token and the veterans, then their skills: the lock adds no query,
+        # and it is read in SQL, so game_data stays deferred (no query a row).
+        with self.assertNumQueries(3):
+            veterans = self.client.get("/trained-umas").json()
+        listed = {veteran["import_key"]: veteran["is_locked"] for veteran in veterans}
+        self.assertEqual(listed, {12: True, 13: False, 14: False, None: False})
+        locked = TrainedUma.objects.get(import_key=12)
+        self.assertIs(self.client.get(f"/trained-umas/{locked.id}").json()["is_locked"], True)
+        batch = self.client.get("/trained-umas/details", {"ids": str(locked.id)}).json()
+        self.assertIs(batch[0]["is_locked"], True)
+
     def test_a_veteran_too_large_to_keep_is_refused(self):
         huge = game_object(race_result_list=[{"turn": n, "note": "x" * 100} for n in range(1000)])
         self.assertEqual(self.run_import(self.item(12, game_data=huge)).status_code, 400)

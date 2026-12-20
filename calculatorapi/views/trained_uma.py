@@ -26,7 +26,7 @@ GET /pvp-catalogue):
     {id, uma, label, speed, stamina, power, guts, wit,
      apt: {turf, dirt, short, mile, medium, long, front, pace, late, end},
      rank_score, rank_grade, source: "import" | "manual", import_key, missing_from_import,
-     memo, is_borrowed, trained_at, running_style, has_game_data, skills: [{skill, level}],
+     memo, is_locked, is_borrowed, trained_at, running_style, has_game_data, skills: [{skill, level}],
      created_at, updated_at}
 
 plus, on GET /trained-umas/<id> and /trained-umas/details, `game_data` (the raw game object, or
@@ -228,6 +228,9 @@ def serialize_veteran(veteran, with_game_data=False, named_sparks=None):
         "import_key": veteran.import_key,
         "missing_from_import": veteran.missing_from_import,
         "memo": veteran.memo,
+        # The game's lock: annotated by every read serialised here
+        # (trained_umas.owned and owned_in_full), never game_data read in Python.
+        "is_locked": veteran.game_locked,
         "is_borrowed": veteran.is_borrowed,
         "trained_at": veteran.trained_at,
         # The strategy she was trained on, the game's 1..4; null for a hand entry.
