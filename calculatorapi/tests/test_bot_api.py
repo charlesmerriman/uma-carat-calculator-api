@@ -1,7 +1,8 @@
 """The bot API (views/bot_api.py): the Discord worker's way in. Locked by a
 shared secret, decides through the same functions as the admin, records a
 Discord moderator by name without ever making an account, and tells a
-moderator nothing about a person beyond a display name and a handle."""
+moderator what the item's card does: text and names only while a report is
+open, and nothing about a person beyond a display name and a reporter's handle."""
 
 import datetime
 import json
@@ -11,7 +12,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from calculatorapi import gallery, gallery_moderation
+from calculatorapi import gallery, gallery_moderation, moderation_cards
 from calculatorapi.models import (
     AnalyticsSnapshot,
     BlockedTerm,
@@ -38,6 +39,8 @@ class BotApiTests(GalleryFixture):  # pylint: disable=too-many-public-methods
         super().setUp()
         self.author = self.person(display_name="SpeedySuzuka")
         self.post_row = self.post(self.author)
+        self.post_row.caption = "All five on turf"
+        self.post_row.save()
         self.reporter = self.person(display_name="MooncakeMile")
 
     def report(self, user=None, **target):
@@ -88,13 +91,30 @@ class BotApiTests(GalleryFixture):  # pylint: disable=too-many-public-methods
         gallery_moderation.keep(self.post_row, None, discord_moderator=MODERATOR)
         self.assertEqual(self.call("get", "bot-reports").json()["items"], [])
 
-    def test_the_item_carries_names_and_handles_only(self):
+    def item(self, kind="post", ref=None):
+        return self.call("get", "bot-item", kind=kind, ref=ref or self.post_row.public_id)
+
+    def assert_no_text_or_names(self, body):
+        """The fixture post's words, its author and its reporter are nowhere in
+        `body`, and the two keys are gone rather than sent empty."""
+        self.assertNotIn("text", body)
+        self.assertNotIn("author", body)
+        self.assertEqual(body["open_reports"], [])
+        text = json.dumps(body)
+        for gone in (
+            self.post_row.caption, "SpeedySuzuka", "MooncakeMile", "posted five times",
+            self.author.username, self.reporter.username,
+        ):
+            self.assertTrue(gone)
+            self.assertNotIn(gone, text)
+
+    def test_the_item_carries_names_and_the_reporters_handle_only(self):
         self.reporter.email = "mooncake@example.com"
         self.reporter.save()
         SocialAccount.objects.create(user=self.reporter, provider="discord", subject_id="81234567890")
         self.report()
         body = self.call("get", "bot-item", kind="post", ref=self.post_row.public_id).json()
-        self.assertEqual(body["author"], {"display_name": "SpeedySuzuka", "handle": self.author.username})
+        self.assertEqual(body["author"], {"display_name": "SpeedySuzuka"})
         self.assertEqual(
             body["open_reports"][0]["reporter"],
             {"display_name": "MooncakeMile", "handle": self.reporter.username},
@@ -104,6 +124,33 @@ class BotApiTests(GalleryFixture):  # pylint: disable=too-many-public-methods
         for private in ("mooncake@example.com", "81234567890", "discord", str(self.reporter.pk) + ","):
             self.assertNotIn(private, text)
         self.assertNotIn('"id"', text)
+        self.assertNotIn(self.author.username, text)
+
+    def test_an_item_nobody_reported_is_a_404(self):
+        comment = gallery.add_comment(self.person(), self.post_row, "Nice team")
+        self.assertEqual(self.item().status_code, 404)
+        self.assertEqual(self.item("comment", str(comment.pk)).status_code, 404)
+
+    def test_a_decided_item_has_no_text_or_names(self):
+        for action in ("keep", "remove", "block"):
+            with self.subTest(action=action):
+                self.report(self.person(display_name=f"Reporter {action}"))
+                self.assertEqual(self.item().json()["text"], moderation_cards.item_text(self.post_row))
+                # Both the decision's own answer and a later look at the item.
+                for body in (self.moderate(action).json()["item"], self.item().json()):
+                    self.assert_no_text_or_names(body)
+                    self.assertNotIn(f"Reporter {action}", json.dumps(body))
+                    self.assertEqual(body["decided"]["by"], "oguri_fan (Discord)")
+
+    def test_an_open_item_with_no_author_left_says_null(self):
+        """null, not left out: leaving it out means "no report is open"."""
+        comment = gallery.add_comment(self.person(), self.post_row, "Nice team")
+        gallery.add_comment(self.person(), self.post_row, "a reply", parent_id=comment.pk)
+        self.report(comment=comment)
+        gallery.delete_comment(comment)
+        body = self.item("comment", str(comment.pk)).json()
+        self.assertIn("author", body)
+        self.assertIsNone(body["author"])
 
     def test_unknown_items_404(self):
         self.assertEqual(self.call("get", "bot-item", kind="post", ref="nope1234").status_code, 404)
@@ -191,7 +238,11 @@ class BotApiTests(GalleryFixture):  # pylint: disable=too-many-public-methods
         report = self.post_row.reports.get()
         self.assertTrue(report.is_open)
         self.assertEqual((report.resolution, report.resolved_by_discord), ("", ""))
-        self.assertEqual(len(response.json()["item"]["open_reports"]), 1)
+        # Open again, so the text and the names a moderator decides on are back.
+        item = response.json()["item"]
+        self.assertEqual(len(item["open_reports"]), 1)
+        self.assertEqual(item["author"], {"display_name": "SpeedySuzuka"})
+        self.assertIn("text", item)
 
     def test_undo_a_block_lifts_the_block_too(self):
         self.report()
@@ -249,8 +300,22 @@ class BotApiTests(GalleryFixture):  # pylint: disable=too-many-public-methods
         self.author.refresh_from_db()
         self.assertFalse(self.author.publishing_blocked)
         self.assertFalse(response.json()["item"]["author_blocked"])
-        # The item stays removed.
+        # The item stays removed, and decided: no text or names come back.
         self.assertTrue(response.json()["item"]["is_hidden"])
+        self.assert_no_text_or_names(response.json()["item"])
+
+    def test_unblock_through_a_post_nobody_reported(self):
+        """/mod unblock takes any of the author's posts, so this route can't
+        require a report the way the item route does."""
+        self.author.publishing_blocked = True
+        self.author.save()
+        response = self.call(
+            "post", "bot-unblock", {"moderator": MODERATOR}, kind="post", ref=self.post_row.public_id
+        )
+        self.assertEqual(response.status_code, 200)
+        self.author.refresh_from_db()
+        self.assertFalse(self.author.publishing_blocked)
+        self.assert_no_text_or_names(response.json()["item"])
 
     def test_unblock_without_a_block_is_a_409(self):
         response = self.call(

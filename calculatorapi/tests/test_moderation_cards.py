@@ -1,6 +1,6 @@
 """Moderation cards in Discord's #calc-mod-queue: one per reported item, edited
 as it moves, cut down once decided or deleted, and never more about a person
-than a display name and a handle."""
+than a display name and, for a reporter, a handle."""
 
 import json
 from unittest import mock
@@ -68,6 +68,9 @@ class ModerationCardTests(GalleryFixture):  # pylint: disable=too-many-public-me
         self.assertIn("SpeedySuzuka", text)
         self.assertIn("MooncakeMile", text)
         self.assertIn(reporter.username, text)
+        # The author's display name, never their handle.
+        self.assertEqual(card["fields"][0], {"name": "Author", "value": "SpeedySuzuka", "inline": True})
+        self.assertNotIn(self.author.username, text)
         self.assertIn("posted this five times", text)
         self.assertIn(f"/post/{self.post_row.public_id}", text)
         self.assertEqual(

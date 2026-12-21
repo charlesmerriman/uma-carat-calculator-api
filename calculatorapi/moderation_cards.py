@@ -149,11 +149,17 @@ def _quoted(text):
     return f"```\n{text}\n```"
 
 
+def _name(user):
+    return _escape(user.display_name) if user.display_name else "no display name"
+
+
 def _person(user):
+    """A reporter: their name and handle, so one person reporting many things
+    can be spotted. The author gets _name() alone: deciding on what they wrote
+    doesn't need their handle, and the admin has it."""
     if user is None:
         return "an account that was deleted"
-    name = _escape(user.display_name) if user.display_name else "no display name"
-    return f"{name} ({user.username})"
+    return f"{_name(user)} ({user.username})"
 
 
 def _site_date(moment):
@@ -224,7 +230,7 @@ def _open_card(item, open_reports):
         "color": OPEN_COLOUR,
         "description": _quoted(item_text(item)),
         "fields": [
-            {"name": "Author", "value": _person(item.author) if item.author else "deleted", "inline": True},
+            {"name": "Author", "value": _name(item.author) if item.author else "deleted", "inline": True},
             {"name": "Status", "value": status_text(item), "inline": True},
             {"name": f"{count} open report{'' if count == 1 else 's'}", "value": reports, "inline": False},
             {"name": "Links" if buttons_enabled() else "Decide", "value": _links(item), "inline": False},

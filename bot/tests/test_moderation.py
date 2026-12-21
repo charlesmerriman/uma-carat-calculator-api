@@ -139,7 +139,7 @@ class CommandTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_post_shows_the_card_with_buttons_while_open(self):
         item = {"kind": "post", "ref": "aB3dE5fG", "text": "Caption: hi", "status": "Visible",
-                "author": {"display_name": "SpeedySuzuka", "handle": "demo"},
+                "author": {"display_name": "SpeedySuzuka"},
                 "open_reports": [{"reason": "Spam", "note": "", "reporter": None}]}
         interaction = FakeInteraction()
         api = FakeApi(Answer(200, item))
@@ -152,12 +152,18 @@ class CommandTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_post_offers_undo_once_decided(self):
-        item = {"kind": "post", "ref": "aB3dE5fG", "text": "Caption: hi", "status": "Hidden by a moderator",
-                "author": None, "open_reports": [], "decided": {"resolution": "removed", "by": "Zac"}}
+        item = {"kind": "post", "ref": "aB3dE5fG", "status": "Hidden by a moderator",
+                "open_reports": [], "decided": {"resolution": "removed", "by": "Zac"}}
         interaction = FakeInteraction()
         await Moderation(FakeApi(Answer(200, item)), CONFIG).post(interaction, "aB3dE5fG")
         (button,) = interaction.calls[-1][2]["view"].children
         self.assertEqual(button.custom_id, "mod:undo:post:aB3dE5fG")
+
+    async def test_post_that_nobody_reported(self):
+        interaction = FakeInteraction()
+        await Moderation(FakeApi(Answer(404, {})), CONFIG).post(interaction, "aB3dE5fG")
+        self.assertEqual(interaction.last_text(), fmt.NOT_REPORTED)
+        self.assertNotIn("view", interaction.calls[-1][2])
 
     async def test_unblock_and_its_answers(self):
         for status, reply in ((200, fmt.UNBLOCKED), (409, fmt.NOT_BLOCKED), (404, fmt.GONE)):

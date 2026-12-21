@@ -331,9 +331,10 @@ A Discord-only moderator decides through the card's buttons: the bot worker chec
 `@Moderator` role and calls the bot API (`views/bot_api.py`, shared secret). The decision is
 recorded as their Discord "username (id)" in `GalleryReport.resolved_by_discord`, with
 `resolved_by` left empty; **nothing on that path creates, finds or signs in an account**,
-the same rule as "linking is not sign-in". The bot API serves the worker exactly what the
-open card shows (display names and handles, never an email, provider, linked account or
-user id).
+the same rule as "linking is not sign-in". The bot API follows the card: text, the author's
+display name and the reporters only while a report is open, the status and the outcome once
+decided, and a `404` for an item nobody has reported. Never an email, provider, linked
+account or user id.
 
 ### There is no password login on the API
 
@@ -505,6 +506,11 @@ It deletes every purged account's API token, so everyone is signed out. An accou
 linked provider can sign in again and is the same account; one without (password only, from
 before the cutover) cannot sign in at all, and its plans stay in the database but are
 unreachable. Intended to be run once in production.
+
+**It is not a deletion.** The account row stays with everything saved to it: plans, teams,
+runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
+there and the raw game object an import stored (`TrainedUma.game_data`). `DELETE /account`
+is what removes those.
 
 It also erases the purged accounts' gallery content through `gallery.erase_users`, the
 same function `DELETE /account` uses: posts, votes and saves go, and comments go too except where
