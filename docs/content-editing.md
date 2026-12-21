@@ -163,6 +163,10 @@ Banners are organized in three levels:
 
 ### Adding a new banner, start to finish
 
+This chart shows the whole job on one page, with the choices you make along the way.
+
+![Flowchart for adding a banner. Pick an ordinary, staggered or step-up banner, check the umas and support cards are there, add the window with its JP dates (and its Global dates if they are announced), add the banners, add who is featured, then add the window to its campaign and any step-up banners if it has them, and check it on the Timeline.](banner-timeline-content-flowchart.svg)
+
 1. **Banners → Timelines → Add**. Fill in the name, dates, and
    image, then **Save and continue editing**.
 2. Still on the timeline page, add rows under **Uma banners** and/or
@@ -173,10 +177,10 @@ Banners are organized in three levels:
    optionally add a recommendation. Save.
 
 If a featured uma or card doesn't exist yet, create it first under **Umas** /
-**Support cards** (name, image and **Game id**), or use the green **+** next to the
-picker. The game id is what matches it to the game's files, which fill in its skills and
-stats. In Admin mode, **Needs attention** lists the ones the game has and the site
-doesn't.
+**Support cards** (name, image and **Game id**), or use the three-dot button next to the
+picker (**Add another uma**, or **Add another support card**). The game id is what
+matches it to the game's files, which fill in its skills and stats. In Admin mode,
+**Needs attention** lists the ones the game has and the site doesn't.
 
 ### Confirmed vs. predicted dates
 
