@@ -14,8 +14,10 @@ the why):
                        and a free card the game lists that has no row yet
   writes while unset   banner_timeline (matched by start, below), so an
                        editor's correction sticks
-  writes while         the five rewards. Global's figures, else JP's. Once an
-  rewards_edited off   editor changes one, the team's figure wins
+  writes while         the five rewards. Global's figures, else JP's; Global's
+  rewards_edited off   all-zero rewards or empty card list count as not filled
+                       in yet, so JP's stay (merge_events). Once an editor
+                       changes one, the team's figure wins
   never                image, working_name, a card's must_get, note and order,
                        and it never deletes a row or a card
 
@@ -77,10 +79,38 @@ def merge_events(global_events, jp_events):
             "global_start_at": _instant(event["start"]),
             "global_end_at": _instant(event["end"]),
             "global_claim_end_at": _instant(event["claim_end"]),
-            # Global's own figures and cards win over JP's for an event both have.
-            "rewards": event["rewards"], "cards": event["cards"],
         })
+        _take_globals_figures(entry, event)
     return merged
+
+
+def _take_globals_figures(entry, event):
+    """Global's own figures and cards win over JP's for an event both have,
+    once Global has filled them in.
+
+    Global's client ships a coming event's name and dates a snapshot or two
+    before its reward tables, and the extractor sums those tables with
+    COALESCE(..., 0), so "not filled in yet" reaches us as five zeros and no
+    cards (event 1023 in snapshot 10008795, 1024 in 10009000). No story event
+    pays nothing, so all five at zero means blank, while one zero among the
+    five is a real figure. An empty card list is the same blank. In either
+    case JP's stay, and the event is flagged for the report.
+    """
+    # JP's entry set both keys; a Global-only event has neither, so Global's
+    # figures are all there is, blank or not.
+    has_jp = "rewards" in entry
+    kept = []
+    if any(event["rewards"].values()) or not has_jp:
+        entry["rewards"] = event["rewards"]
+    elif any(entry["rewards"].values()):
+        # Only flagged when JP's say something: two blanks keep nothing.
+        kept.append("rewards")
+    if event["cards"] or not has_jp:
+        entry["cards"] = event["cards"]
+    elif entry["cards"]:
+        kept.append("free card")
+    if kept:
+        entry["jp_kept"] = kept
 
 
 class BannerMatcher:  # pylint: disable=too-few-public-methods
@@ -127,9 +157,16 @@ class _Planner:  # pylint: disable=too-few-public-methods
         self.plan = {
             "label": "story event", "story": True, "changed": [], "created": [],
             "new_cards": [], "missing": [], "unmatched": [], "unchanged": 0, "mismatched": [],
+            # (game id, name, what was kept) per event whose Global figures
+            # were blank, so JP's stood in (merge_events). Info for the
+            # report only: what to write is already in "changed"/"created".
+            "jp_kept": [],
         }
 
     def add(self, game_id, event):
+        if event.get("jp_kept"):
+            self.plan["jp_kept"].append(
+                (game_id, event.get("name") or event.get("jp_name", ""), event["jp_kept"]))
         # A value the snapshots don't have is left as it is, never blanked.
         values = {column: event[column] for column in GAME_COLUMNS
                   if event.get(column) not in (None, "")}
@@ -192,6 +229,10 @@ def report_lines(plan, dry_run):
     )]
     lines += [(f"    {row.game_id} {str(row)[:40]:<40} {', '.join(sorted(diff))}", False)
               for row, diff in plan["changed"]]
+    # Info, not a warning: the import did the right thing, and a release
+    # reviewer can see it without reading the JSON.
+    lines += [(f"    {game_id} {name}: Global lists no {' or '.join(kept)} yet, JP's kept", False)
+              for game_id, name, kept in plan["jp_kept"]]
     if plan["unmatched"]:
         lines.append((f"    no banner found for {len(plan['unmatched'])}: "
                       f"{', '.join(map(str, plan['unmatched']))} (set it in the admin)", True))

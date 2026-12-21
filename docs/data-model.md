@@ -1842,10 +1842,11 @@ client spread by a decay curve; its `/events` route and `events_data` key went w
 
 **Columns have owners.** The deploy's `import_game_data` writes what the game states
 (`game_id`, Global's `name`, `jp_name`, the five instants, the cards, and the rewards while
-`rewards_edited` is false). Editors own `image`, `working_name` (shown while `name` is blank),
-each card's `must_get` and `note`, and the rewards once they change one (the admin then ticks
-`rewards_edited`). The import matches `banner_timeline` by start date and writes it only while
-empty, so a correction sticks.
+`rewards_edited` is false). The rewards and cards are Global's, else JP's; Global's all-zero
+rewards or empty card list count as not filled in yet, so JP's stay. Editors own `image`,
+`working_name` (shown while `name` is blank), each card's `must_get` and `note`, and the
+rewards once they change one (the admin then ticks `rewards_edited`). The import matches
+`banner_timeline` by start date and writes it only while empty, so a correction sticks.
 
 **Dates: the game's, else the banner's.** `story_event_dates()` uses the game's own instants
 when Global has scheduled the event (never predicted), and otherwise borrows the linked banner's
