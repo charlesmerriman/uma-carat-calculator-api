@@ -62,11 +62,14 @@ class StoryEvent(SourceNotes):
 
     WHO OWNS WHICH COLUMN. The deploy's import_game_data writes what the game
     states: `game_id`, `name` (Global's), `jp_name`, the five instants, and the
-    rewards while `rewards_edited` is off. Editors own the picture, the working
-    English name of an event Global hasn't named yet, and each card's mark and
-    note. An editor who changes a reward ticks `rewards_edited` (the admin does
-    it for them), and the import leaves the rewards alone from then on: the
-    team's own figures (the Carat Data Sheet) win over the files'.
+    rewards while `rewards_edited` is off. The rewards and free cards are
+    Global's, else JP's; Global's all-zero rewards or empty card list mean not
+    filled in yet, so JP's stay until Global states one. Editors own the
+    picture, the working English name of an event Global hasn't named yet,
+    and each card's mark and note. An editor who changes a reward ticks
+    `rewards_edited` (the admin does it for them), and the import leaves the
+    rewards alone from then on: the team's own figures (the Carat Data Sheet)
+    win over the files'.
 
     DATES. A story event runs with its banner, and its rewards can be claimed
     for a few days after. A main story chapter has a start and no end. An
