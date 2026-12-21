@@ -51,9 +51,9 @@ logger = logging.getLogger(__name__)
 ANY_PAID_TIER = None
 
 # ── Benefit keys ─────────────────────────────────────────────────────────────
-# One per gated capability. The string is what the API sends the client and what
-# a <SupporterOnly> boundary keys off, so it is part of the contract: rename one
-# and the frontend silently stops gating.
+# One per gated capability. The string is what the API sends the client, which
+# names each one on the Account page, so it is part of the contract: rename one
+# and it silently disappears from there.
 AD_FREE = "ad_free"
 # The supporter half of the favourites ("oshi") feature: extra slots (the
 # ladder below says how many) and the costume variants ("Special Week

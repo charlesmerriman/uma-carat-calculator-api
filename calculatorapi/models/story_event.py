@@ -121,7 +121,7 @@ class StoryEvent(SourceNotes):
         blank=True,
         default="",
         help_text=(
-            "An English name for an event Global hasn't named yet, from the Carat Data Sheet. "
+            "An English name for an event Global hasn't named yet, written by an editor. "
             "Shown only while Name is blank."
         ),
     )

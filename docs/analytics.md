@@ -39,7 +39,8 @@ python manage.py createsuperuser
   entirely in the browser and never send that data to the server. They *are*
   counted in Site traffic, which is why that section's totals dwarf the account
   numbers.
-- **No IP address is ever stored.** Traffic counting hashes IP + user agent with
+- **No visitor's IP address is ever stored.** (Attempts to sign in to `/admin` are: django-axes
+  logs the address, browser and typed username, for staff only to see.) Traffic counting hashes IP + user agent with
   a salt that includes the calendar **month**, keeps the hash only to
   deduplicate within that month, and discards it after 90 days
   (`prune_visitor_hashes`, which runs on every deploy).

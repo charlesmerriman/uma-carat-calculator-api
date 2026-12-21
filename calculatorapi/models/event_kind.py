@@ -24,8 +24,7 @@ BEHAVIOUR IS CHOSEN BY THE RULE COLUMNS, NEVER BY A SLUG IN AN `if`
 date_source        where an event of this kind gets its dates
 prediction_anchor  what a predicted date is measured from
 schedule           one event, or a Legend Race event's races three days apart
-Nothing reads them yet: the date and income code arrives in later PRs of the
-same plan.
+predictions.py reads the first two for every predicted date.
 """
 
 from django.apps import apps

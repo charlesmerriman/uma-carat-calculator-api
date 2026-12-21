@@ -6,9 +6,12 @@ a fixture would have to hardcode those primary keys -- this resolves them by JP
 start date instead, which is the sheet's own join key and is stable across
 reseeds.
 
-Idempotent: re-running updates existing campaigns in place (matched on name) and
-replaces their parts and products, so correcting a price here and re-running is
-safe.
+LOCAL ONLY, AND ADD-ONLY. It refuses any database that is not SQLite: production's
+campaigns belong to the editors now, and content never goes into production from
+here. A re-run adds the campaigns, parts and products that are missing and leaves
+every existing row alone. It used to delete and rebuild the products, and deleting
+a product also deletes every purchase a player planned on it (UserPlannedPurchase
+cascades). To correct a row that exists, use the admin.
 
 KNOWN GAP -- per-campaign purchase limits. Prices, carat amounts, webstore
 multipliers, cutoffs and which products each campaign offers are all transcribed
@@ -40,8 +43,8 @@ admin (AnniversaryEvent.jp_cutoff_date, or a per-product override) if the real
 date turns up -- nothing derives from them at runtime beyond eligibility.
 """
 
-from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.core.management.base import BaseCommand, CommandError
+from django.db import connection, transaction
 
 from calculatorapi.models import (
     AnniversaryEvent,
@@ -62,13 +65,12 @@ PACKS = {
     "spark": ("Spark Enhancement", 21, 1500, "1.10"),
 }
 
-# Selector tiers. A $21 selector bundles 1,500 paid carats and a $70 one 7,500 —
-# confirmed against the sheet's own totals (the 1st Anniversary's two $21
-# selectors sum to "3,000 Carats / $42").
+# Selector tiers. A $21 selector bundles 1,500 paid carats and a $70 one 5,000,
+# as the live campaigns have them.
 SELECTOR_TIERS = {
     "free": ("Free", 0, 0),
     "21": ("$21", 21, 1500),
-    "70": ("$70", 70, 7500),
+    "70": ("$70", 70, 5000),
 }
 
 # name, event_type, cutoff, part JP start dates, packs, uma tiers, ssr tiers
@@ -125,20 +127,26 @@ CAMPAIGNS = [
 
 
 class Command(BaseCommand):
-    help = "Create or refresh the anniversary campaigns from the source sheet."
+    help = "Local only: add any missing anniversary campaigns, parts and products."
 
     def handle(self, *args, **options):
-        created, updated, missing_parts = 0, 0, []
+        # The live connection, not DATABASE_URL: it holds however settings got there.
+        if connection.vendor != "sqlite":
+            raise CommandError(
+                f"Refusing to run: the default database is {connection.vendor}, not SQLite. "
+                "Campaigns on the live site are edited in the admin."
+            )
+        created, existing, missing_parts = 0, 0, []
 
         with transaction.atomic():
             for row in CAMPAIGNS:
                 was_created, missing = self._seed_campaign(row)
                 created += was_created
-                updated += not was_created
+                existing += not was_created
                 missing_parts += missing
 
         self.stdout.write(self.style.SUCCESS(
-            f"Campaigns: {created} created, {updated} updated."
+            f"Campaigns: {created} created, {existing} already there."
         ))
         if missing_parts:
             # Not an error: the earliest campaigns predate the banner data, and
@@ -151,14 +159,14 @@ class Command(BaseCommand):
 
     def _seed_campaign(self, row):
         """
-        Upsert one campaign and rebuild everything hanging off it.
+        Add one campaign if it is missing, then any part or product it lacks.
 
         Split out of handle() so the seven-way row unpack lives beside the two
         calls that consume it rather than inflating the loop that drives them.
         Returns (was_created, missing_part_labels).
         """
         name, event_type, cutoff, part_dates, packs, uma_tiers, ssr_tiers = row
-        event, was_created = AnniversaryEvent.objects.update_or_create(
+        event, was_created = AnniversaryEvent.objects.get_or_create(
             name=name,
             defaults={"event_type": event_type, "jp_cutoff_date": cutoff},
         )
@@ -167,10 +175,12 @@ class Command(BaseCommand):
         return was_created, missing
 
     def _link_parts(self, event, part_dates):
-        """Attach the campaign to its banner parts, matched on JP start date."""
+        """Attach the parts the campaign lacks, matched on JP start date."""
         missing = []
-        event.banner_links.all().delete()
+        linked = set(event.banner_links.values_list("part_number", flat=True))
         for part_number, jp_date in enumerate(part_dates, start=1):
+            if part_number in linked:
+                continue
             timeline = BannerTimeline.objects.filter(
                 jp_start_date__date=jp_date
             ).first()
@@ -186,27 +196,28 @@ class Command(BaseCommand):
 
     @staticmethod
     def _build_products(event, packs, uma_tiers, ssr_tiers):
-        """Replace the campaign's products with the sheet's current offering.
+        """Add the products the campaign lacks, matched on type and name.
 
-        Rebuilt rather than reconciled: products carry no user-owned state (a
-        UserPlannedPurchase pointing at one is CASCADE-deleted with it), and
-        matching them on name would silently orphan a renamed row.
+        Never deletes or rewrites one: players' planned purchases hang off these
+        rows, and editors have corrected their limits. A renamed product is added
+        again under its old name, which is a stray local row and nothing worse.
         """
-        event.products.all().delete()
         order = 0
 
         for key in packs:
             name, usd, carats, multiplier = PACKS[key]
             order += 1
-            AnniversaryEventProduct.objects.create(
+            AnniversaryEventProduct.objects.get_or_create(
                 anniversary_event=event,
                 product_type="carat_pack",
                 name=name,
-                usd_cost=usd,
-                paid_carat_amount=carats,
-                webstore_multiplier=multiplier,
-                max_quantity=PACK_QUANTITY_LIMIT,
-                order=order,
+                defaults={
+                    "usd_cost": usd,
+                    "paid_carat_amount": carats,
+                    "webstore_multiplier": multiplier,
+                    "max_quantity": PACK_QUANTITY_LIMIT,
+                    "order": order,
+                },
             )
 
         for product_type, tiers, label in (
@@ -216,12 +227,14 @@ class Command(BaseCommand):
             for key in tiers:
                 tier_label, usd, carats = SELECTOR_TIERS[key]
                 order += 1
-                AnniversaryEventProduct.objects.create(
+                AnniversaryEventProduct.objects.get_or_create(
                     anniversary_event=event,
                     product_type=product_type,
                     name=f"{tier_label} {label}",
-                    usd_cost=usd,
-                    paid_carat_amount=carats,
-                    max_quantity=1,
-                    order=order,
+                    defaults={
+                        "usd_cost": usd,
+                        "paid_carat_amount": carats,
+                        "max_quantity": 1,
+                        "order": order,
+                    },
                 )

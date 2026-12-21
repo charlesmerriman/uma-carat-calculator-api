@@ -25,8 +25,11 @@ Concretely, a non-staff `CustomUser` row carries:
   sets (`publishing_blocked`, `early_access`)
 
 The linked `SocialAccount` row stores `(provider, subject_id)` — unique together —
-and **nothing else about the person**. No name, no email, no picture. The opaque
-`subject_id` is the only *identifying* value stored anywhere in the system.
+and two dates, when it was linked and when it last signed in. No name, no email, no
+picture. For an ordinary account the opaque `subject_id` is the only value that comes from
+the provider. Identifying values are held in three other places: the supporter list
+(Patreon names, emails and ids, admin only), an imported veteran (the player's own in-game
+account id), and a report decided from Discord (the moderator's Discord name and id).
 An account may hold **several** rows (one per provider); `SocialAccount.user` is a
 ForeignKey, not a OneToOne, precisely so that linking is possible.
 
