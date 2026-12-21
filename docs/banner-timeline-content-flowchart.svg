@@ -1,213 +1,241 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100" role="img" aria-labelledby="title desc">
-  <title id="title">Adding Banner Timeline Content Flowchart</title>
-  <desc id="desc">Flowchart showing how to add banner timeline content in the Django admin panel, plus the related banner timeline data schema.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="2438" viewBox="0 0 900 2438" role="img" aria-labelledby="title desc">
+  <title id="title">How to add a banner</title>
+  <desc id="desc">Flowchart for content editors. Choose an ordinary, staggered or step-up banner. Step 1: check the umas and support cards are there. Step 2: add the window with its JP dates. If Global has announced the dates, fill those in too; if not, leave them blank. Step 3: add the banners. Step 4: add who is featured. If it is part of a campaign, step 5: add the window to the campaign, and step 6: add its step-up banners. Then check it on the Timeline. A step-up banner starts at step 6. Later, when Global announces the dates, fill them in. Edit rather than delete, because deleting changes players' saved plans.</desc>
   <defs>
-    <marker id="arrow-teal" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
-      <path d="M 0 0 L 12 6 L 0 12 z" fill="#24756f" />
-    </marker>
-    <marker id="arrow-red" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
-      <path d="M 0 0 L 12 6 L 0 12 z" fill="#9b3f45" />
+    <marker id="tip" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L12 6 L0 12 z" fill="#4a5a63"/>
     </marker>
     <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #33414a; }
+      .b { font-weight: 700; fill: #1f2a32; }
+      .title { font-size: 28px; font-weight: 700; fill: #1f2a32; }
+      .h { font-size: 18px; font-weight: 700; fill: #1f2a32; }
+      .ot { font-size: 15px; font-weight: 700; fill: #1f2a32; }
+      .p { font-size: 15px; }
+      .o, .where { font-size: 14px; }
+      .pill { font-size: 13px; font-weight: 700; fill: #ffffff; }
+      .numt { font-size: 16px; font-weight: 700; fill: #ffffff; }
       .page { fill: #f7f4ee; }
-      .title { font: 700 42px Arial, Helvetica, sans-serif; fill: #1f2a32; }
-      .subtitle { font: 400 20px Arial, Helvetica, sans-serif; fill: #55636c; }
-      .section-title { font: 700 26px Arial, Helvetica, sans-serif; fill: #1f2a32; }
-      .section-caption { font: 400 16px Arial, Helvetica, sans-serif; fill: #65737c; }
-      .box-title { font: 700 18px Arial, Helvetica, sans-serif; fill: #1f2a32; }
-      .box-text { font: 400 15px Arial, Helvetica, sans-serif; fill: #3d4b54; }
-      .box-small { font: 400 13px Arial, Helvetica, sans-serif; fill: #52616a; }
-      .field-title { font: 700 16px Arial, Helvetica, sans-serif; fill: #1f2a32; }
-      .field-text { font: 400 14px Arial, Helvetica, sans-serif; fill: #3d4b54; }
-      .tag { font: 700 12px Arial, Helvetica, sans-serif; fill: #ffffff; }
-      .note-title { font: 700 15px Arial, Helvetica, sans-serif; fill: #1f2a32; }
-      .note-text { font: 400 13px Arial, Helvetica, sans-serif; fill: #3d4b54; }
-      .workflow-card { fill: #ffffff; stroke: #d9d2c4; stroke-width: 2; rx: 8; }
-      .schema-card { fill: #ffffff; stroke: #c9d8d4; stroke-width: 2; rx: 8; }
-      .join-card { fill: #fff8e5; stroke: #d8bd72; stroke-width: 2; rx: 8; }
-      .entity-card { fill: #eef7fb; stroke: #a7c7d7; stroke-width: 2; rx: 8; }
-      .warn-card { fill: #fff0f0; stroke: #e3a0a4; stroke-width: 2; rx: 8; }
-      .admin-pill { fill: #24756f; rx: 12; }
-      .schema-pill { fill: #5b6d91; rx: 12; }
-      .line { fill: none; stroke: #24756f; stroke-width: 3; marker-end: url(#arrow-teal); }
-      .schema-line { fill: none; stroke: #5b6d91; stroke-width: 3; marker-end: url(#arrow-teal); }
-      .delete-line { fill: none; stroke: #9b3f45; stroke-width: 2.5; stroke-dasharray: 7 7; marker-end: url(#arrow-red); }
-      .muted-line { fill: none; stroke: #b8c0c5; stroke-width: 2; }
-      .divider { stroke: #d8d1c5; stroke-width: 2; stroke-dasharray: 8 8; }
+      .card { fill: #ffffff; stroke: #cfc7b8; stroke-width: 1.5; }
+      .ask { fill: #fff3d6; stroke: #cfa640; stroke-width: 1.5; }
+      .opt { fill: #ffffff; stroke: #dcc58a; stroke-width: 1.5; }
+      .done { fill: #e6f3ea; stroke: #6fa883; stroke-width: 1.5; }
+      .later { fill: #e9f0fa; stroke: #8aa6cf; stroke-width: 1.5; }
+      .care { fill: #fdeceb; stroke: #d88f8a; stroke-width: 1.5; }
+      .num { fill: #4a5a63; }
+      .pill-site { fill: #1f6b65; }
+      .pill-view { fill: #3b5b92; }
+      .line { fill: none; stroke: #4a5a63; stroke-width: 2; marker-end: url(#tip); }
     </style>
   </defs>
 
-  <rect class="page" width="1600" height="1100" />
+  <rect width="900" height="2438" class="page"/>
 
-  <text class="title" x="72" y="70">Adding Banner Timeline Content</text>
-  <text class="subtitle" x="72" y="104">Admin-panel workflow and data schema for banner timelines, Uma banners, support card banners, and featured items. Events are intentionally excluded.</text>
-
-  <line class="divider" x1="780" y1="150" x2="780" y2="1015" />
-
-  <text class="section-title" x="72" y="154">Admin Panel Workflow</text>
-  <text class="section-caption" x="72" y="181">Use Content management -> Uma Musume Data in Django admin.</text>
-
-  <text class="section-title" x="836" y="154">Banner Timeline Data Schema</text>
-  <text class="section-caption" x="836" y="181">These are the related models touched by this content workflow.</text>
-
-  <!-- Workflow lane -->
-  <g transform="translate(72 215)">
-    <rect class="workflow-card" x="0" y="0" width="620" height="82" />
-    <rect class="admin-pill" x="18" y="18" width="72" height="24" />
-    <text class="tag" x="37" y="35">STEP 1</text>
-    <text class="box-title" x="108" y="31">Log in</text>
-    <text class="box-text" x="108" y="56">Go to /admin/ and open Content management -> Uma Musume Data.</text>
-  </g>
-  <path class="line" d="M382 300 L382 335" />
-
-  <g transform="translate(72 340)">
-    <rect class="workflow-card" x="0" y="0" width="620" height="106" />
-    <rect class="admin-pill" x="18" y="18" width="72" height="24" />
-    <text class="tag" x="37" y="35">STEP 2</text>
-    <text class="box-title" x="108" y="31">Create missing featured items first</text>
-    <text class="box-text" x="108" y="56">If an Uma or support card is not available in the picker, add it first.</text>
-    <text class="box-small" x="108" y="80">Admin sections: Umas / Support cards. Required fields: name and image.</text>
-  </g>
-  <path class="line" d="M382 449 L382 484" />
-
-  <g transform="translate(72 489)">
-    <rect class="workflow-card" x="0" y="0" width="620" height="112" />
-    <rect class="admin-pill" x="18" y="18" width="72" height="24" />
-    <text class="tag" x="37" y="35">STEP 3</text>
-    <text class="box-title" x="108" y="31">Add the banner timeline</text>
-    <text class="box-text" x="108" y="56">Uma Musume Data -> Banner timelines -> Add.</text>
-    <text class="box-small" x="108" y="80">Fill: name, start date, end date, image.</text>
-    <text class="box-small" x="108" y="100">Then click Save and continue editing.</text>
-  </g>
-  <path class="line" d="M382 604 L382 639" />
-
-  <g transform="translate(72 644)">
-    <rect class="workflow-card" x="0" y="0" width="620" height="118" />
-    <rect class="admin-pill" x="18" y="18" width="72" height="24" />
-    <text class="tag" x="37" y="35">STEP 4</text>
-    <text class="box-title" x="108" y="31">Add child banners on the timeline page</text>
-    <text class="box-text" x="108" y="56">Use the inline tables: Uma banners and/or Support card banners.</text>
-    <text class="box-small" x="108" y="80">Fill each banner: name, free pulls, optional admin comments.</text>
-    <text class="box-small" x="108" y="100">Save the timeline page.</text>
-  </g>
-  <path class="line" d="M382 765 L382 800" />
-
-  <g transform="translate(72 805)">
-    <rect class="workflow-card" x="0" y="0" width="620" height="116" />
-    <rect class="admin-pill" x="18" y="18" width="72" height="24" />
-    <text class="tag" x="37" y="35">STEP 5</text>
-    <text class="box-title" x="108" y="31">Attach featured Umas or support cards</text>
-    <text class="box-text" x="108" y="56">Click Change next to a banner row to open that banner page.</text>
-    <text class="box-small" x="108" y="80">Use Umas on banner or Support cards on banner.</text>
-    <text class="box-small" x="108" y="100">Pick each featured item and add optional recommendation text. Save.</text>
-  </g>
-  <path class="line" d="M382 924 L382 959" />
-
-  <g transform="translate(72 964)">
-    <rect class="workflow-card" x="0" y="0" width="620" height="78" />
-    <rect class="admin-pill" x="18" y="18" width="72" height="24" />
-    <text class="tag" x="37" y="35">CHECK</text>
-    <text class="box-title" x="108" y="31">Verify the result in the app</text>
-    <text class="box-text" x="108" y="56">/calculator-data returns banner_timeline_data with nested banners and recommendations.</text>
+  <!-- Heading -->
+  <g>
+    <text x="50" y="50" class="title">How to add a banner</text>
+    <text x="50" y="80" class="p">Steps 1 to 6 work in either place. Words in <tspan class="b">bold</tspan> are the labels on the screen.</text>
+    <rect x="50" y="95" width="94" height="22" rx="11" class="pill-site"/>
+    <text x="97" y="111" class="pill" text-anchor="middle">Admin site</text>
+    <text x="156" y="111" class="where">The separate admin site. Start from its sidebar.</text>
+    <rect x="50" y="123" width="94" height="22" rx="11" class="pill-view"/>
+    <text x="97" y="139" class="pill" text-anchor="middle">Admin view</text>
+    <text x="156" y="139" class="where">The site itself, with Admin mode on. Press <tspan class="b">Admin view</tspan> to get the bar along the bottom.</text>
   </g>
 
-  <!-- Schema lane -->
-  <g transform="translate(880 220)">
-    <rect class="schema-card" x="0" y="0" width="285" height="136" />
-    <rect class="schema-pill" x="18" y="16" width="72" height="24" />
-    <text class="tag" x="37" y="33">MODEL</text>
-    <text class="field-title" x="18" y="62">BannerTimeline</text>
-    <text class="field-text" x="18" y="86">id PK</text>
-    <text class="field-text" x="18" y="108">name, start_date, end_date</text>
-    <text class="field-text" x="18" y="130">image</text>
+  <!-- Decision: what kind of banner -->
+  <g>
+    <rect x="50" y="164" width="800" height="168" rx="10" class="ask"/>
+    <text x="70" y="195" class="h">What are you adding?</text>
+    <rect x="70" y="212" width="244" height="104" rx="8" class="opt"/>
+    <text x="84" y="237" class="ot">An ordinary banner</text>
+    <text x="84" y="260" class="o">One window. It holds the uma</text>
+    <text x="84" y="280" class="o">banner and the support card</text>
+    <text x="84" y="300" class="o">banner together.</text>
+    <rect x="328" y="212" width="244" height="104" rx="8" class="opt"/>
+    <text x="342" y="237" class="ot">A staggered banner</text>
+    <text x="342" y="260" class="o">On Global, the uma and support</text>
+    <text x="342" y="280" class="o">banners open on different days.</text>
+    <text x="342" y="300" class="o">Two windows, one for each.</text>
+    <rect x="586" y="212" width="244" height="104" rx="8" class="opt"/>
+    <text x="600" y="237" class="ot">A step-up banner</text>
+    <text x="600" y="260" class="o">Paid carats only, sold during</text>
+    <text x="600" y="280" class="o">a campaign. Players pick the</text>
+    <text x="600" y="300" class="o">cards. Go to step 6.</text>
+  </g>
+  <path class="line" d="M192 332 V363"/>
+  <path class="line" d="M450 332 V363"/>
+
+  <!-- Step 1 -->
+  <g>
+    <rect x="50" y="366" width="800" height="156" rx="10" class="card"/>
+    <circle cx="80" cy="394" r="16" class="num"/>
+    <text x="80" y="400" class="numt" text-anchor="middle">1</text>
+    <text x="110" y="400" class="h">Check the umas and support cards are there</text>
+    <text x="110" y="426" class="p">Each featured uma or card needs its own page first. If one is missing, add it:</text>
+    <text x="110" y="448" class="p">fill in <tspan class="b">Name</tspan>, <tspan class="b">Game id</tspan> and <tspan class="b">Image</tspan>.</text>
+    <rect x="110" y="459" width="94" height="22" rx="11" class="pill-site"/>
+    <text x="157" y="475" class="pill" text-anchor="middle">Admin site</text>
+    <text x="216" y="475" class="where"><tspan class="b">Characters</tspan> &gt; <tspan class="b">Umas</tspan> or <tspan class="b">Support cards</tspan>, then the round <tspan class="b">+</tspan> button</text>
+    <rect x="110" y="487" width="94" height="22" rx="11" class="pill-view"/>
+    <text x="157" y="503" class="pill" text-anchor="middle">Admin view</text>
+    <text x="216" y="503" class="where">On the Encyclopedia page: <tspan class="b">Add</tspan> &gt; <tspan class="b">Uma</tspan> or <tspan class="b">Support card</tspan></text>
+  </g>
+  <path class="line" d="M450 522 V553"/>
+
+  <!-- Step 2 -->
+  <g>
+    <rect x="50" y="556" width="800" height="200" rx="10" class="card"/>
+    <circle cx="80" cy="584" r="16" class="num"/>
+    <text x="80" y="590" class="numt" text-anchor="middle">2</text>
+    <text x="110" y="590" class="h">Add the window</text>
+    <text x="110" y="616" class="p">Fill in <tspan class="b">Name</tspan>, <tspan class="b">Image</tspan>, <tspan class="b">Jp start date</tspan> and <tspan class="b">Jp end date</tspan>. Leave <tspan class="b">Banner category</tspan></text>
+    <text x="110" y="638" class="p">on <tspan class="b">Standard</tspan> unless it is a rerun, a revival or race prep support.</text>
+    <text x="110" y="660" class="p">Times are in UTC. Windows start at 22:00 and end at 21:59:59.</text>
+    <text x="110" y="682" class="p">Staggered: add two windows with the same JP dates and the same category.</text>
+    <rect x="110" y="693" width="94" height="22" rx="11" class="pill-site"/>
+    <text x="157" y="709" class="pill" text-anchor="middle">Admin site</text>
+    <text x="216" y="709" class="where"><tspan class="b">Banners</tspan> &gt; <tspan class="b">Timelines</tspan>, then the round <tspan class="b">+</tspan> button</text>
+    <rect x="110" y="721" width="94" height="22" rx="11" class="pill-view"/>
+    <text x="157" y="737" class="pill" text-anchor="middle">Admin view</text>
+    <text x="216" y="737" class="where">On the Timeline page: <tspan class="b">Add</tspan> &gt; <tspan class="b">Banner window</tspan>, or <tspan class="b">Banner from the game files</tspan></text>
+  </g>
+  <path class="line" d="M450 756 V787"/>
+
+  <!-- Decision: Global dates known or not -->
+  <g>
+    <rect x="50" y="790" width="800" height="168" rx="10" class="ask"/>
+    <text x="70" y="821" class="h">Has Global announced the dates?</text>
+    <rect x="70" y="838" width="373" height="104" rx="8" class="opt"/>
+    <text x="84" y="863" class="ot">Yes</text>
+    <text x="84" y="886" class="o">Fill in <tspan class="b">Global start date</tspan> and</text>
+    <text x="84" y="906" class="o"><tspan class="b">Global end date</tspan> too. The window</text>
+    <text x="84" y="926" class="o">is marked <tspan class="b">Confirmed</tspan>.</text>
+    <rect x="457" y="838" width="373" height="104" rx="8" class="opt"/>
+    <text x="471" y="863" class="ot">Not yet</text>
+    <text x="471" y="886" class="o">Leave both Global dates blank. The site</text>
+    <text x="471" y="906" class="o">estimates them from the JP dates and</text>
+    <text x="471" y="926" class="o">marks the window <tspan class="b">Predicted</tspan>.</text>
+  </g>
+  <path class="line" d="M256 958 V989"/>
+  <path class="line" d="M643 958 V989"/>
+
+  <!-- Step 3 -->
+  <g>
+    <rect x="50" y="992" width="800" height="178" rx="10" class="card"/>
+    <circle cx="80" cy="1020" r="16" class="num"/>
+    <text x="80" y="1026" class="numt" text-anchor="middle">3</text>
+    <text x="110" y="1026" class="h">Add the banners, on the same page</text>
+    <text x="110" y="1052" class="p">Under <tspan class="b">Uma banners</tspan> and <tspan class="b">Support card banners</tspan>, add a row for each banner:</text>
+    <text x="110" y="1074" class="p"><tspan class="b">Name</tspan> and <tspan class="b">Free pulls</tspan>. Tick <tspan class="b">Recommended</tspan> only if it is exceptionally good.</text>
+    <text x="110" y="1096" class="p">Staggered: the uma banner goes in one window, the support card banner in the other.</text>
+    <rect x="110" y="1107" width="94" height="22" rx="11" class="pill-site"/>
+    <text x="157" y="1123" class="pill" text-anchor="middle">Admin site</text>
+    <text x="216" y="1123" class="where"><tspan class="b">Add another Uma banner</tspan>, then <tspan class="b">Save and continue editing</tspan></text>
+    <rect x="110" y="1135" width="94" height="22" rx="11" class="pill-view"/>
+    <text x="157" y="1151" class="pill" text-anchor="middle">Admin view</text>
+    <text x="216" y="1151" class="where">Open the tab for each kind, press <tspan class="b">Add a row</tspan>, then <tspan class="b">Save</tspan></text>
+  </g>
+  <path class="line" d="M450 1170 V1201"/>
+
+  <!-- Step 4 -->
+  <g>
+    <rect x="50" y="1204" width="800" height="156" rx="10" class="card"/>
+    <circle cx="80" cy="1232" r="16" class="num"/>
+    <text x="80" y="1238" class="numt" text-anchor="middle">4</text>
+    <text x="110" y="1238" class="h">Add who is featured</text>
+    <text x="110" y="1264" class="p">Open each banner and pick its umas or its SSR support cards, then save.</text>
+    <text x="110" y="1286" class="p">A <tspan class="b">Recommendation</tspan> is optional. SR and R cards are added for you later.</text>
+    <rect x="110" y="1297" width="94" height="22" rx="11" class="pill-site"/>
+    <text x="157" y="1313" class="pill" text-anchor="middle">Admin site</text>
+    <text x="216" y="1313" class="where"><tspan class="b">Change</tspan> beside the banner, then <tspan class="b">Umas on banner</tspan> or <tspan class="b">Support cards on banner</tspan></text>
+    <rect x="110" y="1325" width="94" height="22" rx="11" class="pill-view"/>
+    <text x="157" y="1341" class="pill" text-anchor="middle">Admin view</text>
+    <text x="216" y="1341" class="where"><tspan class="b">Open</tspan> beside the banner, then the same two names as tabs</text>
+  </g>
+  <path class="line" d="M450 1360 V1391"/>
+
+  <!-- Decision: part of a campaign or not -->
+  <g>
+    <rect x="50" y="1394" width="800" height="156" rx="10" class="ask"/>
+    <text x="70" y="1425" class="h">Is it part of a campaign?</text>
+    <text x="70" y="1448" class="p">An anniversary, a New Year or any other campaign that sells packs or selectors.</text>
+    <rect x="70" y="1464" width="373" height="70" rx="8" class="opt"/>
+    <text x="84" y="1489" class="ot">No</text>
+    <text x="84" y="1512" class="o">Skip to the check at the end.</text>
+    <rect x="457" y="1464" width="373" height="70" rx="8" class="opt"/>
+    <text x="471" y="1489" class="ot">Yes</text>
+    <text x="471" y="1512" class="o">Carry on with step 5.</text>
+  </g>
+  <path class="line" d="M643 1550 V1581"/>
+
+  <!-- Step 5 -->
+  <g>
+    <rect x="50" y="1584" width="800" height="156" rx="10" class="card"/>
+    <circle cx="80" cy="1612" r="16" class="num"/>
+    <text x="80" y="1618" class="numt" text-anchor="middle">5</text>
+    <text x="110" y="1618" class="h">Add the window to its campaign</text>
+    <text x="110" y="1644" class="p">Under <tspan class="b">Campaign banner parts</tspan>, add a row: the <tspan class="b">Part number</tspan> (1, 2, 3) and this</text>
+    <text x="110" y="1666" class="p">window as <tspan class="b">Banner timeline</tspan>. What it sells goes under <tspan class="b">Campaign products</tspan>.</text>
+    <rect x="110" y="1677" width="94" height="22" rx="11" class="pill-site"/>
+    <text x="157" y="1693" class="pill" text-anchor="middle">Admin site</text>
+    <text x="216" y="1693" class="where"><tspan class="b">Events &amp; competitions</tspan> &gt; <tspan class="b">Anniversary campaigns</tspan></text>
+    <rect x="110" y="1705" width="94" height="22" rx="11" class="pill-view"/>
+    <text x="157" y="1721" class="pill" text-anchor="middle">Admin view</text>
+    <text x="216" y="1721" class="where">Click the campaign on the Timeline. For a new one: <tspan class="b">Add</tspan> &gt; <tspan class="b">Campaign</tspan></text>
+  </g>
+  <path class="line" d="M450 1740 V1771"/>
+
+  <!-- Step 6 -->
+  <g>
+    <rect x="50" y="1774" width="800" height="178" rx="10" class="card"/>
+    <circle cx="80" cy="1802" r="16" class="num"/>
+    <text x="80" y="1808" class="numt" text-anchor="middle">6</text>
+    <text x="110" y="1808" class="h">Add its step-up banners, if it sells any</text>
+    <text x="110" y="1834" class="p">Its campaign and parts must be there first (step 5). Add one for each <tspan class="b">Card type</tspan>.</text>
+    <text x="110" y="1856" class="p"><tspan class="b">Anniversary event</tspan> is the campaign, <tspan class="b">Banner timeline</tspan> is normally its Part 2, and</text>
+    <text x="110" y="1878" class="p"><tspan class="b">Banner count</tspan> is how many the campaign sells. Give it a <tspan class="b">Name</tspan> and an <tspan class="b">Image</tspan>.</text>
+    <rect x="110" y="1889" width="94" height="22" rx="11" class="pill-site"/>
+    <text x="157" y="1905" class="pill" text-anchor="middle">Admin site</text>
+    <text x="216" y="1905" class="where"><tspan class="b">Banners</tspan> &gt; <tspan class="b">Step-up banners</tspan>, then the round <tspan class="b">+</tspan> button</text>
+    <rect x="110" y="1917" width="94" height="22" rx="11" class="pill-view"/>
+    <text x="157" y="1933" class="pill" text-anchor="middle">Admin view</text>
+    <text x="216" y="1933" class="where">On the Timeline page: <tspan class="b">Add</tspan> &gt; <tspan class="b">Step-up</tspan></text>
+  </g>
+  <path class="line" d="M450 1952 V1983"/>
+
+  <!-- Done -->
+  <g>
+    <rect x="50" y="1986" width="800" height="92" rx="10" class="done"/>
+    <text x="70" y="2017" class="h">Check it on the Timeline</text>
+    <text x="70" y="2042" class="p">When you finish editing for the day, press <tspan class="b">Rebuild website</tspan> so search engines see it too.</text>
+    <text x="70" y="2064" class="p">It is in the admin site, under <tspan class="b">Site content</tspan> &gt; <tspan class="b">Pages</tspan>.</text>
   </g>
 
-  <g transform="translate(836 440)">
-    <rect class="schema-card" x="0" y="0" width="292" height="158" />
-    <rect class="schema-pill" x="18" y="16" width="72" height="24" />
-    <text class="tag" x="37" y="33">MODEL</text>
-    <text class="field-title" x="18" y="62">BannerUma</text>
-    <text class="field-text" x="18" y="86">id PK</text>
-    <text class="field-text" x="18" y="108">banner_timeline_id FK</text>
-    <text class="field-text" x="18" y="130">name, free_pulls</text>
-    <text class="field-text" x="18" y="152">admin_comments</text>
+  <!-- Side routes: "No" to the check, step-up to step 6 -->
+  <path class="line" d="M70 1496 H25 V2032 H47"/>
+  <path class="line" d="M830 270 H875 V1802 H853"/>
+
+  <!-- Later -->
+  <g>
+    <rect x="50" y="2108" width="800" height="212" rx="10" class="later"/>
+    <text x="70" y="2139" class="h">Later, when Global announces the dates of a Predicted window</text>
+    <text x="70" y="2164" class="p">Fill in <tspan class="b">Global start date</tspan> and <tspan class="b">Global end date</tspan>. Always fill in both.</text>
+    <rect x="70" y="2177" width="94" height="22" rx="11" class="pill-site"/>
+    <text x="117" y="2193" class="pill" text-anchor="middle">Admin site</text>
+    <text x="176" y="2193" class="where">Open the window under <tspan class="b">Banners</tspan> &gt; <tspan class="b">Timelines</tspan></text>
+    <rect x="70" y="2205" width="94" height="22" rx="11" class="pill-view"/>
+    <text x="117" y="2221" class="pill" text-anchor="middle">Admin view</text>
+    <text x="176" y="2221" class="where">On the Timeline page: <tspan class="b">Tools</tspan> &gt; <tspan class="b">Confirm global dates</tspan></text>
+    <text x="70" y="2254" class="p">Do the uma and support card banners open on different days? Add a second window with</text>
+    <text x="70" y="2276" class="p">the same JP dates and category, open the support card banner and set its</text>
+    <text x="70" y="2298" class="p"><tspan class="b">Banner timeline</tspan> to the new window. Then give each window its own Global dates.</text>
   </g>
 
-  <g transform="translate(1188 440)">
-    <rect class="schema-card" x="0" y="0" width="292" height="158" />
-    <rect class="schema-pill" x="18" y="16" width="72" height="24" />
-    <text class="tag" x="37" y="33">MODEL</text>
-    <text class="field-title" x="18" y="62">BannerSupport</text>
-    <text class="field-text" x="18" y="86">id PK</text>
-    <text class="field-text" x="18" y="108">banner_timeline_id FK</text>
-    <text class="field-text" x="18" y="130">name, free_pulls</text>
-    <text class="field-text" x="18" y="152">admin_comments</text>
-  </g>
-
-  <path class="schema-line" d="M1022 356 L982 435" />
-  <path class="schema-line" d="M1022 356 L1334 435" />
-  <text class="box-small" x="968" y="394">one timeline has many banners</text>
-
-  <g transform="translate(836 680)">
-    <rect class="join-card" x="0" y="0" width="292" height="154" />
-    <rect class="schema-pill" x="18" y="16" width="92" height="24" />
-    <text class="tag" x="35" y="33">THROUGH</text>
-    <text class="field-title" x="18" y="62">UmasOnUmaBanner</text>
-    <text class="field-text" x="18" y="86">id PK</text>
-    <text class="field-text" x="18" y="108">banner_uma_id FK</text>
-    <text class="field-text" x="18" y="130">uma_id FK</text>
-    <text class="field-text" x="18" y="152">recommendation</text>
-  </g>
-
-  <g transform="translate(1188 680)">
-    <rect class="join-card" x="0" y="0" width="292" height="154" />
-    <rect class="schema-pill" x="18" y="16" width="92" height="24" />
-    <text class="tag" x="35" y="33">THROUGH</text>
-    <text class="field-title" x="18" y="62">SupportsOnSupportBanner</text>
-    <text class="field-text" x="18" y="86">id PK</text>
-    <text class="field-text" x="18" y="108">banner_support_id FK</text>
-    <text class="field-text" x="18" y="130">support_card_id FK</text>
-    <text class="field-text" x="18" y="152">recommendation</text>
-  </g>
-
-  <path class="schema-line" d="M982 598 L982 675" />
-  <path class="schema-line" d="M1334 598 L1334 675" />
-  <text class="box-small" x="904" y="641">featured Umas</text>
-  <text class="box-small" x="1260" y="641">featured cards</text>
-
-  <g transform="translate(836 910)">
-    <rect class="entity-card" x="0" y="0" width="292" height="96" />
-    <rect class="schema-pill" x="18" y="16" width="72" height="24" />
-    <text class="tag" x="37" y="33">MODEL</text>
-    <text class="field-title" x="18" y="62">Uma</text>
-    <text class="field-text" x="18" y="86">id PK, name, image, admin_comments</text>
-  </g>
-
-  <g transform="translate(1188 910)">
-    <rect class="entity-card" x="0" y="0" width="292" height="96" />
-    <rect class="schema-pill" x="18" y="16" width="72" height="24" />
-    <text class="tag" x="37" y="33">MODEL</text>
-    <text class="field-title" x="18" y="62">SupportCard</text>
-    <text class="field-text" x="18" y="86">id PK, name, image, admin_comments</text>
-  </g>
-
-  <path class="schema-line" d="M982 834 L982 905" />
-  <path class="schema-line" d="M1334 834 L1334 905" />
-
-  <!-- Notes -->
-  <g transform="translate(1180 220)">
-    <rect class="warn-card" x="0" y="0" width="300" height="136" />
-    <text class="note-title" x="18" y="30">Important deletion behavior</text>
-    <text class="note-text" x="18" y="56">Deleting a timeline deletes its banners.</text>
-    <text class="note-text" x="18" y="80">Deleting a banner removes featured rows.</text>
-    <text class="note-text" x="18" y="104">It can also affect players' saved plans.</text>
-  </g>
-
-  <path class="delete-line" d="M1150 256 L1172 256" />
-
-  <g transform="translate(836 1030)">
-    <text class="note-title" x="0" y="0">Schema note:</text>
-    <text class="note-text" x="96" y="0">Recommendation text lives on the through tables, not directly on Uma or SupportCard.</text>
-    <text class="note-text" x="0" y="26">API note: banner_timeline_data uses the expanded serializer and nests banner_umas and banner_supports.</text>
+  <!-- Care -->
+  <g>
+    <rect x="50" y="2336" width="800" height="72" rx="10" class="care"/>
+    <text x="70" y="2366" class="h">Edit, don't delete</text>
+    <text x="70" y="2390" class="p">Deleting a window deletes its banners, and takes them out of players' saved plans.</text>
   </g>
 </svg>
