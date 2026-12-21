@@ -1,10 +1,10 @@
 # Uma Carat Calculator (API)
 
 **Live at [umacaratcalculator.com](https://umacaratcalculator.com)**, with browsable API docs at
-[umacaratcalculator.com/api/docs](https://umacaratcalculator.com/api/docs). A planning tool for
-Uma Musume Pretty Derby players with over **100,000 visitors a month**. Since its September
-2026 launch: nearly 400,000 visits, 16,600 accounts (95% of them actively planning) holding
-18,500 saved plans, and 86 Patreon supporters.
+[umacaratcalculator.com/api/docs](https://umacaratcalculator.com/api/docs). A planner and
+PvP companion for Uma Musume Pretty Derby players, with **150,000 visitors in November 2026**.
+Since its September 2026 launch: over a million visits, 22,000 accounts (93% of them actively
+planning) holding 26,900 saved plans, and 159 Patreon supporters.
 
 [![CI](https://github.com/charlesmerriman/uma-carat-calculator-api/actions/workflows/ci.yml/badge.svg)](https://github.com/charlesmerriman/uma-carat-calculator-api/actions/workflows/ci.yml)
 
@@ -22,11 +22,16 @@ README describes what the site does for players.
 - **Predicts dates.** The global server follows the Japanese release schedule but announces
   late, so banner and event dates are predicted from the JP calendar, with admin-set offsets for
   when global slips. Every predicted date is flagged as one.
-- **Stores players' plans**: about 18,500 of them holding 356,000 planned banners, several per account, each shareable by a public link with a
-  server-drawn preview image for Discord and X.
-- **Runs the PvP side**: guides with revisions and an editor, a community gallery of teams with
-  votes, comments, reports and moderation, rankings of what players run, and a Team
-  Trials planner (in early access).
+- **Stores players' plans**: about 26,900 of them holding 510,000 planned banners, several per
+  account, each shareable by a public link with a server-drawn preview image for Discord and X,
+  or posted to a public library with votes and comments.
+- **Runs the PvP side**: staff and community guides with revisions and an editor, a gallery of
+  teams with votes, comments, reports and moderation, race logs with win rates, rankings of what
+  players plan and build, and a Team Trials planner (in early access).
+- **Keeps each player's collection**: owned umas and support cards, and trained veterans, typed in
+  or imported from a game export.
+- **Notifies players** about comments, newly confirmed dates and banners on their plan that are
+  about to end.
 - **Serves an encyclopedia** of every uma, support card and skill.
 - **Is the CMS.** A small team of non-technical editors runs the content from the Django admin and
   from an on-site editing mode with its own change trail and undo.
@@ -123,7 +128,7 @@ the community reference built by Daptrius that this site grew out of. The applic
 own work: the projection engine, authentication, admin and deployment.
 
 Visitor figures come from the site's own analytics, counted by this API and not by Google
-Analytics: bots are filtered out and each browser session counts once, as of October 2026.
+Analytics: bots are filtered out and each browser session counts once, as of December 21, 2026.
 
 ## License
 
