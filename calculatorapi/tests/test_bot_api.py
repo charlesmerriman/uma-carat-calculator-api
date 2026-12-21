@@ -303,6 +303,14 @@ class BotMessageTests(GalleryFixture):
         self.assertEqual(second.json()["message_id"], "")
         self.assertEqual(DiscordMessage.objects.count(), 1)
 
+    def test_every_key_the_worker_posts_under_is_claimable(self):
+        # The keys bot/bot/ builds. One the site doesn't know is a 404, and the
+        # worker then never posts that message.
+        for key in ("weekly:20261221", "digest:20261221", "database:20261221",
+                    "deploy:6c058011-003f-4a2a-bab7-8ff7491d1cd0", "announce:banner-12-starts"):
+            with self.subTest(key=key):
+                self.assertEqual(self.claim(key=key).status_code, 201)
+
     def test_record_then_read(self):
         self.claim()
         self.assertEqual(self.on("patch", body={"message_id": "1562519911803388028"}).status_code, 200)

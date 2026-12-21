@@ -116,7 +116,13 @@ class SiteApi:  # pylint: disable=too-many-public-methods
     # The worker's own never-twice records (views/bot_api.py, "promote:<thread>").
 
     async def claim(self, key, channel_id):
-        return await self._request("POST", "bot/messages", {"key": key, "channel_id": str(channel_id)})
+        """201: ours to post. 409: already posted. Callers skip on anything but a
+        201, so any other answer is logged here: a key the site doesn't know (a
+        404) once kept the weekly database post from ever going out, unnoticed."""
+        answer = await self._request("POST", "bot/messages", {"key": key, "channel_id": str(channel_id)})
+        if answer.status not in (201, 409):
+            logger.warning("The site refused to claim %s (status %s): not posted", key, answer.status)
+        return answer
 
     async def record(self, key, message_id):
         return await self._request("PATCH", f"bot/messages/{key}", {"message_id": str(message_id)})

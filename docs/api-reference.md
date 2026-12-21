@@ -2475,7 +2475,7 @@ date, and for CONFIRMED dates only `live`, or for CM/LoH `registration_opens`, `
 constants are set). Catalogue names only.
 
 Worker key prefixes, each with its own shape: `promote:`/`upnext:` a Discord id,
-`weekly:`/`digest:` a `yyyymmdd`, `deploy:` a DigitalOcean deployment uuid, `announce:` a
+`weekly:`/`digest:`/`database:` a `yyyymmdd`, `deploy:` a DigitalOcean deployment uuid, `announce:` a
 moment key (`<kind>-<id>-<milestone>`).
 
 **The team board's queue** (`team_queue.py`, `TeamQueueEntry`): post ids in order, always
