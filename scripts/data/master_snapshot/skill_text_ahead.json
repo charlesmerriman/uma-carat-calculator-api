@@ -15,11 +15,6 @@
   "description": "Moderately increase velocity when positioned midpack halfway through the race. If it's a long-distance race, increase this skill's duration and greatly recover endurance."
  },
  {
-  "id": 100831,
-  "name": "Mission: Triumph",
-  "description": "Increase velocity when positioned midpack on a straight around halfway through the race or later. If it's downhill, increase velocity continuously."
- },
- {
   "id": 100841,
   "name": "Sublimated Thunder",
   "description": "Unleash dark power to surge ahead on the final straight after being toward the back late-race. If it's a medium-distance race at Tokyo Racecourse, surge ahead massively instead."
@@ -103,16 +98,6 @@
   "id": 201602,
   "name": "Solid Preparation",
   "description": "Increase acceleration when many skills activate early-race."
- },
- {
-  "id": 202561,
-  "name": "Sure Shot",
-  "description": "Increase velocity when positioned toward the back upon approaching late-race. (Long)"
- },
- {
-  "id": 202562,
-  "name": "Locked On",
-  "description": "Slightly increase velocity when positioned toward the back upon approaching late-race. (Long)"
  },
  {
   "id": 202581,
@@ -243,11 +228,6 @@
   "id": 900761,
   "name": "World in Bloom",
   "description": "Very slightly increase velocity when positioned midpack halfway through the race. If it's a long-distance race, increase this skill's duration and moderately recover endurance."
- },
- {
-  "id": 900831,
-  "name": "Mission: Triumph",
-  "description": "Slightly increase velocity when positioned midpack on a straight around halfway through the race or later. If it's downhill, slightly increase velocity continuously."
  },
  {
   "id": 900841,
@@ -488,16 +468,6 @@
   "id": 107601211,
   "name": "Blossom for Us!",
   "description": "Greatly surge ahead if still going strong in the early part of late-race. (Late, Long)"
- },
- {
-  "id": 108301111,
-  "name": "Simple and Sturdy",
-  "description": "Moderately expend endurance to increase acceleration when in midpack or further back in the last spurt. If at Nakayama Racecourse, slightly recover endurance instead of expending it. (Late, Long)"
- },
- {
-  "id": 108301211,
-  "name": "Imposing Innovation",
-  "description": "Increase velocity and slightly recover endurance when positioned toward the back upon approaching late-race. (Medium/Long)"
  },
  {
   "id": 108401111,

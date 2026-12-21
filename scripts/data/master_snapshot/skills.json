@@ -3514,6 +3514,56 @@
   ]
  },
  {
+  "id": 100831,
+  "name": "Mission: Triumph",
+  "description": "Increase velocity when positioned midpack on a straight around halfway through the race or later. If it's downhill, increase velocity continuously.",
+  "rarity": 5,
+  "group_id": 10083,
+  "group_rate": 1,
+  "icon_id": 20013,
+  "skill_category": 5,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "distance_rate>=40&corner==0&slope==2&order_rate>=40&order_rate<=80",
+  "precondition_2": "",
+  "condition_2": "distance_rate>=40&corner==0&order_rate>=40&order_rate<=80",
+  "activate_lot": 0,
+  "effects": [
+   {
+    "duration": 60000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   },
+   {
+    "duration": 50000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
   "id": 100851,
   "name": "Ever Supreme",
   "description": "If the skill user ran calmly, moderately surge ahead and very slightly intimidate the first 4 runners when positioned toward the back at the start of late-race.",
@@ -22415,6 +22465,74 @@
   ]
  },
  {
+  "id": 202561,
+  "name": "Sure Shot",
+  "description": "Increase velocity when positioned toward the back upon approaching late-race. (Long)",
+  "rarity": 2,
+  "group_id": 20256,
+  "group_rate": 2,
+  "icon_id": 20012,
+  "skill_category": 2,
+  "cost": 160,
+  "precondition_1": "",
+  "condition_1": "distance_type==4&phase_laterhalf_random==1&order_rate>=50",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 24000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 202562,
+  "name": "Locked On",
+  "description": "Slightly increase velocity when positioned toward the back upon approaching late-race. (Long)",
+  "rarity": 1,
+  "group_id": 20256,
+  "group_rate": 1,
+  "icon_id": 20011,
+  "skill_category": 2,
+  "cost": 160,
+  "precondition_1": "",
+  "condition_1": "distance_type==4&phase_laterhalf_random==1&order_rate>=50",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 24000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 1500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
   "id": 202571,
   "name": "Miracle for My Future",
   "description": "Increase acceleration late-race to pull off a miracle. (Sprint)",
@@ -26815,6 +26933,56 @@
      {
       "type": 31,
       "value": 500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 900831,
+  "name": "Mission: Triumph",
+  "description": "Slightly increase velocity when positioned midpack on a straight around halfway through the race or later. If it's downhill, slightly increase velocity continuously.",
+  "rarity": 1,
+  "group_id": 90083,
+  "group_rate": 2,
+  "icon_id": 20011,
+  "skill_category": 5,
+  "cost": 200,
+  "precondition_1": "",
+  "condition_1": "distance_rate>=40&corner==0&slope==2&order_rate>=40&order_rate<=80",
+  "precondition_2": "",
+  "condition_2": "distance_rate>=40&corner==0&order_rate>=40&order_rate<=80",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 36000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 1500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   },
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 1500,
       "value_usage": 1,
       "value_level_usage": 1,
       "additional_activate_type": 0,
@@ -38238,6 +38406,117 @@
      {
       "type": 27,
       "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 108301111,
+  "name": "Simple and Sturdy",
+  "description": "Moderately expend endurance to increase acceleration when in midpack or further back in the last spurt. If at Nakayama Racecourse, slightly recover endurance instead of expending it. (Late, Long)",
+  "rarity": 6,
+  "group_id": 10830111,
+  "group_rate": 1,
+  "icon_id": 20046,
+  "skill_category": 3,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "distance_type==4&running_style==3&is_lastspurt==1&order_rate>=40&track_id==10005",
+  "precondition_2": "",
+  "condition_2": "distance_type==4&running_style==3&is_lastspurt==1&order_rate>=40",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 15000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 31,
+      "value": 4000,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 9,
+      "value": 150,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   },
+   {
+    "duration": 15000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 31,
+      "value": 4000,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 9,
+      "value": -200,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 108301211,
+  "name": "Imposing Innovation",
+  "description": "Increase velocity and slightly recover endurance when positioned toward the back upon approaching late-race. (Medium/Long)",
+  "rarity": 6,
+  "group_id": 10830121,
+  "group_rate": 1,
+  "icon_id": 20016,
+  "skill_category": 2,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "distance_type==3&phase_laterhalf_random==1&order_rate>=50@distance_type==4&phase_laterhalf_random==1&order_rate>=50",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 24000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 9,
+      "value": 150,
       "value_usage": 1,
       "value_level_usage": 1,
       "additional_activate_type": 0,
