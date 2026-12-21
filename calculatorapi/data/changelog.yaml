@@ -32,6 +32,19 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: team-trials-testers-notes-and-onyx-soldier
+  date: 2026-12-21
+  title: "Team Trials from the testers' notes, and Symboli Kris S [Onyx Soldier]"
+  version: "v2.37"
+  changes:
+    - added: "Team Trials (early access) took in the testers' notes. Plan an uma from a list of Global umas and those due within six months, sorted by one aptitude at a time. Cards show their gold skills, in the picker and in your planned decks, and can be limited to Global or to her release. Parents can come from your in-game favorites, with their icons, memos and how each one changes affinity."
+    - changed: "Race pages line up runner by runner with a base score, the Ace's 10% sits with the other bonuses, and skills that fire in under half your matches show in red. Train next shows who holds each weak slot and ranks your last match by match averages. Make active swaps a trained plan for her veteran, you can write a note on any uma or week, the share picture shows your class, and dark themes get a night look."
+    - added: "Symboli Kris S [Onyx Soldier] is here with her skills, and Why Your Blossom Blooms Brightest is on the Timeline."
+    - added: "Champion Class supporters show with their favorite uma in the supporter list on the home page."
+    - fixed: "On phones, tapping a search box or dropdown in Team Trials or the PvP pickers no longer zooms the page in."
+    - changed: 'CM Runs: "Why she lost" lists only the reasons we can explain.'
+    - changed: "The planner loads a little faster when you're signed in."
+
 - key: course-map-strip-and-team-trials-planning
   date: 2026-12-17
   title: "A strip for the stuck course map on phones, and more Team Trials planning"
