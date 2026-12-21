@@ -15,7 +15,7 @@ THE SOURCES, in order of authority (since 2026-10-23):
      `translated`), which a player reads only while global's are blank.
   4. scripts/data/gametora/names.json, GameTora's skill names, only ever as
      SkillAlias rows: search finds a skill by them, the site never shows them
-     (owner and Daptrius, 2026-11-12; scripts/fetch_gametora_skill_names.py).
+     (owner and a teammate, 2026-11-12; scripts/fetch_gametora_skill_names.py).
 
   The two extra sources are read from beside master_snapshot/ (or from
   --jp-snapshot / --umatl); either may be missing, and --global-only ignores

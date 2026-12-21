@@ -5540,6 +5540,90 @@
   ]
  },
  {
+  "chara_id": 1083,
+  "goals": [
+   {
+    "turn": 12,
+    "kind": 1,
+    "race": "Junior Make Debut",
+    "grade": 900,
+    "top": 0,
+    "race_instance_id": 902810
+   },
+   {
+    "turn": 26,
+    "kind": 3,
+    "condition_id": 0,
+    "value_1": 5000,
+    "value_2": 0
+   },
+   {
+    "turn": 32,
+    "kind": 1,
+    "race": "Aoba Sho",
+    "grade": 200,
+    "top": 5,
+    "race_instance_id": 201601
+   },
+   {
+    "turn": 34,
+    "kind": 1,
+    "race": "Tokyo Yushun (Japanese Derby)",
+    "grade": 100,
+    "top": 5,
+    "race_instance_id": 101001
+   },
+   {
+    "turn": 44,
+    "kind": 1,
+    "race": "Tenno Sho (Autumn)",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 102901
+   },
+   {
+    "turn": 48,
+    "kind": 1,
+    "race": "Arima Kinen",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 102301
+   },
+   {
+    "turn": 60,
+    "kind": 1,
+    "race": "Takarazuka Kinen",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 101201
+   },
+   {
+    "turn": 68,
+    "kind": 1,
+    "race": "Tenno Sho (Autumn)",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 101601
+   },
+   {
+    "turn": 70,
+    "kind": 1,
+    "race": "Japan Cup",
+    "grade": 100,
+    "top": 3,
+    "race_instance_id": 101901
+   },
+   {
+    "turn": 72,
+    "kind": 1,
+    "race": "Arima Kinen",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 102301
+   }
+  ]
+ },
+ {
   "chara_id": 1085,
   "goals": [
    {

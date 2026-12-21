@@ -1,6 +1,6 @@
 """
 When an event pays its carats, day by day (notes/carat-data-sheet-plan.md,
-"The income rule"; the owner's pick, 2026-12-01, after Daptrius confirmed it).
+"The income rule"; the owner's pick, 2026-12-01, after a teammate confirmed it).
 
 Pure and DB-free, like race_payouts.py: it takes an event's columns and its
 resolved start and returns instants and amounts. The ledger (ledger.py) puts
@@ -15,8 +15,8 @@ THE RULE
   the rest.
 - Days 2 to `payout_days`: one share each, at the start's time of day on
   each following day (`start_time`), or at the daily reset (15:00:00 UTC)
-  that follows (`reset`, login gifts: Daptrius, 2026-12-01, "Day 2 is the
-  next reset after a 22:00 Day 1").
+  that follows (`reset`, login gifts: a teammate, 2026-12-01: a 22:00 Day 1 is
+  followed by Day 2 at the next reset).
 - Shares are whole numbers that add up exactly: day k pays
   round(rest x k / days) - round(rest x (k - 1) / days), with halves rounded
   up, so 2,160 over 4 days is 540 a day and 1,000 over 3 is 333, 334, 333.

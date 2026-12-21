@@ -5,7 +5,7 @@ Upload the event pictures listed in scripts/data/event_art.csv to the Space
     python scripts/upload_event_art.py            # report only: what would be sent
     python scripts/upload_event_art.py --upload   # fetch from the Drive, convert, send
 
-Each file is fetched from Daptrius's Drive by its file id (his folders are shared
+Each file is fetched from a teammate's Drive by its file id (the folders are shared
 by link, so no sign-in), converted to WebP at its own size, and put in the Space
 public-read under the name the list gives. A name already in the Space is never
 replaced. It WRITES TO THE PRODUCTION BUCKET, so it runs by hand, at release, on

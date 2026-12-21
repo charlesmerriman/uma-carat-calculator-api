@@ -1,10 +1,10 @@
 from rest_framework import serializers
 from calculatorapi.models import BannerSupport
 from .banner_rate_overrides import rate_overrides
-from .banner_timeline import BannerTimelineSerializer, cached_rate_ups
+from .banner_timeline import BannerTimelineSerializer, RateUpCardsMixin, cached_rate_ups
 
 
-class BannerSupportSerializer(serializers.ModelSerializer):
+class BannerSupportSerializer(RateUpCardsMixin, serializers.ModelSerializer):
     banner_timeline = BannerTimelineSerializer()
     # The SSRs (what a planner row draws and a selector reads), and the SR and
     # R rate-ups beside them with their Timeline `display` (the odds use all of
@@ -31,10 +31,10 @@ class BannerSupportSerializer(serializers.ModelSerializer):
         )
 
     def get_support_cards(self, obj):
-        return cached_rate_ups(obj, self.context)[0]
+        return cached_rate_ups(obj, self.card_serializer)[0]
 
     def get_other_rate_ups(self, obj):
-        return cached_rate_ups(obj, self.context)[1]
+        return cached_rate_ups(obj, self.card_serializer)[1]
 
     def get_rate_overrides(self, obj):
         return rate_overrides(obj.supportsonsupportbanner_set, "support_card_id")

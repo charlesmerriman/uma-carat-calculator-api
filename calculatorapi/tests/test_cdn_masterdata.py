@@ -159,7 +159,7 @@ class ManifestFormatTests(CalculatorTestCase):
 
 class JpTokenTests(CalculatorTestCase):
     def test_the_real_token_gives_the_real_root(self):
-        # Daptrius's recipe, checked against the live JP CDN on 2026-12-01.
+        # A teammate's recipe, checked against the live JP CDN on 2026-12-01.
         build, checksum, length = cdn.parse_jp_token("10021500:TRxCkLAWpLLM")
         self.assertEqual((build, checksum.hex().upper(), length), (10021500, "1C4290B016A4B2CC", 77))
         self.assertEqual(

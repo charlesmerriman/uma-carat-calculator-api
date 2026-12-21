@@ -10,6 +10,7 @@ input validation: views/trained_uma.py.
 from datetime import datetime, timezone as dt_timezone
 
 from django.db import transaction
+from django.db.models import BooleanField, Case, IntegerField, Value, When
 from django.utils import timezone
 
 from calculatorapi.models import (
@@ -32,10 +33,79 @@ class VeteranRefused(Exception):
     (.claude/rules/copy.md)."""
 
 
+def _held_by(user):
+    """THE ACCESS RULE, in one place: the veterans `user` may read or change
+    are the ones `user` holds, and nobody else's.
+
+    Every lookup of somebody's veterans in this module starts from this
+    queryset (the list, one veteran, a batch, a team's or run's link, the
+    import's own), so the rule cannot be right on one route and wrong on
+    another. A new one builds on it too, in place of another `filter(user=...)`.
+    """
+    return TrainedUma.objects.filter(user=user)
+
+
+# The lock a player puts on a veteran in the game (`is_locked` in umadump's
+# export, 0 or 1), read by the database out of `game_data`. In SQL so the list keeps deferring the 7 KB object: in
+# Python, reading it would load every row's game_data one query at a time.
+# Strictly true or false, whatever the JSON holds: a hand entry (no
+# game_data) and a key the file lacks are both false. The Team Trials parent
+# picker filters on it (notes/team-trials-plan-3.md, item 6). A real column
+# is the upgrade if a feature ever needs to query or index it.
+_GAME_LOCKED = Case(
+    When(game_data__is_locked=1, then=Value(True)),
+    default=Value(False),
+    output_field=BooleanField(),
+)
+
+# The lock IS the game's favorite (confirmed against in-game favorites,
+# 2026-12-20), and a favorite wears one of the game's fifteen icons, chosen
+# by the player: `icon_type` 0 to 14 in the export picks asset 01 to 15
+# (asset 00, a grey carrot, is how the game draws a veteran that is no
+# favorite, so it is never sent). Sent as the ASSET number, 1 to 15, so the
+# page names the file directly (frontend public/team-trials/favorite/).
+#
+# Fifteen exact matches, not arithmetic on the JSON value: game_data is the
+# player's file, so `icon_type` may be anything, and a cast of a non-number
+# would be an error on PostgreSQL (SQLite would let it through, so no test
+# would see it). An unlocked veteran, a number out of range, a string, a
+# missing key and a hand entry (no game_data) all read as null.
+FAVORITE_ICON_COUNT = 15
+_GAME_FAVORITE_ICON = Case(
+    *(
+        When(game_data__is_locked=1, game_data__icon_type=icon_type, then=Value(icon_type + 1))
+        for icon_type in range(FAVORITE_ICON_COUNT)
+    ),
+    default=Value(None),
+    output_field=IntegerField(),
+)
+
+
+def _with_game_marks(veterans):
+    """`veterans` with the two marks the game puts on a veteran, read in SQL
+    out of game_data: `game_locked` and `game_favorite_icon`. Every read that
+    views/trained_uma.serialize_veteran serves goes through this."""
+    return veterans.annotate(game_locked=_GAME_LOCKED, game_favorite_icon=_GAME_FAVORITE_ICON)
+
+
 def owned(user):
     """Every veteran `user` holds, newest first, with skills in one prefetch.
-    `game_data` is deferred: about 7 KB each, and only one veteran's page reads it."""
-    return TrainedUma.objects.filter(user=user).defer("game_data").prefetch_related("skills")
+    `game_data` is deferred: about 7 KB each, and only one veteran's page reads it.
+    The game's lock and favorite icon are read in SQL (_with_game_marks)."""
+    return _with_game_marks(_held_by(user).defer("game_data")).prefetch_related("skills")
+
+
+def owned_in_full(user, veteran_ids):
+    """`user`'s veterans among `veteran_ids`, newest first, each WHOLE: her
+    `game_data` loaded (not deferred, or reading it would cost a query a row)
+    and her skills in one prefetch. Two queries however many ids.
+
+    An id that is somebody else's, or that does not exist, is simply not in
+    the result. The two look the same from outside, as in get_owned().
+    GET /trained-umas/<id> and GET /trained-umas/details both read through
+    this, so one veteran and a batch are served by the same rows.
+    """
+    return _with_game_marks(_held_by(user).filter(id__in=veteran_ids)).prefetch_related("skills")
 
 
 def strip_other_players(game_data):
@@ -68,15 +138,14 @@ def strip_other_players(game_data):
     return clean(game_data), borrowed
 
 
-def spark_names(game_data):
-    """{"<factor_id>": {name, kind, stars}} for every spark in a veteran's
-    raw game object: hers (`factor_info_array`) and each parent's and
-    grandparent's (`succession_chara_array[].factor_info_array`). One query.
+def spark_ids(game_data):
+    """The id of every spark in a veteran's raw game object, as a set: hers
+    (`factor_info_array`) and each parent's and grandparent's
+    (`succession_chara_array[].factor_info_array`). No query.
 
     `game_data` came from the player's file, so nothing about its shape is
     trusted: anything that isn't a list of objects with a whole `factor_id`
-    is passed over. An id the Spark table doesn't know is left out, and the
-    page doesn't draw it.
+    is passed over.
     """
     def ids_in(row):
         factors = row.get("factor_info_array") if isinstance(row, dict) else None
@@ -86,24 +155,47 @@ def spark_names(game_data):
                 yield factor_id
 
     if not isinstance(game_data, dict):
-        return {}
+        return set()
     lineage = game_data.get("succession_chara_array")
     ids = set(ids_in(game_data))
     for relative in lineage if isinstance(lineage, list) else []:
         ids.update(ids_in(relative))
+    return ids
+
+
+def name_sparks(ids):
+    """{id: {name, kind, stars}} for these spark ids. ONE query, none when
+    there are no ids. An id the Spark table doesn't know is left out."""
     if not ids:
         return {}
     return {
-        str(spark.id): {"name": spark.name, "kind": spark.kind, "stars": spark.stars}
+        spark.id: {"name": spark.name, "kind": spark.kind, "stars": spark.stars}
         for spark in Spark.objects.filter(id__in=ids)
     }
+
+
+def spark_names(game_data, named=None):
+    """{"<factor_id>": {name, kind, stars}} for every spark in a veteran's
+    raw game object (spark_ids). An id the Spark table doesn't know is left
+    out, and the page doesn't draw it.
+
+    One query on its own. A read of MANY veterans names all of their sparks
+    once (name_sparks over the union of their ids) and passes the answer in as
+    `named`, so this picks out one veteran's share and asks the database
+    nothing: without that, every veteran in a batch would cost a query.
+    """
+    ids = spark_ids(game_data)
+    if named is None:
+        named = name_sparks(ids)
+    # Sorted so the answer reads the same whichever path named the sparks.
+    return {str(spark_id): named[spark_id] for spark_id in sorted(ids) if spark_id in named}
 
 
 def get_owned(user, veteran_id):
     """The veteran with this id IF it is `user`'s, else TrainedUma.DoesNotExist.
     Somebody else's and one that does not exist are the same error."""
     try:
-        return TrainedUma.objects.get(id=int(veteran_id), user=user)
+        return _held_by(user).get(id=int(veteran_id))
     except (TypeError, ValueError) as exc:
         raise TrainedUma.DoesNotExist from exc
 
@@ -120,7 +212,7 @@ def check_links(user, rows):
     wanted = {row["trained_uma"] for row in rows if row.get("trained_uma")}
     if not wanted:
         return {}
-    found = {veteran.id: veteran for veteran in TrainedUma.objects.filter(user=user, id__in=wanted)}
+    found = {veteran.id: veteran for veteran in _held_by(user).filter(id__in=wanted)}
     if len(found) != len(wanted):
         raise VeteranRefused("That veteran isn't in your collection any more.")
     for row in rows:
@@ -158,26 +250,34 @@ def create_manual(user, data):
     """A hand-entered veteran. VeteranRefused for an unknown uma or skill."""
     _check_catalogue([data["uma"]], [entry["skill"] for entry in data["skills"]])
     with transaction.atomic():
-        veteran = TrainedUma(user=user, uma_id=data["uma"], label=data["label"], source=TrainedUmaSource.MANUAL)
+        veteran = TrainedUma(
+            user=user, uma_id=data["uma"], label=data["label"], note=data.get("note", ""),
+            source=TrainedUmaSource.MANUAL,
+        )
         _apply(veteran, data)
         veteran.save()
         TrainedUmaSkill.objects.bulk_create(_skill_rows(veteran, data["skills"]))
     return veteran
 
 
+# What a player may change on a veteran from the game: the site's own words
+# about her, never the game's numbers.
+_PLAYER_FIELDS = {"label", "note"}
+
+
 def update(veteran, data):
     """Change a veteran. A veteran from the game keeps the game's numbers, so
-    only its label may change; a hand-entered one may change anything but its
-    uma (a different uma is a different veteran: add a new one)."""
-    if veteran.source == TrainedUmaSource.IMPORT and set(data) - {"label"}:
-        raise VeteranRefused("A veteran from the game keeps the game's numbers. You can change its label.")
+    only its label and note may change; a hand-entered one may change anything
+    but its uma (a different uma is a different veteran: add a new one)."""
+    if veteran.source == TrainedUmaSource.IMPORT and set(data) - _PLAYER_FIELDS:
+        raise VeteranRefused("A veteran from the game keeps the game's numbers. You can change its label and note.")
     if "uma" in data and data["uma"] != veteran.uma_id:
         raise VeteranRefused("A veteran can't change uma. Add a new one instead.")
     if "skills" in data:
         _check_catalogue([], [entry["skill"] for entry in data["skills"]])
     with transaction.atomic():
-        if "label" in data:
-            veteran.label = data["label"]
+        for field in _PLAYER_FIELDS & set(data):
+            setattr(veteran, field, data[field])
         _apply(veteran, data)
         veteran.save()
         if "skills" in data:
@@ -233,7 +333,9 @@ def import_veterans(user, items):
     the game's id), add the new ones, and remove the ones the game no longer
     has, EXCEPT any a logged run links: those are kept and flagged
     `missing_from_import`, so a re-import never strips stats off CM history.
-    Hand-entered veterans are never touched. Labels survive a re-import. Each
+    Hand-entered veterans are never touched. Labels and notes survive a
+    re-import: neither is in the bulk_update list below, and a new row starts
+    with a blank one (an import item carries no note: views/trained_uma.py). Each
     item's `game_data` (the raw game object) is kept after
     strip_other_players, with its memo and borrowed flag.
 
@@ -253,7 +355,7 @@ def import_veterans(user, items):
         CustomUser.objects.select_for_update().get(pk=user.pk)
         imported = {
             veteran.import_key: veteran
-            for veteran in TrainedUma.objects.filter(user=user, source=TrainedUmaSource.IMPORT)
+            for veteran in _held_by(user).filter(source=TrainedUmaSource.IMPORT)
         }
         gone = [veteran for key, veteran in imported.items() if key not in set(keys)]
         linked = set(
@@ -275,6 +377,7 @@ def import_veterans(user, items):
                 changed.append(veteran)
             _apply_import(veteran, item, now)
         TrainedUma.objects.bulk_create(fresh)
+        # Never `label` or `note`: those are the player's, typed on the site.
         TrainedUma.objects.bulk_update(
             changed,
             ["uma", "rank_score", "rank_grade", "imported_at", "missing_from_import", "updated_at",

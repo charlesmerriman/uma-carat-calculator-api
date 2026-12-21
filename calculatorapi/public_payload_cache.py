@@ -66,6 +66,22 @@ ordinary gzip member; pigz (parallel gzip) builds its files the same way.
 The test that guards it decompresses with a strict single-member decoder and
 compares the JSON against the old merge, key for key.
 
+WHAT THE USER'S PART COSTS
+--------------------------
+Stitching made the catalogue free for a signed-in read; the user's own part is
+then the whole cost, and it grows with the ACTIVE plan's rows, because each
+row nests its banner with every card on it (25 KB of JSON for 10 rows, 165 KB
+for 60; 3 to 11 KB gzipped). On 2026-12-18 production logged this read at
+218 ms p50 with 12 queries, 51 ms of it in the database: DRF was building a
+new serializer, fields and all, for every row, every row's timeline and every
+card. Locally that was ~2 ms a row (51 ms for 24 rows, 155 ms for 60). One
+shared serializer per kind (UserPlannedBannerSerializer._nested_serializers,
+RateUpCardsMixin) and ten queries instead of twelve brought the same accounts
+to 21 ms and 43 ms. What is left is reading the rows' banners and cards from
+the database and drawing them, all of it catalogue data: a map of each
+banner's finished JSON, kept beside the payload, would remove most of that
+too, and has not been built.
+
 WHY IT IS SAFE TO HOLD INDEFINITELY
 -----------------------------------
 The public payload does not depend on the current date. ``predictions.py``,
@@ -224,7 +240,7 @@ _IRRELEVANT_MODELS = frozenset({
     "customuser",
     "socialaccount",
     # Their own endpoints; absent from /calculator-data entirely.
-    # A spark is named only on one veteran's GET /trained-umas/<id>.
+    # A spark is named only on a veteran's own GET (/trained-umas/<id>, /trained-umas/details).
     "spark",
     "changelogentry",
     "changelogchange",

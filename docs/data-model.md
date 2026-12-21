@@ -882,7 +882,7 @@ a deploy when the store changes.
 
 `opens_with_part` (nullable; `0137`): the campaign part the product goes on sale with.
 Blank = the main part (`predictions._main_part`). An anniversary's 1500 Carat Pack opens
-with Part 3 (Daptrius, 2026-11-12), filled by the fill-blanks migration `0138`, except the
+with Part 3 (a teammate, 2026-11-12), filled by the fill-blanks migration `0138`, except the
 2.5th Anniversary, which sells it with Part 2. A part, not a date, because campaign
 dates are predicted and move. The API resolves it to `opens_at`
 (`notes/campaign-purchase-parts-plan.md`).
@@ -986,7 +986,7 @@ course; a later release can retire them.
 ### `RaceCourse`: the course map's record
 
 `models/race_course.py`, one row per game course set (a racecourse, a surface, a distance
-and a variant, e.g. Kyoto's outer course), from Daptrius's scraper output of the game's
+and a variant, e.g. Kyoto's outer course), from a teammate's scraper output of the game's
 course parameters. The plan: `notes/course-map-plan.md`. **Content**
 (`content_snapshot.CONTENT_MODELS`, listed before the events that point at it), edited by
 the "Content editors" group.
@@ -1001,7 +1001,7 @@ the "Content editors" group.
   `surface_changes` `{start, surface}`. All metres from the gate; a stretch in none of them
   is a gap, never filled in. The only clean-ups (`course_shapes.py`, each written to
   `flags`): straights re-paired in race order (the scraper's pairing broke three records),
-  corner 90 on 10613 dropped (not a corner, Daptrius), a part past the finish cut at the line.
+  corner 90 on 10613 dropped (not a corner, a teammate), a part past the finish cut at the line.
 - **`shape`** is the game's 1,001-point path in SCREEN axes: point i at i / 1000 of the
   distance, z flipped into SVG's downward y (the game's z points up, so an unflipped path is
   mirrored), turned so the home straight runs along the bottom, metres, 0.1 m. Null for a
@@ -1249,7 +1249,9 @@ for CM Runs").
   set exactly for an import: `trained_uma_source_matches_key`; unique per account),
   `imported_at`, `missing_from_import`, `game_data` (the whole raw game object, NULL for a
   hand entry, deferred by every list), `memo` (the player's own game note, shown only to
-  them), `is_borrowed` (another player's veteran, a rental) and `trained_at` (the game's
+  them), `note` (`0187`, up to 1,000 characters: the SITE's note, typed in Team Trials or the
+  Collection, never written by an import, so a re-import keeps it like the label;
+  `db_default=""`), `is_borrowed` (another player's veteran, a rental) and `trained_at` (the game's
   `create_time`, UTC; NULL for a hand entry). Ordered by `Coalesce(trained_at, created_at)`
   descending: one import saves every row at the same instant, so `created_at` alone would
   not order them.
@@ -1317,8 +1319,9 @@ The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
   that keeps one stays stronger, whatever target the tab sends.
 - **Early access first**: `views/team_trials.EARLY_ACCESS_ONLY` answers 403 to an account
   without it, the same gate the page has, until the page opens to everyone.
-- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry, no
-  personal text, so `purge_user_pii` needs nothing; `DELETE /account` cascades.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry.
+  Its free text (`label`, `memo`, `note`) is served only to the owner's own routes, and
+  `purge_user_pii` handles none of it; `DELETE /account` cascades.
 
 ### `TeamTrialsPlannedRunner` / `TeamTrialsPlannedCard` / `TeamTrialsPlannedParent`: planned runners
 
@@ -1332,6 +1335,9 @@ own rows, not slot columns, because `save_lineup` recreates every slot on each a
 - **The plan owns what it and a slot both carry**: `uma` and `race`, fixed at creation;
   `style`, copied onto every slot holding her when it changes (`team_trials_plans.save_plan`,
   one transaction); `target_score` (nullable, at most `TEAM_TRIALS_TARGET_SCORE_MAX`).
+- **`note`** (`0187`, up to 1,000 characters, `db_default=""`): the player's own text about a
+  PLANNED uma (a veteran's is `TrainedUma.note`). A save that leaves the key out keeps it
+  (`team_trials_plans._replace`), so a page older than the field never wipes it.
 - **The bench** may hold the same uma twice in a race (one character once is the fifteen
   slots' rule only), up to `TEAM_TRIALS_PLANS_PER_RACE` (30). Deleting a plan a slot holds is
   refused by the route; the FK stays `SET_NULL` so erasing an account never trips on it.
@@ -1346,8 +1352,8 @@ own rows, not slot columns, because `save_lineup` recreates every slot on each a
   each spark once, at most one blue, one pink and one green (her own unique's), up to
   `TEAM_TRIALS_TYPED_SPARKS_MAX` (30).
 - Every write locks the account row, as `save_lineup` does. Private (`PRIVATE_MODELS`,
-  `_IRRELEVANT_MODELS`), no admin page, no personal text, so `purge_user_pii` and
-  `gallery.erase_users` need nothing; `DELETE /account` cascades. The analytics read slots
+  `_IRRELEVANT_MODELS`), no admin page; its only free text is `note`, served only to the
+  owner, and `purge_user_pii` and `gallery.erase_users` need nothing; `DELETE /account` cascades. The analytics read slots
   only, so a plan on the bench is counted nowhere.
 
 ### `TeamTrialsWeek`: the Team Trials weekly log
@@ -1361,14 +1367,16 @@ because only a week's best counts toward the class.
 - `class_name` is the class as text ("Class 6"), so a row still reads right after the player
   moves class. `best_score`, `races_won` (0..5, nullable), `matches` (logged that week, the
   best one included), `top_uma` (`SET_NULL`) and `top_score` (the best match's highest
-  scorer), and `ended`: `up` / `stayed` / `down`, blank while the week runs.
+  scorer), and `ended`: `up` / `stayed` / `down`, blank while the week runs. `note` (`0187`,
+  up to 1,000 characters, `db_default=""`) is the player's own text about the week.
 - It hangs off the account, not a lineup: it records what happened, and a lineup is a plan.
-- A save replaces the row (`save_week`); the page decides which of two matches is the better
-  one before it sends. Same early-access gate as the lineups.
-- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry, no personal text;
-  `DELETE /account` cascades.
+- A save replaces the row (`save_week`), bar a `note` it leaves out, which stays; the page
+  decides which of two matches is the better one before it sends. Same early-access gate as
+  the lineups.
+- Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry; its only free text is
+  `note`, served only to the owner; `DELETE /account` cascades.
 - Stored matches add to it (`team_trials_weeks.tally`, the page's `addMatch` on the server);
-  they never rebuild it. See `TeamTrialsMatch` below.
+  they never rebuild it, and never touch its `note`. See `TeamTrialsMatch` below.
 
 ### `TeamTrialsMatch` / `TeamTrialsMatchRunner`: stored Team Trials matches
 
@@ -1396,7 +1404,8 @@ matches from them (average, median, best).
 `models/spark.py`, CONTENT and in `_IRRELEVANT_MODELS`, no admin page. A veteran's
 `game_data` lists her sparks (the game's "factors") and each parent's and grandparent's as
 bare ids; `GET /trained-umas/<id>` names them from this table (`trained_umas.spark_names`,
-one query). The primary key is the game's `factor_id`; `kind` is `stat`, `aptitude`,
+one query), and so does its batch, `GET /trained-umas/details` (one query for every veteran
+asked for, `trained_umas.name_sparks`). The primary key is the game's `factor_id`; `kind` is `stat`, `aptitude`,
 `unique`, `skill`, `race`, `scenario` or `carnival` (the game's `factor_type` 1..7), `stars`
 is 1..3 (the game's `rarity`; the export's own `level` is 0 on every spark) and `name` is
 global's English. Filled by `import_game_data` from `sparks.json` on every deploy, created
@@ -1768,7 +1777,7 @@ Serializers expose both `schedule_offset_days` (the row's own value) and `applie
 
 ### Relative offsets: a banner placed against another
 
-Most hand offsets keep two banners lined up as they are on JP (a second banner that ends with the first), and go stale whenever the predictions move. A **relative offset** states the relation instead and lets the pass work out the number (`notes/relative-offsets-plan.md`; Daptrius's request, 2026-11-03). Four columns, on `BannerTimeline` only (Champions Meetings and League of Heroes keep the plain number):
+Most hand offsets keep two banners lined up as they are on JP (a second banner that ends with the first), and go stale whenever the predictions move. A **relative offset** states the relation instead and lets the pass work out the number (`notes/relative-offsets-plan.md`; a teammate's request, 2026-11-03). Four columns, on `BannerTimeline` only (Champions Meetings and League of Heroes keep the plain number):
 
 | Column | Meaning |
 |---|---|
@@ -1777,7 +1786,7 @@ Most hand offsets keep two banners lined up as they are on JP (a second banner t
 | `offset_relative_days` | days after (negative: before) |
 | `offset_reference_point` | `start` / `end`: counted from which of the reference's dates (default `end`) |
 
-`BannerTimeline.clean()` refuses a rule together with a plain `schedule_offset_days` ("one rule at a time is enough", Daptrius 2026-12-03), a self-reference, and a reference that doesn't start on an earlier JP day.
+`BannerTimeline.clean()` refuses a rule together with a plain `schedule_offset_days` (a teammate's call, 2026-12-03: one rule per banner), a self-reference, and a reference that doesn't start on an earlier JP day.
 
 **How the pass works it out** (`schedule_offsets.py`; the pass moved out of `predictions.py` with this feature). Offsets are added to each predicted row's RAW instants (`raw_start`/`raw_end`, kept by `compute_effective_dates` beside the snapped dates) and the row is snapped once, last, so a fraction stacks before the date is rounded. The offset points are walked in base-start order (plain numbers before rules on a day); a rule's number is (where the reference's chosen date stands + N days) - (where this banner's chosen date stands), each "where it stands" being its raw instant plus every point walked so far that reaches it. Its banner's raw date then sits exactly N days from the reference's, so the snapped dates do too. That number cascades to every later row like any offset. Offsets are carried as `timedelta`s, so there is no float rounding.
 
@@ -1833,10 +1842,11 @@ client spread by a decay curve; its `/events` route and `events_data` key went w
 
 **Columns have owners.** The deploy's `import_game_data` writes what the game states
 (`game_id`, Global's `name`, `jp_name`, the five instants, the cards, and the rewards while
-`rewards_edited` is false). Editors own `image`, `working_name` (shown while `name` is blank),
-each card's `must_get` and `note`, and the rewards once they change one (the admin then ticks
-`rewards_edited`). The import matches `banner_timeline` by start date and writes it only while
-empty, so a correction sticks.
+`rewards_edited` is false). The rewards and cards are Global's, else JP's; Global's all-zero
+rewards or empty card list count as not filled in yet, so JP's stay. Editors own `image`,
+`working_name` (shown while `name` is blank), each card's `must_get` and `note`, and the
+rewards once they change one (the admin then ticks `rewards_edited`). The import matches
+`banner_timeline` by start date and writes it only while empty, so a correction sticks.
 
 **Dates: the game's, else the banner's.** `story_event_dates()` uses the game's own instants
 when Global has scheduled the event (never predicted), and otherwise borrows the linked banner's
@@ -2224,12 +2234,12 @@ versions" would list them as if they were in the game.
 global's English, `translated_name` / `translated_description` UmaTL's, `jp_name` /
 `jp_description` the JP client's (admin only). A player reads `shown_name` /
 `shown_description` (global's text if any, else the translation, each field on its own; a
-name with neither is the Japanese one, shown in Japanese, owner and Daptrius 2026-11-12, and
+name with neither is the Japanese one, shown in Japanese, owner and a teammate 2026-11-12, and
 a description with neither stays blank, the readable "when / does" text standing in);
 the admin labels a row `admin_label` (the shown name, else the Japanese). `SkillAlias`
 keeps every other name a skill answers to: its older names, so a `[[mention]]` that used
 one still resolves, and **GameTora's name** for it, so search finds a skill by the name
-players know it by (owner and Daptrius, 2026-11-12). Aliases are searched, never shown,
+players know it by (owner and a teammate, 2026-11-12). Aliases are searched, never shown,
 and the import only ever adds them.
 `effects` holds the game's raw effect numbers (see the snapshot section).
 
@@ -2275,7 +2285,7 @@ pages, guides, the PvP catalogue) reads it, and the catalogue ships skill links 
 outfits and cards only. Until `0135` it was a stored `is_on_global` meaning "in the global
 client", which ran ahead of the game and, with a stale snapshot, behind it.
 
-**`SupportCard.is_placeholder`** (`0121`, owner 2026-10-27, Henry's and Daptrius's ask): a
+**`SupportCard.is_placeholder`** (`0121`, owner 2026-10-27, Henry's and a teammate's ask): a
 stand-in for "your best SSR Speed card" in a shared team. The 21 rows (R, SR and SSR of each
 type, made-up game ids `11000`-`37000`: rarity digit, then type) were added in the admin and
 ticked by `0121`'s fill step. The catalogue sends `placeholder`; the team builder treats one
@@ -2409,7 +2419,7 @@ rarity; a unique skill id embeds the character (`100011` is Special Week's base 
 therefore lists two `unique` rows for those 17 outfits, with `level` the star at which
 each first applies.
 
-**Awakening ranks 6 and 7** (since 2026-11-17, Daptrius's board post "Awakening Level 6 and
+**Awakening ranks 6 and 7** (since 2026-11-17, the team board post "Awakening Level 6 and
 7"): JP raised six outfits' awakening cap to 7 (Special Week, Silence Suzuka, Tokai Teio,
 Mejiro McQueen, El Condor Pasa, Nakayama Festa, as of the 2026-10-02 export). A global
 outfit otherwise takes its skill rows from global's files only, which stop at 5, so
@@ -2422,7 +2432,7 @@ junction row the import ever deletes, and only one matching JP's row exactly, so
 own row stays. An outfit JP raised after the export needs a newer export.
 
 Support card **event** skills are not in any clean table (they come from story choice
-data), but the client asks the server for each card's list, and Daptrius captured those
+data), but the client asks the server for each card's list, and a teammate captured those
 answers from the JP server on 2026-11-14 (`support_skill_lists.json`, 568 cards).
 `scripts/convert_jp_support_events.py <capture>` turns it into `support_events.json` in
 both folders: a global card keeps only skills global's snapshot knows (5 rows of skill
@@ -2552,7 +2562,7 @@ yourself; wherever the CSV comes from, the extractor's check below decides if it
 - `fetch_gametora_skill_names.py` saves **GameTora's English skill names** (from
   `gametora.com/loc/umamusume/skills.json`, `id` and `name_en` only) to
   `scripts/data/gametora/`. The import makes each one a `SkillAlias` when the skill doesn't
-  already answer to it. **The site never displays GameTora's text** (owner and Daptrius,
+  already answer to it. **The site never displays GameTora's text** (owner and a teammate,
   2026-11-12: their loc files read as meant for projects that don't compete with GameTora),
   so only the names are kept, and only for search.
 
@@ -2575,8 +2585,8 @@ two kinds are kept as the files give them (`condition_id`, `value_1`, `value_2`)
 writes a character's list to each of her outfits (`Uma.career_objectives`);
 `calculatorapi/career.py` words the race goals, a fan count (kind 3: `value_1` fans by that
 turn) and placings in G1s (kind 2 with `condition_id` 100: `value_1` the placing, `value_2` how
-many races), as Daptrius read them off the game on 2026-11-12, and counts the rest. A kind 2
-goal for a lower grade means that grade or higher, and a placing of 1 is a win (Daptrius,
+many races), as a teammate read them off the game on 2026-11-12, and counts the rest. A kind 2
+goal for a lower grade means that grade or higher, and a placing of 1 is a win (a teammate,
 2026-11-13): 300 reads "at G3 or higher" and 700 "at Pre-OP or higher", the only two codes
 in the files; any other stays unworded. The file was added with `--only objectives.json`,
 which writes one file from a newer mdb without refreshing the others. Since 2026-11-14 JP's
@@ -2593,13 +2603,13 @@ effect's value at SOME of the levels 1, 5, 10 ... 50), and its `support_card_uni
 155). The import writes them to `SupportCard.effects` and `SupportCard.unique_effect`, global's
 when the global client defines the card, else JP's. `calculatorapi/support_effects.py` works out
 the value at every level (a straight line between named levels, rounded down; nothing before the
-first; flat after the last), which Daptrius checked on 2026-11-12 at five levels of one SSR; the
+first; flat after the last), which a teammate checked on 2026-11-12 at five levels of one SSR; the
 module's docstring has the table. Effect names and help text are the game's English
 (`master_snapshot/support_effect_types.json`, `text_data` 151 and 154), committed for the API as
 `calculatorapi/data/support_effect_types.json` with each type's `format`: sixteen are confirmed (seven
-from his shots, nine from his list of 2026-11-13), and every other type is sent as a plain number.
+from the teammate's screenshots, nine from their list of 2026-11-13), and every other type is sent as a plain number.
 A unique effect's Friendship Bonus or Specialty Priority multiplies with the card's own instead of
-adding to it (Daptrius, same reply), so the page never sums the two and is told which apply
+adding to it (the teammate, same reply), so the page never sums the two and is told which apply
 (`unique_effect.multiplies`). JP already has a type (32) the global client doesn't
 name; an effect of an unnamed type is left out of the page until its name is extracted. Both
 files were written with `--only`, from the 2026-11-06 global mdb and the JP export.

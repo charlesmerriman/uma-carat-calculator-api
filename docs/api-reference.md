@@ -17,10 +17,12 @@ Read-only reference endpoints (rank tables, events, League of Heroes) and `GET /
 
 **Any route may answer `429`** with `{"detail": "Too many requests. Try again in a few minutes."}`
 and a `Retry-After` header (seconds). That's the per-visitor request limit
-(`calculatorapi/rate_limit.py`): more than 300 requests in a minute, or 1,200 in ten minutes,
-from one account blocks it for ten minutes. The same rule per address only logs what it would
-refuse until `RATE_LIMIT_ADDRESS_MODE` is `enforce` (notes/rate-limit-plan.md, in the private
-notes repo). It runs before authentication, so a refused request never reaches the view. The routes with their own, lower limits (the share
+(`calculatorapi/rate_limit.py`): more than 240 requests in a minute, or 1,200 in ten minutes,
+from one account blocks it for ten minutes. An address has its own, higher numbers (300 in a
+minute, 1,200 in ten: many people can share one), and only logs what it would refuse until
+`RATE_LIMIT_ADDRESS_MODE` is `enforce` (notes/rate-limit-plan.md, in the private notes repo).
+The numbers are `RATE_LIMIT_ACCOUNT_WINDOWS` and `RATE_LIMIT_ADDRESS_WINDOWS` in `settings.py`.
+It runs before authentication, so a refused request never reaches the view. The routes with their own, lower limits (the share
 links, the gallery, account linking) are listed with them below.
 
 Not part of the public API: `/admin/analytics/` is a staff-only aggregate analytics page served inside the Django admin (session auth, not token auth) — see [analytics.md](analytics.md). `/admin/image-library/` is likewise staff-only — it lists the media bucket as JSON for the admin's image picker (`?prefix=umas/`, `?refresh=1`), and only accepts folders that back an actual `ImageField`.
@@ -199,7 +201,9 @@ meaning anything instead of rendering a signed-in shell around nothing.
   `ad_free` needs any paid tier or a specific one is decided server-side in
   `benefits.BENEFITS`; a client comparing tier orders would be a second
   implementation of the paywall, free to disagree with the real one. There is
-  deliberately no tier `order` in the response.
+  deliberately no tier `order` in the response. The keys today: `ad_free` and
+  `oshi` (any paid tier), and `supporter_list_picture` (the top tier, Champion
+  Class: their picture shows beside their name on `/supporters`).
 - Nothing identifying the *supporter row* is here even for a supporter — no
   display name, no admin email, no `patreon_user_id`, no row id.
 
@@ -1308,13 +1312,13 @@ the pull planner's.
 
 | Route | Body | Answer |
 |---|---|---|
-| `PUT /team-trials/planned-runners/<key>` | `{race, uma, style, target_score?, cards?, parents?}` | the plan: `201` created, `200` replaced |
+| `PUT /team-trials/planned-runners/<key>` | `{race, uma, style, target_score?, note?, cards?, parents?}` | the plan: `201` created, `200` replaced |
 | `DELETE /team-trials/planned-runners/<key>` | | `204`, also when there was no row; `400` while a slot holds her |
 | `PUT /team-trials/planned-runners/order` | `{"race": "mile", "keys": [key, ...]}` | `{"planned_runners": [plan, ...]}`, that race's bench in its new order |
 
 ```json
 {"key": "3f0c2a8e-5d1b-4c7e-9a62-1b0d7e4f9c31", "race": "mile", "uma": 12, "style": "late",
- "target_score": 21000, "order": 0, "updated_at": "2026-12-17T09:12:00Z",
+ "target_score": 21000, "note": "Wit build", "order": 0, "updated_at": "2026-12-17T09:12:00Z",
  "cards": [{"slot": 1, "support_card": 501}, {"slot": 6, "support_card": 77}],
  "parents": [{"position": 1, "uma": 31, "trained_uma": 340, "sparks": []},
              {"position": 2, "uma": 8, "trained_uma": null, "sparks": [103, 3202, 10040102, 2000101]}]}
@@ -1338,6 +1342,11 @@ the pull planner's.
   Refused on a linked veteran, whose sparks are read from her game data. Always a list on the
   way out. A parent sent **without** the key (a page older than the field) keeps the sparks she
   had when she is the same outfit in the same place; `[]` clears them.
+- **`note`** is the player's own text about her, up to 1,000 characters (notes/team-trials-plan-3.md,
+  T13). A planned uma's note is her plan's; a veteran's is on the veteran (`/trained-umas`).
+  Always a string on the way out. A PUT **without** the key (a page older than the field) keeps
+  the note the plan holds; `""` clears it; a new plan without one starts blank. It reaches no
+  route but the owner's own.
 - **Refused** with `400 {"error": "<a sentence>"}`, changing nothing: the rules above, a 31st
   plan in one race (a full bench can still be edited), and a DELETE while a slot in either
   lineup holds her ("Take her off the lineup first.").
@@ -1352,14 +1361,19 @@ week, the week's best match. Token auth, and the same early-access `403` as the 
 | Route | Body | Answer |
 |---|---|---|
 | `GET /team-trials/weeks` | | `{"this_week": "2026-12-14", "weeks": [...]}`, newest first |
-| `PUT /team-trials/weeks/<monday>` | `{best_score, class_name?, races_won?, matches?, top_uma?, top_score?, ended?}` | the saved week |
+| `PUT /team-trials/weeks/<monday>` | `{best_score, class_name?, races_won?, matches?, top_uma?, top_score?, ended?, note?}` | the saved week |
 | `DELETE /team-trials/weeks/<monday>` | | `204`, also when there was no row |
 
 ```json
 { "week_start": "2026-12-07", "class_name": "Class 6", "best_score": 512640, "races_won": 5,
-  "matches": 5, "top_uma": 41, "top_score": 43110, "ended": "stayed",
+  "matches": 5, "top_uma": 41, "top_score": 43110, "ended": "stayed", "note": "Swapped the Mile Ace",
   "updated_at": "2026-12-14T19:40:00Z" }
 ```
+
+A PUT replaces the row with what it sends, except `note` (the player's own text about the week,
+up to 1,000 characters): **left out, the row keeps its note** (a page older than the field, or a
+save of how the week ended), and `""` clears it. A stored match counted into the week never
+touches it.
 
 - **A week is named by its Monday** (UTC), the day whose 15:00 reset opens it, as
   `YYYY-MM-DD` in the URL. `team_trials_weeks.week_start()` is the one place a moment becomes
@@ -1782,6 +1796,7 @@ auto-save is idempotent; every query is scoped to the caller.
 | `PUT /pvp-runs/<kind>/<event_id>/day/<d>/ticket/<t>` | `{runners?, races?, note?, skipped?, team?}` | the run. Creates it on the first save; replaces its runners and races after. `team`: the caller's team it was filled from; left out keeps the link, `null` drops it |
 | `PUT /pvp-runs/<kind>/<event_id>/final` | `{runners?, races?, finals_group?, placement?, note?}` | the run. On LoH this is the Top 96: `{runners?, placement?, note?}`, no races |
 | `DELETE` either path | | `204`, also when nothing was logged there |
+| `PUT /pvp-runs/<kind>/<event_id>/slots` | `{slots: [{stage, day?, ticket?, run}]}` | the event's runs afterwards, as the `GET` returns them. Writes or clears many slots, all or nothing (below) |
 
 A run, out (a `PUT` body is the part the URL does not already say):
 
@@ -1820,35 +1835,83 @@ winner in a spot with no runner, a group or placement on a day's ticket, a place
 outside 1..3 (a LoH Top 96: 1..1,000,000, since every player is ranked), a note over 120 characters, `skipped` on the final or on a ticket with all 5
 races listed. A refused `PUT` leaves the slot as it was.
 
+**Many slots in one request** (`pvp_run_slots`, `pvp_runs.write_slots`). "Use Team 1 for all
+of them", "Clear them", their Undo and "Fill from replays" change up to 30 slots at a click
+(a League of Heroes' tickets; 17 in a Champions Meeting, its 16 tickets and the final). Sent
+one `PUT` each, a click and its Undo were 60 requests in a few seconds, which is why the
+account request limit could not be lowered (`calculatorapi/rate_limit.py`). This route takes
+them as one list:
+
+```json
+{ "slots": [
+    { "stage": "day", "day": 1, "ticket": 1, "run": { "runners": [...], "team": 7 } },
+    { "stage": "day", "day": 1, "ticket": 2, "run": null },
+    { "stage": "final", "run": { "runners": [...], "placement": 1, "finals_group": "A" } } ] }
+```
+
+- `run` is **exactly the single route's `PUT` body** for that slot, or `null` to clear the
+  slot (what a `DELETE` does). The key is required: left out is a `400`, never a clear.
+- A day's ticket names its `day` and `ticket`; the final names neither.
+- **One code path.** Each `run` is read by the single route's serializer and saved by the
+  single route's function, in list order, so the list leaves what the same requests sent one
+  by one would leave. That includes a veteran picked on an unraced ticket going to its team
+  and that team's other unraced tickets.
+- **All or nothing.** The list is one transaction. If any slot is refused, nothing is saved,
+  and the answer is the single route's `400 {"error": "<one sentence>"}` plus the slot it
+  was about: `"slot": {"stage": "day", "day": 1, "ticket": 3}` (`day` and `ticket` are
+  `null` for the final). A slot the kind does not have is refused this way too (it is a
+  `404` on the single route, where the slot is the URL). An unknown kind or event is still
+  **`404`**.
+- **A slot appears once**, and a list holds **at most 40** (`pvp_runs.BULK_SLOT_CAP`; the
+  largest event has 31 slots, a League of Heroes' 30 tickets and its Top 96). Either mistake
+  is a `400` with nothing saved.
+- The answer is every run the caller has in the event after the write, cleared slots gone,
+  in the shape above.
+
+Cost: a fixed 7 queries plus 16 a slot (23 for one, 487 for thirty; the same thirty as single
+`PUT`s are 690). Each slot still runs the single save, so the cost grows with the list; it is
+the requests that drop from thirty to one. A single ticket's edits stay on the single routes.
+
 ### `/trained-umas`
 
 A signed-in player's veterans, for the Collection page (`views/trained_uma.py`, rules in
 `trained_umas.py`). All `IsAuthenticated`, account only. Every id goes through
-`trained_umas.get_owned()`: somebody else's is `404 {"error": "Veteran not found"}`.
+`trained_umas.get_owned()`: somebody else's is `404 {"error": "Veteran not found"}`. Every
+read on these routes starts from one ownership queryset (`trained_umas._held_by`), the batch
+included.
 
 | Route | Body | Returns |
 |---|---|---|
 | `GET /trained-umas` | | every veteran, newest first (`trained_at`, the game's own time, else when it was added) |
-| `POST /trained-umas` | `{uma, label?, speed, stamina, power, guts, wit, apt?, skills?, rank_score?}` | `201` the veteran (`source: "manual"`) |
+| `POST /trained-umas` | `{uma, label?, note?, speed, stamina, power, guts, wit, apt?, skills?, rank_score?}` | `201` the veteran (`source: "manual"`) |
 | `GET /trained-umas/<id>` | | the veteran, with `game_data` (the raw game object; the list leaves it out) and `sparks`: `{"<factor_id>": {name, kind, stars}}` for every spark in it, hers and her lineage's (`{}` for a hand entry; an id the `Spark` table doesn't know is left out) |
-| `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` only; nobody changes `uma` |
+| `GET /trained-umas/details?ids=1,2,3` | | a list of veterans, each exactly as `GET /trained-umas/<id>` returns her (`game_data` and `sparks` included), newest first. See "The batch" below |
+| `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` and `note` only; nobody changes `uma` |
 | `DELETE /trained-umas/<id>` | | `204`. Teams and runs that linked it keep their uma, link `null` |
 | `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}]}`, plain or gzipped | `{created, updated, removed, kept, veterans}` |
 
 A veteran:
 
 ```json
-{ "id": 7, "uma": 41, "label": "", "speed": 1200, "stamina": 800, "power": 1000, "guts": 400, "wit": 900,
+{ "id": 7, "uma": 41, "label": "", "note": "", "speed": 1200, "stamina": 800, "power": 1000, "guts": 400, "wit": 900,
   "apt": {"turf": 8, "dirt": 1, "short": 3, "mile": 7, "medium": 7, "long": 6,
           "front": 2, "pace": 7, "late": 7, "end": 4},
   "rank_score": 12000, "rank_grade": 13, "source": "import", "import_key": 12, "missing_from_import": false,
-  "memo": "Ace", "is_borrowed": false, "trained_at": "2026-09-01T10:00:00Z", "running_style": 2,
-  "has_game_data": true,
+  "memo": "Ace", "is_locked": true, "favorite_icon": 1, "is_borrowed": false, "trained_at": "2026-09-01T10:00:00Z",
+  "running_style": 2, "has_game_data": true,
   "skills": [{"skill": 310, "level": 2}], "created_at": "ISO8601", "updated_at": "ISO8601" }
 ```
 
+`note` is the SITE's note on her, the player's own text, up to 1,000 characters (typed in Team
+Trials or the Collection; notes/team-trials-plan-3.md, T13), never the game's `memo`. An import
+never writes it: an import item's `note` is ignored, and a re-import keeps it like the label.
 `running_style` is the strategy she was trained on, the game's 1..4 (Front Runner, Pace Chaser,
-Late Surger, End Closer), `null` for a hand entry.
+Late Surger, End Closer), `null` for a hand entry. `is_locked` is the game's lock on her,
+which the game calls a favorite (`game_data["is_locked"]`, read in SQL so the list still
+defers `game_data`), `false` for a hand entry. `favorite_icon` is the icon the player gave that
+favorite, as the game's asset number 1..15 (`game_data["icon_type"]` 0..14, plus one; asset 0 is
+the game's "no favorite"), `null` when she is no favorite, for a hand entry, and for any other
+`icon_type` (matched exactly in SQL, never cast).
 `apt` is the game's 1..8 (G..S), `null` when not known. `rank_grade` is the game's grade
 number for `rank_score` (1 G ... 18 SS+, 19 UG, 20 UG1 ... 29 UF), from an import only; a
 hand entry may carry a score but never a grade (the thresholds aren't published). The
@@ -1867,6 +1930,25 @@ unpack, with `400`. **`400 {"error": "<one sentence>"}`** for: a stat over 2000,
 1..8, an unknown uma or skill, a skill twice, more than 80 skills, a label over 40, the same
 `import_key` twice in one file, a `game_data` over 64 KB. **There is no limit on how many
 veterans an account keeps** (owner, 2026-10-26).
+
+**The batch**, `GET /trained-umas/details?ids=1,2,3`: many veterans in one request, for a
+page that needs several at once (Team Trials reads every plan's linked parents and each
+Stronger runner's veteran). It answers a plain list, newest first like `GET /trained-umas`
+and never in the order asked, so match them up by `id`. Each item comes from the same
+serializer call as `GET /trained-umas/<id>`, so the two shapes cannot drift.
+
+- **Who may read what** is the one-veteran route's own read (`trained_umas.owned_in_full`).
+  An id that is somebody else's, or that doesn't exist, is **left out of the list**: there is
+  no `404` for the request, and the two cases look the same. Treat an id missing from the
+  answer as that route's `404`.
+- **At most 100 ids a request** (`DETAILS_MAX_IDS`; an id sent twice counts once). More is
+  `400 {"error": ...}`: ask again with the rest. Each veteran carries about 7 KB of game data
+  (64 KB at the very most), so a full answer is usually under 1 MB.
+- `ids` is whole numbers with commas between them and nothing else. Anything else (a
+  letter, a space, an empty piece, a number over 18 digits) is `400`. No `ids`, or an empty
+  one, is `200 []`.
+- **At most four queries however many ids**: the token, the veterans, their skills, and
+  every spark they hold named once (no spark query when none of them has a spark).
 
 ### `/roster`
 
@@ -3059,17 +3141,38 @@ or legend; `tier_name`/`tier_order` are flattened onto each supporter because
 the list renders inline and needs nothing else about the tier. Both are `null`
 for a supporter with no tier.
 
+`portrait` and `portrait_layers` are the supporter's account picture (their first
+favourite uma with art, and its layered pair `{"base", "foreground"}` or `null`),
+the same picture the gallery shows beside their posts, built by
+`public_identity.supporter_list_portraits`. **Only for a row whose tier clears
+`benefits.SUPPORTER_LIST_PICTURE`** (Champion Class, the top tier); `null` for every
+other row, and for a Champion with no favourite that has art. Draw it with
+`FramedUma`. The picture rides on being named, so every brake on the name above
+also hides it. An API older than this field omits both keys, which a client reads
+as no picture.
+
 ```json
 {
   "tiers": [
-    { "id": 1, "name": "Junior Class", "order": 10 }
+    { "id": 1, "name": "Champion Class", "order": 0 },
+    { "id": 2, "name": "Junior Class", "order": 3 }
   ],
   "supporters": [
+    {
+      "id": 7,
+      "display_name": "string",
+      "tier_name": "Champion Class",
+      "tier_order": 0,
+      "portrait": "https://…/umas/100101.png",
+      "portrait_layers": { "base": "https://…", "foreground": "https://…" }
+    },
     {
       "id": 1,
       "display_name": "string",
       "tier_name": "Junior Class",
-      "tier_order": 10
+      "tier_order": 3,
+      "portrait": null,
+      "portrait_layers": null
     }
   ],
   "anonymous_count": 16

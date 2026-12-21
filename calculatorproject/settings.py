@@ -1046,7 +1046,17 @@ CACHES = {
 # The per-visitor request limit: calculatorapi/rate_limit.py and
 # notes/rate-limit-plan.md. Each window is (seconds, most requests in it);
 # crossing either blocks the account or address for the block time.
-RATE_LIMIT_WINDOWS = ((60, 300), (600, 1200))
+#
+# One line per kind of key, so each can be tuned alone. An ADDRESS can be many
+# people at once (a dorm, a mobile carrier), so its numbers stay high. An
+# ACCOUNT is one person: its minute limit is lower (2026-12-18), because 300
+# was more than this one-CPU server can serve a single browser, so a reload
+# loop never reached it. 240 is about twice the busiest honest minute the web
+# app can make (about 120, e.g. one save per tap in the Collection's grids;
+# rate_limit.py's docstring lists them). Keep both kinds on 60 s and 600 s
+# windows: the summary line counts on it.
+RATE_LIMIT_ACCOUNT_WINDOWS = ((60, 240), (600, 1200))
+RATE_LIMIT_ADDRESS_WINDOWS = ((60, 300), (600, 1200))
 RATE_LIMIT_BLOCK_SECONDS = 600
 # "enforce", "observe" or "off" (checked when the middleware loads). The
 # address half observes until the release's checks. A test run forces both

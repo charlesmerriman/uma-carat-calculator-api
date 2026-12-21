@@ -118,7 +118,9 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
   tick drive the planner's event income (`income-calculation.md`, "Event Rewards"). The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
   read-only on an event the import made (one with a `game_id`), so an edit can't be undone by
   the next deploy; an event made by hand has no `game_id` and stays editable throughout. `save_model` ticks `rewards_edited` whenever a reward field changes, which is what
-  stops the import writing rewards (the team's figures win). The rewards of an event with the
+  stops the import writing rewards (the team's figures win). Until then the import writes
+  Global's figures, else JP's; Global's all-zero rewards or empty card list count as not
+  filled in yet, so JP's stay. The rewards of an event with the
   tick on are players' event income, so a change here moves projections on the next page
   load. `notes/story-events-plan.md`, `notes/carat-data-sheet-plan.md`. (The old **Game
   events** page went with `GameEvent` on 2026-12-02.)
@@ -379,7 +381,7 @@ second factor gate them), **Preview only** ticked by default, and a preview that
 real writes and rolls them back (`admin_course_import.py`).
 
 - **Import courses** takes the bundle `scripts/build_course_bundle.py` builds locally from
-  Daptrius's zips (~3 MB; the raw ~50 MB never reaches the server). It creates and updates
+  a teammate's Drive zips (~3 MB; the raw ~50 MB never reaches the server). It creates and updates
   courses, keeps an editor's swapped path, `later_laps` and `show_map` (an import may only
   turn a map OFF), never deletes a course, and never links an event. Gated on the
   `add_racecourse` permission; there is no hand "Add" (`has_add_permission` is False),

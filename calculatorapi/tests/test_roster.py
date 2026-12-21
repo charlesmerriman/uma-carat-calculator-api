@@ -170,7 +170,7 @@ class ImportTests(RosterFixture):
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)
 class HintLevelTests(RosterFixture):
     """An imported uma's hint levels reach the player as {skill game id: level},
-    read out of game_data's skill_data_array (Daptrius, board, 2026-11-17)."""
+    read out of game_data's skill_data_array (team board, 2026-11-17)."""
 
     def import_hints(self, hints):
         self.run_import(umas=[{"uma": self.oguri.id, "stars": 3, "talent_level": 5,

@@ -81,7 +81,7 @@ def shown_q(prefix=""):
     What a guide or the Skills page may show: any skill with a name, global's,
     UmaTL's or the Japanese one (owner, 2026-10-23: JP-only skills on
     published guides, tagged "JP only" and crediting UmaTL; owner and
-    Daptrius, 2026-11-12: a skill with only its Japanese name is shown in
+    a teammate, 2026-11-12: a skill with only its Japanese name is shown in
     Japanese, never hidden). Every imported skill has a Japanese name, so in
     practice this is every skill; the rule stays a rule so a hand-made row
     with no name at all is still left out.
@@ -230,7 +230,7 @@ class Skill(models.Model):
     fan translation of the JP text; `jp_*` the JP client's own. What a player
     reads is `shown_name` / `shown_description`: the global text when there
     is any, else the translation, each field on its own; a name with neither
-    is the Japanese one (owner and Daptrius, 2026-11-12), a description with
+    is the Japanese one (owner and a teammate, 2026-11-12), a description with
     neither is blank and the readable "when / does" text stands in. Read
     those, never a slot directly, wherever a skill reaches a player.
     GameTora's names are aliases, searched and never shown.
@@ -415,7 +415,7 @@ class Skill(models.Model):
         """
         Every name besides the shown one that a search should match: UmaTL's
         when global's is shown, every alias (old names, and GameTora's, which
-        is never displayed: owner and Daptrius, 2026-11-12), and the Japanese
+        is never displayed: owner and a teammate, 2026-11-12), and the Japanese
         name. Reads `aliases.all()`, so prefetch them for a list.
         """
         names = [self.translated_name] if self.name and self.translated_name else []

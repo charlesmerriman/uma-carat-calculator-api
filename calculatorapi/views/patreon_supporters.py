@@ -33,7 +33,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.viewsets import ViewSet
 
-from calculatorapi import patreon_api
+from calculatorapi import benefits, patreon_api, public_identity
 from calculatorapi.admin_patreon_import import apply_patreon_import
 from calculatorapi.models import PatreonCredentials, PatreonSupporter, PatreonTier
 from calculatorapi.models.patreon_supporter import NAMED_ON_SUPPORTER_LIST
@@ -57,6 +57,22 @@ class PatreonSupporterSerializer(serializers.ModelSerializer):
     display_name = serializers.CharField(source="linked_user.display_name", read_only=True)
     tier_name = serializers.CharField(source="tier.name", default=None, read_only=True)
     tier_order = serializers.IntegerField(source="tier.order", default=None, read_only=True)
+    # The Champion Class picture (benefits.SUPPORTER_LIST_PICTURE), null for
+    # everyone else. Read from the `portraits` map the view puts in the
+    # context, which public_identity built and which holds only the people
+    # allowed one: this serializer never decides who gets a picture, it only
+    # looks the row up. The map is keyed by user id, and that key stays here.
+    portrait = serializers.SerializerMethodField()
+    portrait_layers = serializers.SerializerMethodField()
+
+    def _portrait(self, obj):
+        return self.context.get("portraits", {}).get(obj.linked_user_id, {})
+
+    def get_portrait(self, obj):
+        return self._portrait(obj).get("portrait")
+
+    def get_portrait_layers(self, obj):
+        return self._portrait(obj).get("portrait_layers")
 
     class Meta:
         model = PatreonSupporter
@@ -68,7 +84,7 @@ class PatreonSupporterSerializer(serializers.ModelSerializer):
         # public and unauthenticated, so adding it here would publish the
         # address of every supporter to the internet. This explicit list is the
         # thing stopping that — see the field comment on PatreonSupporter.
-        fields = ("id", "display_name", "tier_name", "tier_order")
+        fields = ("id", "display_name", "tier_name", "tier_order", "portrait", "portrait_layers")
 
 
 class PatreonSupporterViewSet(ViewSet):
@@ -86,7 +102,7 @@ class PatreonSupporterViewSet(ViewSet):
     permission_classes = [permissions.AllowAny]
 
     def list(self, request):
-        named = (
+        named = list(
             PatreonSupporter.objects.filter(NAMED_ON_SUPPORTER_LIST)
             .select_related("tier", "linked_user")
             # Tier first, longest pledge first, then the name they are
@@ -97,6 +113,16 @@ class PatreonSupporterViewSet(ViewSet):
                 Lower("linked_user__display_name"),
             )
         )
+        # The Champion Class picture: only rows already named above, and only
+        # those whose tier clears the benefit. Every row here is active and
+        # linked (NAMED_ON_SUPPORTER_LIST), so the row in hand IS the
+        # supporter's entitlement; one without a tier clears nothing. Built for
+        # all of them at once (two queries, none when nobody qualifies), never
+        # per row.
+        portraits = public_identity.supporter_list_portraits([
+            row.linked_user for row in named
+            if benefits.has_benefit_for(row, benefits.SUPPORTER_LIST_PICTURE)
+        ])
         # Counted, never named: every active supporter the rule passes over.
         anonymous_count = (
             PatreonSupporter.objects.filter(is_active=True)
@@ -106,7 +132,9 @@ class PatreonSupporterViewSet(ViewSet):
 
         return Response({
             "tiers": PatreonTierSerializer(PatreonTier.objects.all(), many=True).data,
-            "supporters": PatreonSupporterSerializer(named, many=True).data,
+            "supporters": PatreonSupporterSerializer(
+                named, many=True, context={"portraits": portraits}
+            ).data,
             "anonymous_count": anonymous_count,
         })
 

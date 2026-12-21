@@ -48,6 +48,7 @@ from .custom_user import CustomUser
 from .pvp_team import PVP_DECK_SIZE
 from .support_card import SupportCard
 from .team_trials import TEAM_TRIALS_TARGET_SCORE_MAX, TeamTrialsRace, TeamTrialsStyle
+from .trained_uma import PLAYER_NOTE_MAX_LENGTH
 from .uma import Uma
 
 # Plans one race's bench may hold (owner, 2026-12-17).
@@ -75,6 +76,13 @@ class TeamTrialsPlannedRunner(models.Model):
     # Her place on the bench. No unique: a reorder rewrites every row at once
     # and would fight one.
     order = models.PositiveSmallIntegerField(default=0)
+    # The player's own note on her (notes/team-trials-plan-3.md, T13). A
+    # PLANNED uma's note lives here and follows the plan (onto the bench after
+    # "Make active", into a copy when a trade carries her to another race); a
+    # veteran's lives on the veteran (TrainedUma.note). A save that leaves the
+    # key out keeps it (team_trials_plans._replace). `db_default` for inserts
+    # from the app still running during `migrate`.
+    note = models.CharField(max_length=PLAYER_NOTE_MAX_LENGTH, blank=True, default="", db_default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

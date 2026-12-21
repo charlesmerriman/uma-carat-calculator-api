@@ -4752,6 +4752,24 @@
   "name": "High Speed"
  },
  {
+  "id": 2025601,
+  "kind": "skill",
+  "stars": 1,
+  "name": "Locked On"
+ },
+ {
+  "id": 2025602,
+  "kind": "skill",
+  "stars": 2,
+  "name": "Locked On"
+ },
+ {
+  "id": 2025603,
+  "kind": "skill",
+  "stars": 3,
+  "name": "Locked On"
+ },
+ {
   "id": 2100101,
   "kind": "skill",
   "stars": 1,
@@ -7414,6 +7432,24 @@
   "kind": "unique",
   "stars": 3,
   "name": "Sunny Breeze"
+ },
+ {
+  "id": 10830101,
+  "kind": "unique",
+  "stars": 1,
+  "name": "Mission: Triumph"
+ },
+ {
+  "id": 10830102,
+  "kind": "unique",
+  "stars": 2,
+  "name": "Mission: Triumph"
+ },
+ {
+  "id": 10830103,
+  "kind": "unique",
+  "stars": 3,
+  "name": "Mission: Triumph"
  },
  {
   "id": 10850101,

@@ -57,14 +57,14 @@ KIND_LEAGUE_OF_HEROES = "league_of_heroes"
 #
 # The lead is 23:59:59, not 24:00:00, so the row lands ON the award instant.
 # Confirmed windows close at 21:59:59; the rewards drop at the daily reset that
-# follows, 22:00:00 the day before the listed end (confirmed by Daptrius,
+# follows, 22:00:00 the day before the listed end (confirmed by a teammate,
 # 2026-10-06). A full 24 hours would date the row one second before that
 # reset, which is exactly a banner's closing second: the client gate is
 # `date <= banner end`, and that one second decided whether a CM ending the
 # day after a banner was credited to it (it must not be — the rewards arrive a
 # minute after the banner closes).
 #
-# League of Heroes takes the same lead time since 2026-10-29 (Daptrius: its
+# League of Heroes takes the same lead time since 2026-10-29 (a teammate: its
 # last day pays 24 hours before the event ends, like a CM's finals). Until then
 # it was zero, dating the whole LoH at its listed end, a day late. Both kinds
 # stay listed so a future divergence reads as deliberate.

@@ -10,7 +10,7 @@ The program table's own month and half agree with this for every race goal
 
 WHAT IS SHOWN: race goals (kind 1) that name their race, and the two other
 kinds as far as someone who plays has confirmed how the game words them
-(Daptrius, board "Dedicated pages for umas, support cards and skills",
+(team board, "Dedicated pages for umas, support cards and skills",
 2026-11-12, on Oguri Cap's two):
 
 - kind 3, a fan count: `value_1` fans by the end of that turn ("Junior Year,
@@ -18,14 +18,14 @@ kinds as far as someone who plays has confirmed how the game words them
 - kind 2, placings in a grade: `condition_id` is the grade's code, `value_1`
   the placing and `value_2` how many races ("Senior Year, late June, Oguri Cap
   must place 3rd or better in 2 G1 races": 100, 3, 2). A grade below G1 means
-  THAT GRADE OR HIGHER, and a placing of 1 is a win (Daptrius, 2026-11-13, on
-  the two in the files: Tamamo Cross's 300, 3, 4 is "4 G3 or higher" and
-  Smart Falcon's 700, 1, 2 is "1st in 2 Pre-OP or higher races"). Only the
-  three codes he read are worded (PLACING_GRADES); any other stays counted in
+  THAT GRADE OR HIGHER, and a placing of 1 is a win (a teammate, 2026-11-13, on
+  the two in the files: Tamamo Cross's 300, 3, 4 means 4 races at G3 or higher,
+  and Smart Falcon's 700, 1, 2 a win in 2 races at Pre-OP or higher). Only the
+  three codes read so far are worded (PLACING_GRADES); any other stays counted in
   `hidden`, never worded by a guess.
 
 NOT IN THE FILES WE READ: a goal an event can swap for another (Agnes
-Tachyon's Derby becomes the NHK Mile Cup when her mood is too low; Daptrius,
+Tachyon's Derby becomes the NHK Mile Cup when her mood is too low; from the
 same reply). The page lists the default route.
 """
 

@@ -19,6 +19,7 @@ from calculatorapi.eligibility import build_first_jp_date_maps
 from calculatorapi.models import (
     BannerTimeline, CustomUser, EventKind, StoryEvent, StoryEventCard, SupportCard,
 )
+from calculatorapi.story_event_import import plan_story_events
 from calculatorapi.predictions import (
     STORY_EVENT_CLAIM_DAYS,
     build_effective_date_maps,
@@ -113,8 +114,8 @@ def snapshot_event(event_id=1022, carats=2160, **overrides):
     }
 
 
-class StoryEventImportTests(CalculatorTestCase):
-    """The import's story event pass: what it creates, what it leaves to editors."""
+class StoryEventImportCase(CalculatorTestCase):
+    """Two snapshots on disk and the import run over them; no cases of its own."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
@@ -154,6 +155,10 @@ class StoryEventImportTests(CalculatorTestCase):
             json.dumps({"outfit": [], "scenario": [], "succession": []}), encoding="utf-8")
         (jp_dir / "story_events.json").write_text(json.dumps(self.jp_events), encoding="utf-8")
         return import_game_data(global_dir, "--jp-snapshot", str(jp_dir), *flags)
+
+
+class StoryEventImportTests(StoryEventImportCase):
+    """The import's story event pass: what it creates, what it leaves to editors."""
 
     def test_creates_every_event_with_its_banner_and_cards(self):
         out = self.run_import()
@@ -220,6 +225,102 @@ class StoryEventImportTests(CalculatorTestCase):
         out = self.run_import("--global-only")
         self.assertIn("creating 1, adding 1 free card(s)", out)
         self.assertEqual(StoryEvent.objects.get().jp_name, "")
+
+
+# Global lists a coming event's name and dates before its reward tables, and
+# the extractor turns "no rows yet" into five zeros and no cards
+# (notes/story-events-plan.md, "Round 2026-12-21"). Event 1024 in 10009000.
+BLANK_REWARDS = {"carats": 0, "uma_tickets": 0, "support_tickets": 0,
+                 "ssr_shards": 0, "sr_shards": 0}
+REWARD_FIELDS = ("carat_amount", "uma_ticket_amount", "support_ticket_amount",
+                 "ssr_shard_amount", "sr_shard_amount")
+
+
+def blossom(**overrides):
+    """Event 1024 the way Global's 10009000 snapshot lists it: named and dated,
+    with nothing filled in."""
+    return snapshot_event(
+        1024, name="Why Your Blossom Blooms Brightest", start="2026-12-24T22:00:00+00:00",
+        end="2027-01-07T21:59:59+00:00", claim_end="2027-01-10T21:59:59+00:00",
+        **{"rewards": BLANK_REWARDS, "cards": [], **overrides})
+
+
+class StoryEventBlankGlobalRewardsTests(StoryEventImportCase):
+    """Global's all-zero rewards or empty card list keep JP's; Global's figures
+    still win once it states any of them, and an editor's beat both."""
+
+    def setUp(self):
+        super().setUp()
+        self.global_events = [snapshot_event(), blossom()]
+
+    def rewards(self, game_id=1024):
+        return StoryEvent.objects.filter(game_id=game_id).values_list(*REWARD_FIELDS).get()
+
+    def test_all_zero_keeps_jps_and_is_reported(self):
+        # The row as prod holds it: JP's figures, from before Global listed it.
+        self.global_events = [snapshot_event()]
+        self.run_import()
+        self.global_events = [snapshot_event(), blossom()]
+        plan = plan_story_events(self.global_events, self.jp_events)
+        self.assertEqual([(game_id, kept) for game_id, _name, kept in plan["jp_kept"]],
+                         [(1024, ["rewards", "free card"])])
+        out = self.run_import()
+        self.assertIn("1024 Why Your Blossom Blooms Brightest: Global lists no rewards or free "
+                      "card yet, JP's kept", out)
+        self.assertEqual(self.rewards(), (2160, 2, 2, 3, 3))
+        # The game columns still follow Global.
+        self.assertEqual(StoryEvent.objects.get(game_id=1024).name,
+                         "Why Your Blossom Blooms Brightest")
+
+    def test_a_zero_among_the_five_is_globals_figure(self):
+        # No SR shards: a real figure, not a blank.
+        self.global_events = [snapshot_event(), blossom(rewards={
+            "carats": 2160, "uma_tickets": 2, "support_tickets": 2, "ssr_shards": 3, "sr_shards": 0,
+        }, cards=[30140])]
+        self.assertEqual(plan_story_events(self.global_events, self.jp_events)["jp_kept"], [])
+        self.run_import()
+        self.assertEqual(self.rewards(), (2160, 2, 2, 3, 0))
+
+    def test_globals_stated_figures_win_over_jps(self):
+        self.global_events = [snapshot_event(), blossom(
+            rewards={"carats": 2220, "uma_tickets": 3, "support_tickets": 2,
+                     "ssr_shards": 3, "sr_shards": 3}, cards=[30140])]
+        out = self.run_import()
+        self.assertNotIn("JP's kept", out)
+        self.assertEqual(self.rewards(), (2220, 3, 2, 3, 3))
+
+    def test_an_empty_card_list_keeps_jps_card(self):
+        self.run_import()
+        self.assertEqual([c.support_card.game_id
+                          for c in StoryEvent.objects.get(game_id=1024).cards.all()], [30140])
+        # Rewards stated, the card not yet: only the card is JP's.
+        StoryEventCard.objects.all().delete()
+        self.global_events = [snapshot_event(), blossom(rewards=snapshot_event()["rewards"])]
+        out = self.run_import()
+        self.assertIn("1024 Why Your Blossom Blooms Brightest: Global lists no free card yet, "
+                      "JP's kept", out)
+        self.assertTrue(StoryEvent.objects.get(game_id=1024).cards.exists())
+
+    def test_an_editors_figures_beat_both(self):
+        self.run_import()
+        StoryEvent.objects.filter(game_id=1024).update(carat_amount=3000, rewards_edited=True)
+        self.assertIn("Nothing to write.", self.run_import())
+        self.global_events = [snapshot_event(), blossom(rewards={**BLANK_REWARDS, "carats": 2220})]
+        self.run_import()
+        self.assertEqual(self.rewards(), (3000, 2, 2, 3, 3))
+
+    def test_a_new_row_from_a_blank_global_event_gets_jps(self):
+        out = self.run_import()
+        self.assertIn("creating 2, adding 2 free card(s)", out)
+        self.assertEqual(self.rewards(), (2160, 2, 2, 3, 3))
+        self.assertTrue(StoryEvent.objects.get(game_id=1024).in_income)
+
+    def test_a_blank_global_only_event_stays_blank(self):
+        # No JP figures to keep: Global's zeros are all there is, and no line.
+        self.jp_events = []
+        out = self.run_import("--global-only")
+        self.assertNotIn("JP's kept", out)
+        self.assertEqual(self.rewards(), (0, 0, 0, 0, 0))
 
 
 def _card(name, game_id, rarity=3, **fields):

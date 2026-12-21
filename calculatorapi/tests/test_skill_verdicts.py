@@ -1,7 +1,7 @@
 """
 A verdict per skill on a course (skill_verdicts.py; notes/course-map-plan-2.md,
 section 2): what a skill does, where it fires against the late-race start, the
-heal and carry-over shares, repeats and the words it needs, with Daptrius's
+heal and carry-over shares, repeats and the words it needs, with a teammate's
 answers of 2026-11-03 in the numbers.
 """
 
@@ -212,7 +212,7 @@ class GatedZoneTests(CalculatorTestCase):
 
 
 class StretchAndWordsTests(CalculatorTestCase):
-    """An accel's part of the rank runs its stretched duration (Daptrius, board,
+    """An accel's part of the rank runs its stretched duration (team board,
     2026-11-20), and the lists show the skill's own words, base value (Henry)."""
 
     def test_the_same_accel_adds_more_on_a_longer_course(self):
@@ -417,7 +417,7 @@ class FirstPointWinsTests(CalculatorTestCase):
                          [{"start": 300, "end": 550, "kind": "random"}])
 
     def test_on_two_laps_it_fires_on_the_last_lap_s_corner_1(self):
-        # Each corner_random is the last lap's corner (Daptrius, 2026-11-03):
+        # Each corner_random is the last lap's corner (a teammate, 2026-11-03):
         # 1 at 1,450, 2 at 1,650, 3 at 2,300, 4 at 2,550 m. Corner 1 comes first.
         zones = zones_for(MAESTRO, KYOTO_3200, once_per_race=True)["zones"]
         self.assertEqual([(z["start"], z["end"]) for z in zones], [(1450, 1650)])
@@ -495,7 +495,7 @@ class RepeatsTests(CalculatorTestCase):
         self.assertIsNone(repeats_for(parsed, SPEED, facts))
 
     def test_straights_wait_on_how_many_points_there_are(self):
-        # Daptrius: they can fire again over several laps, but he knows nothing
+        # A teammate: they can fire again over several laps, but nothing is known
         # beyond the description, so no count.
         straight_speed = [slot(27, duration=24000, cooldown=300000)]
         self.assertIsNone(repeats_for(parse_condition("straight_random==1"), straight_speed, CourseFacts(KYOTO_3200)))

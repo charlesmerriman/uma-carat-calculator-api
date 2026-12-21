@@ -80,7 +80,7 @@ JP_SNAPSHOT_PATHS = ["scripts/data/jp_snapshot", "scripts/data/umatl",
 # refreshes alongside characters.json.
 SNAPSHOT_PATHS = ["scripts/data/master_snapshot", "calculatorapi/data/character_colours.json"]
 # How far past the newest known version the scan looks. Global's versions end
-# in 0 or, rarely, 5 (Daptrius, 2026-12-10), so only multiples of 5 are tried,
+# in 0 or, rarely, 5 (a teammate, 2026-12-10), so only multiples of 5 are tried,
 # and 200 of them reach 1,000 numbers ahead: from anywhere, past the next round
 # thousand. Until then the scan tried every one of the next 40 numbers, and
 # when 10008810 was followed by 10008900 (a jump of 90) it never got there,
@@ -233,7 +233,7 @@ def icon_note(ids):
         return "Every skill has an icon (the blanks were kept from the committed snapshot)."
     shown = ", ".join(map(str, ids[:20])) + (" and more" if len(ids) > 20 else "")
     return (f"**{len(ids)} skill(s) have no icon** (the game leaves them blank): {shown}. "
-            "Before merging, re-run the extract with Daptrius's `skill_data_processed.csv` "
+            "Before merging, re-run the extract with the teammate's `skill_data_processed.csv` "
             "for this build (`--skill-icons <csv>`) and push it to this branch.")
 
 

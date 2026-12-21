@@ -49,7 +49,7 @@ class UmaReleaseTests(CalculatorTestCase):
         self.assertFalse(uma_is_released(Uma.objects.create(name="Special Week")))
 
     def test_a_started_confirmed_banner_releases_it_without_the_games_date(self):
-        # Daptrius, 2026-11-13: Daitaku Helios read "JP only" after her banner
+        # A teammate, 2026-11-13: Daitaku Helios read "JP only" after her banner
         # because the snapshot predated her. The banner alone now releases her.
         uma = Uma.objects.create(name="Daitaku Helios")
         on_uma_banner(uma, global_start_date=self.now - DAY, global_end_date=self.now + 9 * DAY)

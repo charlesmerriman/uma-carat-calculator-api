@@ -5,12 +5,12 @@ Uploads the borderless support card art to the DigitalOcean Space under
 `support_cards_borderless/<game_id>-<Name>-<type>.webp`, which is where
 `manage.py link_borderless_art --kind cards` looks for it.
 
-The source is Daptrius's Drive "Data" download (notes/support-card-art-plan.md):
+The source is a teammate's Drive "Data" download (notes/support-card-art-plan.md):
 three zips, or the folders they unzip to, holding the game's own card textures
 at `Data/jp/scraper/Game Images/support_cards/tex_support_card_<id>__...png`.
 A texture IS the borderless card: 1536 x 2048, no rarity frame, no type icon,
 no rounded corners. The site frames it itself (frontend FramedCard, from
-Daptrius's SVG overlays). Pass every zip or folder at once: the textures are
+the teammate's SVG overlays). Pass every zip or folder at once: the textures are
 split across them, and a card found twice (a zip and its own folder) is sent
 once.
 
@@ -22,7 +22,7 @@ THE FILE NAME is for people: the admin image picker lists this folder, and
 `30024-Oguri-Cap-pwr.webp` is something an editor can read. It follows the
 bordered pictures' names (`support_cards/30024-Oguri-Cap-pwr.png`): the
 character's English name from the global snapshot (global's name wins), else
-from Daptrius's `Data/shared/support_cards.json` for a card not on global yet,
+from the download's `Data/shared/support_cards.json` for a card not on global yet,
 and the card type's short tag. The link command needs only the leading id.
 
 The download's files are data: a zip entry is read only when its name matches
@@ -82,7 +82,7 @@ def _entries(source):
 
 def read_sources(sources):
     """Every card texture across the sources, {game_id: loader}, plus the
-    English names Daptrius's list carries, {game_id: name}."""
+    English names the download's list carries, {game_id: name}."""
     textures, names = {}, {}
     for source in sources:
         for path, loader in _entries(source):
@@ -108,11 +108,11 @@ def slug(text):
     return "-".join(re.findall(r"[A-Za-z0-9]+", text))
 
 
-def file_name(game_id, global_cards, jp_cards, daptrius_names):
+def file_name(game_id, global_cards, jp_cards, drive_names):
     """`30024-Oguri-Cap-pwr.webp`, leaving out whatever is unknown."""
     card = global_cards.get(game_id) or jp_cards.get(game_id) or {}
     name = slug(global_cards[game_id]["chara_name"]) if game_id in global_cards else slug(
-        daptrius_names.get(game_id, "")
+        drive_names.get(game_id, "")
     )
     tag = TYPE_TAGS.get(card.get("card_type", ""), "")
     return "-".join(part for part in (str(game_id), name, tag) if part) + ".webp"
@@ -168,10 +168,10 @@ def main():
     parser.add_argument("--upload", action="store_true", help="send to the Space (default: report only)")
     args = parser.parse_args()
 
-    textures, daptrius_names = read_sources(args.sources)
+    textures, drive_names = read_sources(args.sources)
     global_cards, jp_cards = load_snapshot("master_snapshot"), load_snapshot("jp_snapshot")
     files = {
-        file_name(game_id, global_cards, jp_cards, daptrius_names): loader
+        file_name(game_id, global_cards, jp_cards, drive_names): loader
         for game_id, loader in sorted(textures.items())
     }
     missing = sorted(set(jp_cards) - set(textures))

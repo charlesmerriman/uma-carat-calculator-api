@@ -251,6 +251,71 @@ class LinkTests(VeteranFixture):
 
 
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class NoteTests(VeteranFixture):
+    """The site's own note on a veteran (notes/team-trials-plan-3.md, T13): the
+    player's text, separate from the game's memo, and never an import's to write."""
+
+    def test_a_hand_entry_takes_a_note_and_every_read_sends_it(self):
+        body = self.add(note="Needs more stamina.\nTry Long.").json()
+        self.assertEqual(body["note"], "Needs more stamina.\nTry Long.")
+        self.assertEqual(self.add().json()["note"], "")
+        listed = {veteran["id"]: veteran["note"] for veteran in self.client.get("/trained-umas").json()}
+        self.assertEqual(listed[body["id"]], "Needs more stamina.\nTry Long.")
+        detail = self.client.get(f"/trained-umas/{body['id']}").json()
+        self.assertEqual(detail["note"], "Needs more stamina.\nTry Long.")
+        batch = self.client.get("/trained-umas/details", {"ids": str(body["id"])}).json()
+        self.assertEqual(batch[0]["note"], "Needs more stamina.\nTry Long.")
+
+    def test_a_note_is_capped(self):
+        self.assertEqual(self.add(note="x" * 1000).status_code, 201)
+        self.assertEqual(self.add(note="x" * 1001).status_code, 400)
+        veteran_id = self.add().json()["id"]
+        too_long = self.client.patch(f"/trained-umas/{veteran_id}", {"note": "x" * 1001}, format="json")
+        self.assertEqual(too_long.status_code, 400)
+
+    def test_a_game_veteran_takes_a_note_and_still_refuses_its_numbers(self):
+        self.run_import(self.item(12, game_data=game_object()))
+        veteran = TrainedUma.objects.get(import_key=12)
+        response = self.client.patch(f"/trained-umas/{veteran.id}", {"note": "Ace for Mile"}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual((response.json()["note"], response.json()["memo"]), ("Ace for Mile", "Ace"))
+        refused = self.client.patch(f"/trained-umas/{veteran.id}", {"note": "x", "speed": 1}, format="json")
+        self.assertEqual(refused.status_code, 400)
+        self.assertEqual(
+            refused.json()["error"],
+            "A veteran from the game keeps the game's numbers. You can change its label and note.",
+        )
+        veteran.refresh_from_db()
+        self.assertEqual((veteran.note, veteran.speed), ("Ace for Mile", STATS["speed"]))
+
+    def test_a_patch_without_a_note_keeps_it(self):
+        veteran_id = self.add(note="Keep me").json()["id"]
+        self.client.patch(f"/trained-umas/{veteran_id}", {"label": "Main"}, format="json")
+        self.assertEqual(TrainedUma.objects.get(id=veteran_id).note, "Keep me")
+        self.client.patch(f"/trained-umas/{veteran_id}", {"note": ""}, format="json")
+        self.assertEqual(TrainedUma.objects.get(id=veteran_id).note, "")
+
+    def test_an_import_never_writes_a_note_and_a_re_import_keeps_it(self):
+        # A note in a file's item is ignored, on a new veteran and on one already here.
+        self.run_import(self.item(12, note="from a file"))
+        veteran = TrainedUma.objects.get(import_key=12)
+        self.assertEqual(veteran.note, "")
+        self.client.patch(f"/trained-umas/{veteran.id}", {"note": "Mine"}, format="json")
+        body = self.run_import(self.item(12, speed=1150, note="from a file")).json()
+        self.assertEqual(body["updated"], 1)
+        veteran.refresh_from_db()
+        self.assertEqual((veteran.speed, veteran.note), (1150, "Mine"))
+        self.assertEqual(body["veterans"][0]["note"], "Mine")
+
+    def test_nobody_else_reads_or_writes_it(self):
+        veteran_id = self.add(note="private").json()["id"]
+        rival, _ = auth_client(make_user("rival"))
+        taken = rival.patch(f"/trained-umas/{veteran_id}", {"note": "mine now"}, format="json")
+        self.assertEqual(taken.status_code, 404)
+        self.assertEqual(rival.get("/trained-umas/details", {"ids": str(veteran_id)}).json(), [])
+        self.assertEqual(TrainedUma.objects.get(id=veteran_id).note, "private")
+
+
 class LifecycleTests(VeteranFixture):
 
     def test_veteran_writes_keep_the_public_payload(self):
@@ -334,6 +399,61 @@ class RawGameDataTests(VeteranFixture):
         self.assertEqual((listed["memo"], listed["is_borrowed"], listed["has_game_data"]), ("Ace", True, True))
         detail = self.client.get(f"/trained-umas/{veteran.id}").json()
         self.assertEqual(detail["game_data"]["race_result_list"], [{"turn": 12, "result_rank": 1}])
+
+    def test_the_games_lock_is_sent_on_every_read_without_loading_game_data(self):
+        self.run_import(
+            self.item(12, game_data=game_object(trained_chara_id=12, is_locked=1)),
+            self.item(13, game_data=game_object(trained_chara_id=13, is_locked=0)),
+            # An older file, or one the key is missing from, reads as unlocked.
+            self.item(14, game_data=game_object(trained_chara_id=14)),
+        )
+        by_hand = self.add().json()
+        self.assertIs(by_hand["is_locked"], False)
+        # The token and the veterans, then their skills: the lock adds no query,
+        # and it is read in SQL, so game_data stays deferred (no query a row).
+        with self.assertNumQueries(3):
+            veterans = self.client.get("/trained-umas").json()
+        listed = {veteran["import_key"]: veteran["is_locked"] for veteran in veterans}
+        self.assertEqual(listed, {12: True, 13: False, 14: False, None: False})
+        locked = TrainedUma.objects.get(import_key=12)
+        self.assertIs(self.client.get(f"/trained-umas/{locked.id}").json()["is_locked"], True)
+        batch = self.client.get("/trained-umas/details", {"ids": str(locked.id)}).json()
+        self.assertIs(batch[0]["is_locked"], True)
+
+    def test_a_favorite_sends_its_icon_as_the_games_asset_number_and_anything_else_none(self):
+        """The lock is the game's favorite; `icon_type` 0..14 picks asset 01..15. Whatever
+        else the file holds reads as no icon, and the read stays in SQL."""
+        cases = {
+            # import_key: (is_locked, icon_type) as the file has them, and the icon sent
+            12: ((1, 0), 1),
+            13: ((1, 14), 15),
+            14: ((1, 7), 8),
+            15: ((0, 3), None),      # no favorite: the game keeps an icon_type, it draws none
+            16: ((1, 15), None),     # past the fifteen icons
+            17: ((1, -1), None),
+            18: ((1, "3"), None),    # not a number: never cast
+            19: ((1, None), None),
+            20: ((1, 2.5), None),
+        }
+        items = [
+            self.item(key, game_data=game_object(trained_chara_id=key, is_locked=locked, icon_type=icon))
+            for key, ((locked, icon), _sent) in cases.items()
+        ]
+        # A favorite from a file with no icon_type at all.
+        items.append(self.item(21, game_data=game_object(trained_chara_id=21, is_locked=1)))
+        self.assertEqual(self.run_import(*items).status_code, 200)
+        by_hand = self.add().json()
+        self.assertIsNone(by_hand["favorite_icon"])
+
+        with self.assertNumQueries(3):
+            veterans = self.client.get("/trained-umas").json()
+        sent = {veteran["import_key"]: veteran["favorite_icon"] for veteran in veterans}
+        self.assertEqual(sent, {**{key: icon for key, (_file, icon) in cases.items()}, 21: None, None: None})
+
+        favorite = TrainedUma.objects.get(import_key=13)
+        self.assertEqual(self.client.get(f"/trained-umas/{favorite.id}").json()["favorite_icon"], 15)
+        batch = self.client.get("/trained-umas/details", {"ids": str(favorite.id)}).json()
+        self.assertEqual(batch[0]["favorite_icon"], 15)
 
     def test_a_veteran_too_large_to_keep_is_refused(self):
         huge = game_object(race_result_list=[{"turn": n, "note": "x" * 100} for n in range(1000)])
@@ -431,3 +551,122 @@ class SparkNameTests(VeteranFixture):
         }), {})
         body = self.add().json()
         self.assertEqual(self.client.get(f"/trained-umas/{body['id']}").json()["sparks"], {})
+
+
+class BatchReadTests(VeteranFixture):
+    """GET /trained-umas/details?ids=: many veterans in one request, each as
+    GET /trained-umas/<id> serves her, under that route's own access rule."""
+
+    def setUp(self):
+        super().setUp()
+        # A spark of her own for each of twelve veterans (ids 9001..9012), and
+        # one they all share (103), so a per-veteran spark query would show.
+        Spark.objects.bulk_create(
+            [Spark(id=103, kind="stat", stars=3, name="Speed")]
+            + [Spark(id=9000 + n, kind="skill", stars=1, name=f"Spark {n}") for n in range(1, 13)]
+        )
+
+    def game_item(self, key, **extra):
+        """An import item with skills and game data whose sparks are her own."""
+        return self.item(key, game_data=game_object(
+            trained_chara_id=key,
+            factor_info_array=[{"factor_id": 103, "level": 0}, {"factor_id": 9000 + key, "level": 0}],
+            **extra,
+        ))
+
+    def import_veterans(self, count):
+        """`count` game veterans for the fixture's player; their ids, oldest first."""
+        response = self.run_import(*(self.game_item(key) for key in range(1, count + 1)))
+        self.assertEqual(response.status_code, 200, response.content)
+        return list(TrainedUma.objects.filter(user=self.user).order_by("import_key").values_list("id", flat=True))
+
+    def details(self, ids, client=None):
+        return (client or self.client).get("/trained-umas/details", {"ids": ",".join(str(each) for each in ids)})
+
+    def test_each_veteran_is_the_one_veteran_routes_own_answer(self):
+        ids = self.import_veterans(3)
+        by_hand = self.add().json()["id"]  # no game data: `game_data` null, `sparks` {}
+        response = self.details([*ids, by_hand])
+        self.assertEqual(response.status_code, 200, response.content)
+        batch = response.json()
+        self.assertEqual(len(batch), 4)
+        for veteran in batch:
+            self.assertEqual(veteran, self.client.get(f"/trained-umas/{veteran['id']}").json())
+        # Her own spark and the shared one, named: the batch's one spark query serves every veteran.
+        first = next(veteran for veteran in batch if veteran["id"] == ids[0])
+        self.assertEqual(first["sparks"], {
+            "103": {"name": "Speed", "kind": "stat", "stars": 3},
+            "9001": {"name": "Spark 1", "kind": "skill", "stars": 1},
+        })
+        # Newest first, like the list, whatever order was asked.
+        listed = self.client.get("/trained-umas").json()
+        self.assertEqual([veteran["id"] for veteran in batch], [veteran["id"] for veteran in listed])
+
+    def test_someone_elses_veteran_and_a_missing_one_are_left_out(self):
+        mine = self.import_veterans(2)
+        rival_user = make_user("rival")
+        rival, _ = auth_client(rival_user)
+        imported = rival.post(
+            "/trained-umas/import", {"items": [self.game_item(7, memo="Rival's own memo")]}, format="json"
+        )
+        self.assertEqual(imported.status_code, 200, imported.content)
+        theirs = TrainedUma.objects.get(user=rival_user).id
+        gone = theirs + 1000
+
+        response = self.details([mine[0], theirs, gone, mine[1]])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(sorted(veteran["id"] for veteran in response.json()), sorted(mine))
+        # Nothing of the rival's veteran is anywhere in the answer, not just absent from the ids.
+        self.assertNotIn("Rival's own memo", response.content.decode())
+        # Her spark (9007) was never named for this caller: the one spark query
+        # only covers the veterans the ownership rule let through.
+        self.assertTrue(all("9007" not in veteran["sparks"] for veteran in response.json()))
+
+        # Asked for ONLY somebody else's and a missing one: an empty list, the same for both,
+        # where the one-veteran route answers both with the same 404.
+        self.assertEqual(self.details([theirs]).json(), [])
+        self.assertEqual(self.details([gone]).json(), [])
+        self.assertEqual(self.client.get(f"/trained-umas/{theirs}").status_code, 404)
+        # And the other way round: the rival reads their own, never the player's.
+        self.assertEqual([veteran["id"] for veteran in self.details([*mine, theirs], client=rival).json()], [theirs])
+
+    def test_a_guest_cannot_reach_it(self):
+        ids = self.import_veterans(1)
+        self.assertEqual(self.details(ids, client=APIClient()).status_code, 401)
+
+    def test_more_ids_than_the_cap_is_refused(self):
+        cap = trained_uma_view.DETAILS_MAX_IDS
+        self.assertEqual(cap, 100)
+        ids = self.import_veterans(1)
+        over = self.details(range(1, cap + 2))
+        self.assertEqual(over.status_code, 400)
+        self.assertIn("100", over.json()["error"])
+        self.assertEqual(self.details(range(1, cap + 1)).status_code, 200)
+        # The same id many times is one veteran: it counts once, and comes back once.
+        repeated = self.details(ids * (cap + 50))
+        self.assertEqual(repeated.status_code, 200)
+        self.assertEqual([veteran["id"] for veteran in repeated.json()], ids)
+
+    def test_ids_that_are_not_a_list_of_whole_numbers_are_refused(self):
+        self.import_veterans(1)
+        for bad in ("abc", "1,abc", "1,,2", "1, 2", "1,", "-1", "1.5", "9" * 19):
+            with self.subTest(ids=bad):
+                response = self.client.get("/trained-umas/details", {"ids": bad})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("error", response.json())
+        # Nothing asked for is nothing answered, and an id far past any real one is just not there.
+        self.assertEqual(self.client.get("/trained-umas/details").json(), [])
+        self.assertEqual(self.client.get("/trained-umas/details", {"ids": ""}).json(), [])
+        huge = self.client.get("/trained-umas/details", {"ids": "9" * 18})
+        self.assertEqual((huge.status_code, huge.json()), (200, []))
+
+    def test_the_query_count_is_the_same_for_one_veteran_and_for_many(self):
+        ids = self.import_veterans(12)
+        # The token, the veterans, their skills (one prefetch), every spark named once.
+        with self.assertNumQueries(4):
+            one = self.details(ids[:1]).json()
+        with self.assertNumQueries(4):
+            many = self.details(ids).json()
+        self.assertEqual((len(one), len(many)), (1, 12))
+        # Each really carried what a per-veteran query would have fetched: skills and her own spark.
+        self.assertTrue(all(veteran["skills"] and len(veteran["sparks"]) == 2 for veteran in many))

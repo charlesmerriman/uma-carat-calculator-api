@@ -391,5 +391,20 @@
   "cards": [
    30135
   ]
+ },
+ {
+  "id": 1024,
+  "name": "Why Your Blossom Blooms Brightest",
+  "start": "2026-12-27T22:00:00+00:00",
+  "end": "2027-01-08T21:59:59+00:00",
+  "claim_end": "2027-01-11T21:59:59+00:00",
+  "rewards": {
+   "carats": 0,
+   "uma_tickets": 0,
+   "support_tickets": 0,
+   "ssr_shards": 0,
+   "sr_shards": 0
+  },
+  "cards": []
  }
 ]

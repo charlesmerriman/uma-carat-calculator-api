@@ -104,7 +104,7 @@ class CatalogueTests(CalculatorTestCase):  # pylint: disable=too-many-public-met
 
     def test_counts_every_skill_the_skills_page_lists(self):
         """The Encyclopedia's Skills tab shows its number before the list is
-        opened (Daptrius, board, 2026-11-17): JP-only skills included, as
+        opened (team board, 2026-11-17): JP-only skills included, as
         GET /skills lists them, though `skills` here is global's only."""
         body = self.fetch()
         self.assertEqual(body["skill_count"], Skill.objects.shown().count())
