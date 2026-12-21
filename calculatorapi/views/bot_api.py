@@ -348,6 +348,7 @@ def bot_blocked_term(request):
 #                         the worker no longer writes it, the old record stays)
 # weekly:<yyyymmdd>       one Monday summary per week
 # digest:<yyyymmdd>       one daily digest per day
+# database:<yyyymmdd>     one Monday post of the database's numbers per week
 # deploy:<uuid>           one #calc-dev-log line per DigitalOcean deployment
 # announce:<moment key>   one post per banner/event milestone (announcements.py)
 _DIGITS = r"[0-9]{5,25}"
@@ -356,6 +357,7 @@ WORKER_KEYS = {
     "upnext": _DIGITS,
     "weekly": r"[0-9]{8}",
     "digest": r"[0-9]{8}",
+    "database": r"[0-9]{8}",
     "deploy": r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
     "announce": r"(banner|cm|loh|campaign|legend_races)-[0-9]{1,12}-[a-z_]{4,40}",
 }

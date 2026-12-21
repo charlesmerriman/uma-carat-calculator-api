@@ -65,3 +65,12 @@ class SiteApiTests(unittest.IsolatedAsyncioTestCase):
         await self.server.close()
         with self.assertRaises(SiteUnavailable):
             await self.api.reports()
+
+    async def test_a_refused_claim_is_logged_and_a_taken_one_is_not(self):
+        self.status = 404
+        with self.assertLogs("bot.api", "WARNING") as logs:
+            await self.api.claim("database:20261221", 1)
+        self.assertIn("database:20261221", logs.output[0])
+        self.status = 409
+        with self.assertNoLogs("bot.api", "WARNING"):
+            await self.api.claim("database:20261221", 1)
