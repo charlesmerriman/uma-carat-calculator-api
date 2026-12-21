@@ -49,11 +49,12 @@ features:
 - buildpack-stack=ubuntu-22
 # ── Running a one-off data repair against production ────────────────────────
 #
-# NOT PART OF THE LIVE SPEC. Production has no `jobs:` block — this is a recipe,
-# kept here because it is the only way to reach the production database without
-# a shell: the app's database is an App Platform *dev* database, with no
-# external endpoint and no trusted-sources list to add an IP to. It was applied
-# once on 2026-08-17 to run `fix_support_card_variants --dry-run`, then removed.
+# NOT PART OF THE LIVE SPEC. Production has no `jobs:` block — this is a recipe.
+# The database accepts connections from this app only (above), so a command has
+# to run inside the app. `doctl apps console` does that for a small one, but it
+# shares the web container's memory; a job gets a container of its own. It was
+# applied once on 2026-08-17 to run `fix_support_card_variants --dry-run`, then
+# removed.
 #
 # POST_DEPLOY runs once per deployment, after the service is healthy. Any
 # command run this way MUST be idempotent and MUST exit 0 when it has nothing to
@@ -233,12 +234,12 @@ services:
     value: umacaratcalculator.com,www.umacaratcalculator.com,umamusme-calculator-7zdcg.ondigitalocean.app
   # Origin of the SPA. The backend derives OAUTH_REDIRECT_URI from this as
   # "<FRONTEND_URL>/auth/callback", which must match the redirect URI registered
-  # in the Google and Discord consoles EXACTLY — including the scheme and the
+  # in the Google, Discord and Patreon consoles EXACTLY — including the scheme and the
   # absence of a trailing slash.
   - key: FRONTEND_URL
     scope: RUN_TIME
     value: https://umacaratcalculator.com
-  # The path the ingress below serves this API under. App Platform strips it
+  # The path the ingress above serves this API under. App Platform strips it
   # before a request reaches Django, so the OpenAPI schema is told explicitly;
   # without it Swagger UI's "Try it out" would call the static site instead.
   - key: API_PUBLIC_PREFIX
@@ -254,8 +255,8 @@ services:
   # to the deployed site. Consequence: a signed-in local frontend writes to the
   # live database. See backend/docs/auth-and-privacy.md.
   #
-  # The old App Platform hostname is not listed, so sign-in there is refused
-  # with a 400 even though the site still loads. OAUTH_ALLOWED_REDIRECT_URIS is
+  # The old App Platform hostname is not listed, and needs no entry: the ingress
+  # redirects it to the apex. OAUTH_ALLOWED_REDIRECT_URIS is
   # {derived OAUTH_REDIRECT_URI} + these, so moving FRONTEND_URL again silently
   # drops the previous host unless it is added here.
   #
@@ -398,6 +399,11 @@ services:
   # to CONTENT_MODELS is granted on the deploy that creates its table, with no
   # console step to remember. Idempotent, and it runs AFTER migrate on purpose:
   # before the table exists the model has no permissions to grant.
+  #
+  # import_game_data and the link_* commands come next: the committed game
+  # files, then a picture for each row still without one. link_borderless_art
+  # and link_event_art skip themselves when the Space can't be listed, so
+  # storage trouble there never stops a deploy (docs/development.md).
   #
   # prune_visitor_hashes sits last since 2026-10-09. The privacy policy promises
   # visitor hashes are deleted after 90 days, and before this nothing ran the

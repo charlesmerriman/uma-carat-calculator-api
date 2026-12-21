@@ -1,9 +1,10 @@
 # The Discord bot worker
 
 The always-on half of the site's Discord bot: it answers moderators' clicks on report
-cards and the `/mod` commands. Django sends the cards and edits them; this process
-listens (Discord only delivers clicks over a connection that stays open, which a web
-server can't hold). Plan and decisions: `discord-bot-plan.md` in the private notes repo.
+cards and the `/mod` commands (`reports`, `post`, `unblock`, `term`). Django sends the
+cards and edits them; this process listens (Discord only delivers clicks over a connection
+that stays open, which a web server can't hold). Plan and decisions: `discord-bot-plan.md`
+in the private notes repo.
 
 It never imports Django. It reaches the site over HTTPS through the bot API
 (`../calculatorapi/views/bot_api.py`) with the shared secret `BOT_API_SECRET`.

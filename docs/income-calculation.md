@@ -3,17 +3,15 @@
 > **Where these numbers live now.** Every flat rate and schedule on this page is
 > a field on the `CalculationConstants` singleton, editable in Django admin under
 > **Configuration → Calculation constants** and served to the frontend on every
-> `/calculator-data` request — changing one no longer needs a deploy. The model's
-> field defaults are the current calibration and each carries a `help_text`
-> naming the source spreadsheet cell. The per-rank and per-event amounts (rank
+> `/calculator-data` request, so changing one needs no deploy. The constants in
+> `frontend/src/constants/gameConstants.ts` are only the fallback for when the API
+> doesn't send them (`DEFAULT_CONSTANTS`). The model's field defaults are the
+> current calibration, except `misc_earnings_monthly`: it defaults to 1,800 and is
+> set to 2,700 in the admin. The per-rank and per-event amounts (rank
 > tables, event rewards, campaign products) remain ordinary rows as
 > described below.
->
-> One of those constants (`misc_earnings_monthly`) is known to differ from the
-> sheet and is deliberately left at our current value until the parity harness
-> can measure the change — see the `/sheet-parity` skill.
 
-This document records the game mechanics behind every carat and ticket income source encoded in the backend fixtures and reflected in the frontend projection engine. Update this file whenever real game values change.
+This document records the game mechanics behind every carat and ticket income source the frontend projection engine counts. Update this file whenever real game values change.
 
 ---
 
@@ -21,16 +19,17 @@ This document records the game mechanics behind every carat and ticket income so
 
 Every day grants **75 carats**.
 
-On top of that, certain days within a rolling 7-day cycle grant bonuses. The cycle is anchored to the current date (the day the user opens the calculator):
+On top of that comes the weekly login bonus, **150 carats a week** (`weekly_bonus_carats`). The
+projection spreads it evenly rather than paying it on particular days, so every day is worth
+75 + 150/7, about 96.4 carats, and no estimate depends on which weekday the calculator is
+opened. The whole sum from today to a banner's end is rounded up to the next 10, once
+(`cumulativeDailyCarats` in `frontend/src/utils/cumulativeIncome.ts`):
 
-| Days since anchor (mod 7) | Bonus |
+| Days to the banner's end | Carats |
 |---|---|
-| 0 (first day of each week) | +25 carats |
-| 3 | +25 carats |
-| 5 | +25 carats |
-| 6 (last day of each week) | +75 carats |
-
-The cycle repeats every 7 days. Day 0 is anchored to the day the user opens the calculator.
+| 1 | 100 |
+| 7 | 680 |
+| 30 | 2,900 |
 
 ---
 
@@ -55,26 +54,24 @@ purchases from the Selectors page — see "Campaign purchases" at the end of thi
 document.)
 
 Its schedule is a rolling 30-day cycle **anchored to the day the user opens the calculator**,
-identical to the 50-Day Login Bonus machinery below (`calculateIntervalOccurrences`). The first
+like the 50-Day Login Bonus below (`dailyCaratPackCounts`). The first
 payout lands on day 30, then day 60, day 90, and so on — never on day 0, since the pack the
 user holds *today* is assumed to be already reflected in the paid-carat balance they entered.
 A banner ending sooner than 30 days out therefore sees no purchase bonus at all. Anchoring to
 today rather than to each banner's window keeps the payout instants absolute, so adding or
-removing banners never changes the total. Constants: `DAILY_CARAT_PACK_PER_DAY`,
-`DAILY_CARAT_PACK_PAID_CARATS` / `DAILY_CARAT_PACK_CYCLE_DAYS` in
-`frontend/src/constants/gameConstants.ts`.
+removing banners never changes the total. Constants: `daily_carat_pack_per_day`,
+`daily_carat_pack_paid_carats` and `daily_carat_pack_cycle_days`.
 
 ---
 
 ## Misc Earnings Approximation (daily drip after a 30-day ramp-in, toggle — on by default)
 
-A flat **`misc_earnings_monthly / 30` carats per day** — 90 with the live value of 2,700 —
+A flat **`misc_earnings_monthly / 30` carats per day, rounded down** (90 with the live value of 2,700),
 approximating miscellaneous earnings the projection doesn't
-model individually — gifts, Team Trials extras, and career-mode rewards. This mirrors the
-source sheet's "Misc Earnings" figure, which the projection is calibrated against; the
-sheet accrues it per-day in exactly this way.
+model individually — gifts, Team Trials extras, and career-mode rewards. It began as the
+source sheet's "Misc Earnings" figure.
 
-Gated behind the user's `misc_earnings` boolean (`CustomUser.misc_earnings`,
+Gated behind the user's `misc_earnings` boolean (on `GameStats`,
 `default=True`). A player who earns more or less than the estimate can type their own
 monthly figure, `custom_misc_earnings_monthly` (on `GameStats`, NULL = the constant); it
 replaces `misc_earnings_monthly` in the same `/ 30` formula and waits out the same ramp-in. Unlike the other flat incomes here, it is **not** credited on
@@ -83,9 +80,8 @@ after a **30-day ramp-in anchored to the day the user opens the calculator**, ev
 day earns that amount. Days 1–30 earn nothing (so a banner ending inside the ramp-in gets none of
 it) and the drip starts on day 31. Anchoring to today rather than to each banner's window
 keeps the drip's start instant absolute, so adding or removing banners never changes the
-total — see `countDaysAfterDelay`, which clamps each window's start forward to that
-instant before counting days. Constants: `MISC_EARNINGS_PER_DAY` /
-`MISC_EARNINGS_DELAY_DAYS` in `frontend/src/constants/gameConstants.ts`.
+total — see `miscEarningsDays` in `frontend/src/utils/cumulativeIncome.ts`, which counts days
+from that instant. Constants: `misc_earnings_monthly` and `misc_earnings_delay_days`.
 
 > **Why a drip, not a lump.** This previously paid **1,800 every 30 days**. Same long-run
 > rate (60 × 30 = 1,800), but the lump produced a 0–1,800 sawtooth against the sheet: a
@@ -98,11 +94,11 @@ instant before counting days. Constants: `MISC_EARNINGS_PER_DAY` /
 
 Each month the in-game shop lets you buy **4 uma tickets** and **4 support tickets** with a
 currency the calculator doesn't track, so when enabled these are credited as pure ticket
-income at **no carat cost**. Gated behind `CustomUser.monthly_shop_tickets` (`default=True`).
-Credited on the **2nd of each month** (`MONTHLY_SHOP_TICKET_DAY`) via
-`calculateDayOfMonthOccurrences` — *not* on the month boundary Club Rank uses. Constants
-`MONTHLY_SHOP_UMA_TICKETS` / `MONTHLY_SHOP_SUPPORT_TICKETS` in
-`frontend/src/constants/gameConstants.ts`.
+income at **no carat cost**. Gated behind `monthly_shop_tickets` (on `GameStats`, `default=True`).
+Credited on the **2nd of each month** (`monthly_shop_restock_day`), *not* on the month boundary
+Club Rank uses, starting with next month's: this month's restock is never counted
+(`shopMonths` in `frontend/src/utils/cumulativeIncome.ts`). Constants:
+`monthly_shop_uma_tickets` and `monthly_shop_support_tickets`.
 
 **Setting your own count.** The 4 + 4 above is the DEFAULT purchase
 (`CalculationConstants.monthly_shop_uma_tickets` / `_support_tickets`, the sheet's figure). The
@@ -124,16 +120,15 @@ universal income (like the base daily carats), so there is **no toggle** — it 
 applies.
 
 Its schedule is a rolling 50-day cycle **anchored to the day the user opens the
-calculator**, the same machinery as the Daily Carat Pack purchase bonus
-(`calculateIntervalOccurrences` — Misc Earnings drips daily instead). The first payout
+calculator**, counted the same way as the Daily Carat Pack purchase bonus
+(`loginAndGiftCounts`; Misc Earnings drips daily instead). The first payout
 lands on day 50, then day 100, day 150,
 and so on — never on day 0, since the campaign the user is partway through right now is
 assumed already reflected in the balance they entered. A banner ending sooner than 50 days
 out therefore earns none of it. Anchoring to today rather than to each banner's window
 keeps the payout instants absolute, so adding or removing banners never changes the total.
 
-Constants: `FIFTY_DAY_LOGIN_PER_CYCLE` / `FIFTY_DAY_LOGIN_CYCLE_DAYS` in
-`frontend/src/constants/gameConstants.ts`.
+Constants: `fifty_day_login_carats` and `fifty_day_login_cycle_days`.
 
 ---
 
@@ -143,12 +138,11 @@ Constants: `FIFTY_DAY_LOGIN_PER_CYCLE` / `FIFTY_DAY_LOGIN_CYCLE_DAYS` in
 Day, the reciprocal gift a month later). Both are universal income with **no toggle**,
 credited in full on the day itself.
 
-Unlike the rolling-cycle incomes above, these are fixed calendar dates, so they use
-`calculateAnnualDateOccurrences` — absolute annual instants, counted the same half-open
-`(start, end]` way as the 1st-of-month incomes so a gift date landing on a banner
-boundary is paid by exactly one window. Constants: `VALENTINES_CARATS`, `VALENTINES_MONTH`
-(0-indexed, so `1` = February), `VALENTINES_DAY` and `WHITE_DAY_CARATS`, `WHITE_DAY_MONTH`
-(`2` = March), `WHITE_DAY_DAY` in `frontend/src/constants/gameConstants.ts`.
+Unlike the rolling-cycle incomes above, these are fixed calendar dates: a banner counts the next
+one on or after today, plus one more for each full year after it (`loginAndGiftCounts` in
+`frontend/src/utils/cumulativeIncome.ts`). Constants: `valentines_carats`, `valentines_month`
+(1-indexed, so `2` = February), `valentines_day` and `white_day_carats`, `white_day_month`
+(`3` = March), `white_day_day`.
 
 > **Where White Day's 500 comes from.** The source sheet doesn't expose it as a settings
 > cell — it buckets both gifts into its "50 Day Login Bonus" column. That column reads 150
@@ -165,30 +159,30 @@ boundary is paid by exactly one window. Constants: `VALENTINES_CARATS`, `VALENTI
 
 ---
 
-## Training Pass (monthly, day 24)
+## Training Pass (monthly)
 
-> **Available from August 15, 2027.** No training pass income is projected for any period before this date — neither the paid reward nor the free tier.
+> **Available from `training_pass_start_date`** (August 15, 2027 by default; the admin holds the live date). No training pass income is projected for any period before this date — neither the paid reward nor the free tier.
 
 Carats and tickets behave differently: the paid carat reward **replaces** the free tier's, while the tickets **stack** on top of it. The SSR shard is a third case again — paid tier only, with no free-tier amount to stack on.
 
 | State | Carats | Uma tickets | Support tickets | SSR shards |
 |---|---|---|---|---|
-| Training pass active | **+2,200** on the 24th of each month (**1,850 free + 350 paid**) | **4/month** (2 free + 2 paid bonus) | **4/month** (2 free + 2 paid bonus) | **1/month** |
-| No training pass | **+500** per calendar month (free tier, all free carats) | **2/month** | **2/month** | none |
+| Training pass active | **+2,200** a month (**1,850 free + 350 paid**) | **4/month** (2 free + 2 paid bonus) | **4/month** (2 free + 2 paid bonus) | **1/month** |
+| No training pass | **+500** a month (free tier, all free carats) | **2/month** | **2/month** | none |
 
 The 500-carat figure is the free tier of the Training Pass — it applies to all accounts once the feature launches, regardless of whether the paid pass is active. The same is true of the 2 free-tier tickets of each type. The shard is not: it is a paid-pass perk, so a free-tier account earns none.
 
 **The SSR shard is the only uncap income that is not dated.** Every other shard in the projection comes from an event's reward amounts or a Champions Meeting / League of Heroes payout, all of which land on a specific instant. The pass's shard is monthly, on the same clock as its carats and tickets, so it does not go through the event/race accrual at all — it is added by `cumulativeTrainingPassIncome` and reaches all three places that report shards (the banner rows, the "Income & Resources" tiles, and the Uncap Crystals panel) from that one helper. Constant: `training_pass_paid_ssr_shards`, mirrored by `TRAINING_PASS_PAID_SSR_SHARDS` in `frontend/src/constants/gameConstants.ts`.
 
-**Free/paid carat split.** Like the Daily Carat Pack, part of the paid pass's reward is purchased currency: 350 of the 2,200 land in the **paid** balance (the only one that can buy discounted pulls), the other 1,850 in the free balance. The free tier's 500 is entirely free carats. The 2,200 total is unaffected, so with the default toggles (discounted pulls off, full-price paid pulls on) projections are unchanged — the split only matters to accounts using discounted pulls. Constants: `TRAINING_PASS_MONTHLY_FREE_CARATS` / `TRAINING_PASS_MONTHLY_PAID_CARATS` in `frontend/src/constants/gameConstants.ts`, with `TRAINING_PASS_MONTHLY_REWARD` derived from their sum.
+**Free/paid carat split.** Like the Daily Carat Pack, part of the paid pass's reward is purchased currency: 350 of the 2,200 land in the **paid** balance (the only one that can buy discounted pulls), the other 1,850 in the free balance. The free tier's 500 is entirely free carats. The split matters wherever only paid carats can pay: discounted pulls and step-ups. Constants: `training_pass_monthly_free_carats` and `training_pass_monthly_paid_carats`; the free tier's 500 is `monthly_base_reward`.
 
-**Payout day.** All tickets — free tier included — are delivered on the 24th, because the pass resets as a unit. The free tier's 500 carats remain on the 1st of the month, so a free-tier account draws its carats and its tickets on different days. Constants: `TRAINING_PASS_FREE_UMA_TICKETS`, `TRAINING_PASS_FREE_SUPPORT_TICKETS`, `TRAINING_PASS_PAID_BONUS_UMA_TICKETS`, `TRAINING_PASS_PAID_BONUS_SUPPORT_TICKETS` in `frontend/src/constants/gameConstants.ts`.
+**Payout day.** Carats, tickets and the shard share one count: complete months from today or from the launch, whichever is later (`trainingPassMonths` in `frontend/src/utils/cumulativeIncome.ts`). With an August 15 launch, a banner ending September 14, 2027 has earned nothing from the pass and one ending September 15 has earned one month. Constants: `training_pass_free_uma_tickets`, `training_pass_free_support_tickets`, `training_pass_paid_bonus_uma_tickets`, `training_pass_paid_bonus_support_tickets`.
 
 ---
 
 ## Club Rank (monthly, 1st of each month)
 
-Paid once per calendar month on the 1st. The projection counts how many month boundaries fall between the previous banner's end date and the current banner's end date.
+Paid once per calendar month on the 1st. The projection counts the 1sts after today, up to the banner's end.
 
 | Rank | Monthly income (carats) |
 |---|---|
@@ -207,7 +201,7 @@ Paid once per calendar month on the 1st. The projection counts how many month bo
 
 ## Team Trials Rank (weekly, every Monday)
 
-Paid once per week on Monday. The projection counts how many Mondays fall in the window.
+Paid once per week on Monday. The projection counts the Mondays after this week's, up to the banner's end.
 
 | Rank | Weekly income (carats) |
 |---|---|
@@ -223,7 +217,7 @@ Paid once per week on Monday. The projection counts how many Mondays fall in the
 
 ## Champions Meeting Rank (per event)
 
-Paid once per Champions Meeting event. The projection adds this payout for each `ChampionsMeeting` whose `end_date` falls within the window. Placements grant both carats and pull tickets; the in-game pull-ticket reward is split evenly between uma and support tickets.
+Paid once per Champions Meeting event. The projection adds the part of it paid by the banner's end ("Rewards paid day by day" below). Placements grant both carats and pull tickets; the in-game pull-ticket reward is split evenly between uma and support tickets.
 
 | Placement | Carats | Uma tickets | Support tickets |
 |---|---|---|---|
@@ -244,7 +238,7 @@ that change with the event number" below.
 
 ## League of Heroes Rank (per event)
 
-Paid once per League of Heroes event. The projection adds this payout for each `LeagueOfHeroes` whose `end_date` falls within the window. Ranks grant both carats and pull tickets; the in-game pull-ticket reward is split evenly between uma and support tickets.
+Paid once per League of Heroes event. The projection adds the part of it paid by the banner's end ("Rewards paid day by day" below). Ranks grant carats, pull tickets and, on the higher ranks, SR and SSR shards (`sr_shard_amount` / `ssr_shard_amount`, not in the table); the in-game pull-ticket reward is split between uma and support tickets, an odd one going to support.
 
 | Rank | Carats | Uma tickets | Support tickets |
 |---|---|---|---|
@@ -317,8 +311,10 @@ the instants its days pay (`calculatorapi/race_payouts.py`, the one place that k
 | LoH | 8 | main-stage days 1 to 6 at the start of each day, second stage 1 at start + 7 days, second stage 2 at the row's `date` |
 
 Every day pays at the reset that OPENS it (a teammate, 2026-10-29), so the last payout, the
-row's `date`, is 24 hours before the listed end for both kinds. Worked example, CM 22
-(11/21 22:00 UTC to 11/27 21:59:59): rounds on 11/21, 11/22, 11/23 and 11/24, nothing on
+row's `date`, is 23:59:59 before the listed end for both kinds (`RACE_REWARD_LEAD_TIME` in
+`calculatorapi/ledger.py`; a full 24 hours would date it one second before the reset that pays
+it, a banner's closing second, and credit it to a banner that closes before it is paid).
+Worked example, CM 22 (11/21 22:00 UTC to 11/27 21:59:59): rounds on 11/21, 11/22, 11/23 and 11/24, nothing on
 the gap day, the finals with the tickets and shards on 11/26. Until 2026-10-29 the early
 days paid at the END of their day, one day late, and an LoH's last day at its listed end.
 An event with no start date pays everything at `date`.
@@ -382,8 +378,8 @@ dropped the model, the curve and its constants (migration `0163_drop_game_events
 After recording the forecast for a banner, the projection deducts the pull cost. Carats are
 tracked as two separate balances: **free carats** (`current_carat`, which receive nearly all
 income) and **paid carats** (`current_paid_carat`, purchased with money — they grow only from
-the Daily Carat Pack's 500-carat purchase bonus every 30 days and the paid Training Pass's
-350 carats on the 24th).
+the Daily Carat Pack's 500-carat purchase bonus every 30 days, the paid Training Pass's 350
+carats a month and, when they are included in the projection, campaign purchases).
 The spend order for a banner's `number_of_pulls`, after subtracting the banner's `free_pulls`,
 is:
 
@@ -409,8 +405,9 @@ signalling an unaffordable plan (which cascades to later banners). See
 banner's "Max Pulls" figure from the same strategy.
 
 Constants: `PULL_COST_CARATS` (150) and `DISCOUNTED_PULL_COST_CARATS` (50) in
-`frontend/src/constants/gameConstants.ts`. Toggles live on `CustomUser`
-(both `default=True`, as are the other two projection toggles).
+`frontend/src/constants/gameConstants.ts`. The three toggles live on `GameStats`, all
+`default=True`. A planned row can override them for itself with `tickets_to_use` and
+`paid_carat_use` (`rowSpendSettings` in `frontend/src/utils/rowOptions.ts`).
 
 **Daily pulls on banners outside the plan** (`daily_pulls_other_uma_banners`,
 `daily_pulls_other_support_banners`, both `default=False`) spend 50 paid carats a day on
@@ -448,22 +445,22 @@ Constants live on `CalculationConstants` (editable in admin, served on every req
 | `step_up_cost_step_1` … `_5` | 500 / 700 / 1000 / 1300 / 1500 | One round of the ladder |
 | `step_up_pulls_per_step` | 10 | Each step is a 10-pull |
 | `step_up_target_rate` | 0.003 | The ~3% pool rate split across the player's 10 picks |
-| `step_up_max_rounds` | 7 | Sanity bound on absurd data, **not** the live constraint |
+| `step_up_max_rounds` | 7 | Not read by the engine today |
 
-The live ceiling is a step-up's own `banner_count * 5`, which is always lower —
-`step_up_max_rounds` exists only to stop a mis-entered `banner_count` producing an absurd
-projection.
+The ceiling is a step-up's own `banner_count * 5`.
 
 ### Rate-up rates (odds only, no carats)
 
-An ordinary banner's odds read the rate-up rule's six constants, also on
+An ordinary banner's odds read the rate-up rule's ten constants, also on
 `CalculationConstants`. They move no carat total, only the copy-count strip:
 
 | Constant | Default | Meaning |
 |---|---|---|
 | `rate_up_rate_3` / `rate_up_pool_3` | 0.0075 / 0.03 | ★3 / SSR: each card's rate, and the most they share |
-| `rate_up_rate_2` / `rate_up_pool_2` | 0.0225 / 0.03 | ★2 / SR |
-| `rate_up_rate_1` / `rate_up_pool_1` | 0.0375 / 0.05 | ★1 / R |
+| `rate_up_rate_2` / `rate_up_pool_2` | 0.0225 / 0.03 | ★2 umas |
+| `rate_up_rate_1` / `rate_up_pool_1` | 0.0375 / 0.05 | ★1 umas |
+| `support_rate_up_rate_2` / `support_rate_up_pool_2` | 0.0225 / 0.03 | SR support cards |
+| `support_rate_up_rate_1` / `support_rate_up_pool_1` | 0.0375 / 0.05 | R support cards |
 
 The rule, its exceptions and where the numbers came from: `data-model.md`, "Rate-up rates".
 
@@ -497,9 +494,9 @@ is byte-identical to what it was before the feature existed.
 | 1500 Carat Pack | $14 | 1,500 | 1.1x |
 | Spark Enhancement | $21 | 1,500 | 1.1x |
 
-Selector tiers are Free ($0, 0 carats), $21 (1,500 paid carats) and $70 (7,500 paid
-carats), each granting one selector ticket. Confirmed against the sheet's own totals: the
-1st Anniversary's two $21 selectors sum to "3,000 Carats / $42".
+Each selector product grants one selector ticket. The product rows hold these tiers today:
+Free ($0, 0 carats), $10 (700 paid carats, uma only), $21 (1,500) and $70 (5,000, less than
+the 7,500 of the $70 carat pack).
 
 **Webstore bonus.** When `webstore_bonus` is on, each pack's carats are multiplied by its
 own rate — and the two halves are **different currencies**. The pack's own carats stay
@@ -529,5 +526,5 @@ cutoffs are different resources — see
 `frontend/docs/resource-projection-logic.md` and `frontend/src/utils/selectorTickets.ts`.
 
 **Deliberately excluded from `useAverageMonthlyIncome`.** Purchases are one-off events,
-not recurring income; averaging them would corrupt the monthly strip. This is the one
-place the "mirror every new income source in both hooks" rule is broken on purpose.
+not recurring income; averaging them would corrupt the monthly strip. Every other income source
+is in both the rows and the strip.

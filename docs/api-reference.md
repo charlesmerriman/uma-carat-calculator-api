@@ -13,7 +13,7 @@ Token authentication is required for all protected endpoints. Include the token 
 Authorization: Token <token>
 ```
 
-Read-only reference endpoints (rank tables, events, League of Heroes) and `GET /calculator-data` are public. Note that a request carrying an *invalid* token still returns `401` even on public endpoints — DRF authenticates the token before checking permissions. Clients should drop a rejected token and retry without one.
+The read-only reference endpoints ("Reference Data" below) and `GET /calculator-data` are public. Note that a request carrying an *invalid* token still returns `401` even on public endpoints — DRF authenticates the token before checking permissions. Clients should drop a rejected token and retry without one.
 
 **Any route may answer `429`** with `{"detail": "Too many requests. Try again in a few minutes."}`
 and a `Retry-After` header (seconds). That's the per-visitor request limit
@@ -35,7 +35,7 @@ Ordinary accounts are created and authenticated **only** through Google, Discord
 
 ### `GET /auth/<provider>/start`
 
-Public. `<provider>` is `google` or `discord`. Returns the provider consent URL to redirect the browser to, plus the signed `state` the caller must echo back.
+Public. `<provider>` is `google`, `discord` or `patreon`. Returns the provider consent URL to redirect the browser to, plus the signed `state` the caller must echo back.
 
 **Query parameters**
 
@@ -78,7 +78,7 @@ Public. Redeems the one-time authorization code and returns an API token. The co
 
 **Response `404`** — unknown provider.
 
-The redirect URI is derived server-side as `<FRONTEND_URL>/auth/callback` and must match the value registered in the provider console exactly.
+The token exchange repeats the redirect URI the login started with, read back from the signed `state`: `settings.OAUTH_REDIRECT_URI` (`<FRONTEND_URL>/auth/callback`), or the allowlisted one given to `start`. It must match the value registered in the provider console exactly.
 
 ---
 
@@ -104,17 +104,22 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "username": "user_a3f9c1",
   "display_name": "Rhondal",
   "show_supporter_badge": true,
+  "show_name_on_supporters": true,
+  "show_shared_plans_on_card": false,
   "avatar_url": "https://…/media/umas/special-week.png",
+  "avatar_layers": null,
   "oshis": [
-    { "position": 0, "id": 42, "name": "Special Week", "image": "https://…/media/umas/special-week.png" }
+    { "position": 0, "id": 42, "name": "Special Week", "image": "https://…/media/umas/special-week.png", "layers": null }
   ],
-  "oshi_slots": 1,
+  "oshi_slots": 3,
   "oshi_uma_ids": [42, 57],
   "oshi_variants": true,
   "ad_free": true,
   "early_access": true,
   "guide_editor": false,
   "site_admin": { "on": false, "sections": [], "pages": [], "unlock": "none" },
+  "unread_notifications": 0,
+  "notifications_off": [],
   "linked_providers": [
     { "provider": "google", "linked_at": "2026-07-02" },
     { "provider": "patreon", "linked_at": "2026-09-08" }
@@ -164,9 +169,13 @@ meaning anything instead of rendering a signed-in shell around nothing.
   account the owner granted it in the admin (`CustomUser.early_access`, which
   opens nothing else a supporter gets) (`benefits.early_access_for`). It says
   WHO; each PvP guide says WHAT is still early (`PvpGuide.visibility`, sent per event as
-  `guide_visibility` / `guide_tools_public`, since 2026-11-02). A Supporters guide and its
+  `guide_visibility`, since 2026-11-02). A Supporters guide and its
   comments are refused on the server to an account without it (`guide_access.can_read`);
-  My team and the Gallery stay page-only gates.
+  `/team-trials/*` refuses the same way for a player's own data, and `/rankings/*` sends
+  everyone else a shortened list. My team, CM Runs and the Gallery are not held back for early
+  access on any event, since 2026-12-03 (CM Runs still needs an account);
+  `guide_tools_public`, the switch that used to open them, is still sent, no longer read by the
+  site.
 - **`guide_editor`** is whether the PvP page offers this account the guide
   editor: `true` for a staff account and nobody else (`pvp_guide_editing.can_edit`;
   the content-editor permission alone does not count). The client draws the Edit
@@ -178,7 +187,8 @@ meaning anything instead of rendering a signed-in shell around nothing.
   the keys of the Admin panel pages this account may open, in order (`today`,
   `content`, `site`, `people`, `history`; `site_admin/registry.py`): a page opens when
   the account's own Django admin permissions let it view one table on it. `people` is
-  tier B and opens for nobody until the authenticator unlock exists. **`unlock`** is
+  tier B and opens for nobody until the authenticator unlock exists. **`pages`** is the same
+  answer in the panel's newer page list ("Admin mode" below). **`unlock`** is
   that unlock's state, `"none"` until then. Every Admin mode route checks again server
   side through `site_admin/access.can`.
 - **`avatar_url`** (top level) is the picture to show in the navbar: the first
@@ -216,8 +226,8 @@ entitlement must never be answerable from.
 
 ### `PATCH /account`
 
-Protected. Changes the two preferences an account has. Partial: send one field
-or both. **Responds `200` with the same body as `GET /account`**, already
+Protected. Changes the preferences an account has. Partial: send any of the six
+fields below. **Responds `200` with the same body as `GET /account`**, already
 reflecting the write.
 
 **Request** — any subset of:
@@ -229,13 +239,19 @@ reflecting the write.
   `notifications.KINDS` (`comments`, `changelog`, `banner_confirmed`, `banner_started`,
   `banner_ending`, `pvp_registration`, `pvp_guide`, `new_video`). `400` for an unknown key; stored once
   each, in that order. `GET /account` answers with it and with `unread_notifications`.
+- **`show_supporter_badge`**, **`show_name_on_supporters`**, **`show_shared_plans_on_card`**:
+  booleans. The first shows their tier and look beside their gallery posts and comments, the
+  second names them on `/supporters`. The third is retired with the old share links: still
+  stored, read by nothing.
 
 - **`display_name`** — stripped of surrounding whitespace, at most 32
   characters, `""` to clear. `400` for a name containing control or invisible
   characters (zero-width spaces, bidi overrides and the like); the zero-width
   joiner is allowed so multi-person emoji work. **Unique, ignoring case**: `400`
   with `"That name is taken."` if another account goes by it or has it as their
-  handle. Re-saving your own name is fine; blank never collides.
+  handle. Re-saving your own name is fine; blank never collides. Also `400`: a name with a
+  blocked term, and `""` while the account has a gallery post up (`"Take your gallery posts
+  down first."`).
 - **`oshis`** — the **whole ordered list** of uma ids, replacing what was
   stored; the first becomes the picture. `[]` clears them. `400` for an unknown
   id, a uma with no image, a repeated id, or a list longer than seven.
@@ -255,7 +271,7 @@ reflecting the write.
   have their own route (`PATCH /calculator-data`).
 - Errors come back in DRF's per-field shape, `{"display_name": ["…"]}`, unlike
   the `{"error": "…"}` of the other account routes: this one backs a form.
-- `401` anonymous. Staff may set both like anyone else.
+- `401` anonymous. Staff may set all of them like anyone else.
 
 ---
 
@@ -264,9 +280,14 @@ reflecting the write.
 Protected. Removes the caller's account. **`204`**, no body.
 
 - **Gone, by cascade:** the account row, its API token (the request's own token
-  stops working immediately), its `SocialAccount` rows, its oshis
-  and every planned banner, purchase and step-up selection. Signing in again
-  with the same provider creates a fresh, empty account.
+  stops working immediately), its `SocialAccount` rows, its oshis, its plans with
+  every planned banner, purchase and step-up selection, and its teams, runs, veterans,
+  roster and Team Trials data. Signing in again with the same provider creates a fresh, empty
+  account.
+- **Gone first, by `gallery.erase_users`:** their gallery posts, votes, saves and
+  comments, their community guides' working copies, and what the bell told them. A comment
+  others replied to stays as "[deleted]", with no text and no author; reports they made stay
+  with the reporter cleared.
 - **Kept, with the pointer to the account cleared:** their `PatreonSupporter`
   row (`linked_user` → null — the same treatment as an unlink, a lapse or a
   purge; that table is not ours to delete from).
@@ -295,7 +316,9 @@ sign-in salt — and carries the id of the user it was minted for.
 
 ### `POST /account/link/<provider>/complete`
 
-Protected. Redeems the one-time code and attaches the identity.
+Protected, on the same 20/hour budget as `start`. Redeems the one-time code and attaches the
+identity. Linking Patreon also looks for the person's pledge straight away, running the
+supporters sync once if the table doesn't know them, so a new supporter has their perks now.
 
 **Request** `{ "code": "...", "state": "..." }`
 
@@ -369,6 +392,8 @@ in that module).
   "banner_uma_data":             [ BannerUma ],
   "banner_support_data":         [ BannerSupport ],
   "banner_step_up_data":         [ BannerStepUp ],
+  "user_plans":                  [ Plan ],
+  "active_plan_id":              12,
   "user_planned_banner_data":    [ UserPlannedBanner ],
   "champions_meeting_data":      [ ChampionsMeeting ],
   "league_of_heroes_event_data": [ LeagueOfHeroes ],
@@ -377,7 +402,9 @@ in that module).
   "anniversary_event_data":      [ AnniversaryEvent ],
   "scenario_data":               [ Scenario ],
   "daily_legend_race_data":      [ DailyLegendRaceRelease ],
+  "legend_race_event_data":      [ LegendRaceEvent ],
   "story_event_data":            [ StoryEvent ],
+  "character_nicknames":         { "1007": ["Golshi"] },
   "user_planned_purchase_data":  [ UserPlannedPurchase ],
   "user_step_up_selection_data": [ UserStepUpSelection ],
   "income_ledger":               [ IncomeLedgerRow ],
@@ -387,7 +414,10 @@ in that module).
 
 `user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. Step-up selections are the account's whichever plan is open.
 
-`user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `story_event_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
+`user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `legend_race_event_data`, `story_event_data`, `banner_step_up_data`, `banner_timeline_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
+
+`character_nicknames` maps a character id to the names players call her by. Search matches
+them; nothing displays them.
 
 ---
 
@@ -490,7 +520,7 @@ exits it normally, so Django would otherwise commit the accepted half.
 }
 ```
 
-Rank fields accept the integer primary key of the corresponding rank row. Exactly one of `banner_uma` / `banner_support` must be non-null per planned banner row (enforced by both the serializer and a DB check constraint).
+Rank fields accept the integer primary key of the corresponding rank row. Exactly one of `banner_uma` / `banner_support` / `banner_step_up` must be non-null per planned banner row (enforced by both the serializer and a DB check constraint). On a `banner_step_up` row `number_of_pulls` counts STEPS, not pulls.
 
 `reserved_copies` is how many copies the user plans to take with a selector ticket or an
 SSR crystal rather than by pulling. Only the count is stored — which resource pays is
@@ -525,8 +555,9 @@ value), and each one's unset value is the behaviour from before it existed:
 
 For a planned purchase, **at most one** of `target_uma` / `target_support` may be set, it
 must match the product's type, and a carat pack may have neither. A selector target is
-additionally rejected (`400`) when the card was released on JP after the product's
-effective cutoff — see `calculatorapi/eligibility.py`.
+additionally rejected (`400`) when no selector can take the card (a time-limited or non-★3
+uma, an SR or R support card) or when it was released on JP after the product's effective
+cutoff — see `calculatorapi/eligibility.py`. A pairing already stored on the row is left alone.
 
 **Response `200`**
 ```json
@@ -615,8 +646,9 @@ active plan promotes the oldest survivor.
 
 ## Share links
 
-A plan's owner can switch on a link, `/app/<public_id>`, that lets anyone take a **copy** of
-the plan. Nobody but the owner ever opens the plan itself: the link's card lists what the plan
+These are the OLD share links: none is made since 2026-12-01 (`PATCH /plans/<id>` above), and
+the ones already out there work until their owner turns them off. A link, `/app/<public_id>`,
+lets anyone take a **copy** of the plan. Nobody but the owner ever opens the plan itself: the link's card lists what the plan
 holds and offers a copy, and neither route below writes to the source beyond its copy count. Code:
 `views/plan_public.py`.
 
@@ -654,7 +686,8 @@ choices, with `note` only under `share_notes`, and never `pulls_already_made`. T
 resolves names and art from the `/calculator-data` catalogue it already holds. Nothing else
 leaves the account here: no stats, no plan id, no plan name, nothing about the owner. `share_stats` / `share_notes` say what a copy would bring besides the rows.
 `pull_count` sums the ordinary rows' pulls and `step_count` the step-up rows' steps (that
-column counts steps on a step-up row); neither is ever converted into the other.
+column counts steps on a step-up row); neither is ever converted into the other. Both leave out
+rows with `excluded_from_projection` on; `row_count` counts every row.
 
 ### `GET /plan/<public_id>` (not under `/api`)
 
@@ -709,6 +742,7 @@ on the device. The source's `copy_count` goes up by one.
   "user_planned_banner_data": [
     { "number_of_pulls": 40, "reserved_copies": 1, "note": "pity here",
       "primary_card": null, "second_card": null, "primary_target": null,
+      "tickets_to_use": null, "paid_carat_use": null, "excluded_from_projection": false,
       "banner_uma": 31, "banner_support": null, "banner_step_up": null }
   ],
   "user_stats_data": null,
@@ -729,7 +763,7 @@ a plan's full rows to someone other than its owner, and only for a plan its owne
 
 ## Reference Data (read-only)
 
-These endpoints return static rank tables. All are public and support `list` and `retrieve`.
+The rank tables and the site's other small public lists. All are public and read-only.
 
 | Endpoint | Resource |
 |---|---|
@@ -737,12 +771,13 @@ These endpoints return static rank tables. All are public and support `list` and
 | `GET /teamtrialranks` | Team Trials rank tiers and weekly income amounts |
 | `GET /championsmeetingranks` | Champions Meeting placement tiers and per-event income amounts |
 | `GET /leagueofheroesranks` | League of Heroes rank tiers and income amounts |
+| `GET /leagueofheroes` | The League of Heroes **events**, not the ranks, with confirmed dates only (`LeagueOfHeroes` below). There is no Champions Meeting equivalent: those reach a client only through `/calculator-data` |
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
-| `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus Henry's latest video, in one object — **not** an array, see below |
+| `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus the YouTube channel's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
 | `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
 
-All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object with two halves; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters` and `/site-content` have no retrieve action.
+All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object of `pages`, `faq` and `latest_video`; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters`, `/site-content` and `/leagueofheroes` have no retrieve action.
 
 `GET /events` (the old game events) was removed on 2026-12-02 with the `GameEvent` model;
 events reach a visitor only through `/calculator-data` (`story_event_data`,
@@ -773,14 +808,17 @@ now.", "supporters_only": true}` for a **Supporters** guide to a reader without 
 access (`guide_access.can_read`; the payload's `guide_visibility` already says the guide
 exists, and a page loaded before the guide closed draws the early-access card from it).
 **Staff** (`pvp_guide_editing.can_edit`, by token) get any guide, a draft with
-`visibility: "private"`, so an editor can preview it on the site.
+`visibility: "private"`, so an editor can preview it on the site. `tools_public` is still
+sent, no longer read by the site (since 2026-12-03).
 
 Every section is optional and may be an empty array. Rows come sorted: by style in the
 order everyone, runaway, front, pace, late, end; then stat rows and decks by the editor's
 `order`, umas by most stars first, skills by tier (0 first, untiered last). Umas, cards
 and skills are embedded small objects, since the client's banner data only knows cards that
-were on a banner. `skill_recommendations` and `skill_mentions` hold any skill with an English
-name (`Skill.objects.shown()`, since 2026-10-23), JP-only ones included; `unique_of` names
+were on a banner. `skill_recommendations` and `skill_mentions` hold any skill with a name
+(`Skill.objects.shown()`), JP-only ones included, for a reader with early access
+(`pvp_guide_editing.sees_skills_preview`); anyone else gets only the skills on global
+(`Skill.objects.on_global()`), a Public guide included. `unique_of` names
 the outfit whose unique the skill is, or `null`; `is_inherited` is true on a unique's
 inherited copy (a white, game id 9 then five digits), which the site frames in the unique's
 purple; the other way round, each recommended uma's
@@ -817,7 +855,8 @@ ordered ○ white, ◎ white, gold, evolved; the skill itself carries `tier` and
 Derived from the game data by `models.skill.skill_families` in one query per guide, never
 stored. The team builder counts a source that teaches the pick or a HIGHER version: a card
 that teaches the gold teaches the white too, so a gold on the team covers a white pick and
-a white never covers a gold (owner, 2026-10-14); an evolved pick is covered by its base,
+a white never covers a gold (owner, 2026-10-14), while the ○ and ◎ of one white count as one
+(owner, 2026-10-16); an evolved pick is covered by its base,
 which is what gets evolved. `style` values: `everyone`, `runaway`, `front`, `pace`, `late`, `end` (never
 `everyone` on an uma). `category`: `acceleration`, `early_mid` (Early-Race / Mid-Game), `late`
 (Late-Race), `speed`, `green`, `recovery`, `debuff`, `other` (the sheet's ungrouped list, read as
@@ -855,7 +894,8 @@ may hold `==highlight==` spans the client renders red.
                                      "rarity": 2, "unique_of": null, "version": "◎ gold", "tier": 2,
                                      "is_evolved": false, "versions": []}},
   "uma_mentions": {"oguri cap (christmas)": {"id": 61, "name": "Oguri Cap (Christmas)",
-                                             "portrait": "url | null", "portrait_layers": "object | null"}} }
+                                             "portrait": "url | null", "portrait_layers": "object | null"}},
+  "comment_counts": {"": 4, "front": 2} }
 ```
 
 Each guide uma carries `apt`, its ten aptitudes as `/pvp-catalogue` sends them (1..8 for
@@ -863,10 +903,11 @@ G..S, null when not imported). The guide draws this course's distance and the ro
 as letters on the tile.
 
 `skill_mentions` resolves every `[[Skill name]]` written in the guide's text: `{lower-case
-name: skill object}` (the same shape as `skill` above), skills on global only, matched
-ignoring case. The client renders a mention it finds here as a skill chip and any other as
-its plain name. The admin refuses to save a mention that matches no global skill, so a
-missing key means the skill went stale since.
+name: skill object}` (the same shape as `skill` above, and the same skills: JP-only ones for
+early access alone), matched ignoring case. `[[Name (inherited)]]` names a unique's inherited
+copy; the bare name is the unique. The client renders a mention it finds here as a skill chip
+and any other as its plain name. A save refuses a mention that matches no skill, so a missing
+key means the skill went stale since, or is one this reader isn't sent.
 
 `uma_mentions` does the same for every `((Uma name))` in the guide's text, the style
 ranking included: `{lower-case name: {id, name, portrait, portrait_layers}}`, matched
@@ -923,7 +964,8 @@ like `/guide`; a browser lands on `/app/timeline?focus=banner-73`. Code:
   row's own `name` (an editor's label) only when nobody is on it yet. **Description:** its
   effective dates ("2026/6/11 through 2026/6/20", ", estimated from the JP schedule" when
   predicted) and, when the title cut its list, "Featuring" everyone (twelve, then "and N
-  more"). Catalogue names only; placeholder cards left out.
+  more"). Catalogue names only; placeholder cards, and the SR and R rate-ups the card only
+  lists, left out.
 - **Picture:** the branded card below.
 - **An address naming no banner** (unknown or not a number): the site's own tags, a **200**,
   still sending a browser to `/app/timeline`.
@@ -966,9 +1008,10 @@ site editor's document shape (below, "PvP guide editor"), content keys only, plu
 `kind`, `post` (the post's `public_id` or null) and `changed_since_posted`. Posting freezes
 it onto a gallery post of kind `pvp_guide`, read, voted on, commented on, reported and taken
 down through the shared `/gallery/posts/<public_id>` routes. Open to everyone since
-2026-12-01 (early access before): reading needs nothing, writing an account, and every
-route still asks `guide_gallery.can_use` (writes also `can_write`, which refuses a
-`publishing_blocked` account with `403 {"error": "Your account can't post in the gallery."}`).
+2026-12-01 (early access before): reading needs nothing, writing an account. Reading a posted
+guide or the event's list still asks `guide_gallery.can_use`; starting, saving, starting over
+and posting ask `can_write`, which refuses a `publishing_blocked` account with
+`403 {"error": "Your account can't post in the gallery."}`.
 Someone else's working
 copy answers the same `404` as one that does not exist. Refusals answer the editor's shape,
 `{error, errors: [{path, message}]}`.
@@ -982,15 +1025,15 @@ copy answers the same `404` as one that does not exist. Refusals answer the edit
 | `POST /community-guides/<id>/start-over` | `{version, start: "official" \| <another of my guides>}` | `{document, guide}` |
 | `DELETE /community-guides/<id>` | | `204`; `400 "Take the post down first."` while posted |
 | `POST /community-guides/<id>/publish` | `{confirm_public_identity: true}` | the post (`201` new, `200` updated); `400` naming the field (`title`, or a document path such as `decks[0].label`) for a missing title or a refused word or link |
-| `GET /pvp-guide-gallery/<kind>/<event_id>?sort=top\|new` | | `{count, sort, has_more, results}`: post rows with `event` and `umas` (the three lead umas, most stars first) |
+| `GET /pvp-guide-gallery/<kind>/<event_id>?sort=top\|new` | | `{count, sort, has_more, results}`: at most 50 post rows with `event` and `umas` (the three lead umas, most stars first) |
 
 A guide post's `GET /gallery/posts/<public_id>` adds `guide`: the posted guide in exactly the
 shape `GET /pvp-guides/<kind>/<event_id>` sends, drawn for the reader, with `comment_counts`
 empty (a guide post has one thread, the post's). `POST /gallery/posts/<public_id>/copy` on a
 guide counts a "Use this deck" and answers `204`. Its `/post/<public_id>` link preview names
-the site and the event only. Throttles: `community_guide_save` (1200/hour) on saves and the
-list, `community_guide_action` (60/hour) on starting and starting over, `gallery_publish` on
-posting.
+the site and the event only. Throttles: `community_guide_save` (1200/hour) on the
+document (GET and PUT) and the list, `community_guide_action` (60/hour) on starting and
+starting over, `gallery_publish` on posting.
 
 ### PvP guide editor
 
@@ -1002,8 +1045,8 @@ the caller may not edit answers the public route's `404 {"error": "Guide not fou
 and the list and create routes answer `403 {"error": "Only guide editors can do that."}`
 to a signed-in non-staff account. Every write
 leaves a `PvpGuideRevision` with its author (`pvp_guide_revisions.record`). Throttles:
-`guide_editor` (1200/hour) on the document PUT, `guide_editor_action` (60/hour) on create
-and the actions.
+`guide_editor` (1200/hour) on the document (GET and PUT), `guide_editor_action` (60/hour) on
+create and the actions.
 
 | Route | Body | Answer |
 |---|---|---|
@@ -1011,8 +1054,8 @@ and the actions.
 | `POST /pvp-guides` | `{kind, event, scenario?, copy_from?}` | `201` the document of a new draft; with `copy_from` every section of that guide is copied in. `400` for an event with a guide, an unknown event or source |
 | `GET /pvp-guides/<id>/document` | | the document |
 | `PUT /pvp-guides/<id>/document` | `{version, ...document}` | `{document, guide}`: the saved document and the public route's shape, so the client primes the page's cache. `400 {error, errors: [{path, message}]}`; `409 {error, current}` when `version` is behind the guide's (someone else saved) |
-| `PATCH /pvp-guides/<id>` | `{visibility: "private" \| "supporters" \| "public", tools_public?}` | the document; drops the public payload (`has_guide`, `guide_visibility`, `guide_tools_public`). `tools_public: true` with anything but `"public"` is a 400 on `tools_public` |
-| `DELETE /pvp-guides/<id>` | | `204`; `400` for a published guide (unpublish first) |
+| `PATCH /pvp-guides/<id>` | `{visibility: "private" \| "supporters" \| "public", tools_public?}` | the document; drops the public payload (`has_guide`, `guide_visibility`, `guide_tools_public`). `tools_public: true` with anything but `"public"` is a 400 on `tools_public`; left out it is stored as `false`, and the site's editor no longer sends it |
+| `DELETE /pvp-guides/<id>` | | `204`; `400` for a Supporters or Public guide (make it Private first) |
 | `GET /pvp-guides/<id>/revisions` | | `[{number, saved_at, by, is_you, source, counts}]`, newest first; `by` is the author's handle (never a display name) or `null` |
 | `GET /pvp-guides/<id>/revisions/<n>` | | `{number, source, saved_at, document}` |
 | `POST /pvp-guides/<id>/actions/copy-from` | `{source, sections?, preview?}` | `{counts}` on a preview (nothing written); `{counts, document, guide}` applied |
@@ -1046,8 +1089,9 @@ the array position** (the client never sends `order`, except a slot's, which say
 alternative); leaf rows are replaced and a deck keeps its `id` when the body names one of
 this guide's. The checks and their messages are `pvp_guide_document.errors`: a catalogue id
 that is not there, an uma twice in a style, a skill twice in a style and category, two advice
-boxes for a style, a slot with neither card nor note, two rows in one slot, two borrowed
-slots, a `[[mention]]` of a skill not on global (with "did you mean"), and the column
+boxes for a style, a slot with neither card nor note, a limit break with no card, two rows
+sharing a slot and `order`, two borrowed slots, a `[[mention]]` that names no skill or a
+`((mention))` that names no trainee outfit (both with "did you mean"), and the column
 lengths. A `path` reads like `decks[2].slots[5].note` or `uma_recommendations[3].uma`; a
 refusal with no field has `""`.
 
@@ -1088,9 +1132,9 @@ game's pair for her from `character_colours.py`; else null), `description`, `rea
 (as on a guide), `raw_conditions` (`[{"after", "when"}]`, the game's own precondition and
 condition strings per slot in `readable.slots`' order, for the page's Detailed view; not on a
 guide), `sources` (every outfit and card: `id`, `name`, `game_id`, `image`,
-`source`, `level` for an outfit, `title`, `image_borderless`, `rarity` and `card_type` for a
-card, `on_global`, and `via`: null, or on a ◎ white the ○'s name when the row gives the ○,
-whose hint counts for the ◎ too;
+`source`, `level` for an outfit, `title`, `title_translated` (whether the title is UmaTL's),
+`image_borderless`, `rarity` and `card_type` for a card, `on_global`, and `via`: null, or on a
+◎ white the ○'s name when the row gives the ○, whose hint counts for the ◎ too;
 on-global first), `evolution` (`from` and `into` as list rows, `into` in release order
 (out on global first, then game id), each `into` row with the
 `owners` and `owner_umas` that evolve it, `conditions` as `[{"text", "uses_translation", "is_japanese"}]`,
@@ -1438,7 +1482,7 @@ the same early-access `403` as the lineups.
 ### `GET /pvp-catalogue`
 
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and
-**cached** in `pvp_catalogue_cache.py` (key `pvp_catalogue:v4`, TTL 300, dropped by any
+**cached** in `pvp_catalogue_cache.py` (`CACHE_KEY`, TTL 300, dropped by any
 save or delete of an Uma, SupportCard, Skill, SkillAlias, CharacterNicknames, UmaSkill or SupportCardSkill; the same
 one-process caveat as `/calculator-data`). About 540 KB raw, 50 KB gzipped; the client
 fetches it once, when a picker first opens. Beside `umas`, `support_cards` and `skills` it
@@ -1460,14 +1504,15 @@ the Team Trials page draws it, in place of its drawn ring, so this is the one ro
 
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",
-            "trained_icon": "url | null", "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
+            "portrait_layers": "object | null", "trained_icon": "url | null", "title": "string",
+            "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
             "apt": {"turf": 8, "dirt": 1, "short": 6, "mile": 8, "medium": 7, "long": 4,
                     "front": 8, "pace": 5, "late": 2, "end": 1},
             "skills": [{"skill": 210, "source": "unique", "level": 1}]}],
   "support_cards": [{"id": 302, "name": "Kitasan Black", "game_id": 30086, "image": "url",
                      "image_borderless": "url | null", "card_type": "speed",
                      "rarity": 3, "title": "[Fire at My Heels]", "character_id": 1068,
-                     "group_members": [], "on_global": true,
+                     "group_members": [], "on_global": true, "placeholder": false,
                      "released_at": "2026-03-12T00:00:00+00:00",
                      "skills": [{"skill": 88, "source": "hint"}]}],
   "skills": [{"id": 88, "name": "Groundwork", "description": "string", "image": "url | null",
@@ -1480,23 +1525,24 @@ A skill's `other_names` (`Skill.search_names`) are every name a search should ma
 `name`: UmaTL's when global's is shown, its aliases (old names, and GameTora's names, which
 are never displayed), and the Japanese name.
 
-`umas` is `Uma.pickable()` (with a picture, no `(All)`); `support_cards` is every card
+`umas` is `Uma.trainees()` (no casual outfit, no NPC); `support_cards` is every card
 with art. `released_at` is `SupportCard.global_release_at`, null for a card not out on Global: the
 Collection's and the Encyclopedia's Release date sorts read it, and selectors never do. A card's
 `character_id` is the game's 4-digit character (null when unknown), the same number an uma's
 `game_id` starts with; the Encyclopedia's search matches it. `skills` holds skills on global only, and a uma's or card's skill link to any
 other skill is left out. Aptitudes are 1..8 = G..S, `null` when not imported. A uma's
 `source` is `unique` / `innate` / `awakening` / `evolved` (`level` means different things
-per source, `models/uma_skill.py`); a card's is `hint` / `event`. `on_global`: the card is in the
-global game today, i.e. it has any skill link (the import writes links only for cards in the global
-snapshot). The builder uses it for cards on no banner, which have no release date.
+per source, `models/uma_skill.py`); a card's is `hint` / `event`. `on_global` (umas and cards): out
+on Global right now, by `global_release.py`: a confirmed global banner has started, or the game's
+own release date has passed. A row that isn't out has `skills: []`. The builder uses it for cards
+on no banner, which have no release date.
 `group_members` names the umas a group card stands for (`[]` on any other card); the
 builder's deck rules count it as a card of each of them. A card's `image_borderless` is the
 game's texture with no frame or type icon (`support_cards_borderless/`), which the site frames
 itself (`FramedCard`); it is `null` until uploaded and never falls back to `image`, whose
-picture has a frame of its own. The guide's deck cards (`GET /pvp-guides/<id>`) carry it too. `game_id` (all three) and a
-skill's `version` label (`○ white`, `◎ white`, `◎ gold`, `evolved`: `Skill.version_label`)
-are for the guide editor's pickers and its paste-from-the-sheet matching (2026-10-21).
+picture has a frame of its own. The guide's deck cards (`GET /pvp-guides/<kind>/<event_id>`) carry
+it too. `game_id` (all three) is what the game-file imports match on; a skill's `version` label
+(`○ white`, `◎ white`, `◎ gold`, `evolved`: `Skill.version_label`) is for the guide editor's pickers.
 
 ### Who gets what on `/rankings/*`
 
@@ -1544,7 +1590,8 @@ before a first snapshot exists. For `guides` it is `{"generated_at", "guides": [
 rows, so the client counts them under its filters); for the rest the ranked ids in order,
 `{"generated_at", "umas", "cards", "runs"}` (PvP; `runs` as `"<uma>-<style>"`, ranked from
 100 races), `{"umas", "cards"}` (gallery), `{"banners"}` (pull plans, `"<type>-<id>"` by
-planners) or `{"favourites"}` (players).
+planners), `{"favourites"}` (players) or `{"umas", "sprint", "mile", "medium", "long", "dirt"}`
+(Team Trials, uma ids).
 
 ```json
 { "generated_at": "2026-10-27T20:15:03.120000+00:00",
@@ -1567,8 +1614,8 @@ and drafts are never sent; past events are, and the client picks the window.
 
 The Rankings page's PvP tab reads its post count and each uma's share of the posts: one
 event's visible gallery posts (`gallery.visible_posts()`), counted on the server. Same
-half-day cache as `/rankings/guides`; 404 for an unknown event or kind (`cm` / `loh`). Two
-queries on a miss. A limited answer carries `posts`, `decks` and the `umas` rows of the umas
+half-day cache as `/rankings/guides`; 404 for an unknown event or kind (`cm` / `loh`).
+A limited answer carries `posts`, `decks` and the `umas` rows of the umas
 the PvP tab's limited answer shows, nothing else.
 
 ```json
@@ -1581,10 +1628,12 @@ the PvP tab's limited answer shows, nothing else.
 
 Posts are public (the post page shows them and their copies), so `posts`, `decks` and
 `copies` stay counts. An uma's `share` is of every post (a team never repeats a character),
-each style's of every post too; a card's of every member's deck, `borrowed` of the card's own
-decks. The counting is `views/rankings.count_teams`, shared with the PvP tab, and the shares
-`rankings_shares.team_shares`. A card counts once per member's deck, the borrowed card (slot
-6) included and counted apart; placeholder cards never count. Most first, ties by id. `trios` is the top ten exact three-uma teams (sorted ids,
+each style's of every post too; a card's of every full deck (`decks`), `borrowed` of the card's
+own decks. The counting is `views/rankings.count_teams`, shared with the PvP tab, and the shares
+`rankings_shares.team_shares`. Only a team of three counts, and of its decks only those with six
+cards, never a debuffer's (her uma and style still count). A card counts once per deck, the
+borrowed card (slot 6) included and counted apart; placeholder cards never count. Most first,
+ties by id. `trios` is the top ten exact three-uma teams (sorted ids,
 any styles). `copied` is the event's three most copied visible posts (`copy_count`, none at
 0), without the poster's name: the client links to the post, which shows it.
 
@@ -1631,11 +1680,11 @@ The Rankings page's PvP tab for one event, same half-day cache as every `/rankin
 route; 404 for an unknown event. A limited answer cuts built umas and cards, What wins
 (ranked rows first, then thin ones, ten in all) and What beats players to ten, trios to
 five, with `lookup.runs` (a shown built uma's other CM Runs rows) and `lookup.umas` (a What
-wins uma's build shares). `built` is **every saved team**
-(`PvpTeam`, posted or not, staff out) by the gallery route's rule and shares (`count_teams`,
-`team_shares`), without the gallery's `posts` and `decks`. `runs` is CM Runs per uma and
+wins uma's build shares). `built` is **every finished saved team**
+(`PvpTeam` with three umas, posted or not, staff out) by the gallery route's rule and shares
+(`count_teams`, `team_shares`), without the gallery's `posts` and `decks`. `runs` is CM Runs per uma and
 strategy: a runner ran every race of her ticket that has a result and won those whose
-winner is her spot; skipped tickets and staff never count. Five queries on a miss.
+winner is her spot; skipped tickets and staff never count.
 
 ```json
 { "generated_at": "...",
@@ -1776,8 +1825,8 @@ a debuffer; a missing key means no (posts from before the flag have none).
 may leave positions and slots empty (no entry). **`400 {"error": "<one sentence>"}`**,
 written for the player, for: an unknown event, more than 3 umas or 6 cards, two members in
 one position or two cards in one slot, the same uma twice, **two outfits of one character**,
-the same card twice in one deck (borrow slot included; a placeholder card may repeat), an
-unknown uma or card, more than 10
+a casual outfit or an NPC, the same card twice in one deck (borrow slot included; a
+placeholder card may repeat), an unknown uma or card, more than 10
 notes, a note over 1000 characters or an unknown colour (`yellow` / `pink` / `blue` /
 `green`), and creating a sixth team for one event (`PVP_TEAM_CAP_PER_EVENT`; a save to an
 existing team is never refused for it). A refused `PUT` leaves the team as it was.
@@ -1816,8 +1865,8 @@ lineup a followed ticket compares: a ticket that changes it lets go of its team.
 League of Heroes (`PVP_RACE_RUNNERS`; the client adds a LoH's points up from them), each
 optional: no two share a place, the winner is 1st when placed, and a loss has
 none of them 1st. `lost_to` is the uma that won a loss (catalogue id), or null; only a loss
-has one. `lost_to_style` and `loss_reason` are written by a replay import later and are
-blank until then. **A race whose PUT leaves `places` or `lost_to` out keeps what is stored**
+has one. `lost_to_style` and `loss_reason` come from "Fill from replays" and are blank on a
+race logged by hand. **A race whose PUT leaves `places` or `lost_to` out keeps what is stored**
 (while it still agrees with the race as sent), so a tab on an older build never wipes them.
 
 `winner` is the `position` of the player's uma that won, `null` for a loss; a race that is
@@ -1984,20 +2033,21 @@ written **through that page's own form classes** (`site_admin/engine.py`): its f
 validation, read-only fields, inline rows, permissions and save hooks. All
 `IsAuthenticated`, then `site_admin.access`: Admin mode switched on (`SITE_ADMIN_ENABLED`)
 and an active staff account. Anyone else, a resource the caller may not open (including
-every tier B and C table until the authenticator unlock), and a missing id all get the same
-`404 {"error": "Not found."}`. Refusals otherwise use the guide editor's shape:
+every tier B table until the authenticator unlock is built, and tier C always), and a missing
+id all get the same `404 {"error": "Not found."}`. Refusals otherwise use the guide editor's shape:
 `{error, errors: [{path, message}]}`, a `path` like `fields.name` or
-`inlines.uma_banners.12.free_pulls` (`new.0` for an added row). Every write leaves an
+`inlines.uma_banners.12.free_pulls` (`new.0` for an added row). Every write to a record leaves an
 `AdminChange` row with `source: "site"`. Throttles: `site_admin` (600/hour) on saves,
-deletes and batches; `site_admin_action` (120/hour) on list actions and uploads.
+deletes and batches; `site_admin_action` (120/hour) on list actions and uploads;
+`site_admin_lab_check` (240/hour) on the Lab's dry run. Reads spend none of them.
 
 **The overhaul's keys sit beside the old ones (2026-12-01, `notes/admin-overhaul-plan.md`).**
 Admin mode is live and the api deploys before the web, so nothing the live web reads
 changed shape:
 
 - `sections` (on `GET /account` and the schema) and each resource's `section` are as they
-  were. **`pages`** is the panel's new page list (`today`, `schedule`, `library`, `people`,
-  `history`; `registry.PAGES`), a resource's **`page`** is the one it is listed on, its
+  were. **`pages`** is the panel's new page list (`today`, `schedule`, `library`, `lab`,
+  `people`, `history`; `registry.PAGES`), a resource's **`page`** is the one it is listed on, its
   **`group`** is its place in the Library (`registry.GROUPS`: Banners, Events, Characters,
   PvP, Income, Site; `groups` carries them in order, each with its tables' names in order),
   and **`count`** is the table's row count by the Django admin's own queryset. The old keys
@@ -2026,10 +2076,10 @@ is kept exactly as stored.
 | Route | Body | Answer |
 |---|---|---|
 | `GET /site-admin/schema` | | `{sections, pages, groups: [{key, label, resources: [name]}], resources: [{name, label, label_plural, section, page, group, count, tier, can: {view, add, change, delete}, actions: [{name, label}], bulk: [{name, label, type, choices?}]}]}`: what this account may open; `bulk` the fields set-field may set on many rows |
-| `GET /site-admin/<resource>` | `?q=&o=&p=` and each filter's own parameter | the Django admin list's own result: `{columns: [{name, label, sortable, order_index}], rows: [{id, label, cells}], count, total, page, pages, search, query, filters: [{title, choices: [{label, query, selected}]}], editable}`. A cell is a value, `{image: url}` or `null`; `o` takes a column's `order_index` (`-` for descending); a filter choice's `query` is the query string to send. `400` for a filter or sort the page does not have. A table with source links (windows, CMs, LoHs) also gives each row `sources: [{label, url}]`. `?attention=<check>` lists that needs-attention check's rows (`attention` in the answer names it, and every filter choice's `query` keeps it); `400` for a check of another table |
-| `GET /site-admin/<resource>/new` | | the add form: as a record below, with no `id`, `version` or `changes` |
+| `GET /site-admin/<resource>` | `?q=&o=&p=` and each filter's own parameter | the Django admin list's own result: `{columns: [{name, label, sortable, order_index}], rows: [{id, label, cells}], count, total, page, pages, search, query, filters: [{title, choices: [{label, query, selected}]}], editable}`. A cell is a value, `{image: url}` or `null`; `o` takes a column's `order_index` (`-` for descending); a filter choice's `query` is the query string to send. `400` for a filter or sort the page does not have. A table with source links (windows, CMs, LoHs, events) also gives each row `sources: [{label, url}]`. `?attention=<check>` lists that needs-attention check's rows (`attention` in the answer names it, and every filter choice's `query` keeps it); `400` for a check of another table |
+| `GET /site-admin/<resource>/new` | | the add form: as a record below, with a null `id` and no `version` or `changes`. The query string fills fields in (`?cm_number=22`), and `?from=<id>` on `storyevent` starts from another event's kind and rewards |
 | `POST /site-admin/<resource>` | `{fields, inlines?}` | `201` the new record, with `saved_change` as below |
-| `GET /site-admin/<resource>/<id>` | | `{resource, id, label, layout: [{title, description, fields, tab}], fields: {name: {name, type, label, help, required, locked, ...}}, values, display, inlines: [{prefix, label, model, resource, fields, can_add, can_change, can_delete, min_num, max_num}], rows: {prefix: [{id, label, values, display}]}, refs: {"app.model": {id: {label, image}}}, can: {change, delete}, version, changes}`. A field's `type` is one of `text`, `textarea`, `slug`, `url`, `email`, `integer`, `number`, `boolean`, `date`, `datetime`, `time`, `choice` (with `choices`), `one` / `many` (with `resource` to search through the picker, or `choices`), `image` / `file` (with `folder` and `pickable`), `json`, `links` (a JSON list of `{label, url}`, drawn as rows), or `display` (read-only, its value in `display`). `refs` names every record a foreign key points at; `changes` are the last five trail rows; a window, CM or LoH also carries `sources: [{label, url}]`, its saved links, JP and Global first |
+| `GET /site-admin/<resource>/<id>` | | `{resource, id, label, layout: [{title, description, fields, row_starts, tab}], fields: {name: {name, type, label, help, required, locked, ...}}, values, display, inlines: [{prefix, label, model, resource, fields, can_add, can_change, can_delete, min_num, max_num}], rows: {prefix: [{id, label, values, display}]}, refs: {"app.model": {id: {label, image}}}, can: {change, delete}, version, changes}`. A field's `type` is one of `text`, `textarea`, `slug`, `url`, `email`, `integer`, `number`, `boolean`, `date`, `datetime`, `time`, `choice` (with `choices`), `one` / `many` (with `resource` to search through the picker, or `choices`), `image` / `file` (with `folder` and `pickable`), `json`, `links` (a JSON list of `{label, url}`, drawn as rows), or `display` (read-only, its value in `display`). `row_starts` names the fields that open a new line in the editor. `refs` names every record a foreign key points at; `changes` are the last five trail rows; a window, CM, LoH or event also carries `sources: [{label, url}]`, its saved links, JP and Global first |
 | `PATCH /site-admin/<resource>/<id>` | `{version, fields?, inlines?: {prefix: {change: [{id, fields}], add: [{fields}], delete: [id]}}, confirm_removals?}` | the saved record, with `saved_change`: the id of the trail row this save wrote, or `null` when it changed nothing (the site's Ctrl+Z undoes exactly that row). `409 {error, current}` when `version` is behind (someone saved since). Removing a row other records hang off (a banner in its window takes players' planned rows with it) is `409 {error, code: "confirm_removals", preview}` until `confirm_removals` equals `preview.others`; its trail row then offers no Undo |
 | `GET /site-admin/<resource>/<id>/delete` | | `{counts: [{label, count}], total, others, players, protected, blocked}`: what a delete takes with it (the Django admin's collector). `blocked` names tables this account may not delete from; `protected`, records that refuse it |
 | `POST /site-admin/<resource>/<id>/impact` | `{fields, inlines?}` (a save's body, unsaved) | `{dates: [{resource, id, label, before: {start, end, predicted}, after}], bot: [{key, kind, milestone, name, before, after, claimed}], removes: preview \| null, notes: [text]}`: what saving these values would change, worked out in memory and writing NOTHING (`site_admin/impact.py`). `dates` for a window, CM or LoH whose dates or offset change: every row of the three calendars that moves. `bot`: each Discord post that moves, `claimed` when the bot already took its key (it won't post again). `removes`: the delete preview of the rows the edit removes. Not throttled as a write |
@@ -2038,19 +2088,20 @@ is kept exactly as stored.
 | `GET /site-admin/pick/<resource>` | `?q=` or `?ids=1,2` | `{results: [{id, label, image}]}`, searched as the page's own autocomplete does (20 at most) |
 | `GET /site-admin/images` | `?prefix=umas/&refresh=1` | `{prefix, images, available}`: one picture folder (the Django admin picker's allow-list) |
 | `POST /site-admin/images` | multipart `{prefix, file}` | `201 {key, url}`: an upload (8 MB at most, an image Pillow reads), to pick by its key. Layered uma art is stored as lossless WebP |
-| `POST /site-admin/batch` | `{writes: [{op: "create" \| "update" \| "delete" \| "action", resource, id?, body?, confirm?, name?, ids?}]}` | `{batch, results}`: all in ONE transaction, all or nothing (`400` with the failing write's `index`). A later write names an earlier create's new id as `{"$ref": index}`. The trail rows share the batch id |
+| `POST /site-admin/batch` | `{writes: [{op: "create" \| "update" \| "delete" \| "action", resource, id?, body?, confirm?, name?, ids?}]}` | `{batch, results}`: all in ONE transaction, all or nothing (a refusal is the failing write's own, `400` or `404` for example, plus its `index`). A later write names an earlier create's new id as `{"$ref": index}`. The trail rows share the batch id |
 | `GET /site-admin/changes` | `?resource=&id=&batch=&by=&source=&since=&q=&p=` | `{results: [{id, at, by, is_you, source, action, resource, object_id, label, note, before, after, rows, batch, reverts, undo_blocked}], page, pages, count}`: the trail for the content this account may view, newest first; `by` is a handle |
-| `GET /site-admin/attention` | `?dismissed=1` for the rows marked fine | `{checks: [{key, kind, urgency, resource, title, issue, count, items, can_dismiss}], built_at}`: what needs an editor (`site_admin/attention.py`), only the checks whose table this account may view. `kind` `records`: `items` are `[{id, label}]`, and the Library shows them as `GET /site-admin/<resource>?attention=<key>`. `kind` `missing`: `items` are `[{game_id, name, existing}]`, cards in the game snapshot no row holds, `existing` an unlinked row whose name fits. Built at most every five minutes and dropped on every admin write. With `?dismissed=1`: `{dismissed: [{check, title, resource, object_id, label, by, at}]}` |
+| `GET /site-admin/attention` | `?dismissed=1` for the rows marked fine | `{checks: [{key, kind, urgency, resource, title, issue, count, items, can_dismiss}], built_at}`: what needs an editor (`site_admin/attention.py`), only the checks whose table this account may view. `kind` `records`: `items` are `[{id, label}]` (`window-global-dates-known` adds `gacha`, `global_start` and `global_end`), and the Library shows them as `GET /site-admin/<resource>?attention=<key>`. `kind` `missing`: `items` are `[{game_id, name, existing}]`, cards in the game snapshot no row holds, `existing` an unlinked row whose name fits. Built at most every five minutes and dropped on every admin write. With `?dismissed=1`: `{dismissed: [{check, title, resource, object_id, label, by, at}]}` |
 | `POST /site-admin/attention/<check>/<id>` | | `201`: Mark as fine (one row out of one check). `404` for an unknown check or one this account may not change. Throttled as a write |
 | `DELETE /site-admin/attention/<check>/<id>` | | `204`: its Undo |
 | `GET /site-admin/bot-preview` | | `{moments: [{key, kind, milestone, name, at, predicted, claimed}]}`: the Discord bot's moments for the next 14 days (`announcements.upcoming`, the function `GET /bot/upcoming` serves), `claimed` when the bot already took the post's key |
+| `GET /site-admin/timeline/events` | | `{hidden: [story event row], switches: {id: true \| false \| null}}`: the events the Timeline does not show, for Admin view to draw beside the shown ones, each in the public `StoryEvent` shape with its resolved dates and the banner it would sit under (one with no banner to sit under is left out), and every event's stored switch (`null`: automatic). Never cached. `404` unless the caller may view events |
 | `GET /site-admin/search` | `?q=` (two letters at least) | `{groups: [{resource, label, section, results: [{id, label, image}]}]}`: the command bar's search (`image` is the row's own picture or null), each table by its own Django admin search (`get_search_results`), five rows a table, only tables this account may view (`site_admin/search.py`) |
 | `POST /site-admin/<resource>/actions/set-field` | `{ids, field, value, preview?}` | one field on up to 200 rows (`site_admin/bulk.py`): only the fields the schema's `bulk` lists for that table. With `preview`: `{rows, changing}`, nothing written. Else `{batch, changed}`: each changing row saved through the engine in one batch and one transaction (rows already holding the value are skipped) |
 | `POST /site-admin/changes/batch/<uuid>/revert` | | `{batch, undone}`: Undo every change of one batch as one, newest first, in one transaction. Any change that can't be undone refuses the lot (its reason, prefixed with the record's name) |
 | `GET /site-admin/game-files/gachas` | | `{gachas: [{gacha, jp_start, jp_end, global_start, global_end, ssrs: [{game_id, name, id}], case, windows}]}`: support gachas in the committed snapshots that the site has no banner for (the deploy import's own unmatched list, `site_admin/game_files.py`), leaving out any gacha that starts before the site's first window (the 2021 launch gacha). JP dates in the site's convention (the Japan-time day at 22:00 UTC, the last day at 21:59:59 UTC); `case` `new-window` (no window starts that JP day) or `window-lacks-ssrs` (`windows` start that day but lack the SSRs); an SSR's `id` is null when the site has no card for it. Accounts that may add a window only; reads files, writes nothing |
 | `GET /site-admin/game-files/race/<resource>/<number>` | `championsmeeting` or `leagueofheroes` | `{values: {track_condition, season, weather, course?, track?, surface_type?, distance?, length?, direction?}}`: what the JP race links state for that event number (the course's details only when the site has imported the course). `404` when the file has no such event |
 | `POST /site-admin/changes/<id>/revert` | `{confirm_removals?}` | `{record, skipped}`: Undo. Only a change (`action` `change` or `revert`) with no `undo_blocked`, and only if nothing it set has moved since (`409 {moved, current}` otherwise). `skipped` names fields the page's form does not edit (left to its save hooks) |
-| `GET /site-admin/lab/snapshot` | `?tables=skill,uma` (optional) | `{as_of, tables: [{resource, label, label_plural, group, count, fields: [{name, label, type, editable, resource?, choices?, translated?}], computed: [{name, label, type}], rows: [{id, label, <field>: value, computed?}]}], left_out}`: the Lab's one read (`site_admin/lab.py`). Every tier A table the caller may view, each row's stored columns in the trail's format (a foreign key its id, a picture its storage key), and for a banner window, a Champions Meeting, a League of Heroes and an event the dates the site works out, under `computed` (`starts`, `ends`, `predicted`, `applied_offset_days`, and for a banner window `rule_offset_days` and `rule_met`), from `predictions.build_effective_date_maps`. Without `tables`, `skill`, `supportcard` and `uma` are left out (nine tenths of the size) and named in `left_out`; with it, only the named tables. Tier B is never in it, named or not. Not cached: about 0.5 MB and 120 ms. `404` unless the account's `site_admin.pages` holds `lab` |
+| `GET /site-admin/lab/snapshot` | `?tables=skill,uma` (optional) | `{as_of, tables: [{resource, label, label_plural, group, count, fields: [{name, label, type, editable, resource?, choices?, translated?}], computed: [{name, label, type}], rows: [{id, label, picture, <field>: value, computed?}]}], left_out}` (`picture` is the row's own image URL or null): the Lab's one read (`site_admin/lab.py`). Every tier A table the caller may view, each row's stored columns in the trail's format (a foreign key its id, a picture its storage key), and for a banner window, a Champions Meeting, a League of Heroes and an event the dates the site works out, under `computed` (`starts`, `ends`, `predicted`, `applied_offset_days`, and for a banner window `rule_offset_days` and `rule_met`), from `predictions.build_effective_date_maps`. Without `tables`, `skill`, `supportcard` and `uma` are left out (nine tenths of the size) and named in `left_out`; with it, only the named tables. Tier B is never in it, named or not. Not cached: about 0.5 MB and 120 ms. `404` unless the account's `site_admin.pages` holds `lab` |
 | `GET /site-admin/lab/as-of` | | `{as_of, earliest_day}`: the newest change-trail row's id (the Lab reads the snapshot again when it moves), and the first past day `?as_of=` can show: the UTC day of the oldest trail row, `null` while there is none |
 | `GET /site-admin/lab/snapshot?as_of=YYYY-MM-DD`, `GET /site-admin/lab/dates?as_of=YYYY-MM-DD` | `tables` as above | The same answer for the END of that day in UTC, rebuilt by undoing every change-trail row written since (`site_admin/lab_replay.py`). Read-only. `as_of` is `0`, never the live id. Beside it, `replay: {day, until, undone, changed: [{resource, id, label, op: "changed" \| "added" \| "removed", fields}], changed_total, gaps}` where `changed` is what differs between that day and now, and `gaps` is what the trail cannot vouch for: `mismatch` (`[{resource, id, label, field}]`: a field that does not hold what the last trailed change left in it, so something wrote it with no trail row; `field: null` for a record that went without a delete row), `no_values` (list actions since, which do not say what they changed), `partial` (a deleted record put back without its non-editable columns, `missing`), `constants` (the constants changed since: the dates use today's factor) and `import_columns` (`{resource: [column]}`: what each deploy's import sets again). Each list holds 500 at most, with a `_total`. `400` for a malformed day, for today or later, for a day before `earliest_day` (sent in the body), and past 20,000 trail rows |
 | `GET /site-admin/lab/dates` | | `{as_of, factor, rows: [{resource, id, label, jp_start, jp_end, global_start, global_end, offset, rule, starts, ends, predicted, applied_offset_days, rule_offset_days, rule_met, steps}]}`: every banner window, Champions Meeting and League of Heroes the caller may view, in calendar order. `steps` (null for a confirmed or undated row) is the working behind a predicted date, written by the prediction itself (`steps` on `compute_effective_dates` and `apply_schedule_offsets`): `{anchor: {resource, id, label, jp_start, global_start}, jp_days, factor, factor_days, raw_start, raw_end, base_start, base_end, offsets: [{resource, id, label, days, rule}], offset_days, shifted_start, shifted_end, rule: {target, own, days}?}`. The date is `shifted_start` on its day's 22:00 UTC reset. `factor` is the public prediction factor |
@@ -2069,9 +2120,12 @@ written for the player: `400` for something they can fix, `403` for something th
 do. A hidden post, a blocked author's post and an unknown id are the same `404`, except to
 the post's own author.
 
-Every row and post says its `kind`: `"pvp_team"` or `"plan"` (a Community plans post,
-`notes/pull-plan-database-plan.md`). The common keys are the same for both. A team adds
-`umas` (and `team`, `event` in full). A plan adds `plan: {row_count, pull_count, step_count,
+Every row and post says its `kind`: `"pvp_team"`, `"plan"` (a Community plans post,
+`notes/pull-plan-database-plan.md`) or `"pvp_guide"` (a community guide: "Community guides"
+above has its fields). The common keys are the same for all three. A team adds
+`umas` (and `team`, `event` in full); a debuffer's entry carries `is_debuffer: true`, a key left
+out for everyone else. A plan adds `visibility`, `untitled` (true when `caption` is the made-up
+"Pull plan, N banners"), `plan: {row_count, pull_count, step_count,
 lead: [{banner_uma, banner_support, banner_step_up}], has_notes, has_income}`, `spending`,
 `sweat`, `sticker` (`advice`, `plan_guide` or `oshi`; each a value or null), `strategies` (a list), `range` (`{id, label}` of the scenario it
 runs up to, or null) and `stats.copies` on the row too (the list has a Copies column); in full also `rows` (the share link's row shape, with `note` only when
@@ -2083,15 +2137,15 @@ for a plan post.
 
 | Route | Who | Returns |
 |---|---|---|
-| `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, eighteen cards, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error` |
+| `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, six cards for each one that isn't a debuffer, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error` |
 | `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas: [{uma, count}]}`: the top `limit` rows (20 by default, at most 200) |
 | `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30. A PRIVATE plan post answers every route but its author's exactly as a missing id (`404`, same body); a link-only one answers anyone holding its address |
 | `PATCH /gallery/posts/<public_id>` `{visibility?: "private" \| "link" \| "public", confirm_public_identity?, sticker?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). `sticker` (`advice`, `plan_guide`, `oshi` or `""`) changes a plan's sticker alone or with the level, moving no date (`plan_gallery.set_sticker`); a body with neither key is refused as a level change. The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team or guide post (only a plan has levels); `404` for anyone but the author |
 | `DELETE /gallery/posts/<public_id>` | author | `204`, the post with its votes, comments and reports |
 | `PUT` / `DELETE /gallery/posts/<public_id>/vote` | signed in | PUT takes `{value: "up" \| "down"}` (no body = up; a second PUT switches); answers `{score, my_vote}`, plus `split` for staff; `400` on another value, `403` on your own post |
 | `POST /gallery/posts/<public_id>/view` | anyone | always `204`; counted once per viewer per day |
-| `POST /gallery/posts/<public_id>/copy` | anyone | a team post: `{kind, event, members}` (here `kind` is the event's, `cm` or `loh`); the client adds the team through its own path. `404` for a plan post |
-| `GET /gallery/my-posts` | signed in | the caller's team posts, hidden ones too (`"hidden": true`) |
+| `POST /gallery/posts/<public_id>/copy` | anyone | a team post: `{kind, event, members}` (here `kind` is the event's, `cm` or `loh`); the client adds the team through its own path. A guide post counts a "Use this deck" and answers `204`; `404` for a plan post |
+| `GET /gallery/my-posts` | signed in | a plain list of the caller's posts in full, every kind and level, last edited first, hidden ones too (`"hidden": true`) |
 | `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past 200 is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Throttled at `gallery_save` (120/hour) |
 | `GET /gallery/saved?limit=N` | signed in | `{results: [post in full], has_more}`, newest save first, every kind, link-only plans included; a post now private, hidden or by a blocked author is left out with no count of what was left out. `limit` 20 by default, at most 200 |
 | `GET /gallery/upvoted?limit=N` | signed in | the same shape, the posts you upvoted, newest vote first, from your newest 200 upvotes. Taking one off is `DELETE .../vote` |
@@ -2104,25 +2158,25 @@ for a plan post.
 | `POST /gallery/reports` `{post: public_id}` or `{comment: id}`, `reason`, `note?` | signed in | `201`, no body; `409` on a repeat |
 | `POST /plans/<id>/publish` `{caption, strategy?, spending?, sweat?, sticker?, strategies?: [style], include_notes?, include_income?, confirm_public_identity, as_new?, visibility?}` | the plan's owner, with a display name | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `sticker` is one of `advice`, `plan_guide`, `oshi` or `""` for none; left out, an update keeps the post's sticker. `visibility` is the level (`private`, `link` or `public`, notes/pull-plan-database-plan-3.md); left out, a new post is `public` and an update keeps its level. `caption` is the title, required for `public` only (an untitled post is sent to readers as "Pull plan, N banners" with `untitled: true`); `strategy` is "About this plan"; the two include flags and the agree flag count only when literally `true`, and the agree flag is needed for `link` and `public`. Refusals name a `field` (`caption`, `strategy`, `spending`, `sweat`, `sticker`, `strategies`, `notes`, `visibility`); a note refusal names its banner. At most 5 plan posts per person in the Library and 10 at every level together |
 | `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spending=<v>&sweat=<v>&sticker=<v>&limit=N` | anyone | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one. Unknown values are ignored. `filters` lists every choice with its `label` (a spending level also its `meaning`) and the scenarios some visible plan reaches |
-| `POST /plan-gallery/posts/<public_id>/copy` `{name}` | anyone | signed in: `201` `PlanWithRows` of a new, inactive plan with the posted rows (and notes, if posted), never an income profile; `400` at the plan cap. A guest (once open): `{user_planned_banner_data, user_stats_data: null, user_planned_purchase_data: null}`. Counts a copy unless it is the author's own; `404` for a team post |
+| `POST /plan-gallery/posts/<public_id>/copy` `{name}` | anyone | signed in: `201` `PlanWithRows` of a new, inactive plan with the posted rows (and notes, if posted), never an income profile; `400` at the plan cap. A guest: `{user_planned_banner_data, user_stats_data: null, user_planned_purchase_data: null}`. Counts a copy unless it is the author's own; `404` for a team post |
 | `GET /post/<public_id>` | anyone | HTML: link-preview tags, then on to the post in the app. **Not under `/api`** |
-| `GET /post/<public_id>/preview.jpg?v=<version>` | anyone | the 1200x630 preview JPEG: the brand strip with the event's name, then the three umas (`gallery_preview.py`). The version is the team's hash plus the drawing's `LAYOUT`; an old one redirects |
+| `GET /post/<public_id>/preview.jpg?v=<version>` | anyone | the 1200x630 preview JPEG: the brand strip with the event's name, then the three umas (`gallery_preview.py`). The version is the team's hash plus the drawing's `LAYOUT`; an old one redirects. A plan post's shows its totals and its first five banners (`plan_preview.py`); a guide post has none (`404`, its page uses the site's own picture) |
 
 A feed row (the full post adds `strategy` (the long text, `""` when none; never on a row), `team`, `event` (`{kind, id, label}`, the label being the event's name), `hidden` and `stats.copies`):
 
 A re-post keeps its votes and its place in Hot, Top and New, which rank from `published_at`
-(Henry, 2026-10-26). A re-post whose team is unchanged (same umas, styles and cards in the
+(decided 2026-10-26). A re-post whose team is unchanged (same umas, styles and cards in the
 snapshot) only replaces the words. Any change to the team is a new version:
 `content_updated_at` moves (the page shows "Edited" when it is later than `published_at`) and
 older comments are flagged `earlier_version`.
 
 ```json
-{ "public_id": "k3Df8aQ2", "caption": "Runaway blocker", "published_at": "ISO8601",
+{ "public_id": "k3Df8aQ2", "kind": "pvp_team", "caption": "Runaway blocker", "published_at": "ISO8601",
   "content_updated_at": "ISO8601", "is_mine": false,
   "umas": [{"uma": 41, "style": "runaway"}],
   "stats": {"views": 212, "score": 14, "comments": 5},
-  "my_vote": "up",
-  "poster": {"display_name": "MooncakeMile", "portrait": "https://...png",
+  "my_vote": "up", "my_save": false,
+  "poster": {"display_name": "MooncakeMile", "portrait": "https://...png", "portrait_layers": null,
              "tier_name": "Senior Class", "gallery_style": "ssr"} }
 ```
 
@@ -2167,14 +2221,15 @@ in (`views/gallery.py` `read_scope`); `gallery_vote` 120/h,
 through what they posted because an account has no public id.
 
 ```json
-{ "favorites": [{"uma": 41, "label": "Oguri Cap", "image": "url"}],
-  "posts": [{"public_id": "aB3dE5gH", "caption": "Pace core", "score": 12,
+{ "favorites": [{"uma": 41, "label": "Oguri Cap", "image": "url", "layers": null}],
+  "posts": [{"public_id": "aB3dE5gH", "kind": "pvp_team", "caption": "Pace core", "score": 12,
              "event": {"kind": "cm", "id": 21, "label": "Capricorn Cup"}}],
   "plans": [] }
 ```
 
-`favorites` is every favorite the account's slots cover, in order. `posts` is their visible posts,
-newest 10. `plans` is always empty since 2026-12-01: the old share links are listed nowhere, and
+`favorites` is every favorite the account's slots cover, in order. `posts` is their visible posts
+of every kind, newest 10; a plan's has `totals: {row_count, pull_count, step_count}` in place of
+`event`. `plans` is always empty since 2026-12-01: the old share links are listed nowhere, and
 a plan in the Library is already in `posts` (the key goes when no client reads it). The name, picture and tier aren't sent: the client
 already has them from the post or comment. A hidden post, a blocked author, a deleted or hidden
 comment, a comment on a hidden post or unpublished guide, and an unknown id all answer one `404`
@@ -2255,7 +2310,7 @@ POST that needs no CORS preflight:
 
 | Param | Sent as | Counted as |
 |---|---|---|
-| `path` | the landing pathname, lowercased, no trailing slash or query | the route if it is in `visits.KNOWN_ROUTES`, else `other` |
+| `path` | the landing pathname, lowercased, no trailing slash or query | the route if it is in `visits.KNOWN_ROUTES`; `/app/<shared>` for a shared plan's link and `/app/umas/<id>` (`cards`, `skills`) for an Encyclopedia page, never the id itself; else `other` |
 | `ref` | the referring page's hostname without `www.`, `""` when there is none | the hostname, or `direct` (empty, or our own site), or `other` (malformed, or a new site past the day's cap of 100) |
 
 A parameter that is ABSENT writes nothing, which is how an older frontend build
@@ -2335,7 +2390,8 @@ Patreon quota.
 The daily masterdata check's state, called by `.github/workflows/masterdata-check.yml`
 (`scripts/masterdata_check.py`). Same lock as `/patreon/sync`: `X-Game-Data-Sync-Key`
 against `GAME_DATA_SYNC_SECRET`, `404` while it is unset, a generic `403` on a wrong key.
-Touches no game content: game data still arrives only as a committed snapshot.
+Touches no game content: game data still arrives only as a committed snapshot. Throttled at
+30/hour (`game_data_sync` scope).
 
 - `GET` returns `{"versions": [...]}`, every known version, newest first per region.
 - `POST {"findings": [{"region", "version", "master_size", "master_hash"}]}` (at most 50;
@@ -2372,8 +2428,8 @@ or `comment/<row id>` (comments have no public id). Unknown kind or item: `404`.
 **The worker's never-twice records** (`bot/messages`): the worker claims a key before it
 posts something that must happen once (today `promote:<public post id>`, "Send to team
 board"), in the same `DiscordMessage` table the site's own posts use. Only keys under
-`WORKER_KEY_PREFIXES` are reachable (`promote:<public post>`, `upnext:<channel>` for the
-pinned Up next message, `weekly:<yyyymmdd>` for the Monday summary); the changelog's and
+`WORKER_KEY_PREFIXES` are reachable (listed under "Worker key prefixes" below; `upnext:<channel>`,
+the pinned Up next message, is retired and only its old record remains); the changelog's and
 the cards' rows 404. `GET bot/messages?message_id=<id>` finds the worker record whose
 message is that id (the status mirror: team copy → its `promote:` key).
 
@@ -2411,7 +2467,7 @@ characters: table and column names, never a value.
 **Announcements**: `GET bot/upcoming?days=14` (max 60) returns every banner and event
 moment due from 6 hours ago to `days` ahead (`announcements.py`), from the same
 `build_effective_date_maps` the Timeline uses: `{moments: [{key, kind, milestone, at,
-predicted, name, starts_at, ends_at?, image?, url, umas?, cards?, schedule?}]}`. Kinds:
+predicted, name, starts_at, ends_at?, image?, url, umas?, cards? (SSRs only), event_type?, schedule?}]}`. Kinds:
 `banner`, `cm`, `loh`, `campaign` (its main part), `legend_races` (dated batches only).
 Milestones: `tomorrow` (24 h before the start, or before CM/LoH registration opens) for any
 date, and for CONFIRMED dates only `live`, or for CM/LoH `registration_opens`, `round_one`,
@@ -2423,8 +2479,9 @@ Worker key prefixes, each with its own shape: `promote:`/`upnext:` a Discord id,
 moment key (`<kind>-<id>-<milestone>`).
 
 **The team board's queue** (`team_queue.py`, `TeamQueueEntry`): post ids in order, always
-1..N. Which posts are in it follows the board's status tags (the worker adds on Planned,
-removes on Done / Won't do); the order is the team's, set with `/queue`.
+1..N. Which posts are in it follows the board's status tags (the worker adds a post tagged
+Planned or In progress, and removes one that leaves both or is deleted); the order is the
+team's, set with `/queue`.
 
 | Route | Body | Answers |
 |---|---|---|
@@ -2521,13 +2578,15 @@ campaign's cutoff instead.
 ```json
 { "id": 12, "public_id": "aB3dE5gH", "name": "Main plan", "is_active": true,
   "income_profile_id": null, "is_shared": false, "share_stats": false, "share_notes": false,
-  "copy_count": 0, "updated_at": "2026-09-17T18:04:11Z" }
+  "copy_count": 0, "post_public_id": null, "post_visibility": null,
+  "updated_at": "2026-09-17T18:04:11Z" }
 ```
 
 `name`, `is_shared`, `share_stats` and `share_notes` are the writable fields (`POST /plans`
 reads only `name`, so a plan is never created shared). There is deliberately no `user`: the
 owner is always the caller. `updated_at` moves when the plan is renamed, activated, has its
-sharing changed or its link reset, or has its rows saved; being copied does not move it.
+sharing changed, gains or loses its own stats, or has its rows saved; being copied does not
+move it. `post_public_id` and `post_visibility` (see `GET /plans`) are read-only.
 `income_profile_id` is non-null when the plan reads its own stats (`separate_income`); it is
 read-only, and a body that sends it is ignored. `public_id` (the share link's id) and
 `copy_count` (copies taken through it) are read-only too. This shape only ever reaches the
@@ -2550,7 +2609,7 @@ and `user_planned_purchase_data` the purchases of that same block.
 
 ### `UserPlannedBanner` (response)
 
-On GET, `banner_uma` and `banner_support` are expanded to nested objects (not IDs). On PATCH request bodies they must be integer IDs. `user` and `plan` are read-only.
+On GET, `banner_uma`, `banner_support` and `banner_step_up` are expanded to nested objects (not IDs). On PATCH request bodies they must be integer IDs. `user` and `plan` are read-only.
 
 ```json
 {
@@ -2568,7 +2627,8 @@ On GET, `banner_uma` and `banner_support` are expanded to nested objects (not ID
   "pulls_already_made": 0,
   "excluded_from_projection": false,
   "banner_uma": { ... BannerUma object ... },
-  "banner_support": null
+  "banner_support": null,
+  "banner_step_up": null
 }
 ```
 
@@ -2609,8 +2669,8 @@ campaign's span. Full rule: `backend/docs/data-model.md`.
 }
 ```
 
-`event_type` is one of `anniversary` / `new_year` / `campaign` — the source sheet plans
-New Years campaigns and one-off promotions alongside anniversaries, and this keeps them
+`event_type` is one of `anniversary` / `new_year` / `campaign`: New Years campaigns and
+one-off promotions sell and grant the same things as anniversaries, and this keeps them
 in one table without the name lying about what a row holds.
 
 > `AnniversaryEvent.event_type` is the **campaign kind**. It is not the timeline
@@ -2685,7 +2745,7 @@ server (`1` / `2` / `3`, blank counts as `3`), so the client never repeats that 
   "is_predicted": true,
   "applied_offset_days": 0,
   "umas": [
-    { "id": 12, "name": "Hishi Amazon", "image": "https://…/umas/…png", "portrait": "https://…/umas_borderless/…png", "rarity": 3 }
+    { "id": 12, "name": "Hishi Amazon", "image": "https://…/umas/…png", "portrait": "https://…/umas_borderless/…png", "portrait_layers": null, "rarity": 3, "game_id": 101201 }
   ]
 }
 ```
@@ -2757,8 +2817,7 @@ Exactly one of `uma` / `support` is set, and it must match the step-up's `card_t
 empty slot is an **absent row**, never a row with no card.
 
 **No rate reads this.** The step-up target rate is 3% ÷ 10 and holds whichever ten are
-chosen, so a partial or empty selection changes no carat or odds figure, matching the
-source sheet, whose Selection 1–10 columns feed no formula either. The one thing the
+chosen, so a partial or empty selection changes no carat or odds figure. The one thing the
 client takes from it is the `is_target` card's release date, when the row reserves a copy:
 a reserved copy on a step-up is a copy of that card, and its date decides which selector
 tickets can pay.
@@ -2776,8 +2835,9 @@ tickets can pay.
 ```
 
 Validation returns `400` for: a card whose type does not match the pool, a `slot` outside
-1–10, a row naming neither card or both, and a card released on JP after the campaign's
-`jp_cutoff_date`. That last check **grandfathers pairs the user already had stored**, so an
+1–10, a row naming neither card or both, a card no selector can take (a time-limited or
+non-★3 uma, an SR or R support card), and a card released on JP after the campaign's
+`jp_cutoff_date`. The last two **grandfather pairs the user already had stored**, so an
 editor narrowing a cutoff cannot 400 a plan its owner never touched.
 
 ### `BannerUma`
@@ -2788,8 +2848,8 @@ editor narrowing a cutoff cannot 400 a plan its owner never touched.
   "free_pulls": 0,
   "is_recommended": false,
   "admin_comments": "string | null",
-  "banner_timeline": { "id": 1, "name": "string", "start_date": "ISO8601", "end_date": "ISO8601", "is_predicted": false, "jp_start_date": "ISO8601 | null", "jp_end_date": "ISO8601 | null", "global_start_date": "ISO8601 | null", "global_end_date": "ISO8601 | null", "image": "url | null" },
-  "umas": [ { "id": 1, "name": "string", "image": "url | null", "portrait": "url | null", "admin_comments": "string | null", "purpose": "string", "first_jp_date": "ISO8601 | null", "is_time_limited": false, "is_three_star": true, "rarity": "1 | 2 | 3 | null", "game_id": "int | null" } ],
+  "banner_timeline": { ... BannerTimeline below, without event_type, banner_umas, banner_supports, anniversary_event and banner_step_ups ... },
+  "umas": [ { "id": 1, "name": "string", "image": "url | null", "portrait": "url | null", "portrait_layers": "object | null", "admin_comments": "string | null", "purpose": "string", "first_jp_date": "ISO8601 | null", "is_time_limited": false, "is_three_star": true, "rarity": "1 | 2 | 3 | null", "game_id": "int | null" } ],
   "rate_up_picks": "int | null",
   "rate_overrides": { "<uma id>": 0.005 }
 }
@@ -2843,8 +2903,9 @@ eligibility is judged on: a selector may only take cards released on JP on or be
 cutoff, inclusive. `null` means the card has never been featured on a banner in our data —
 treat that as *unknown*, not *ancient*; eligibility refuses `null` under a real cutoff.
 
-`is_time_limited` / `is_three_star` are the **intrinsic** half, and appear on umas only —
-a support card has no equivalent. `is_three_star` is computed from the uma's `rarity` (3,
+`is_time_limited` / `is_three_star` are the **intrinsic** half, and appear on umas only. A
+support card's intrinsic gate is its `rarity`: an SR or R card is refused at any cutoff
+(null counts as SSR). `is_three_star` is computed from the uma's `rarity` (3,
 or unknown, reads `true`); the wire field is a plain boolean either way. Both are
 independent of the cutoff: a `true` / `false` here bars the uma from every selector and step-up there is,
 including one with a `null` (unrestricted) cutoff. A client must check both halves. See
@@ -2859,7 +2920,7 @@ including one with a `null` (unrestricted) cutoff. A client must check both halv
   "is_recommended": false,
   "admin_comments": "string | null",
   "banner_timeline": { ... },
-  "support_cards": [ { "id": 1, "name": "string", "image": "url | null", "admin_comments": "string | null", "purpose": "string", "first_jp_date": "ISO8601 | null", "rarity": "1 | 2 | 3 | null", "game_id": "int | null", "image_borderless": "url | null", "card_type": "speed | stamina | power | guts | wit | friend | group | ''" } ],
+  "support_cards": [ { "id": 1, "name": "string", "image": "url | null", "admin_comments": "string | null", "purpose": "string", "first_jp_date": "ISO8601 | null", "rarity": "1 | 2 | 3 | null", "game_id": "int | null", "image_borderless": "url | null", "card_type": "speed | stamina | power | guts | wit | friend | group | ''", "character_id": "int | null (the key into `character_nicknames`)" } ],
   "other_rate_ups": [ { "...": "a support card, as above", "display": "named | picture | hidden" } ],
   "rate_up_picks": "int | null",
   "rate_overrides": { "<support card id>": 0.005 }
@@ -2914,21 +2975,27 @@ An event and the free rewards it gives, for the Timeline row under its banner: a
 event, a main story chapter, an anniversary's missions or a special event (`kind`). This key
 is what the Timeline draws; the planner's event income comes from the same rows, but through
 `income_ledger` (every row with `in_income` on, shown or not), never from this key. Its cards
-and umas never reach selector eligibility. Only events the Timeline can place under a banner
-are sent (their own banner, else the one running at their start).
+and umas never reach selector eligibility. Only events the Timeline shows
+(`timeline_visibility.shown_events`: an editor's switch, else a built-in kind or a picture) and
+can place under a banner are sent (their own banner, else the one running at their start).
+Legend Race events are never here; they are `legend_race_event_data`.
 
-- `kind` is `"story"`, `"main_story"`, `"anniversary"` or `"special"`. `game_id` is the game's
-  id within its kind, null on an event an editor made by hand.
+- `kind` is one of the four built-in kinds, `"story"`, `"main_story"`, `"anniversary"` or
+  `"special"`, or the slug of a kind the editors added (`EventKind`, e.g. `"login_gift"`). An
+  added kind brings its label and its place among a banner's events as `kind_label` and
+  `kind_order` (both null for the built-in four), and its picture as `image` when the event
+  has none. `game_id` is the game's id within its kind, null on an event an editor made by hand.
 - `end_date` is null on a `main_story` chapter, which never closes. `claim_end_date` is set on
-  `story` events only. A predicted `anniversary` or `special` event runs its JP length from its
-  banner's start.
+  `story` events only. Any other kind of event, predicted from its banner, runs its JP length
+  from the banner's start.
 - `umas` lists free characters (a main story chapter's), with what a framed uma tile needs
   (`portrait`, `portrait_layers`) and no selector keys. `cards` stays support cards only.
 
 - `name` is the name a player reads: Global's, else the editors' working name, else `""`
   (the client says "Story event"). The Japanese name is never sent.
 - Dates are the game's own once Global has run the event (`is_predicted: false`), else the
-  linked banner's resolved window (with its `is_predicted`). `claim_end_date` is the last
+  linked banner's resolved window (with its `is_predicted`) or, for a kind with dates of its
+  own (`EventKind.date_source`), a prediction from its JP dates. `claim_end_date` is the last
   moment to claim rewards: the game's, else `end_date` + 3 days
   (`predictions.STORY_EVENT_CLAIM_DAYS`).
 - Rewards are the event's own, not its banner window's income.
@@ -2940,6 +3007,8 @@ are sent (their own banner, else the one running at their start).
 {
   "id": 1,
   "kind": "story",
+  "kind_label": null,
+  "kind_order": null,
   "game_id": 1022,
   "name": "Sweet Memories Teatime",
   "image": "url | null",
@@ -2957,7 +3026,8 @@ are sent (their own banner, else the one running at their start).
   "cards": [
     {
       "id": 412, "name": "Hishi Akebono", "title": "[Fondente Smile]",
-      "image": "url | null", "rarity": 3, "purpose": "", "game_id": 30133,
+      "image": "url | null", "image_borderless": "url | null", "card_type": "speed",
+      "rarity": 3, "purpose": "", "game_id": 30133,
       "must_get": false, "note": ""
     }
   ],
@@ -2972,6 +3042,50 @@ are sent (their own banner, else the one running at their start).
 ```
 
 (`umas` is empty on a story event; the example shows a main story chapter's shape.)
+
+### `LegendRaceEvent` (from `legend_race_event_data`)
+
+A limited-time Legend Race event and its races, for the Legend Races page and its one row on
+the Timeline. Not a `DailyLegendRaceRelease`: those are the permanent daily races. It is a
+`StoryEvent` row whose kind's `schedule` is `legend_race`. `start_date` / `is_predicted` follow
+the event's own rule (`StoryEvent` above); each race's dates are the fixed step from it, three
+days apart at the daily reset (`predictions.legend_race_dates`), and `end_date` is the last
+race's end. `banner_timeline` is the banner running at its start, or `null`; `on_timeline` is
+`false` when an editor hid it there. `image_is_logo` is true when the race's `image` is only
+her name logo, so the site draws her portrait beside it.
+
+```json
+{
+  "id": 310, "name": "string", "image": "url | null",
+  "start_date": "ISO8601 | null", "end_date": "ISO8601 | null", "is_predicted": true,
+  "carat_amount": 0, "ssr_shard_amount": 0, "sr_shard_amount": 0,
+  "races": [
+    {
+      "id": 41, "uma_id": 12, "name": "Hishi Amazon", "game_id": "int | null",
+      "portrait": "url | null", "portrait_layers": "object | null",
+      "image": "url | null", "image_is_logo": false,
+      "start_date": "ISO8601 | null", "end_date": "ISO8601 | null",
+      "carat_amount": 0, "ssr_shard_amount": 0, "sr_shard_amount": 0
+    }
+  ],
+  "banner_timeline": 72, "on_timeline": true
+}
+```
+
+### The ranks (`club_rank_data`, `team_trials_rank_data`, `champions_meeting_rank_data`, `league_of_heroes_rank_data`)
+
+A club or Team Trials rank is `{ "id", "name", "income_amount" }`. A Champions Meeting or
+League of Heroes rank adds its tickets, shards and payouts (the last two keys are explained
+under `IncomeLedgerRow`):
+
+```json
+{
+  "id": 1, "name": "string", "income_amount": 3800,
+  "uma_ticket_amount": 0, "support_ticket_amount": 0, "ssr_shard_amount": 0, "sr_shard_amount": 0,
+  "day_amounts": [],
+  "rewards": [ { "from_event_number": 30, "income_amount": 3800, "day_amounts": [] } ]
+}
+```
 
 ### `IncomeLedgerRow` (from `income_ledger`)
 
@@ -3005,12 +3119,12 @@ event row (a story event paying 2,160 carats over 4 days):
 
 Six things to know:
 
-- **`date` is the instant the reward lands** — an event's resolved start (on a Legend Race event, each race's start); for a race event, its resolved **end less that kind's `RACE_REWARD_LEAD_TIME`**. A Champions Meeting or League of Heroes settles its placements at the daily reset **a day before** its window closes, so its row sits a day ahead of the end date the timeline shows (LoH since 2026-10-29; it used to be dated at its end). The offset is a `timedelta` of 23:59:59, so it preserves time of day — a CM closing 21:59:59 pays at 22:00:00 the day before. The client credits a row to a banner when `date <= banner end`, so a CM ending the day after a banner is never credited to that banner: its rewards arrive a minute after the banner closes.
+- **`date` is the instant the reward lands** — an event's resolved start (on a Legend Race event, each race's start); for a race event, its resolved **end less that kind's `RACE_REWARD_LEAD_TIME`**. A Champions Meeting or League of Heroes settles its placements at the daily reset **a day before** its window closes, so its row sits a day ahead of the end date the timeline shows (LoH since 2026-10-29; it used to be dated at its end). The offset is a `timedelta` of 23:59:59, so it preserves time of day — a CM closing 21:59:59 pays at 22:00:00 the day before. The client credits each payout to a banner when its instant is `<= banner end`, so a CM ending the day after a banner gives that banner its earlier days but not what lands on `date`, which arrives after the banner closes.
 - **`event_kind` and `day_carats` are set on `event` rows** (`ledger._event_rows`): the event's kind, and on a multi-day event the carats each of `payouts` brings (`reward_schedule.py`; day k is `round(rest x k / days) - round(rest x (k - 1) / days)`, the first day also carrying `first_day_carats`; the rule is in `income-calculation.md`, "Event Rewards"). `carats` is the WHOLE event, so a client that predates `day_carats` counts it all at `date`. An event that pays in one go has `payouts` and `day_carats` empty. Tickets and shards always come at `date`. A Legend Race event is one row per race, at that race's start, with that race's carats and shards. Null / `[]` on race rows.
 - **`payouts` lists the instants a row pays, one per payout day.** On a multi-day `event` row the first is `date` and the later days follow the event's `later_days_at`. On a race row there are 5 for a CM and 8 for an LoH (`calculatorapi/race_payouts.py`), the last always equal to `date`. **`tickets_at` / `shards_at`** are when a race event pays the rank's tickets and its shards (a CM both with the finals, at `date`; an LoH shards on day 3, tickets on day 4), each one of `payouts`; null on `event` rows. Each CM / LoH rank, and each of its `rewards` rows, carries `day_amounts`, the carats paid at each of those instants (`[]` = the rank pays everything at `date`; on a `rewards` row, the rank's own split scaled to the row's total).
 - **Race rows carry no amounts.** `champions_meeting` / `league_of_heroes` rows are indicators; what a placement pays depends on the user's rank row, which only the client knows. Every amount field is still present (as `0`), so the client never guards on shape. The crystal fields are `0` on `event` rows too: events carry no crystals.
-- **`event_number` says which race event a row is**: `cm_number` / `loh_number` on race rows, `null` on `event` rows. It exists because what a rank pays depends on the event's number: each CM / LoH rank in `/calculator-data` carries `rewards`, `[{"from_event_number": 30, "income_amount": 3800}, ...]` ascending, and the client pays the largest `from_event_number` at or below the row's number, else the rank's own `income_amount` (`raceRewardAmount` in `frontend/src/utils/incomeLedger.ts`). The public `/championsmeetingranks` and `/leagueofheroesranks` carry the same list. The number rather than `source_id`, because it is the identity the game and the sheet use, and it is stable across databases.
-- **No rows are filtered by "today".** The ledger is a set of dated facts, past ones included; the projection applies its window client-side (`now <= instant <= end` for event payouts, `today <= date <= end` for race rows) so the whole calculation shares one anchor. Rows with no *resolvable* date are dropped, since a ledger row's only purpose is its position on the calendar.
+- **`event_number` says which race event a row is**: `cm_number` / `loh_number` on race rows, `null` on `event` rows. It exists because what a rank pays depends on the event's number: each CM / LoH rank in `/calculator-data` carries `rewards`, `[{"from_event_number": 30, "income_amount": 3800}, ...]` ascending, and the client pays the largest `from_event_number` at or below the row's number, else the rank's own `income_amount` (`raceRewardAmount` in `frontend/src/utils/incomeLedger.ts`). The public `/championsmeetingranks` and `/leagueofheroesranks` carry the same list. The number rather than `source_id`, because it is the identity the game uses, and it is stable across databases.
+- **No rows are filtered by "today".** The ledger is a set of dated facts, past ones included; the projection applies its window client-side, to each payout instant on its own rather than to the row: `now <= instant <= end` for event rows, and `today <= instant <= end` for race rows, where `today` is midnight UTC and the instants are each of `payouts` (that day's carats), `tickets_at` and `shards_at`. So a banner that ends mid-event gets the days already paid, and the next banner the rest. Rows with no *resolvable* date are dropped, since a ledger row's only purpose is its position on the calendar.
 
 ### `CalculationConstants` (from `calculation_constants`)
 
@@ -3020,11 +3134,11 @@ request so an edit takes effect on the next page load without a deploy.
 
 Field names and meanings come straight from
 `calculatorapi/models/calculation_constants.py`, where each carries a `help_text`
-naming the spreadsheet cell it corresponds to. The frontend mirrors the shape in
+saying what it is. The frontend mirrors the shape in
 `src/types/constants.ts` and falls back to `DEFAULT_CONSTANTS` when the key is
 absent.
 
-Two things to know:
+Three things to know:
 
 - **The decimal fields arrive as numbers, not strings.** DRF serialises
   `DecimalField` as a string by default; these are coerced to floats because the
@@ -3080,7 +3194,7 @@ only in the Django admin.
 `pages` is ordered by `slug`. `faq` is ordered by category `order`, then each
 category's `items` by their `order`. `body` and `answer` are markdown. `slug` on a
 FAQ item is its anchor on the FAQ page (`/faq#do-i-need-an-account`); on a page it
-is one of a fixed set (`about`, `carat-income-guide`, `daily-legend-races`) that the frontend routes
+is one of a fixed set (`about`, `carat-income-guide`, `daily-legend-races`, `pvp-guides`) that the frontend routes
 by. `updated_at` is the last save, shown on the page as "Last updated".
 
 `latest_video` is the one field not from the database: the newest long-form upload on Henry
@@ -3187,13 +3301,14 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
 
 **Schedule offsets.** `schedule_offset_days` is the row's own manual correction to the prediction (0 for almost every row); `applied_offset_days` is the cumulative total — its own plus every offset earlier in the calendar — **already baked into** `start_date`/`end_date`. Both are 0 on confirmed rows, which offsets never touch. The cascade spans banners, Champions Meetings and League of Heroes together, so a banner's offset can show up as a non-zero `applied_offset_days` on a later Champions Meeting. `applied_offset_days` is diagnostic only — the dates are complete without it. See `backend/docs/data-model.md` for the rule. **Relative offsets** (banners only): `offset_relative_to` / `offset_own_point` / `offset_relative_days` / `offset_reference_point` place a banner against an earlier one; `rule_offset_days` is the offset the pass worked out for it (a decimal, null without a rule or when it can't apply) and `rule_met` whether the final dates obey it. `applied_offset_days` can then be a decimal (two places). See "Relative offsets" in `backend/docs/data-model.md`.
 
-**`event_type`.** A constant tag identifying which model a row came from. The frontend merges `banner_timeline_data`, `champions_meeting_data` and `league_of_heroes_event_data` into one sorted timeline array and narrows on this. It exists because the three shapes are **not** reliably distinguishable structurally: `ChampionsMeeting` and `LeagueOfHeroes` are field-identical apart from their number, and a `BannerTimeline` shares every base field with both. Emitted by `EventTypeMixin` (`calculatorapi/views/mixins.py`) on the three serializers that feed those keys — *not* on the flat `BannerTimelineSerializer` used for nested banners and `GET /bannertimelines`.
+**`event_type`.** A constant tag identifying which model a row came from. The frontend merges `banner_timeline_data`, `champions_meeting_data` and `league_of_heroes_event_data` into one sorted timeline array and narrows on this. It exists because the three shapes are **not** reliably distinguishable structurally: `ChampionsMeeting` and `LeagueOfHeroes` are field-identical apart from their number, and a `BannerTimeline` shares every base field with both. Emitted by `EventTypeMixin` (`calculatorapi/views/mixins.py`) on the three serializers that feed those keys — *not* on the flat `BannerTimelineSerializer` used for nested banners.
 
 ```json
 {
   "id": 1,
   "name": "string",
   "event_type": "banner_timeline",
+  "banner_category": "standard",
   "start_date": "ISO8601 (resolved: confirmed or predicted)",
   "end_date": "ISO8601 (resolved: confirmed or predicted)",
   "is_predicted": false,
@@ -3216,6 +3331,10 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
   "banner_step_ups": [ { "id": 1, "name": "string", "card_type": "uma | support", "banner_count": 2 } ]
 }
 ```
+
+**`banner_category`** is what kind of window this is (standard, race-prep rerun, revival...),
+which picks its look on the Timeline. It is not the uma / support "banner type". Values and
+rule: `data-model.md`, "`BannerTimeline.banner_category`".
 
 **`banner_step_ups`.** Select Step-Ups running in this window, as a summary — the full
 records are sent under `banner_step_up_data`. Reusing `BannerStepUpSerializer` here would
@@ -3300,7 +3419,7 @@ summarise them (`zones` merged, `spread` the whole stretch, `spurt.useful` and `
 no odds or shares). `straight_front_type==2` is a place (the course's `front: 2` straights,
 the backstretch); `lastspurt==2` ("still going strong") is a state, worded in `needs`.
 
-**`has_guide`**: whether the event has a PvP guide out of draft, Supporters or Public (`GET /pvp-guides/cm/<id>`); a Private guide counts as none. **`guide_visibility`**: `"supporters"`, `"public"`, or `null` (no guide, or a Private one). **`guide_tools_public`**: whether My team and the Gallery open to everyone with it (only ever on a Public guide). The page decides what a reader without early access may open from these two. Annotations (`views.pvp_guide.annotate_has_guide`), so changing who may read a guide drops the cached payload. The five `*_recommendation` stat fields left the wire with the PvP guide (2026-10); the guide's `stat_configs` replace them.
+**`has_guide`**: whether the event has a PvP guide out of draft, Supporters or Public (`GET /pvp-guides/cm/<id>`); a Private guide counts as none. **`guide_visibility`**: `"supporters"`, `"public"`, or `null` (no guide, or a Private one). The page reads it to draw the early-access card on a Supporters guide; the API refuses that guide itself. **`guide_tools_public`**: still sent, no longer read by the site. It said whether My team and the Gallery opened to everyone with a Public guide; since 2026-12-03 they are open on every event. Annotations (`views.pvp_guide.annotate_has_guide`), so changing who may read a guide drops the cached payload. The five `*_recommendation` stat fields left the wire with the PvP guide (2026-10); the guide's `stat_configs` replace them.
 
 ```json
 {

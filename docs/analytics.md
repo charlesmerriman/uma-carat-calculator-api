@@ -18,8 +18,8 @@ compare against.
 - There is also a **Reports → Analytics dashboard** link at the top of the
   admin home page (`/admin/`).
 
-You must be signed in to the Django admin with a **staff** account. To create
-one:
+You must be signed in to the Django admin with a **staff** account and its second
+factor (→ [admin.md](admin.md), "Signing in"). To create one:
 
 ```bash
 # Local dev
@@ -59,9 +59,10 @@ python manage.py createsuperuser
 - **Some of these figures are shown on the site** (since 2026-10-27): the Rankings
   page's Pull plans tab (`GET /rankings/pull-plans`, `views/rankings.py`) reads
   `banner_popularity`, `step_up_popularity` and `demand_calendar` and shows the same
-  figures as shares, rebuilt at most once every half day: whole to Patreon supporters, the
+  figures as shares, rebuilt at most once every half day: whole to early access, the
   first 20 banners to everyone else (since 2026-12-02; guide editors only before). Same exclusions: staff out,
-  active plans only. Since step 4 of the redesign (notes/rankings-redesign-plan.md) the
+  active plans only. The Players and Team Trials tabs share more of them (the second is
+  early access only while the planner is). Since step 4 of the redesign (notes/rankings-redesign-plan.md) the
   Rankings payloads also carry figures the dashboard doesn't show, counted in
   `calculatorapi/rankings_figures.py` by the same rules: each banner's pull spread and
   "also planning", the typical (median) carats and pulls per Team Trials class (a class of
@@ -73,6 +74,9 @@ python manage.py createsuperuser
   tab each fold once. A new figure over these rows is another tally in the same `fold()`,
   never another pass: prod holds ~320,000 active rows, and seven passes (two holding every
   row in memory) made a 31 s build.
+- **A daily digest goes to the team's private Discord channel** (`GET /bot/digest`,
+  `analytics/digest.py`): counts only, never a name, a handle or an id. A test holds it to
+  that.
 - This use of planning data is disclosed in the site's Privacy Policy
   ("How We Use Your Information"), and traffic counting under "Traffic
   Measurement".
@@ -100,7 +104,8 @@ nobody looked and nothing deployed has no copy, and that is fine.
   a copy that old exists, so the first month after this shipped (2026-10-09)
   shows no comparison.
 - **History.** One row per month for the last twelve: users, engaged users, the
-  two paid products and selector buyers from that month's **first** copy (where
+  two paid products, selector buyers, supporters and Team Trials lineups from that
+  month's **first** copy (where
   things stood as the month began), beside that month's unique visitors. Months
   from before copies began still list their visitors, with the account figures
   blank.
@@ -120,7 +125,7 @@ The dashboard therefore reports two denominators:
 - **Total users** — every non-staff account.
 - **Engaged users** — accounts that have used the calculator in any way a new
   account has not: changed a setting from its default (a rank, a balance, any
-  of the nine income toggles, a shop ticket count), planned a banner (in any
+  of the eleven income toggles, a shop ticket count), planned a banner (in any
   plan) or a campaign purchase, picked step-up cards or a favourite uma, made
   an income profile or a second plan, or set a display name.
 
@@ -165,7 +170,8 @@ lower — and more honest — than a raw request count.
 site linked them, over the last 30 days beside the 30 before. Both are
 **visits, not visitors**: the beacon fires once per browser session, and no
 de-duplication applies. Every shared plan's link (`/app/<id>`) counts as one
-row, `/app/<shared>`, never by its id. A landing page outside the site's own list
+row, `/app/<shared>`, never by its id, and the Encyclopedia's uma, card and skill pages
+count as one row per kind. A landing page outside the site's own list
 (a typo, an old link, a bot's probe) counts as `other`. **"direct" runs high because of
 how browsers work**: a bookmark, a typed address and most chat apps send no
 referrer at all, and Discord's desktop app is one of them, so Discord traffic
@@ -196,7 +202,8 @@ a visitor blocks the request.
 ### Supporters
 
 Active Patreon supporters by tier, in tier order, with how many are linked to a
-site account (staff accounts left out) and how many agreed to be named publicly.
+site account (staff accounts left out) and how many the home page's list names
+(`NAMED_ON_SUPPORTER_LIST`).
 These are **patrons, not users**: someone can support without an account here,
 so the staff exclusion that applies to every user figure does not apply to the
 tier counts. The supporter's email is never read. History tracks the total.
@@ -207,7 +214,8 @@ One row per feature shipped since the dashboard was built, with how many people
 use it and the share of engaged users: more than one plan, an income profile, a
 note, two-card odds, a two-card target, reserved copies, step-up cards, a
 favourite, two or more favourites, a campaign purchase, shop ticket counts,
-tickets kept off banners, a display name. Anything on a planned banner reads the
+tickets kept off banners, their own misc earnings amount, a display name.
+Anything on a planned banner reads the
 active plan only. The list, with the filter that defines each row, is `FEATURES`
 in `analytics/people.py`.
 
@@ -244,9 +252,9 @@ that module's docstring and `docs/api-reference.md` (`GET /rankings/team-trials`
 
 ### Income settings and shop tickets
 
-Every income toggle a person can switch (all nine booleans on their stats), led
+Every income toggle a person can switch (all eleven booleans on their stats), led
 by the two purchasable income sources, **Daily Carat Pack** and **Training
-Pass**. Counted **among engaged users only**: five of the nine start on, so they
+Pass**. Counted **among engaged users only**: five of the eleven start on, so they
 are on for every account that never opened the calculator too, and counting
 those would make "users on" mostly lurkers.
 
@@ -398,8 +406,8 @@ answers.
 
 ## Charts and navigation
 
-Five sections draw a chart above their table: daily traffic, monthly traffic
-and History as lines, each rank distribution and Demand by month as bars. The
+Six sections draw a chart above their table: daily traffic, monthly traffic and
+History as lines, Landing pages, each rank distribution and Demand by month as bars. The
 table underneath keeps the exact numbers. A rank chart leaves out "Not set", so
 its bars show the shape of the people who answered; the table keeps the row. A
 section with nothing to draw (no traffic yet, no ranks picked) shows its table
@@ -456,12 +464,13 @@ it; the CSV and the JSON carry numbers only.
   `report_tables()` naming its columns. Neither the template nor the CSV writer
   changes. `AnalyticsTablesTests` fails if a row is missing a column's key, so
   give the new section a row in its seed. A new key changes the dict's shape,
-  so bump `REPORT_CACHE_KEY`'s suffix in the same change.
+  so bump `common.REPORT_SHAPE` in the same change (it is the cache key too).
 - Every reader goes through `get_report()`, which holds the report in the
-  default cache for five minutes under `analytics:report:v1`: the page, its CSV
-  and the admin index's KPI cards (`admin_dashboard.dashboard_callback`, which
-  runs on every `/admin/` load). Bump the key's suffix when the dict's shape
-  changes. `?refresh=1` rebuilds and redirects back to the plain URL.
+  default cache for five minutes under `common.REPORT_SHAPE` (`analytics:report:v6` today):
+  the page, its CSV and JSON, the admin index's KPI cards
+  (`admin_dashboard.dashboard_callback`, which runs on every `/admin/` load) and the
+  Discord bot's daily digest (`analytics/digest.py`). `?refresh=1` rebuilds and redirects
+  back to the plain URL.
 - Traffic counting lives in `calculatorapi/visits.py` — same split:
   `record_visit()` writes, `build_visit_report()` reads, and neither knows about
   HTTP responses. `views/visits.py` is the `POST /visit` endpoint (public,
@@ -482,11 +491,12 @@ it; the CSV and the JSON carry numbers only.
   totals counted by `visits.record_visit()` from the beacon's `path` and `ref`
   query parameters, after the bot filter, with `F()` like the daily counter.
   `visits.KNOWN_ROUTES` is the list of nameable pages: **a new public route
-  goes there too**, or its visits read as `other`. The one exception is a
-  shared plan's link, which cannot be listed (the id is per plan) and is
-  matched by shape instead, into `visits.SHARED_PLAN_ROUTE`, only after
-  `KNOWN_ROUTES` misses (`/app/timeline` fits the shape too). The id itself is
-  never stored: it would be a live link to someone's plan. Both tables are kept, are
+  goes there too**, or its visits read as `other`. Two kinds of address cannot be
+  listed and are matched by shape instead, only after `KNOWN_ROUTES` misses
+  (`/app/timeline` fits the first shape too): a shared plan's link, into
+  `visits.SHARED_PLAN_ROUTE`, and an Encyclopedia page, into one route per kind
+  (`/app/umas/<id>`, `/app/cards/<id>`, `/app/skills/<id>`). A plan's id is never
+  stored: it would be a live link to someone's plan. Both tables are kept, are
   not in the admin, and are listed in `PRIVATE_MODELS` and
   `public_payload_cache._IRRELEVANT_MODELS` (written on every visit, they would
   otherwise switch the `/calculator-data` cache off).
@@ -502,7 +512,7 @@ it; the CSV and the JSON carry numbers only.
 - **Do not drop the retention window below ~45 days.** The monthly check asks
   "any row for this hash since the 1st?", so pruning a visitor's earlier rows
   mid-month would count them twice.
-- `_client_ip()` **must** read `X-Forwarded-For`. On App Platform every request
+- `client_ip()` **must** read `X-Forwarded-For`. On App Platform every request
   reaches Django from the load balancer, so trusting `REMOTE_ADDR` would make
   every visitor hash identically and unique visitors would read 1 forever.
 - The view (`calculatorapi/views/analytics.py`) is wrapped with
