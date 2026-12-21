@@ -201,7 +201,9 @@ meaning anything instead of rendering a signed-in shell around nothing.
   `ad_free` needs any paid tier or a specific one is decided server-side in
   `benefits.BENEFITS`; a client comparing tier orders would be a second
   implementation of the paywall, free to disagree with the real one. There is
-  deliberately no tier `order` in the response.
+  deliberately no tier `order` in the response. The keys today: `ad_free` and
+  `oshi` (any paid tier), and `supporter_list_picture` (the top tier, Champion
+  Class: their picture shows beside their name on `/supporters`).
 - Nothing identifying the *supporter row* is here even for a supporter — no
   display name, no admin email, no `patreon_user_id`, no row id.
 
@@ -3139,17 +3141,38 @@ or legend; `tier_name`/`tier_order` are flattened onto each supporter because
 the list renders inline and needs nothing else about the tier. Both are `null`
 for a supporter with no tier.
 
+`portrait` and `portrait_layers` are the supporter's account picture (their first
+favourite uma with art, and its layered pair `{"base", "foreground"}` or `null`),
+the same picture the gallery shows beside their posts, built by
+`public_identity.supporter_list_portraits`. **Only for a row whose tier clears
+`benefits.SUPPORTER_LIST_PICTURE`** (Champion Class, the top tier); `null` for every
+other row, and for a Champion with no favourite that has art. Draw it with
+`FramedUma`. The picture rides on being named, so every brake on the name above
+also hides it. An API older than this field omits both keys, which a client reads
+as no picture.
+
 ```json
 {
   "tiers": [
-    { "id": 1, "name": "Junior Class", "order": 10 }
+    { "id": 1, "name": "Champion Class", "order": 0 },
+    { "id": 2, "name": "Junior Class", "order": 3 }
   ],
   "supporters": [
+    {
+      "id": 7,
+      "display_name": "string",
+      "tier_name": "Champion Class",
+      "tier_order": 0,
+      "portrait": "https://…/umas/100101.png",
+      "portrait_layers": { "base": "https://…", "foreground": "https://…" }
+    },
     {
       "id": 1,
       "display_name": "string",
       "tier_name": "Junior Class",
-      "tier_order": 10
+      "tier_order": 3,
+      "portrait": null,
+      "portrait_layers": null
     }
   ],
   "anonymous_count": 16
