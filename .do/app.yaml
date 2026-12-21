@@ -260,9 +260,7 @@ services:
   # {derived OAUTH_REDIRECT_URI} + these, so moving FRONTEND_URL again silently
   # drops the previous host unless it is added here.
   #
-  # Kept out of the committed spec because this repo is public and there is no
-  # reason to advertise that production accepts a loopback callback, and because
-  # revoking it should not require a commit.
+  # Kept out of the committed spec so that revoking it does not require a commit.
   #
   # ⚠ `doctl apps update --spec .do/app.yaml` WOULD ERASE IT. Read the live spec
   # first (`doctl apps spec get <app-id>`) and re-apply the key, or set it again

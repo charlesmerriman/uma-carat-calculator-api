@@ -15,15 +15,14 @@ file, but this stays as the fallback for when the Patreon token has expired.
   <div class="module">
     <p>
       Upload the <strong>members export</strong> from Patreon. Only the
-      <code>Name</code>, <code>Tier</code> and <code>Patron Status</code> columns are
-      read. Email addresses, Discord handles, addresses and payment details in the file
-      are ignored and never stored.
+      <code>Name</code>, <code>Email</code>, <code>Tier</code> and
+      <code>Patron Status</code> columns are read. The email is stored so you can tell two
+      supporters apart, and only this admin shows it. Discord handles, addresses and payment
+      details in the file are ignored and never stored.
     </p>
     <p>
-      <strong>This never publishes a name.</strong> New supporters are added counted
-      anonymously, and an existing supporter's &ldquo;Show name publicly&rdquo; setting is
-      left exactly as you set it. Publishing is always a separate, deliberate tick on the
-      supporters list.
+      <strong>This never publishes a name.</strong> The home page lists a supporter only by
+      the display name they set on their own account, and only while they leave that switch on.
     </p>
   </div>
 

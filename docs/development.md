@@ -94,7 +94,7 @@ admin, Admin mode and the Lab. Git history has them.
 | `create_content_editor_group` | Creates or refreshes the "Content editors" permission group. Runs on every deploy after `migrate`; locally run it by hand, after `migrate` |
 | `pull_prod_content` | Local only. Replaces the local content tables with a fresh snapshot of production's; see "Local content" |
 | `load_content_snapshot` | Local only. Loads a snapshot file kept with `pull_prod_content --keep` |
-| `seed_anniversary_campaigns` | Created the anniversary campaigns from the source sheet. A re-run rebuilds every campaign's products, which drops editors' changes to them and deletes the purchases players planned on them, so never run it on production |
+| `seed_anniversary_campaigns` | Local only (refuses anything but SQLite). Adds any missing anniversary campaigns, parts and products; never changes or deletes one that exists |
 | `sync_patreon_supporters` | Syncs supporters from the Patreon API; the daily Action reaches the same reconcile over HTTP |
 | `set_patreon_tier_order` | Sets supporter tier order from `NAME=ORDER` pairs |
 | `seed_plan_gallery_demo` | Local only (refuses anything but SQLite). Ten fake accounts post plans to Community plans, with votes and comments; `--clear` removes them. Needs upcoming banners, so run it after `pull_prod_content` |
