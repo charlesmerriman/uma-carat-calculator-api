@@ -2419,7 +2419,7 @@ or `comment/<row id>` (comments have no public id). Unknown kind or item: `404`.
 | Route | Body | Answers |
 |---|---|---|
 | `GET bot/reports` | | `{items: [{kind, ref, preview, open_reports, is_hidden, latest_report_at}], total}`, most recently reported first, at most 25. No names. |
-| `GET bot/items/<kind>/<ref>` | | The item as its open card shows it (below). |
+| `GET bot/items/<kind>/<ref>` | | A reported item as its card shows it (below). `404` when nobody has reported it. |
 | `POST bot/items/<kind>/<ref>/moderate` | `{action: keep\|remove\|block, moderator}` | `200 {done, item}`; `409 {detail, handled_by, resolution}` when no report is open (someone got there first); `400` on a bad action or moderator. |
 | `POST bot/items/<kind>/<ref>/undo` | `{moderator}` | `200 {item}`: the last decision reversed (its reports open again, a block it set lifted, hidden again only if the auto-hide rule says so); `409` when there is nothing to undo (never decided, or already open). |
 | `POST bot/items/<kind>/<ref>/unblock` | `{moderator}` | `200 {item}`; `409` when the author isn't blocked. The item stays as decided. |
@@ -2496,14 +2496,15 @@ required in that shape. A decision stores it in `GalleryReport.resolved_by_disco
 leaves `resolved_by` empty: **a Discord moderator is a name, never an account**, and
 nothing here creates, finds or signs in one. Unblocks and new terms log the moderator.
 
-The item payload, with nothing about a person but a display name and the site handle
-(never an email, provider, linked account or user id; names plain, the worker escapes):
+The item payload while a report is open. Reporters carry a display name and the site
+handle, the author a display name alone (never an email, provider, linked account or user
+id; names plain, the worker escapes):
 
 ```json
 {
   "kind": "post", "ref": "aB3dE5fG", "url": "https://umacaratcalculator.com/post/aB3dE5fG",
   "text": "Caption: ...", "status": "Visible", "is_hidden": false,
-  "author": {"display_name": "SpeedySuzuka", "handle": "user_4f1c"},
+  "author": {"display_name": "SpeedySuzuka"},
   "author_blocked": false, "report_count": 1,
   "open_reports": [{"reason": "Spam", "note": "posted five times",
                     "reporter": {"display_name": "MooncakeMile", "handle": "user_9a2b"},
@@ -2511,6 +2512,10 @@ The item payload, with nothing about a person but a display name and the site ha
   "decided": null
 }
 ```
+
+With no open report, **`text` and `author` are left out** and `open_reports` is empty; the
+rest stays, so a decision can still be undone or its author unblocked. (`author: null` on an
+open item is a comment that was deleted and stays as "[deleted]" for its replies.)
 
 `decided` is `{resolution, by, at}` once every report is closed (`resolution` is `kept`,
 `removed`, or `blocked` for Remove plus Block author); `by` is a display
