@@ -46,8 +46,7 @@ name is personal data (a chosen name is), blanked by `purge_user_pii`; the oshis
 site's own art, are not personal data, and survive the purge. The name is public in two
 places: the gallery (below) and the home page's supporter list (since 2026-12-11, next
 section). The picture (the first favourite with art) is public in two places too: the
-gallery, and since 2026-12-21 the supporter list for Champion Class only (next
-section). A public route for oshis from the supporter side joins through
+gallery, and the supporter list for Champion Class only (next section). A public route for oshis from the supporter side joins through
 `PatreonSupporter.linked_user` and `NAMED_ON_SUPPORTER_LIST`, never the handle.
 
 **The supporter list names a supporter by their site display name, and only that**
@@ -60,9 +59,9 @@ analytics. Everyone else is counted. The Patreon-side name is never shown (it is
 billing name), so `PatreonSupporter` has no publish flag (its old `is_public` column left
 the model in migration `0184`; the column itself is dropped a release later).
 
-**A Champion Class row also carries the person's picture** (since 2026-12-21,
-`portrait` and `portrait_layers`): for a named row whose tier clears
-`benefits.SUPPORTER_LIST_PICTURE` (order 0), built by
+**A Champion Class row also carries the person's picture** (`portrait` and
+`portrait_layers`): for a named row whose tier clears
+`benefits.SUPPORTER_LIST_PICTURE` (order 0, Champion Class on prod since 2026-12-21), built by
 `public_identity.supporter_list_portraits` from the same blocks the gallery uses, so the
 two can never show different umas. The view picks only rows the list already names, so
 being named is the opt-in and every brake on the name hides the picture with it. Every
@@ -243,6 +242,9 @@ without `confirm_public_identity: true`. `public_identity.poster_block(user)` is
 function that builds a person's public block (display name, first favourite uma's art, and
 the tier NAME plus look key while `show_supporter_badge` is on and a pledge is live).
 Never the generated handle, a user id, a Patreon handle, a tier order or a vote weight.
+(The supporter list is the one place outside the gallery: the name by
+`NAMED_ON_SUPPORTER_LIST`, and for Champion Class the picture, through
+`public_identity.supporter_list_portraits`; see "The supporter list" above.)
 
 The brakes: `publishing_blocked` (admin), `show_supporter_badge` (the person), taking a post
 down, deleting a comment, and blanking the display name (refused while a post is up;

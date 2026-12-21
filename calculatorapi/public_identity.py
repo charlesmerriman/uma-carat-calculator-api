@@ -32,8 +32,8 @@ takes them away on the next request, like every benefit).
 
 THE SECOND PUBLIC PLACE: THE SUPPORTER LIST, CHAMPION CLASS ONLY
 -----------------------------------------------------------------
-Since 2026-12-21 the picture is also public on GET /supporters, beside the name
-the list already shows, for a supporter whose tier clears
+The picture is also public on GET /supporters, beside the name the list
+already shows, for a supporter whose tier clears
 benefits.SUPPORTER_LIST_PICTURE (Champion Class) and nobody else. Being named
 there is the existing opt-in (NAMED_ON_SUPPORTER_LIST and the person's
 `show_name_on_supporters` switch); the view picks the rows, and
