@@ -517,8 +517,9 @@ same function `DELETE /account` uses: posts, votes and saves go, and comments go
 others replied, which stay as "[deleted]" with no text and no author.
 
 **It always clears `PatreonSupporter.linked_user` for the accounts it purges**,
-flag or no flag, so no supporter link outlives the purge. Someone who signs in through
-Patreon again is linked again (`benefits.link_supporter_to_user`). The supporter **row** is
+flag or no flag. The link comes back for an account that still has Patreon linked: at its
+next Patreon sign-in (`benefits.link_supporter_to_user`) or at the next Patreon sync
+(`benefits.link_user_to_supporter`). The supporter **row** is
 untouched; only the link goes. Blanking supporter *data* is separate and still needs
 `--include-patreon`.
 

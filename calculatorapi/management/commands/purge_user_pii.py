@@ -23,8 +23,8 @@ Staff accounts are untouched — they still sign in with a password to reach
 /admin and the analytics dashboard.
 
 SUPPORTER LINKS ARE ALWAYS CLEARED, flag or no flag. This command's job is to
-disconnect accounts from people, and `PatreonSupporter.linked_user` points from
-an account at a supporter row that holds a name and an email. The supporter ROW
+disconnect accounts from people, and `PatreonSupporter.linked_user` ties an
+account to a row that holds a person's name and email. The supporter ROW
 survives untouched, exactly as it does when someone unlinks by hand; only the
 link to the account goes. It isn't gone for good: someone who still has Patreon
 linked gets it back at their next Patreon sign-in, or at the next Patreon sync
@@ -205,7 +205,7 @@ class Command(BaseCommand):
 
             # Always, not behind --include-patreon: this severs a link, it does
             # not touch supporter data. Leaving it would keep the account
-            # pointing at a row with a person's name and email.
+            # tied to a row with a person's name and email.
             PatreonSupporter.objects.filter(linked_user__in=targets).update(
                 linked_user=None
             )

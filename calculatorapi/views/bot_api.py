@@ -152,8 +152,8 @@ def _item(kind, ref, *, lock=False):
 
 
 def _person(user):
-    """A reporter: a display name and a handle. The handle is the account's site
-    username, which tells apart reporters who go by the same name."""
+    """A reporter: a display name and a handle (the account's site username),
+    as on the card, so one person reporting many things can be spotted."""
     if user is None:
         return None
     return {"display_name": user.display_name or "", "handle": user.username}

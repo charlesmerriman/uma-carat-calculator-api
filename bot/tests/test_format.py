@@ -63,7 +63,7 @@ class FormatTests(unittest.TestCase):
         """With the two left out, as the site sends it now, and with them still there."""
         decided = {
             "kind": "post", "status": "Hidden by a moderator", "open_reports": [],
-            "decided": {"resolution": "removed", "by": "Zac"},
+            "decided": {"resolution": "removed", "by": "A moderator"},
         }
         for item in (decided, {**decided, "text": "rude", "author": {"display_name": "Chatty", "handle": "u1"}}):
             with self.subTest(keys=sorted(item)):
