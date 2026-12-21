@@ -204,7 +204,7 @@ def build_catalogue():
         "character_colours": character_colours.table(),
         "character_nicknames": CharacterNicknames.as_map(),
         # The Encyclopedia's Skills tab shows how many there are before its
-        # list is opened (Daptrius, board, 2026-11-17): the same rule as
+        # list is opened (team board, 2026-11-17): the same rule as
         # GET /skills (Skill.objects.shown()), so the two numbers agree.
         "skill_count": Skill.objects.shown().count(),
     }

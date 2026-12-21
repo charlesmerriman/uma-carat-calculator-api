@@ -1,7 +1,7 @@
 """
 build_course_bundle.py
 
-Builds the course map's import file from Daptrius's Drive "Data" zips: one
+Builds the course map's import file from a teammate's Drive "Data" zips: one
 JSON bundle per region, every course's record plus one screen-ready path,
 which an editor uploads on the Race courses page ("Import courses").
 
@@ -143,7 +143,7 @@ def build(records, paths, names, region):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", maxsplit=1)[0])
-    parser.add_argument("zips", nargs="+", type=Path, help="Daptrius's Data-*.zip files")
+    parser.add_argument("zips", nargs="+", type=Path, help="the Drive's Data-*.zip files")
     parser.add_argument("--region", choices=("jp", "global"), default="jp")
     parser.add_argument("--names-mdb", type=Path, default=GLOBAL_MDB,
                         help="the Global client's master.mdb, for the racecourses' English names")

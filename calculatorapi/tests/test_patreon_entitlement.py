@@ -104,6 +104,44 @@ class PatreonEntitlementTests(CalculatorTestCase):
             supporter.save(update_fields=["tier"])
             self.assertTrue(benefits.has_benefit(self.user, "top_only"))
 
+    def test_the_supporter_list_picture_is_order_0_only(self):
+        """Champion Class (order 0 on prod) gets the picture; Senior Class
+        (order 1) does not. Through the real map entry, not a patched one."""
+        senior = PatreonTier.objects.create(name="Senior Class", order=1)
+        supporter = self._supporter(linked_user=self.user, tier=self.top_tier)
+        self.assertTrue(benefits.has_benefit(self.user, benefits.SUPPORTER_LIST_PICTURE))
+        self.assertTrue(benefits.has_benefit_for(supporter, benefits.SUPPORTER_LIST_PICTURE))
+        self.assertIn(benefits.SUPPORTER_LIST_PICTURE, benefits.benefit_keys(self.user))
+
+        supporter.tier = senior
+        supporter.save(update_fields=["tier"])
+        self.assertFalse(benefits.has_benefit(self.user, benefits.SUPPORTER_LIST_PICTURE))
+        self.assertFalse(benefits.has_benefit_for(supporter, benefits.SUPPORTER_LIST_PICTURE))
+        self.assertNotIn(benefits.SUPPORTER_LIST_PICTURE, benefits.benefit_keys(self.user))
+
+    def test_order_0_gets_exactly_order_1s_ladder_values(self):
+        """Champion's on-site perks are Senior's (owner, 2026-12-20): every
+        ladder tops out at order 1, so order 0 lands on the same rung."""
+        senior = PatreonTier.objects.create(name="Senior Class", order=1)
+        champion = self._supporter(tier=self.top_tier)
+        on_senior = self._supporter(tier=senior, patreon_user_id="8", display_name="Other")
+        self.assertEqual(benefits.oshi_slots_for(champion), benefits.oshi_slots_for(on_senior))
+        self.assertEqual(benefits.oshi_slots_for(champion), 7)
+        self.assertEqual(
+            benefits.gallery_style_for(champion), benefits.gallery_style_for(on_senior))
+        self.assertEqual(benefits.gallery_style_for(champion), benefits.GALLERY_STYLE_SSR)
+        self.assertTrue(benefits.oshi_variants_for(champion))
+        self.assertTrue(benefits.ad_free_for(champion))
+
+    def test_a_row_on_no_tier_meets_no_benefit(self):
+        """GET /supporters hands rows in directly, and it names an untiered
+        row, so the one test refuses it instead of reading a missing tier."""
+        untiered = self._supporter(linked_user=self.user, tier=None)
+        for key in benefits.BENEFITS:
+            self.assertFalse(benefits.has_benefit_for(untiered, key))
+        self.assertEqual(benefits.oshi_slots_for(untiered), benefits.FREE_OSHI_SLOTS)
+        self.assertIsNone(benefits.gallery_style_for(untiered))
+
     def test_an_unknown_benefit_key_raises(self):
         """A typo in a gate must fail loudly at the first request, not quietly
         refuse everyone forever."""

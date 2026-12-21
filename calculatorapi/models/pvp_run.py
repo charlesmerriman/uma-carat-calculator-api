@@ -49,7 +49,7 @@ PVP_FINAL_RACES = 1
 
 # Runners in one race, per event kind, so a place is 1st to this. CM: three
 # trainers with three umas each (notes/cm-runs-plan-2.md). LoH: your three, the
-# opponent's three and six NPCs (Daptrius, 2026-11-25; notes/loh-places-plan.md).
+# opponent's three and six NPCs (a tester, 2026-11-25; notes/loh-places-plan.md).
 # The database checks only the largest (PvpRunRacePlace can't see its run's
 # kind); pvp_runs._check_places holds each kind to its own.
 PVP_RACE_RUNNERS = {"cm": 9, "loh": 12}
@@ -58,7 +58,7 @@ PVP_MAX_RACE_RUNNERS = max(PVP_RACE_RUNNERS.values())
 # The highest day and ticket number per event kind ("cm" / "loh"), checked by
 # pvp_runs.py rather than the database so a game change is one line here.
 # CM: Round 1 is days 1-2 and Round 2 days 3-4, four attempts a day (GameTora,
-# Henry, 2026-10-26). LoH: five tickets a day for six days (Daptrius). A LoH
+# Henry, 2026-10-26). LoH: five tickets a day for six days (a tester). A LoH
 # ticket can be saved, up to ten at once, so its `day` only groups the 30
 # tickets: it says nothing about when one ran, and the client never shows it.
 PVP_RUN_DAYS = {"cm": 4, "loh": 6}
@@ -66,10 +66,10 @@ PVP_RUN_TICKETS = {"cm": 4, "loh": 5}
 
 # A Champions Meeting final is three trainers, placed 1st to 3rd. LoH ends in
 # the Top 96: two 48-player brackets. The player picks one of the teams they
-# registered on days 1-6, then only watches (Daptrius, 2026-10-30), so its
+# registered on days 1-6, then only watches (a tester, 2026-10-30), so its
 # "final" row holds a lineup, a placement and a note, no race. Every player is
 # ranked, not only the Top 96, so the placement goes up to a ceiling no ranking
-# will reach (Daptrius, 2026-11-25), which also keeps a typo out.
+# will reach (a tester, 2026-11-25), which also keeps a typo out.
 PVP_FINAL_PLACEMENTS = 3
 PVP_LOH_MAX_PLACEMENT = 1_000_000
 

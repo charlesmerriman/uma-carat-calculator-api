@@ -66,7 +66,7 @@ class StoryEvent(SourceNotes):
     English name of an event Global hasn't named yet, and each card's mark and
     note. An editor who changes a reward ticks `rewards_edited` (the admin does
     it for them), and the import leaves the rewards alone from then on: the
-    team's own figures (Daptrius's Carat Data Sheet) win over the files'.
+    team's own figures (the Carat Data Sheet) win over the files'.
 
     DATES. A story event runs with its banner, and its rewards can be claimed
     for a few days after. A main story chapter has a start and no end. An
@@ -286,7 +286,7 @@ class StoryEventCard(models.Model):
     card, or an uma (Special Week (Commander) from a main story chapter). Exactly
     one of the two, by a check constraint (the UserPlannedBanner idiom).
 
-    No copies column: every event gives five of each support card (Daptrius,
+    No copies column: every event gives five of each support card (a teammate,
     2026-11-17; the game files agree for every kind), and an uma is one.
 
     `must_get` is the one mark the site has (owner, 2026-11-17): only the cards

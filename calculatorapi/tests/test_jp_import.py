@@ -273,7 +273,7 @@ class JpImportTests(CalculatorTestCase):  # pylint: disable=too-many-instance-at
         self.assertTrue(uma_is_released(uma))
 
     def test_a_global_outfit_takes_only_the_awakening_ranks_global_lacks_from_jp(self):
-        """JP raised some outfits' awakening cap to 7 (Daptrius, 2026-11-17): a
+        """JP raised some outfits' awakening cap to 7 (a teammate, 2026-11-17): a
         global outfit gains JP's ranks 6 and 7, and keeps global's own rows for
         the ranks global has, whatever JP says about them."""
         self.jp["card_skills"] = [

@@ -98,8 +98,8 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
 
     The link lasts while the ticket holds that team's lineup (models/pvp_run.py).
     A veteran picked on an unraced ticket that otherwise holds its team goes
-    back to the team, and from there to its other unraced tickets (Daptrius,
-    2026-11-05: "a change made in Runs should affect that Team"). Any other
+    back to the team, and from there to its other unraced tickets (a tester,
+    2026-11-05: an edit made in Runs should reach that team). Any other
     difference means the ticket no longer holds the team, so the link goes.
 
     Delete-then-create for the runners and races, in one transaction, like

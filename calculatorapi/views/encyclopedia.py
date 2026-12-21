@@ -82,7 +82,7 @@ def _skill_rows(rows):
             "level": getattr(row, "level", None),
             "evolves_from": skill.evolves_from.game_id if skill.evolves_from_id else None,
             # An evolution's unlock conditions beside it, so the uma page needn't
-            # send a player to each skill's page for them (Daptrius, 2026-11-13).
+            # send a player to each skill's page for them (a teammate, 2026-11-13).
             # Only an uma's evolutions have any; a card's rows never query.
             "conditions": unlock_conditions(skill) if row.source == "evolved" else [],
             # The page leads with her unique skill and what it does (the redesign).

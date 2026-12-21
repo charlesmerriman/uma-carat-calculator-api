@@ -875,7 +875,7 @@ class LayoutTests(EngineTestCase):
 
     def test_a_fieldset_row_says_where_it_starts(self):
         # Each Django admin row's first field, so the site's editor can put JP's
-        # start under Global's (Daptrius, 2026-12-04). A bare field opens nothing.
+        # start under Global's (a teammate, 2026-12-04). A bare field opens nothing.
         layout = self.api.get("/site-admin/storyevent/new").json()["layout"]
         dates = next(section for section in layout if section["title"] == "Dates from the game")
         self.assertEqual(dates["row_starts"], ["global_start_at", "jp_start_at"])

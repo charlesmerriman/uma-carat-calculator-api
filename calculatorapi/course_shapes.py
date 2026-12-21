@@ -1,9 +1,9 @@
 """
-Daptrius's scraped course records and the game's path files, turned into
+A teammate's scraped course records and the game's path files, turned into
 RaceCourse fields. Pure functions: no database, no files.
 
-Two callers. scripts/build_course_bundle.py runs them locally over Daptrius's
-zips and writes the compact bundle an editor uploads; the tests run them on
+Two callers. scripts/build_course_bundle.py runs them locally over the
+teammate's zips and writes the compact bundle an editor uploads; the tests run them on
 small fixtures. The admin import (admin_course_import.py) only reads the
 finished bundle, so nothing here ever runs on the server's copy of the raw
 files, which are ~50 MB and never leave this machine.
@@ -17,12 +17,12 @@ the course's `flags`, so the admin shows what was touched.
   start event and an end event. The scraper paired a start with an end of the
   same "front type", which broke the three records whose types differ:
   Longchamp 2400 lost the 1617 to 1867 m straight before its final straight
-  (Daptrius, 2026-11-02: "1617-1867 is a real straight"), and Nakayama 1800
+  (a teammate confirmed it on 2026-11-02), and Nakayama 1800
   (10509) got one straight running through its corners 3 and 4. Pairing each
   start with the next end gives exactly those and changes no other record
   (all 142 checked, 2026-11-02).
-* Corner 90 (Tokyo 2400, 10613, from 2348 m for 500 m) is dropped. Daptrius:
-  "It is not a real corner, do not ask me why its like that."
+* Corner 90 (Tokyo 2400, 10613, from 2348 m for 500 m) is dropped: not a
+  real corner, a teammate says, though nobody knows why the files have it.
 * A part running past the finish is cut at the line (owner, 2026-11-02:
   trim for now; drawing the data exactly as given may come later).
 
@@ -32,8 +32,8 @@ A path file holds 1,001 points, point i at i / 1000 of the race distance,
 in the game's top-down axes. With z pointing up, right-handed courses run
 clockwise. SVG's y points DOWN, so drawing (x, z) as it is mirrors every
 course; `to_screen` flips z first, then turns the course so its home straight
-runs along the bottom (Daptrius: "The visual should always have the finish
-line at the bottom"). The units stay metres, so one scale factor keeps the
+runs along the bottom (a teammate's rule: the finish line is always drawn
+at the bottom). The units stay metres, so one scale factor keeps the
 course's proportions; the client fits it with a viewBox.
 """
 
@@ -47,7 +47,7 @@ DIRECTIONS = {1: "right", 2: "left", 4: "straight"}
 VARIANTS = {1: "", 2: "inner", 3: "outer", 4: "outer_inner"}
 
 # Corner numbers that are not corners. Only one so far.
-NOT_CORNERS = {90: "not a real corner (Daptrius, 2026-11-02)"}
+NOT_CORNERS = {90: "not a real corner (a teammate, 2026-11-02)"}
 
 # Racecourses Global's text has no English name for yet (it names the 15 that
 # Global races on). These are the venues' own names, matching JP's text

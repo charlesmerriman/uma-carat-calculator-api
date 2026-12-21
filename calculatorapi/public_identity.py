@@ -29,6 +29,17 @@ PatreonSupporterSerializer's explicit fields play for the supporter email.
 `tier_name` and `gallery_style` are both null when the person turned
 `show_supporter_badge` off, and both null without a live pledge (a lapse
 takes them away on the next request, like every benefit).
+
+THE SECOND PUBLIC PLACE: THE SUPPORTER LIST, CHAMPION CLASS ONLY
+-----------------------------------------------------------------
+The picture is also public on GET /supporters, beside the name the list
+already shows, for a supporter whose tier clears
+benefits.SUPPORTER_LIST_PICTURE (Champion Class) and nobody else. Being named
+there is the existing opt-in (NAMED_ON_SUPPORTER_LIST and the person's
+`show_name_on_supporters` switch); the view picks the rows, and
+supporter_list_portraits() below builds the picture from the same blocks, so
+the list can never show a different uma from the gallery. It takes the
+picture and nothing else from a block: the list carries its own name and tier.
 """
 
 from calculatorapi import benefits
@@ -138,4 +149,20 @@ def poster_blocks(users):
     return {
         user_id: _block(user, supporters.get(user_id), oshis[user_id])
         for user_id, user in people.items()
+    }
+
+
+def supporter_list_portraits(users):
+    """{user id: {"portrait", "portrait_layers"}} for the supporter list.
+
+    The caller (views/patreon_supporters.py) passes only the people the list
+    names AND who clear benefits.SUPPORTER_LIST_PICTURE; this decides only
+    what the picture is. Two queries for any number of people (poster_blocks),
+    none for nobody. The two keys are copied out by name, so the block's
+    display name, tier name and look never reach the list from here. Both
+    values are None for someone with no favourite that has art.
+    """
+    return {
+        user_id: {"portrait": block["portrait"], "portrait_layers": block["portrait_layers"]}
+        for user_id, block in poster_blocks(users).items()
     }

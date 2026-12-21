@@ -332,7 +332,7 @@ INHERITED_OFFSET = 800000
 def _unique_of(skill_ids):
     """{skill id: outfit name} for the skills that are some outfit's unique,
     and for each unique's inherited copy, which names the same outfit
-    (Daptrius, 2026-11-12: "Lights of Vaudeville (Fuji Kiseki)" whichever
+    (a tester, 2026-11-12: e.g. "Lights of Vaudeville (Fuji Kiseki)" whichever
     version a guide recommends).
 
     Two queries for the whole guide. If two outfits ever share a unique, the

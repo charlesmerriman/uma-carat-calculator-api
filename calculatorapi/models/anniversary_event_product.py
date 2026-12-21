@@ -70,7 +70,7 @@ class AnniversaryEventProduct(models.Model):
     )
     # The campaign part this goes on sale with. Blank: the campaign's main part
     # (Part 2 of an anniversary, predictions._main_part), which is every product
-    # but the anniversaries' 1500 Carat Packs (Part 3, Daptrius 2026-11-12). A
+    # but the anniversaries' 1500 Carat Packs (Part 3, a teammate, 2026-11-12). A
     # part number rather than a date because campaign dates are predicted and
     # move with the timeline; a part follows them. The purchase's paid carats
     # credit at that part's start (AnniversaryEventSerializer, `opens_at`).

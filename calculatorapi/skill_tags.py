@@ -1,6 +1,6 @@
 """
 A skill's TAGS, for the Skills page's condition and effect filters with their
-"match all / match any" switch (Daptrius's list, item 2: filter by conditions
+"match all / match any" switch (the team's list, item 2: filter by conditions
 and effects, e.g. "final corner", "Front Runner", "+speed").
 
 READ FROM THE GAME'S CODE, NEVER FROM THE ENGLISH. Each tag comes from the
