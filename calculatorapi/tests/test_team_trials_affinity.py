@@ -115,9 +115,10 @@ class AffinityFileTests(CalculatorTestCase):
             [(1, 0, 50), (2, 51, 150), (3, 151, 9999)],
         )
 
-    def test_47_g1_saddles_in_34_groups(self):
+    def test_48_g1_saddles_in_34_groups(self):
+        # 47 until masterdata 10009000 added a second venue to an existing G1 group.
         g1 = [saddle for saddle in self.payload["saddles"] if saddle["type"] == 3]
-        self.assertEqual(len(g1), 47)
+        self.assertEqual(len(g1), 48)
         self.assertEqual(len({saddle["group"] for saddle in g1}), 34)
         self.assertEqual({saddle["grade"] for saddle in g1}, {100})
         # Why a G1 is told by type: the titles' first races are G1s too.
