@@ -73,21 +73,28 @@ The admin is themed with **django-unfold**.
 (from `unfold.admin`), or it renders completely unstyled. This is the single most common
 mistake when adding a new admin class.
 
-`unfold` must sit **before** `django.contrib.admin` in `INSTALLED_APPS` — its `ready()`
-swaps in `UnfoldAdminSite`, which is what enables the dashboard callback.
+`unfold.apps.BasicAppConfig` must sit **before** `calculatorproject.apps.CalculatorAdminConfig`
+(our `django.contrib.admin`) in `INSTALLED_APPS`, so unfold's templates override the stock
+ones. Never plain `unfold`: its `ready()` puts its own site back over `CalculatorAdminSite`,
+and the second factor goes with it.
 
 All theme configuration lives in the `UNFOLD` settings dict in `settings.py`:
 
 - **Brand palette** — `COLORS["primary"]` is a gold ramp anchored on the frontend's
   `#E6D28A` (`--color-brand`), so admin buttons, links and active-nav match the app.
 - **Curated sidebar** — `SIDEBAR["navigation"]` replaces unfold's auto-generated app list
-  with task-based groups (Banners, Events & competitions, Characters, Income tables,
-  Site content, Users & access), each with Material Symbols icons.
+  with task-based groups (Overview, Banners, Events & competitions, Characters, Income
+  tables, Configuration, Site content, Users & access, Security), each with Material
+  Symbols icons.
   **A newly registered model must be added here or it will not appear in the sidebar.**
-  It stays reachable by URL, which makes this easy to miss.
+  It stays reachable by URL, which makes this easy to miss. The list is not
+  permission-aware: an item the content editors can't open needs
+  `"permission": _requires_perm(...)`, or they see a link that refuses them. The site's
+  Admin panel has its own list (`site_admin/registry.py`, `SECTIONS` and `GROUPS`), and
+  `test_site_admin_gate` fails until the model is on it.
 - **Dashboard + environment badge** — `DASHBOARD_CALLBACK` and `ENVIRONMENT` point at
   `calculatorapi/admin_dashboard.py`. The dashboard callback injects headline KPI cards
-  (reusing `analytics.build_analytics_report()`) rendered by
+  (from `analytics.get_report()`, the analytics page's cached report) rendered by
   `templates/admin/custom_index.html`; the environment callback shows a Local/Production
   badge driven by `DEBUG`.
 
@@ -116,16 +123,19 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
   **How it pays** (with the `in_income` tick, "counts in the planner"), **Other rewards** and
   **Sources and notes** hold the columns the Carat Data Sheet rework added; How it pays and the
   tick drive the planner's event income (`income-calculation.md`, "Event Rewards"). The fields the game-data import writes (`STORY_EVENT_GAME_FIELDS`, plus `kind`) are
-  read-only on an event the import made (one with a `game_id`), so an edit can't be undone by
-  the next deploy; an event made by hand has no `game_id` and stays editable throughout. `save_model` ticks `rewards_edited` whenever a reward field changes, which is what
+  read-only on an event the import made (one of the four built-in kinds with a `game_id`,
+  `_import_locked`), so an edit can't be undone by the next deploy. An event made by hand has
+  no `game_id`, and a Missions or Race missions row holds a campaign id: both stay editable
+  throughout. `save_model` ticks `rewards_edited` whenever a reward field changes, which is what
   stops the import writing rewards (the team's figures win). Until then the import writes
   Global's figures, else JP's; Global's all-zero rewards or empty card list count as not
   filled in yet, so JP's stay. The rewards of an event with the
   tick on are players' event income, so a change here moves projections on the next page
   load. `notes/story-events-plan.md`, `notes/carat-data-sheet-plan.md`. (The old **Game
   events** page went with `GameEvent` on 2026-12-02.)
-- The three M2M join models are edited only via inlines; they are not registered
-  top-level.
+- The join models (umas and cards on banners, skills on umas and cards, a legend race
+  batch's umas, every child of a PvP guide) are edited only via inlines; they are not
+  registered top-level.
 - `DailyLegendRaceRelease` edits its umas through `DailyLegendRaceUmaInline`
   (autocomplete). An uma already in another release is refused as a form error by the
   junction's `UniqueConstraint`. The list shows the banner's **confirmed** start plus
@@ -150,7 +160,8 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
   either one would hide half of what the editor has to get right. `clean()` rejects a
   timeline that is not one of the campaign's own Parts.
 - `create_content_editor_group` builds a "Content editors" group with permissions for
-  game content and rank tables only. Editor accounts see nothing else. **A newly
+  game content, rank tables, the site pages and FAQ, the changelog and the Patreon tiers
+  and supporters. Editor accounts see nothing else. **A newly
   registered content model must be added to its list**, or editors get a sidebar entry
   they cannot open.
 
@@ -166,9 +177,10 @@ it still has to be run by hand, after `migrate`.
 
 ## Image fields: picker as well as upload
 
-Every `ImageField` admin mixes in `SpacesImagePickerMixin`
+Every page with an `ImageField` on its form mixes in `SpacesImagePickerMixin`
 (`calculatorapi/admin_image_picker.py`), which adds a **"Choose from library"** button
-opening a modal grid of what is already in the Spaces bucket.
+opening a modal grid of what is already in the Spaces bucket. An inline's image (a Legend
+Race entry's) is upload-only.
 
 **Why this works with no extra model:** an `ImageField` stores the **bucket key as a plain
 string**, and `S3Boto3Storage` builds the CDN URL on read. So selecting an existing image
@@ -217,10 +229,12 @@ Two things that are easy to get wrong:
 - The four rank tables use `list_editable` grids for fast bulk editing.
 - `BannerTimeline`, `ChampionsMeeting` and `LeagueOfHeroes` each show a
   **Confirmed/Predicted** global-dates badge (shared `GlobalDatesStatusMixin`) with a
-  matching `GlobalDatesFilter`, and split JP/Global date fieldsets.
+  matching `GlobalDatesFilter`, split JP/Global date fieldsets, and the schedule offset with
+  its own filter. Only a banner also has a **Relative offset**, whose "Worked out now" is the
+  number the rule comes to (`data-model.md`).
 - `ChampionsMeetingAdmin` and `LeagueOfHeroesAdmin` are deliberately the same page
   section for section — same fieldsets, same schedule-offset block, same **Track details**
-  group (with `PVP_GUIDE_POINTER` under it, where the never-shown stat recommendation
+  and **PvP guide** (`PVP_GUIDE_FIELDSET`, where the never-shown stat recommendation
   boxes used to be) — because the two models hold the same data and render through the
   same timeline card. Keep them in step when editing either.
 - **A column never costs a query per row.** The ones that would are batched:
@@ -255,8 +269,9 @@ authored in the repo, and synced on deploy".
 
 ## Site content: Pages and FAQ, and the Rebuild button
 
-**Site content → Pages** holds the About page, the carat income guide and the
-intro to the daily legend races tab as markdown (`SitePage`); **Site content → FAQ** holds the categories with their
+**Site content → Pages** holds the About page and the intros to the daily legend races and
+PvP guides tabs as markdown (`SitePage`), plus a leftover carat income guide row that nothing
+renders since 2026-10-13; **Site content → FAQ** holds the categories with their
 questions as a `StackedInline` (`FaqCategory` / `FaqItem`). Stacked rather than
 tabular because an answer is a few paragraphs and a tabular row is too narrow to
 write one in. Both are in `CONTENT_MODELS`.
@@ -356,9 +371,12 @@ stays as the fallback for exactly that case.
 ### What the API asks for
 
 `MEMBER_FIELDS` in `calculatorapi/patreon_api.py` names the four fields requested:
-`full_name`, `email`, `patron_status`, `pledge_relationship_start` (plus the tier `title`).
+`full_name`, `email`, `patron_status`, `pledge_relationship_start`. Beside it, `TIER_FIELDS`
+asks for the tier's `title` and `amount_cents` (the tier's price, to tell a paid tier from a
+free one, never stored), and `USER_FIELDS` for one throwaway boolean, because leaving it out
+makes Patreon send each patron's default profile.
 
-**That list is the only thing excluding the rest of the PII — don't assume scopes back it
+**Those lists are the only thing excluding the rest of the PII — don't assume scopes back them
 up.** A creator access token (the kind the developer portal issues, and what this
 integration uses) automatically carries *every* v2 scope, including
 `campaigns.members[email]` and `campaigns.members.address`. There are no checkboxes to
@@ -381,7 +399,7 @@ second factor gate them), **Preview only** ticked by default, and a preview that
 real writes and rolls them back (`admin_course_import.py`).
 
 - **Import courses** takes the bundle `scripts/build_course_bundle.py` builds locally from
-  a teammate's Drive zips (~3 MB; the raw ~50 MB never reaches the server). It creates and updates
+  the course data zips (~3 MB; the raw ~50 MB never reaches the server). It creates and updates
   courses, keeps an editor's swapped path, `later_laps` and `show_map` (an import may only
   turn a map OFF), never deletes a course, and never links an event. Gated on the
   `add_racecourse` permission; there is no hand "Add" (`has_add_permission` is False),
@@ -465,7 +483,8 @@ Full metric definitions: [analytics.md](analytics.md).
 ## PvP guides: one page per guide, one tab per running style
 
 `calculatorapi/admin_pvp.py` (its module docstring is the long version). A guide is
-edited on one page with a tab strip: **Guide** (event, published, scenario, the overview
+edited on one page with a tab strip: **Guide** (event, scenario, visibility, under
+construction, the retired `tools_public` box, which the site no longer reads, the overview
 text, the stats table, team comps, the general skills) and **Runaway, Front, Pace, Late,
 End**, each holding what the site's tab of that name shows, in the site's order: umas,
 the advice paragraph, skills, the example decks with their six cards.
@@ -515,7 +534,7 @@ child are inline-only (`test_join_models_not_registered_top_level`).
   the deck rows only, each through its own input, hands non-nested formsets to unfold's
   function, and fires `input` so the unsaved-changes warning sees the drag.
 - **The add page has no tables** (`get_inlines` returns `()` without an object): the
-  Event dropdown, scenario, published and the overview, then "Save and continue editing".
+  Event dropdown, scenario, visibility and the overview, then "Save and continue editing".
 - **One Event dropdown** (`PvpGuideForm.event`, grouped CM / LoH, events with a guide
   left out) stands in for the two OneToOnes; `clean_event` sets the FK and refuses a
   taken event, a check the form would otherwise skip because the FKs are not form
@@ -573,7 +592,8 @@ child are inline-only (`test_join_models_not_registered_top_level`).
   read-only "Other versions" column from `Skill.family()`. The family itself is derived
   (`data-model.md`, "`Skill` is imported"); nothing to pick or maintain.
 - **The text boxes**: `MentionAwareForm` marks every `MENTION_FIELDS` input with
-  `data-pvp-mentions` (`[[` suggestions from the `skill-names/` route, global skills only)
+  `data-pvp-mentions` (`[[` suggestions from the `skill-names/` route: every skill a guide
+  may show, `Skill.objects.shown()`, JP-only ones tagged)
   and every textarea with `data-pvp-markdown` (a Preview toggle rendered by the vendored
   `static/admin/vendor/marked.min.js` 15.0.12, HTML escaped first, `==red==` and
   `[[Skill]]` as marked extensions). `static/admin/pvp-guide-editor.js`.
@@ -613,9 +633,10 @@ child are inline-only (`test_join_models_not_registered_top_level`).
 
 One singleton row holding every tunable number the carat projection uses, at
 **Configuration → Calculation constants** in the sidebar. Grouped into fieldsets
-(daily income, packs & passes, login campaigns & gifts, pull costs & uncap, global
-date prediction, PvP milestones); each field's help
-text names the source spreadsheet cell it corresponds to. The PvP milestones are hours
+(daily income, packs & passes, login campaigns & gifts, pull costs & uncap, step-up
+banners, rate-up rates, SR and R support card rate-ups, global date prediction, PvP
+milestones). A "Sheet:" cell in a field's help text is where its number first came from,
+not something to check it against. The PvP milestones are hours
 after a CM / LoH start date; only an owner account can change them.
 
 Its admin is deliberately non-standard, because the usual list → add → edit flow
@@ -650,8 +671,9 @@ versions and revisions to #calc-ops with a link here.
 ## The Lab's snapshot (for Admin mode on the site)
 
 The Lab is a page of the site's Admin panel (`registry.PAGES`, key `lab`, open with the
-content section) for work that spans records: a table as a sheet, every date and where it
-comes from, checks, and later scripts. Plan: `notes/data-lab-plan.md`.
+content section) for work that spans records: a table as a sheet, each banner's income by
+source, every date and where it comes from, checks, scripts, and a review of the staged
+changes. Plan: `notes/data-lab-plan.md`.
 
 It reads the content ONCE, through `GET /site-admin/lab/snapshot` (`site_admin/lab.py`), and
 works on that copy in the editor's browser. What the snapshot holds:
@@ -712,7 +734,7 @@ lists and pinned by tests, so a new imported column shows up there or fails a te
 It is not cached. Measured 2026-12-03 on a copy of the content: 21 tables, 0.5 MB and about
 120 ms without the three big tables (`lab.HEAVY`: skills, support cards, umas, 4.5 MB more),
 which are sent only when asked for by name. The `site-admin` cache has eight slots in a
-0.5 GB container, so megabytes are not kept there to save a tenth of a second.
+1 GB container, so megabytes are not kept there to save a tenth of a second.
 
 ## The change trail (for Admin mode on the site)
 
@@ -748,9 +770,10 @@ and removing an inline row that other records hang off asks for the count first.
 
 ## Local gotcha
 
-The local Django server runs with `DEBUG=False` and `collectstatic` has never been run
-locally, so **every admin template page 500s on :8000** (whitenoise manifest storage,
-"Missing staticfiles manifest entry"). API endpoints are unaffected.
+With `DEBUG` off (the default when `backend/.env` doesn't turn it on) and
+`collectstatic` never run locally, **every admin template page 500s on :8000**
+(whitenoise manifest storage, "Missing staticfiles manifest entry"). API endpoints are
+unaffected.
 
 To render admin pages locally, run a second server with the manifest bypassed:
 

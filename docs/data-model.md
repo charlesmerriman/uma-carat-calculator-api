@@ -1,13 +1,13 @@
 # Data Model
 
-Entity-relationship overview for the `calculatorapi` app. All models live in `calculatorapi/models/`, one file per entity.
+Entity-relationship overview for the `calculatorapi` app. All models live in `calculatorapi/models/`, one file per entity or family.
 
 For the complete diagram, paste [database-schema.dbml](database-schema.dbml) into
-[dbdiagram.io](https://dbdiagram.io). The DBML snapshot includes all 35 application
-models, 3 automatic join tables, and 7 framework tables, with all 345 columns and
-47 foreign-key relationships as of 2026-09-13. It uses PostgreSQL types and documents
-Django defaults, deletion behavior, and partial unique indexes in notes. Update the
-snapshot when models change; the Mermaid diagram below is a selected overview.
+[dbdiagram.io](https://dbdiagram.io). The DBML snapshot covers every application model, the
+automatic join tables and the framework tables; its header names the migration it was last
+checked against. It uses PostgreSQL types and documents Django defaults, deletion behavior,
+and partial unique indexes in notes. Update the snapshot when models change; the Mermaid
+diagram below is a selected overview.
 
 ---
 
@@ -118,17 +118,17 @@ erDiagram
     Skill {
         int id PK
         int game_id "unique; the game's skill id"
-        string name "global English"
+        string name "global English; blank while global has none"
         string description "the game's text, shown by default"
         string description_detailed "fan translation with numbers; from gametora, optional"
-        int rarity "1 white 2 gold 3/4 the two halves of a star-1/2 unique 5 unique 6 evolved (none yet)"
+        int rarity "1 white 2 gold 3/4 the two halves of a star-1/2 unique 5 unique 6 evolved"
         int group_id "white (o, and some groups a double-o), gold and x versions of one effect share it"
         int tier "group_rate: -1 penalty, 1 first, 2 double-o white or gold, 3 gold above a double-o"
-        int icon_id "one of 63 generic icons"
+        int icon_id "one of the game's generic icons, shared by many skills"
         int cost "skill points; null for uniques"
         string precondition "raw game string"
-        string condition "raw game string, for a later parser"
-        int evolves_from FK "self, nullable; empty until global has evolution"
+        string condition "raw game string; skill_text.py words it at read time"
+        int evolves_from FK "self, nullable; an evolved skill's base, filled by the import"
         string image "skills/<icon_id>.png, set by link_skill_images"
         string admin_comments
     }
@@ -153,7 +153,7 @@ erDiagram
     SupportCard {
         int id PK
         string name
-        int game_id "unique, nullable; anchors image to the DO Space file. ALSO ENCODES RARITY: 1xxxx R, 2xxxx SR, 3xxxx SSR — banners may only link 3xxxx"
+        int game_id "unique, nullable; anchors image to the DO Space file. ALSO ENCODES RARITY: 1xxxx R, 2xxxx SR, 3xxxx SSR. A banner may link any of the three; selectors take only an SSR"
         string card_type "IMPORTED: speed stamina power guts wit friend group; blank until imported"
         int rarity "1 R 2 SR 3 SSR; IMPORTED, else the first digit of game_id on save"
         int character_id "IMPORTED: the game's character id, a number not a FK"
@@ -202,7 +202,7 @@ erDiagram
     IncomeProfile {
         int id PK
         int user_id FK
-        int current_carat "the same 22 stat columns as CustomUser"
+        int current_carat "and every other GameStats column, as on CustomUser"
         int club_rank_id FK
         datetime created_at
         datetime updated_at
@@ -231,7 +231,7 @@ erDiagram
 
     StoryEvent {
         int id PK
-        string kind "story | main_story | anniversary | special"
+        string kind "story | main_story | anniversary | special, or an EventKind slug"
         int game_id "nullable, unique with kind"
         string name "Global's"
         string working_name
@@ -340,10 +340,10 @@ erDiagram
 
     UserOshi }o--|| CustomUser : "user"
     UserOshi }o--|| Uma : "uma"
-    CustomUser }o--|| ClubRank : "club_rank"
-    CustomUser }o--|| TeamTrialsRank : "team_trials_rank"
-    CustomUser }o--|| ChampionsMeetingRank : "champions_meeting_rank"
-    CustomUser }o--|| LeagueOfHeroesRank : "league_of_heroes_rank"
+    CustomUser }o--o| ClubRank : "club_rank"
+    CustomUser }o--o| TeamTrialsRank : "team_trials_rank"
+    CustomUser }o--o| ChampionsMeetingRank : "champions_meeting_rank"
+    CustomUser }o--o| LeagueOfHeroesRank : "league_of_heroes_rank"
 
     BannerUma }o--|| BannerTimeline : "banner_timeline"
     BannerSupport }o--|| BannerTimeline : "banner_timeline"
@@ -353,6 +353,12 @@ erDiagram
 
     SupportsOnSupportBanner }o--|| BannerSupport : "banner_support"
     SupportsOnSupportBanner }o--|| SupportCard : "support_card"
+
+    UmaSkill }o--|| Uma : "uma"
+    UmaSkill }o--|| Skill : "skill"
+    SupportCardSkill }o--|| SupportCard : "support_card"
+    SupportCardSkill }o--|| Skill : "skill"
+    Skill }o--o| Skill : "evolves_from"
 
     Plan }o--|| CustomUser : "user"
     Plan }o--o| IncomeProfile : "income_profile"
@@ -404,9 +410,11 @@ serializer's pre-check gives the friendly 400 ("That name is taken."), the
 constraint is the backstop for a race, and the view maps that `IntegrityError`
 to the same 400. Migration `0057` blanks later duplicates before adding the
 constraint (insurance for local databases; prod never held a name before it).
-Personal data (a chosen name is), so `purge_user_pii` blanks it. Public in ONE place: beside
+Personal data (a chosen name is), so `purge_user_pii` blanks it. Public in TWO places: beside
 a gallery post or comment its owner made, through `public_identity.poster_block` (posting is
-the opt-in; see "The gallery" below). Blanking it is refused while the person has a post up.
+the opt-in; see "The gallery" below), and in the home page's supporter list while their Patreon
+is linked and `show_name_on_supporters` is on (`NAMED_ON_SUPPORTER_LIST`). Blanking it is
+refused while the person has a post up.
 
 → [auth-and-privacy.md](auth-and-privacy.md) for why this is not a profile
 attribute, and [api-reference.md](api-reference.md) for the route.
@@ -453,7 +461,7 @@ top rung of `benefits.OSHI_SLOT_LADDER` (asserted at import).
   picture), and `PATCH` refuses only a list that *adds* past the count — a
   subset of what is already held may always be kept, reordered or trimmed.
 - **CASCADE on the uma, not SET_NULL**: a slot with no uma is nothing, and the
-  list will one day be shown publicly, where a dangling slot would be a blank
+  list is shown publicly on a profile card, where a dangling slot would be a blank
   tile. The remaining rows keep their positions; the view reads "first by
   position", so a gap is harmless.
 - Only a **pickable** uma may be *added*: `Uma.pickable()` is one queryset for
@@ -468,11 +476,11 @@ top rung of `benefits.OSHI_SLOT_LADDER` (asserted at import).
   If an editor clears an image later the row
   stays, its `image` is `""` on the wire, and the picture falls through to the
   next oshi rather than to a broken tile.
-- **Not personal data.** The site's own art; `purge_user_pii` leaves it. Decided
-  2026-09-13 that oshis **will** appear publicly in a future feature, so the table
-  is built to be joined from the supporter side; that route must go through
-  `PatreonSupporter.linked_user` and `NAMED_ON_SUPPORTER_LIST`, and never carry the
-  handle.
+- **Not personal data.** The site's own art; `purge_user_pii` leaves it. Public only
+  through `public_identity.py`, and never with the handle: the first pick beside a gallery
+  post or comment, every pick the tier covers on the profile card that opens from one, and
+  the first pick on the supporter list for Champion Class (rows chosen by
+  `NAMED_ON_SUPPORTER_LIST`).
 - Admin: a read-only inline (removal allowed) on the user page. Not editable
   there because the entitlement check lives in the serializer.
 
@@ -481,10 +489,9 @@ top rung of `benefits.OSHI_SLOT_LADDER` (asserted at import).
 A singleton (always `pk=1`, `save()` pins it, `delete()` is refused) holding every
 flat rate and schedule the carat projection uses. Read it with `.load()`, which
 creates it with defaults on first access so a fresh database starts correctly
-calibrated. Deliberately **not cached**: production runs several worker
-processes, so an edit saved by one would not invalidate a local cache held by the
-others and the site would serve two different sets of constants depending on
-which worker answered.
+calibrated. `.load()` itself is **not cached** (it is one primary-key lookup), but the
+client's copy travels in the cached public half of `/calculator-data`; saving the row drops
+that cache like any other catalogue edit (`public_payload_cache.py`).
 
 It also owns `prediction_factor`, which used to be a module constant in
 `predictions.py` *and* duplicated in the frontend's `gameConstants.ts` with a
@@ -492,12 +499,14 @@ comment on each warning they be kept in sync by hand. `predictions.py` keeps its
 DB-free purity: the pure functions take it as a parameter defaulting to the
 module constant, and only the ORM wrappers read the model. (It owned
 `game_event_end_buffer_days` and four `throughout_*` decay-curve constants too,
-until `GameEvent` was dropped on 2026-12-02.)
+until `GameEvent` was dropped on 2026-12-02.) The eight `cm_*_hours` / `loh_*_hours` PvP
+milestones live here as well, though the projection never reads them.
 
 ### The income ledger
 
-`calculatorapi/ledger.py` assembles a flat, date-sorted row per reward instant
-from the event rows (`StoryEvent`, those with `in_income`), `ChampionsMeeting` and
+`calculatorapi/ledger.py` assembles a flat, date-sorted list of reward rows (one that
+pays over several days lists its instants in `payouts`) from the event rows
+(`StoryEvent`, those with `in_income`), `ChampionsMeeting` and
 `LeagueOfHeroes`, served as `income_ledger`. The race rows come from the querysets
 and effective-date maps `/calculator-data` already has in hand; the event rows
 cost a fixed handful of queries whatever their number (`_income_from_events` in
@@ -512,10 +521,11 @@ set of dated facts, past ones included, so that the client's single `today`
 anchor governs every income source uniformly.
 
 Placing a row is a judgement, though, and `RACE_REWARD_LEAD_TIME` is where that
-shows. A Champions Meeting's finals settle and pay out **24 hours before** its
-listed end, so its ledger row is dated `end_date - 24h` while its timeline card
-still shows the real window. League of Heroes carries the same lead time since 2026-10-29 (its last day pays 24 hours
-before its end too); both kinds stay listed so a future divergence reads as
+shows. A Champions Meeting's finals settle and pay out **23:59:59 before** its
+listed end (a full 24 hours would land on a banner's closing second, not the reset
+after it), so its ledger row is dated that instant while its timeline card
+still shows the real window. League of Heroes carries the same lead time since
+2026-10-29 (its last day pays then too); both kinds stay listed so a future divergence reads as
 deliberate. Because the ledger owns this, every consumer inherits it: the banner
 rows, the income tiles, and the uncap-crystals panel (which reads race payout
 instants from `income_ledger`, not from `champions_meeting_data`, for exactly
@@ -555,9 +565,11 @@ pays for each copy is derived on render from the viewer's own balances.
 (capped at 1,000 characters by the serializer, `NOTE_MAX_LENGTH`; 500 until 2026-11-23). It lives on the row
 because it is about the choice and should differ per plan, and `copy_plan()` keeps the
 portability rule true by blanking every note when the copy changes owner, exactly as it
-drops `income_profile`. The one override is the owner's own: a shared plan with
-`share_notes` on hands its notes to whoever copies it (`copy_plan(carry_notes=True)`). It
-is excluded from the admin form, and no public route serves it otherwise.
+drops `income_profile`. The two overrides are the owner's own: a shared plan with
+`share_notes` on shows its notes on the link's card and hands them to whoever copies it
+(`copy_plan(carry_notes=True)`), and a Library post carries them when its author ticks
+"Include my notes" (`plan_gallery.snapshot_from_plan`). It is excluded from the admin form,
+and no public route serves it otherwise.
 
 `primary_card` / `second_card` pass it too: they are catalogue card ids saying which
 featured cards the row's odds are about (the first is the one the strip shows, null meaning
@@ -644,7 +656,7 @@ mode" first proposed in web #107.
 
 | Column | Default | Meaning |
 |---|---|---|
-| `public_id` | a fresh id | 8 letters or digits (`public_ids.py`); unique. Every create path passes `plans.generate_unique_public_id()`, which redraws on a collision. "Reset link" (`plans.reset_public_id`) replaces it, killing the old link and nothing else. |
+| `public_id` | a fresh id | 8 letters or digits (`public_ids.py`); unique. Every create path passes `plans.generate_unique_public_id()`, which redraws on a collision. It never changes now: "Reset link" is refused. |
 | `is_shared` | False | Opt-in, per plan. Off, both public routes answer the same `404` as an id that was never issued (`plans.get_shared_plan` is the one visibility check, as `get_owned_plan` is the ownership one). |
 | `share_stats` | False | The sharer's resources travel: a copy gets its own `IncomeProfile` seeded from the sharer's stats (`plans.stats_target(source)`) and that block's planned purchases (`plans.purchase_scope(source)`), all as the copier's own rows. Off, the copy reads the copier's own stats and purchases. |
 | `share_notes` | False | A copy keeps the row notes. Off, they are blanked, the default cross-account rule. |
@@ -673,7 +685,8 @@ the guest asked for them (`include_stats`), and the client keeps them on the dev
 their device holds one set of stats, so taking the owner's costs them their own (decided
 2026-10-12; an account copy needs no such choice, its seeded profile sits beside the
 account's numbers and touches nothing). That is the
-one place full rows leave an account, and only for a plan its owner shared. The count can be
+one place the owner's full resources leave an account, and only for a plan its owner shared
+them on. The count can be
 inflated by a script hitting that route; the `public_plan_copy` throttle caps the rate, not
 the intent, which is acceptable for a number that is social proof.
 
@@ -700,7 +713,7 @@ for this window is marked `TRANSITIONAL` in the code.
 
 ### `IncomeProfile` — a second stats block, for a plan that reads its own numbers
 
-The 22 stat columns (four rank FKs, eight income toggles, ten balances) are defined once,
+The stat columns (rank FKs, income toggles, balances, skipped races) are defined once,
 on the abstract `GameStats` model in `models/game_stats.py`, and inherited by both
 `CustomUser` (the account's own numbers, as always) and `IncomeProfile` (the numbers of
 another game account the same person plays). Moving the fields off `CustomUser` into the
@@ -750,7 +763,7 @@ for one product, one of which the Selectors page cannot show but the projection 
 credits. `attach_income_profile` copies the purchases the plan sees today onto the new
 profile (including selector picks), the same way it copies the stats, so flipping the
 toggle changes nothing on screen. A Duplicate shares the pointer and so shares the
-purchases. Step-up picks stay on the account: they change no number.
+purchases. Step-up picks stay on the account: they change no rate.
 
 ### `UserPlannedBanner` — exactly-one check constraint
 
@@ -794,8 +807,7 @@ server.
 
 One row per filled slot, keyed to **`BannerStepUp`** rather than to `UserPlannedBanner`.
 "Which ten cards would I pick here" is a fact about the banner, not about a plan row: it
-changes no cost, no odds and no eligibility. So it needs no plan to exist, and survives
-one being deleted.
+changes no cost and no rate. So it needs no plan to exist, and survives one being deleted.
 
 That keying is also what keeps it a **flat sibling collection** in the PATCH body.
 Hanging it off `UserPlannedBanner` would have forced a writable nested serializer,
@@ -824,8 +836,9 @@ cannot work here because selections are replaced wholesale with **id-less** rows
 every row is a create. `_stored_selection_pairs` snapshots the prior set before the
 reconcile instead.
 
-Nothing in the projection reads any of this — see
-`frontend/docs/resource-projection-logic.md`.
+The projection reads one thing from it: the step 5 pick is the card a row's reserved copies
+are of, so its JP date decides which selectors can pay for them (`stepUpReservedCards` in
+`useBannerResources.ts`). See `frontend/docs/resource-projection-logic.md`.
 
 ### `AnniversaryEvent` owns the link to `BannerTimeline`, not the other way round
 
@@ -863,10 +876,11 @@ is the anniversary", and they sit about ten days apart. `predictions._main_part`
   `main_start_date == start_date`.
 
 It is never null when `start_date` isn't, and always inside `[start_date, end_date]`.
-`applied_offset_days` tracks the **main** part, because that is the instant the projection
-credits a purchase at. Consumers that *place* a campaign on a calendar (the planner's
-section bands, the Timeline's campaign card) or credit a purchase read `main_start_date`;
-consumers describing the campaign's window read `start_date` / `end_date`.
+`applied_offset_days` tracks the **main** part, because that is when its products go on sale
+unless one opens with a later part. Consumers that *place* a campaign on a calendar (the
+planner's section bands, the Timeline's campaign card) read `main_start_date`; the projection
+credits a purchase at its product's own `opens_at`; consumers describing the campaign's
+window read `start_date` / `end_date`.
 
 ### `AnniversaryEventProduct` — one tagged model for packs and selectors
 
@@ -942,9 +956,9 @@ covers that anniversary's featured unit.
 
 ### Rank tables — static reference data
 
-`ClubRank`, `TeamTrialsRank`, `ChampionsMeetingRank`, and `LeagueOfHeroesRank` are static reference tables seeded from fixtures. They are never written to by user-facing endpoints. `CustomUser` holds a nullable FK to the user's current tier in each.
+`ClubRank`, `TeamTrialsRank`, `ChampionsMeetingRank`, and `LeagueOfHeroesRank` are static reference tables seeded from fixtures. They are never written to by user-facing endpoints. `CustomUser` and `IncomeProfile` each hold a nullable FK to a tier in each table (through `GameStats`).
 
-`LeagueOfHeroesRank` data is returned by the API and used by the resource projection — each `LeagueOfHeroes` event whose `end_date` falls within a banner window contributes the user's rank `income_amount` to the carat total.
+`ChampionsMeetingRank` and `LeagueOfHeroesRank` feed the resource projection through the income ledger: each event pays its rank's carats over its payout days (`race_payouts.py`, the ledger row's `payouts`), and a day counts once it falls inside a banner's window. → `docs/income-calculation.md` ("Rewards paid day by day")
 
 **A CM or LoH rank's payout can change from a later event on.**
 `ChampionsMeetingRankReward` / `LeagueOfHeroesRankReward` (`models/race_rank_reward.py`,
@@ -1019,12 +1033,14 @@ the "Content editors" group.
   know every event global will run; global's stop at the events it has run.
 
 The rows and the links are an editor's two admin imports (`admin.md`, "Race courses"),
-never a deploy step. A course reaches the client nested on its events (`api-reference.md`).
+never a deploy step. Admin mode's form for one CM or LoH can also fill in its course, from
+the same `race_links.json` (`site_admin/game_files.race_draft`). A course reaches the client
+nested on its events (`api-reference.md`).
 
 ### `PvpGuide`: what to build for one CM or LoH
 
-`models/pvp_guide.py`. Written by the sheet's authors in the admin, served by
-`GET /pvp-guides/<kind>/<event_id>` and shown on the site's PvP page. All nine tables are
+`models/pvp_guide.py`. Written by staff in the site's guide editor or the admin, served by
+`GET /pvp-guides/<kind>/<event_id>` and shown on the site's PvP page. All eight tables are
 **content** (`content_snapshot.CONTENT_MODELS`).
 
 ```mermaid
@@ -1036,7 +1052,7 @@ erDiagram
     PvpUmaRecommendation }o--|| PvpGuide : "guide"
     PvpUmaRecommendation }o--|| Uma : "uma"
     PvpSkillRecommendation }o--|| PvpGuide : "guide"
-    PvpSkillRecommendation }o--|| Skill : "skill (on global only)"
+    PvpSkillRecommendation }o--|| Skill : "skill (any with a name)"
     PvpStyleNote }o--|| PvpGuide : "guide"
     PvpDeck }o--|| PvpGuide : "guide"
     PvpDeckSlot }o--|| PvpDeck : "deck"
@@ -1062,9 +1078,12 @@ erDiagram
   - `PvpUmaRecommendation`: unique `(guide, style, uma)`, stars 1..5 and never
     `style=everyone`, both as check constraints.
   - `PvpSkillRecommendation`: `category` (`PvpSkillCategory`), optional `tier` 0..4,
-    unique `(guide, style, category, skill)`. **Only skills on global**, in three layers:
-    the FK's `limit_choices_to` (form and admin autocomplete), `clean()`, and the view's
-    prefetch filter, so a skill that loses its description later stays stored but unshown.
+    unique `(guide, style, category, skill)`. **Any skill with a name** (`shown_q`,
+    `models/skill.py`), JP-only ones included, in three layers: the FK's `limit_choices_to`
+    (form and admin autocomplete), `clean()`, and the prefetch filter in
+    `pvp_guides.guide_queryset`, so a skill that loses its name later stays stored but
+    unshown. A reader without early access is sent only the skills on global
+    (`pvp_guide_editing.sees_skills_preview`).
   - `PvpStyleNote`: one markdown block per style, unique `(guide, style)`.
   - `PvpDeck` → `PvpDeckSlot`: slot 1..6, `is_borrow`, `order` 0 = the card and 1+ =
     alternatives for the same slot, unique `(deck, slot, order)`; `support_card` is
@@ -1077,28 +1096,30 @@ erDiagram
     is read; the rest of a note stays as written (`deck_limit_breaks.py`, owner 2026-11-02).
   - There is no honorable-mentions table (dropped in `0092`): a guide that wants that row
     adds a deck labelled "Honorable mentions".
-    `PvpDeck.is_highlighted` ("Gold box", `0105`) draws any deck in a gold box to set it
-    apart, the way the sheet sets that row apart. An editor's switch per deck, never keyed
-    to the label (owner, 2026-10-22).
-  - `PvpGuide.under_construction` (`0120`, Henry 2026-10-24) puts a banner on the reader
-    saying the guide is still being updated. A document field like `style_ranking` (it
+    `PvpDeck.is_highlighted` ("Swap-ins", `0105`; "Gold box" until `0113`) draws a deck as a
+    row of swap-ins in a darker panel instead of six slots. An editor's switch per deck,
+    never keyed to the label (owner, 2026-10-22).
+  - `PvpGuide.under_construction` (`0120`, a teammate's ask, 2026-10-24) puts a banner on the
+    reader saying the guide is still being updated. A document field like `style_ranking` (it
     autosaves and a revision restores it; optional on input, so an older revision restores
     it off), and in the admin beside the visibility.
   - `PvpTeamComp`: free text ("2 Front + 1 Pace") and a note.
 - **`[[Skill name]]` mentions** may appear in any guide text field. `SkillMentionsMixin`
-  (`MENTION_FIELDS` per model) refuses a save whose mention matches no skill on global,
-  ignoring case, with suggestions; the API resolves them into `skill_mentions`. The same
-  check refuses a **`((Uma name))`** that names no trainee outfit (`find_uma_mentions`,
-  `uma_mention_error`; Henry's ask, 2026-11-18), and the API resolves those into
-  `uma_mentions`. The style ranking is checked for both.
+  (`MENTION_FIELDS` per model) refuses a save whose mention matches no skill a guide
+  may show (`Skill.objects.shown()`), ignoring case, with suggestions; the API resolves them
+  into `skill_mentions`. The same check refuses a **`((Uma name))`** that names no trainee
+  outfit (`find_uma_mentions`, `uma_mention_error`; a teammate's ask, 2026-11-18), and the API
+  resolves those into `uma_mentions`. The site's editor checks the style ranking for both; the
+  admin page does not.
 - **There is no proxy model any more.** `PvpGuideSkills` (migration `0086`) gave the
   skills a page of their own; `0088` deleted it once the admin became one page per guide
   with a tab per style (`admin_pvp.py`, `admin.md` "PvP guides"). `0089` keeps the
   "(All)" placeholder uma out of `PvpUmaRecommendation.uma` (`limit_choices_to`).
 - **Who may read a guide is `PvpGuide.visibility`** (`0126`, owner 2026-11-02,
   `notes/guide-visibility-plan.md`): `private` (staff only), `supporters` (early access),
-  `public`. `tools_public` opens My team and the Gallery for the event to everyone, and the
-  `tools_public_only_when_public` constraint keeps it on Public guides only.
+  `public`. My team and the Gallery are open to everyone on every event since 2026-12-03, so
+  the site no longer reads `tools_public`, the switch that used to open them; it is still
+  stored and sent, and `tools_public_only_when_public` keeps it on Public guides only.
   `guide_access.py` is the one place the API decides (`can_read`, `open_to_everyone`); it
   replaced `pvp_gate.py`, a hand-kept copy of the frontend's old rule (the rolling free
   guide, `PVP_OPEN_CM_NUMBER`). `PvpGuide.objects.published()` and
@@ -1108,7 +1129,7 @@ erDiagram
   column (`notes/guide-visibility-plan.md`, PR 3).
 - **`has_guide`, `guide_visibility`, `guide_tools_public`** on both race serializers are
   annotations over the guide (`views.pvp_guide.annotate_has_guide`). That is why
-  `PvpGuide` is NOT in `public_payload_cache._IRRELEVANT_MODELS` while its eight children
+  `PvpGuide` is NOT in `public_payload_cache._IRRELEVANT_MODELS` while its seven children
   are.
 - **`merge_duplicate_umas` / `_support_cards`** re-point the uma and card FKs here like
   any other; a re-point that would collide with one of the unique constraints is dropped,
@@ -1126,7 +1147,7 @@ erDiagram
 ### The site's guide editor: one document, revisions, a version (2026-10-21)
 
 The PvP page's editor (`views/pvp_guide_editor.py`, `api-reference.md` "PvP guide editor")
-reads and writes a guide as **one document**, `pvp_guide_document.py`: the nine tables'
+reads and writes a guide as **one document**, `pvp_guide_document.py`: the eight tables'
 content with catalogue ids, validated as a whole (one query per catalogue table, every
 `[[mention]]` in one query, uniqueness in sets, `errors()` naming a `path` per problem) and
 written as a whole in one transaction (`write()`: leaf rows replaced, a deck kept by id,
@@ -1136,27 +1157,30 @@ rows. Two things ride on it:
 - **`PvpGuide.version`** (`0103`), bumped by every write through
   `pvp_guide_revisions.record`. The editor sends the version its document started from and a
   save over a newer one is a `409` with the current document, so two editors never silently
-  overwrite each other. The guide row is written with `update()`, never `save()`: `PvpGuide`
-  is not in `public_payload_cache._IRRELEVANT_MODELS` (its `visibility` feeds `has_guide`),
-  and a `save()` on every autosave would drop the whole payload, the 2026-09-23 shape.
+  overwrite each other. The version is also in the cached page's key (`pvp_guide_cache.py`), so
+  a writer that skips `record()` leaves readers a stale guide for up to 5 minutes. The guide
+  row is written with `update()`, never `save()`: `PvpGuide` is not in
+  `public_payload_cache._IRRELEVANT_MODELS` (its `visibility` feeds `has_guide`), and a
+  `save()` on every autosave would drop the whole payload, the 2026-09-23 shape.
   A new visibility (`pvp_guide_editing.set_visibility`) invalidates by hand; it records a
   `publish` revision when the guide ends up out of draft and `unpublish` when it goes
   back to Private.
 - **`PvpGuideRevision`** (`models/pvp_guide_revision.py`): one row per save, `document`
   (the same JSON), `author` (SET_NULL; the handle is all the editor shows), `source`
-  (`site`, `admin`, `sheet`, `copy`, `track_greens`, `restore`, `publish`, `unpublish`),
-  `counts`, `saved_at`; unique `(guide, number)`. Written by EVERY path that writes a guide
-  (the site, `PvpGuideAdmin.save_related`, the actions, publish), so both editors share one
-  history. Site saves by one author within ten minutes **coalesce** into one row; the last
-  40 per guide are kept plus every `publish` row (`pvp_guide_revisions.KEEP`). PRIVATE
+  (`site`, `admin`, `sheet`, `copy`, `track_greens`, `restore`, `publish`, `unpublish`,
+  `limit_breaks`), `counts`, `saved_at`; unique `(guide, number)`. Written by EVERY path that
+  writes a guide (the site, `PvpGuideAdmin.save_related`, the actions, publish,
+  `convert_deck_limit_breaks`), so both editors share one history. Site saves by one
+  author within ten minutes **coalesce** into one row; the last 40 per guide are
+  kept plus every `publish` row (`pvp_guide_revisions.KEEP`). PRIVATE
   (`content_snapshot.PRIVATE_MODELS`) and in `_IRRELEVANT_MODELS`. A restore is a `PUT` of an
   old revision's document.
 
 **Who may edit** is `pvp_guide_editing.can_edit`: an active STAFF account, nobody else
 (owner, 2026-10-21; the content-editor permission alone does not count). `GET /account`
-sends it as `guide_editor`. Never a column of its own. Supporters writing guides of their
-own is a later, separate gallery feature (`pvp-guide-builder-plan.md`, release D), with
-its own tables, not a second branch of this function.
+sends it as `guide_editor`. Never a column of its own. Players' own guides are a
+separate gallery feature (`PvpCommunityGuide`, under the gallery below) with its own table,
+not a second branch of this function.
 
 ### `PvpTeam`: a player's own team for one event
 
@@ -1178,15 +1202,16 @@ shape on the device (frontend `services/guestPvpTeamStore.ts`).
   card counts; `notes/debuffer-position-plan.md`), `trained_uma` (the linked veteran,
   nullable; see `TrainedUma`). Unique per team on position and on uma.
 - **`PvpTeamCard`**: `slot` 1..6 (slot 6 is the borrowed card by convention), `support_card`.
-  Unique per member on slot and on card, the borrow slot included (the game refuses a
-  borrowed copy of a card already in the deck).
+  Unique per member on slot. The same card twice is refused in code (`pvp_teams.check_deck`),
+  the borrow slot included (the game refuses a borrowed copy of a card already in the deck);
+  only a placeholder card may repeat (`0121` dropped the constraint).
 - **Two outfits of one character** (`game_id // 100`) may not share a team. That rule spans
   rows, so `pvp_teams.py` checks it on every save, not only on posting: a draft can be
   incomplete but never unpostable.
 - **`PVP_TEAM_CAP_PER_EVENT` = 5**, checked on creation only, like `PLAN_CAP`.
 - Every team id goes through `pvp_teams.get_owned_team()`; somebody else's is a 404.
-- `DELETE /account` cascades; `purge_user_pii` leaves teams alone (they hold nothing about
-  the person).
+- `DELETE /account` cascades; `purge_user_pii` leaves teams alone, the names and notes
+  typed on them included.
 - A team's `gallery_posts` are the gallery posts copied from it (at most one). The post is a
   frozen copy, so editing or deleting the team never changes it.
 
@@ -1226,14 +1251,16 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   (`PVP_RACE_RUNNERS`; the CHECK holds the largest, `pvp_runs._check_places` each kind's own; a
   LoH's points are the client's, from the places, never stored), one row per runner per race, unique
   on (race, position) and (race, place); `loss_reason` holds the game's code from a replay
-  (`PvpLossReason`), blank until the import exists. Optional detail: `winner` stays the one
+  (`PvpLossReason`), filled only by the CM Runs replay import ("Fill from replays",
+  `utils/replayTickets.ts`) and blank otherwise. Optional detail: `winner` stays the one
   fact win rates read. `PvpRunRace.lost_to_uma` / `lost_to_style` name the uma that won a
-  loss (`pvp_run_lost_to_only_on_loss`); never another player's name, account or build.
+  loss (`pvp_run_lost_to_only_on_loss`), the style again only from a replay; never another
+  player's name, account or build.
 - Day and ticket limits per kind are constants (`PVP_RUN_DAYS`, `PVP_RUN_TICKETS`), checked
   in `pvp_runs.py`, not the database. The lineup obeys the team rules through
   `pvp_teams.check_lineup`.
-- `DELETE /account` cascades; `purge_user_pii` leaves runs alone (they hold nothing about
-  the person).
+- `DELETE /account` cascades; `purge_user_pii` leaves runs alone, any typed note
+  included.
 
 ### `TrainedUma`: a player's veterans
 
@@ -1257,7 +1284,7 @@ for CM Runs").
   not order them.
 - **`running_style`** (1..4: Front Runner, Pace Chaser, Late Surger, End Closer; NULL for a
   hand entry) is the strategy she was trained on, promoted out of `game_data` for the Team
-  Trials planner (`0171` the column, `0172` the fill-blanks migration, never one). An import
+  Trials planner (`0171` the column, `0172` the fill-blanks migration, kept apart). An import
   sets it (`trained_umas.trained_style`).
 - **All of it is kept, minus other people** (owner, 2026-10-26). `game_data` keeps sparks,
   parents, the training deck, career races, titles, the player's OWN game account id and
@@ -1275,7 +1302,8 @@ for CM Runs").
   links it (then `missing_from_import`). One transaction. **No cap on how many veterans an
   account keeps** (owner, 2026-10-26). The game file is parsed in the browser and the request is gzipped
   (`views/trained_uma.GzipJSONParser`, 24 MB unpacked at most).
-- `DELETE /account` cascades; `purge_user_pii` leaves veterans (game numbers, no person).
+- `DELETE /account` cascades; `purge_user_pii` leaves veterans as they are, including the
+  label, `memo`, `note` and the player's own game account id in `game_data`.
 
 ### `TeamTrialsLineup` / `TeamTrialsSlot`: a player's Team Trials lineups
 
@@ -1345,7 +1373,8 @@ own rows, not slot columns, because `save_lineup` recreates every slot on each a
   `(planned_runner, slot)`, named like `PvpTeamCard`'s so `pvp_teams.check_deck` takes it.
 - **`TeamTrialsPlannedParent`**: `position` 1..2, `uma`, and `trained_uma`, a nullable
   `SET_NULL` LINK to the player's veteran (never a copy of her sparks); unique
-  `(planned_runner, position)`. Never the runner's own character (by `Uma.character_id`).
+  `(planned_runner, position)`. Never the runner's own character, and never one
+  character twice (by `Uma.character_id`).
   `sparks` (`0183`, JSON list, `default=list`, `db_default=[]`) is a BORROWED parent's own
   sparks as the player typed them: `Spark` ids, so each carries its kind and stars. Empty on a
   linked veteran (the save refuses both). `team_trials_plans._check_sparks` has the rules:
@@ -1392,7 +1421,8 @@ matches from them (average, median, best).
   the outfit's game id; `uma` and `trained_uma` are links the server sets from them, both
   `SET_NULL`, so a record outlives the site's rows. `score` as the game shows it, `base`
   before bonuses, `place` 1..12. `skills` / `fired` (JSON, the game's skill ids) are kept
-  because a file's replay ages out; nothing reads them yet.
+  because a file's replay ages out; `GET /team-trials/matches/skills` counts how often each
+  skill fired from them (`team_trials_matches.skill_tally`).
 - **A record, not a tally**: a new match counts into its `TeamTrialsWeek` once when the server
   first sees it (`team_trials_matches.save_matches`), and typed matches leave no row here, so
   the weekly log is never rebuilt from these. Removing a match leaves its week alone.
@@ -1438,10 +1468,11 @@ reports, erasure), `gallery_ranking.py` (Hot / Top / New), `gallery_moderation.p
 filters, auto-hide, the moderator's decisions, the Discord alert) and `public_identity.py`
 (the one place a person is shown beside public content).
 
-**One generic parent, two kinds.** A post is a PvP team (`pvp_team`) or a pull plan (`plan`,
-Community plans, `0144`). Players see the plans page as the **Pull Plan Library** (renamed
-2026-11-24, `notes/pull-plan-database-plan-2.md`); the code, these docs and `/app/plans` keep
-"Community plans" as the internal name. Votes, comments and reports point at `GalleryPost` by a real FK,
+**One generic parent, three kinds.** A post is a PvP team (`pvp_team`), a pull plan (`plan`,
+Community plans, `0144`) or a player's own PvP guide (`pvp_guide`, below). Players
+see the plans page as the **Pull Plan Library** (renamed 2026-11-24,
+`notes/pull-plan-database-plan-2.md`); the code, these docs and `/app/plans` keep "Community
+plans" as the internal name. Votes, comments and reports point at `GalleryPost` by a real FK,
 and the kind-specific columns are tied to their kind by check constraints on SCALAR columns
 only: `gallery_post_event_matches_kind` (the `PvpTeam` XOR idiom: a team has one event, a
 plan none) and `gallery_post_plan_matches_kind` (the plan columns are blank on a team). A
@@ -1459,8 +1490,8 @@ person per event is a TEAM rule only (`one_gallery_post_per_author_cm` / `_loh` 
 `source_guide` (the working copy, SET_NULL, never serialized; `one_gallery_post_per_source_guide`
 makes posting again an update; `gallery_post_guide_matches_kind`). `caption` is the guide's
 title; `strategy` stays blank. Every route to a post asks ONE gate, `gallery_access.can_open`
-(teams anyone's, plans `plan_gallery.can_use`, guides `guide_gallery.can_use`, an author
-always their own).
+(teams anyone's, plans `plan_gallery.can_use` and guides `guide_gallery.can_use`, both open
+to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
 
 - **`PvpCommunityGuide`** (PRIVATE, `_IRRELEVANT_MODELS`, not in the admin): the working
   copy a writer's editor autosaves. `author` (CASCADE), the CM / LoH pair (exactly one,
@@ -1483,14 +1514,16 @@ always their own).
   the team's name is never shown), `strategy` (2,000, the longer text only the open post
   shows; not "notes", which is a `PvpTeam`'s PRIVATE notes and forbidden in any gallery
   payload), `published_at`, `content_updated_at` (moves on a re-post that changes the team,
-  not on one that only changes the words; Hot ages from it and New sorts by it), `is_hidden` / `hidden_reason` (`reports` or
-  `moderator`) / `hidden_at` (`gallery_post_hidden_has_reason`), `view_count` and
-  `copy_count` (bumped with `F() + 1`). PvP columns: the `champions_meeting` /
+  not on one that only changes the words; it drives the "Edited" mark, while Hot and New
+  both read `published_at`), `is_hidden` / `hidden_reason` (`reports` or `moderator`) /
+  `hidden_at` (`gallery_post_hidden_has_reason`), `view_count` and `copy_count`
+  (bumped with `F() + 1`). PvP columns: the `champions_meeting` /
   `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team; `is_debuffer` only when true), the
   `preview_version` hash (umas and styles; part of the preview image URL) and `source_team`
   (SET_NULL, never serialized). **One post per person per event** in the database
   (`one_gallery_post_per_author_cm` / `_loh`). Plan columns (`0144`): `plan_snapshot` (JSON,
-  the plan as posted: `{"rows": [...]}` plus `"income"` when the author chose to show it),
+  the plan as posted: `{"rows": [...], "ends": [...]}` (`ends` = each row's banner end when posted)
+  plus `"income"` when the author chose to show it),
   the sidebar's filter values `plan_spending` / `plan_sweat` (`PlanSpending`, `PlanSweat`,
   blank for "not said"), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
   `plan_guide` "Guide", `oshi` "Oshi Player", blank for none; what the post is FOR, one at
@@ -1514,12 +1547,12 @@ always their own).
   never mixed**: `Plan.copy_count` is copies through a share link, `GalleryPost.copy_count`
   copies of the post (`plans.plan_from_snapshot`, which never brings the author's income).
   **The feed's order is remembered** for 60 seconds per sort in the `gallery` cache (ids with
-  their four filter values, filtered in memory per request); it decides order only, since every
+  their five filter values, filtered in memory per request); it decides order only, since every
   page is fetched through `gallery.visible_posts()`, and publishing forgets it. See
   `notes/pull-plan-database-plan.md`.
 - **A post is a FROZEN COPY.** Posting again for the same event replaces the copy, keeps the
   `public_id`, the comments (older ones read "On an earlier version") and **the votes**
-  (Henry, 2026-10-26; until `0123` a team change cleared them). The post reads "Edited" once
+  (a teammate, 2026-10-26; until `0123` a team change cleared them). The post reads "Edited" once
   `content_updated_at` passes `published_at`, and the ranking ages it from `published_at`, so
   a re-post is never a bump. A hidden post stays hidden when re-posted.
 - **`GallerySave`** (`0176`, `notes/saved-posts-plan.md`): `(post, user)` unique, `created_at`;
@@ -1559,9 +1592,10 @@ always their own).
   committed posts in order, `thread_id` (unique) and a gap-free `position`. Written only
   through `team_queue.py` by the bot API; which posts are in it follows the board's status
   tags, the order is the team's. PRIVATE, and in `_IRRELEVANT_MODELS`.
-- **`BlockedTerm`**: words refused in captions, comments and display names, stored
-  normalised (NFKC, invisible characters removed, casefolded), matched as a whole word or
-  anywhere. Staff edit it in the admin; PRIVATE, so a local database starts empty.
+- **`BlockedTerm`**: words refused in anything posted (captions, longer texts, a plan's
+  notes, a guide's text), comments and display names, stored normalised
+  (NFKC, invisible characters removed, casefolded), matched as a whole word or anywhere.
+  Staff edit it in the admin; PRIVATE, so a local database starts empty.
 - **`CustomUser`** gains `show_shared_plans_on_card` (`0125`, default off: the person's switch for
   listing their shared plans on their profile card; read by nothing since 2026-12-01, a later release
   drops it), `show_supporter_badge` (their switch for their
@@ -1576,9 +1610,11 @@ always their own).
   cannot evict the `/calculator-data` payload from its 40 slots.
 - **Erasure**: `gallery.erase_users()` is the one function `DELETE /account` (before the row
   goes) and `purge_user_pii` both call: posts, votes and comments go (a comment others
-  replied to becomes "[deleted]"), community guides' working copies go, reports keep their
-  record with the reporter cleared.
-- **Demo data** for local work: `manage.py seed_gallery_demo` (SQLite only; `--clear`).
+  replied to becomes "[deleted]"), community guides' working copies, saved posts and
+  the bell's rows go, reports keep their record with the reporter cleared, the admins'
+  change trail is blanked down to the account id, and Lab scripts lose their saver's name.
+- **Demo data** for local work: `manage.py seed_gallery_demo` and, for Community plans,
+  `seed_plan_gallery_demo` (both SQLite only; `--clear`).
 
 ### `Notification` and the bell
 
@@ -1606,9 +1642,11 @@ list); `notes/comment-notifications-plan.md` has the design. PRIVATE and on
   A kind switched off writes no rows and leaves the count.
 - **Erasure**: `gallery.erase_users` deletes the rows a person received (the purge keeps the
   account row, so the CASCADE alone would miss them).
-- **Site news has no rows** (`site_news.py`): it's worked out from the tables that hold it,
-  cached 5 minutes in the `site-news` cache, the same list for everyone, and read against
-  `notifications_seen_at`. Three columns exist for it, all set by code and blank on rows
+- **Site news has no rows** (`site_news.py`): it's worked out from the tables that hold it (a new
+  video from the YouTube feed, `youtube_feed.py`), cached 5 minutes in the `site-news` cache,
+  the same list for everyone, and read against `notifications_seen_at`. The one personal kind,
+  `banner_ending` (a banner on the active plan ends within 24 hours), is never cached
+  (`ending_soon`). Three columns exist for it, all set by code and blank on rows
   older than the bell, so old content never makes news:
   `ChangelogEntry.created_at` (set on creation; `date` is the day a release is about, often
   days before the deploy creates the row), `BannerTimeline.global_confirmed_at` (set by
@@ -1628,7 +1666,7 @@ They are easy to confuse, and every one of them reaches the public payload:
 | Field | Lives on | Scope | Rendered? |
 |---|---|---|---|
 | `recommendation` | the two through tables | one card **on one banner** | yes — a badge on the Timeline tile |
-| `purpose` | `Uma`, `SupportCard` | the card itself, on every banner | yes — the tile's hover / focus / tap overlay |
+| `purpose` | `Uma`, `SupportCard` | the card itself, on every banner | yes — the tile's hover / focus / tap overlay, and the lead line on its Encyclopedia page |
 | `admin_comments` | cards and banners | notes for editors | **no** — but `/calculator-data` still serializes it |
 
 `purpose` is a `CharField(max_length=100, blank=True, default="")`: capped so the overlay
@@ -1697,14 +1735,14 @@ Two inputs bend it, both set per banner in the admin:
 
 **The rule runs on the client** (`frontend/src/utils/rateUpRates.ts`), matching "the backend
 carries no projection math". The API serves its inputs: each featured card's `rarity`, the
-banner's `rate_up_picks` and `rate_overrides`, and the six constants. A missing `rarity`
+banner's `rate_up_picks` and `rate_overrides`, and the ten constants. A missing `rarity`
 reads as ★3/SSR, the same default `Uma.is_three_star` applies.
 
-### `BannerTimeline.banner_category` — presentation only, and it mirrors the sheet
+### `BannerTimeline.banner_category` — presentation only
 
-A `TextChoices` field recording what *kind* of banner window a row is. Nothing in the projection math reads it; it exists to drive the timeline card's layout and the category filter, and to give sheet-parity audits a diffable key.
+A `TextChoices` field recording what *kind* of banner window a row is. Nothing in the projection math reads it; it exists to drive the timeline card's layout and the category filter. An editor sets it on a new banner.
 
-It maps 1:1 onto the "Banner Type" column (`BC`) of the source sheet's Timeline tab:
+Its values began as the "Banner Type" column (`BC`) of the source sheet's Timeline tab. The sheet as first recorded here:
 
 | Sheet code | `banner_category` | Rows in sheet | Shape |
 |---|---|---|---|
@@ -1714,16 +1752,16 @@ It maps 1:1 onto the "Banner Type" column (`BC`) of the source sheet's Timeline 
 | `0` | `rerun` | 2 | 1 uma |
 | `-1` | *(no member)* | 46 | Champions Meeting / League of Heroes |
 
-**Sheet code `-1` deliberately has no member.** Those rows are `ChampionsMeeting` and `LeagueOfHeroes`, which are their own models and never become `BannerTimeline` rows. A parity harness that doesn't know this will report 46 phantom missing banners.
+**Sheet code `-1` deliberately has no member.** Those rows are `ChampionsMeeting` and `LeagueOfHeroes`, which are their own models and never become `BannerTimeline` rows.
 
 Two rules that keep the field from rotting:
 
 - **Category drives the chrome; count drives the grid.** Accent, label and column arrangement key off `banner_category`, but how many tiles fit per row stays derived from the actual `umas` / `support_cards` length. A miscategorised row then still renders every card it has instead of clipping them.
 - **It is `banner_category`, not `banner_type`.** "Banner type" already means Uma-vs-Support across the frontend (`initialBannerType`, `bannerKey(bannerType, id)`, the `banner-type-tab--uma` class). These are different axes and must not share a name.
 
-`golden_week_revival` is the only category derivable from the data — more than 2 umas *and* zero supports. That emptiness is structural: the sheet's `-2` block overwrites its support columns with umas, and the supports for that window live on a separate, concurrently-running standard banner. `manage.py classify_banner_categories --dry-run` applies exactly that rule, and `rerun` is reported for confirmation rather than auto-applied.
+`golden_week_revival` is the only category derivable from the data: more than 2 umas *and* zero SSR supports, because the supports for that window live on a separate, concurrently-running standard banner. `manage.py classify_banner_categories --dry-run`, a one-off repair kept for the record, applies exactly that rule, and reports `rerun` for confirmation rather than applying it.
 
-`race_prep_support` is **not** derived at all. Those 29 rows shipped with their uma side only and no support cards, which makes them indistinguishable from an ordinary one-uma banner, so `manage.py backfill_race_prep_supports` reads the category straight from the master CSV's `Banner Type` column and writes it in the same transaction as the 290 support-card links. Note that backfill moves ~24 support cards' derived `first_jp_date` earlier, which widens selector eligibility — see the command's docstring.
+`race_prep_support` is **not** derived at all. Those 29 rows shipped with their uma side only and no support cards, which makes them indistinguishable from an ordinary one-uma banner, so `manage.py backfill_race_prep_supports` (a one-off, already run) read the category from the sheet's CSV export and wrote it in the same transaction as the 290 support-card links. That moved ~24 support cards' derived `first_jp_date` earlier, which widened selector eligibility; see the command's docstring.
 
 ### `BannerTimeline` has two serializers
 
@@ -1741,7 +1779,7 @@ Prediction (fixed anchor, in `calculatorapi/predictions.py`):
 - **Anchor** = the row with the greatest `jp_start_date` among those having BOTH a confirmed `global_start_date` and a `jp_start_date`.
 - `predicted_global_start = anchor.global_start_date + (target.jp_start_date − anchor.jp_start_date) × factor`
 - `predicted_global_end = predicted_global_start + (target.jp_end_date − target.jp_start_date)`
-- **Both are then snapped to the daily reset** (`snap_to_reset`): the start to 22:00:00 UTC and the end to 21:59:59 UTC on the UTC calendar day the raw instant falls on. The raw result has a fractional time of day that no real banner has, and it made the displayed day flip per viewer timezone on a random subset of predicted rows. The rule is the source sheet's (datetime → date → fixed time), so the two schedules agree row for row. The raw instants are kept beside the snapped dates (`raw_start`, `raw_end`): the offset pass adds its offsets to them and snaps once more, last, so an offset with a fraction is added before the date is rounded (`notes/relative-offsets-plan.md`). Whole-day offsets land on the same day either way, and every "at or before" test is made on the snapped base dates.
+- **Both are then snapped to the daily reset** (`snap_to_reset`): the start to 22:00:00 UTC and the end to 21:59:59 UTC on the UTC calendar day the raw instant falls on. The raw result has a fractional time of day that no real banner has, and it made the displayed day flip per viewer timezone on a random subset of predicted rows. The rule began as the source sheet's (datetime → date → fixed time). The raw instants are kept beside the snapped dates (`raw_start`, `raw_end`): the offset pass adds its offsets to them and snaps once more, last, so an offset with a fraction is added before the date is rounded (`notes/relative-offsets-plan.md`). Whole-day offsets land on the same day either way, and every "at or before" test is made on the snapped base dates.
 
 The factor is `CalculationConstants.prediction_factor`, admin-editable (0.64 on the live site as of 2026-10-06); `PREDICTION_FACTOR` in `predictions.py` is only the fallback for the DB-free functions.
 
@@ -1758,7 +1796,7 @@ The prediction factor assumes global keeps a steady pace. When it doesn't — a 
 - **An offset at or before the target's own anchor is skipped.** Same reasoning, one step further out. A prediction is measured forward from its model's anchor, whose global date already embodies every slip up to itself; re-applying those slips double-counts them. `compute_effective_dates()` stamps `anchor_start` on every entry so the (model-blind) offset pass can tell where each row was measured from. The rule above can't cover this on its own — it only sees a slip and the row that absorbed it being *the same row*, never a different model's anchor sitting after the offset.
 - Negative values are allowed (pulling the schedule earlier). Unlike positive offsets, a negative one can reorder rows relative to each other.
 
-> **Why the anchor rule exists — the League of Heroes case (fixed 2026-08-13).** Global has never run a League of Heroes event, so `LeagueOfHeroes` has no genuinely confirmed row; the one global date it carries was entered by hand, copied off the already-slip-corrected calendar. That row became the anchor. Every other LoH row inherited the accumulated offset *through* the anchor and then had it applied a second time, putting all 14 predicted events **6–7 days late** against the source spreadsheet while banners and Champions Meetings tracked it to within a day. The trap is generic: it fires whenever a model's anchor is a hand-filled far-future date rather than a near-term confirmation, which is unavoidable for content global hasn't reached yet.
+> **Why the anchor rule exists — the League of Heroes case (fixed 2026-08-13).** Global had never run a League of Heroes event, so `LeagueOfHeroes` had no genuinely confirmed row; the one global date it carried was entered by hand, copied off the already-slip-corrected calendar. That row became the anchor. Every other LoH row inherited the accumulated offset *through* the anchor and then had it applied a second time, putting all 14 predicted events **6–7 days late** against the source spreadsheet while banners and Champions Meetings tracked it to within a day. The trap is generic: it fires whenever a model's anchor is a hand-filled far-future date rather than a near-term confirmation, which is unavoidable for content global hasn't reached yet.
 
 Worked example — a confirmed banner on Aug 10, then predicted rows on Aug 24 (offset **+7**), Sep 2 (a Champions Meeting), Sep 7, Sep 12 (a League of Heroes event, offset **+3**) and Sep 21:
 
@@ -1809,7 +1847,8 @@ values over one row of that copy, and runs `compute_effective_dates` and
 `apply_schedule_offsets` before and after: neither reads the database, so nothing is saved,
 rolled back or dropped from a cache. The answer is every row whose dates or
 Confirmed/Predicted state differ, and the bot's posts that move with them. A worked example,
-with the table above's calendar: an editor types +7 on the Sep 7 banner (it has none yet).
+on a smaller calendar whose only offset is the League of Heroes event's own +3: an editor types
++7 on the Sep 7 banner.
 
 | Row | Start now | After +7 on the Sep 7 banner | Listed? |
 |---|---|---|---|
@@ -1861,8 +1900,8 @@ of selectors (owner, 2026-10-30; pinned in `test_story_events.py`).
 
 **Four kinds in one table** (`StoryEvent.kind`, migration `0143`, `notes/story-events-plan-2.md`).
 The same row under a banner serves every event that gives free cards: `story` (story events,
-all 57 imported rows), `main_story` (a main story chapter, which arrives with a banner and never
-closes), `anniversary` (an anniversary's Part 2 missions and login bonus, which outlast the
+every row imported from `story_events.json`), `main_story` (a main story chapter, which arrives
+with a banner and never closes), `anniversary` (an anniversary's Part 2 missions and login bonus, which outlast the
 banner) and `special` (a fan event, or a gift or collaboration an editor adds by hand). The
 game numbers each kind on its own, so `game_id` is unique *with* `kind`
 (`one_story_event_per_kind_and_game_id`) and is blank on an event made by hand. Rejected: a
@@ -1925,7 +1964,7 @@ use it, and a kind in use can't be deleted (`EventKind.delete()` raises `Protect
 | `start_hour` | 22 or 15: the hour a predicted start snaps to |
 | `other_rewards` | JSON, `[{"label", "amount"}]`: what the planner never counts. Kept for the record |
 | `in_income` | Whether the planner counts the row's rewards as income ("counts in the planner"). Default off |
-| `sheet_key` | Which Carat Data Sheet row made it; unique when set, blank on a row typed by hand |
+| `sheet_key` | Which Carat Data Sheet row made it, from the one-time import; unique when set, blank on every other row |
 | `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind, or has a picture (its own or its kind's) and its kind's `pictures_show` is on. Yes and no are an editor's choice |
 | `jp_link`, `global_link`, `extra_links`, `editor_notes` | `SourceNotes`, as on banner windows: for the team, never public |
 
@@ -1989,10 +2028,16 @@ resolves an event in this order (`story_event_dates`, plan: `notes/carat-data-sh
 
 `build_effective_date_maps(events=..., event_kinds=...)` adds the events' own dates under
 the key `StoryEvent`, resolved inside the same offset pass; `resolve_event_dates(events)` is
-the one call that does everything (five queries whatever the number of events). Without
+the one call that does everything (six queries at most, whatever the number of events). Without
 `events` the maps are exactly what they were. `/calculator-data` calls
 `resolve_event_dates` for the events it sends to the Timeline, for the Legend Race events,
 and for the events in income (`_income_from_events`), so one event has one date everywhere.
+
+**Where the Timeline puts an event** (`timeline_visibility.banner_placements`): under its linked
+banner, else under the banner running at its resolved start. It is worked out as the payload is
+built, never stored, and an event that can't be placed isn't sent. A Legend Race event ignores
+`show_on_timeline`: it goes out as `legend_race_event_data`, for the Legend Races page and one
+row under the banner running when it starts.
 
 **A Legend Race event's races follow a fixed step** (`legend_race_dates`): race 1 opens
 with the event, each later race three days on at 15:00:00, and each closes at 14:59:59
@@ -2001,7 +2046,7 @@ place in the order; none is stored.
 
 ### `DailyLegendRaceRelease`: shape 4 with a day offset
 
-A batch of umas joining the **Daily Legend Races** (one race a day per uma, forever, one Star Piece each). It ports the source sheet's "Daily Legend Race Schedule" tab and backs the `/app/legend-races` page and a note on its banner's Timeline card (hence `banner_timeline` on the wire). Plan and decisions: workspace-root `legend-races-plan.md`.
+A batch of umas joining the **Daily Legend Races** (one race a day per uma, forever, one Star Piece each). It began as the source sheet's "Daily Legend Race Schedule" tab and backs the `/app/legend-races` page and a note on its banner's Timeline card (hence `banner_timeline` on the wire). Plan and decisions: `notes/archive/legend-races-plan.md`.
 
 - **Shape 4, like `Scenario`**: a nullable `banner_timeline` FK (`SET_NULL`), a start borrowed from it, no end. A batch arrives and stays. Resolved by `daily_legend_race_effective_dates()`, serialized with `StartInstantDateMixin`.
 - **Plus a signed `offset_days`.** A batch often lands a day or three after the banner it arrives with (the sheet's `+1` / `+3`). The offset is added **after** `apply_schedule_offsets` and is **not** counted in `applied_offset_days`: it is a nudge for this one release, not a schedule slip that cascades to later rows. A schedule offset on the banner still moves the release, because the banner's date already includes it.
@@ -2018,7 +2063,7 @@ A batch of umas joining the **Daily Legend Races** (one race a day per uma, fore
 `ChangelogEntry` is the one content model with a second authoring route.
 `calculatorapi/data/changelog.yaml` holds patch notes as text, and
 `manage.py sync_changelog` writes them into the table. Production runs that
-command in the service's `run_command`, right after `migrate` — a deploy is the
+command in the service's `run_command`, after `migrate` — a deploy is the
 only route to the production database, since the app's database (a managed
 cluster since 2026-10-29) accepts connections from the app alone.
 
@@ -2084,29 +2129,31 @@ Routing only: no message text and nothing about a person. PRIVATE in
 
 ### `RankingsSnapshot` — the start of the week, for rank movement
 
-One row per Rankings cache name (`guides`, `pull-plans`, `players`, `pvp:cm:21`,
-`gallery:cm:21`): the payload as the first rebuild after Monday 00:00 UTC built it
+One row per Rankings cache name (`guides`, `pull-plans`, `players`, `team-trials`,
+`pvp:cm:21`, `gallery:cm:21`): the payload as the first rebuild after Monday 00:00 UTC built it
 (`rankings_snapshots.py`), so each `/rankings/*` payload can carry `previous` and the
 page can draw "▲2" beside a row. A table, not the cache: the `rankings` LocMem cache
 empties on every deploy, which would make "a week ago" rarely a week. The rotation also
 sends the Monday movers post to `DISCORD_RANKINGS_CHANNEL_ID` (one `DiscordMessage` key
-per list and ISO week). The payload is stored with `DjangoJSONEncoder` (it carries
+per list and ISO week) for three lists: Guides overall, Pull plans, and the PvP umas of an event
+running now or in the next two weeks. The payload is stored with `DjangoJSONEncoder` (it carries
 datetimes). Analytics built from people's plans: PRIVATE in `content_snapshot`, in
 `public_payload_cache._IRRELEVANT_MODELS`, not in the admin.
 
 ### `SitePage`, `FaqCategory`, `FaqItem` — the prose the team edits
 
-The About page, the carat income guide and the FAQ. They used to ship in the
-frontend bundle; since 2026-09-15 they are rows the admin edits and
-`GET /site-content` serves (→ `api-reference.md`). Terms and the Privacy Policy
-are **not** here and should not be moved here: they make claims the code has to
+The About page, the intros to the Legend Races and PvP guides pages, and the FAQ. The
+About page and the FAQ used to ship in the frontend bundle; since 2026-09-15 this prose
+is rows the admin edits and `GET /site-content` serves (→ `api-reference.md`).
+Terms and the Privacy Policy are **not** here and should not be moved here: they make claims the code has to
 keep true, so they change with the code.
 
-`SitePage.slug` is a `choices` field (`about`, `carat-income-guide`), and
-`SitePageAdmin` refuses add and delete. A page only exists because the frontend
-has a route for it, and a route is code; adding a page is a new choice, a seed
-file and a frontend route, never an admin action. `FaqCategory` and `FaqItem` are
-fully editable: an item's `slug` is its deep-link anchor on the FAQ page and is
+`SitePage.slug` is a `choices` field (`about`, `daily-legend-races`, `pvp-guides` and
+`carat-income-guide`), and `SitePageAdmin` refuses add and delete. A page's text only
+shows because the frontend draws it, and that is code; adding a page is a new choice, a
+seed file and the frontend code that reads it, never an admin action. The carat income
+guide's row is a leftover: its page was removed on 2026-10-13 and nothing renders it.
+`FaqCategory` and `FaqItem` are fully editable: an item's `slug` is its deep-link anchor on the FAQ page and is
 `unique` across the whole FAQ, so a link never needs to know the category.
 `FaqItem.show_on_homepage` is what the homepage teaser reads; the frontend shows
 however many are ticked, in FAQ order.
@@ -2120,10 +2167,11 @@ does not render raw HTML by default, so a row can never put script on the site.
 **The seed runs once.** Migration `0058_site_content` creates the tables and
 then `get_or_create`s the rows from `calculatorapi/data/site_content/`
 (`about.md`, `carat-income-guide.md`, `faq.yaml`) through
-`calculatorapi/site_content_seed.py`. From then on the database owns the text;
+`calculatorapi/site_content_seed.py`; `0074` and `0085` add the Legend Races and PvP
+guides intros the same way (`seed_page()`). From then on the database owns the text;
 editing a seed file changes what the *next* fresh database starts from and
 nothing already deployed. That is the opposite of the changelog's arrangement
-below, on purpose: patch notes describe the code, these pages do not.
+above, on purpose: patch notes describe the code, these pages do not.
 
 All three are in `public_payload_cache._IRRELEVANT_MODELS`, since they have
 their own endpoint and are absent from `/calculator-data`.
@@ -2146,7 +2194,7 @@ Content (`CONTENT_MODELS`, tier A, in the Lab's Characters group), in the catalo
 Every `Skill` row comes from `manage.py import_game_data` reading the committed snapshot,
 which creates missing skills and overwrites the game-owned columns on every run. The two
 editor-owned columns are `image` and `admin_comments`. `image` is set in bulk by
-`manage.py link_skill_images` from `icon_id` (63 generic icons cover 718 skills, hosted on
+`manage.py link_skill_images` from `icon_id` (a few dozen generic icons cover every skill, hosted on
 the Space under `skills/<icon_id>.png` by `scripts/fetch_skill_icons.py --upload`); a
 hand-picked image survives re-runs because the linker only fills empty ones.
 
@@ -2158,9 +2206,8 @@ skills, and the Straightaways / Corners whites) hold a second WHITE at 2, the �
 of those put their gold at 3 (Right-Handed ○ / ◎ / Demon). `rarity` is the colour. No card
 or uma teaches a ◎ in the game data, and a team treats a ○ and its ◎ as one skill (owner,
 2026-10-16): the team builder's search and its "on your team" count both do. The admin's read-only "Versions" column lists
-the siblings. `evolves_from` is the other relationship, for evolved skills, and stays empty
-until global has skill evolution (the model and the extractor are ready; the import will
-need the `skill_upgrade_*` tables then).
+the siblings. `evolves_from` is the other relationship, for evolved skills: see
+"Evolutions" below.
 
 **A skill's family is derived from those two columns, never stored.** `skill_families()`
 (`models/skill.py`) answers "the other versions of these skills" for many skills in one
@@ -2171,7 +2218,7 @@ skill's base group), minus the × penalty row, minus anything not on global.
 named (the sheet tiers the white and gold separately when their usefulness differs), and
 the API sends the rest as `versions` (`api-reference.md`, `GET /pvp-guides`). A stored link
 would be a second truth that goes stale the day the import adds a version; this one picks
-up evolved skills the day `evolves_from` is filled.
+up an evolved skill the day it is on global.
 
 `UmaSkill` records which outfit carries which skill and how (`source`), unique on
 `(uma, skill, source)`. `level` is one nullable column with a per-source meaning: the
@@ -2210,23 +2257,28 @@ older version rolls back). With no live version recorded, nothing is held. A rel
 rule like the cards' was measured first and rejected: released outfits already teach 232 of
 those 253 through the JP evolution links, and 156 Global skills have nothing teaching them.
 
-**What a player may be shown is ONE rule, `on_global_q()`** in `models/skill.py`: on
-global; or announced and not evolved. `Skill.objects.on_global()` / `.not_on_global()`, the
-`Skill.is_on_global` property, the guide's skill prefetch and the recommendation FK's
-`limit_choices_to` all read it (the FK by reference, so the migration holds no copy).
-Anything that shows skills to a player (the CM planner, a skill page) goes through it; a
-skill outside it may sit in the backend, never on the site. The admin filter is titled
-"shown to players".
+**Two rules say where a skill may appear**, both in `models/skill.py`. **`shown_q()`**
+(`Skill.objects.shown()`), the wider one, is any skill with a name: global's, UmaTL's or the
+Japanese one. The Skills list, the Encyclopedia, the guide's skill prefetch, its `[[mentions]]`
+and the recommendation FK's `limit_choices_to` read it (the FK by reference, so the migration
+holds no copy). **`on_global_q()`** (`Skill.objects.on_global()` / `.not_on_global()`,
+`Skill.is_on_global`) is what counts as in the game on global: on global; or announced and not
+evolved. The team builder's catalogue, a skill's "other versions", the track greens and the
+course map read it, and so does a guide for a reader without early access
+(`pvp_guide_editing.sees_skills_preview`), who sees no other skills there. The admin filter
+titled "shown to players" is this second rule.
 
 **Announced skills count (2026-10-16).** The global client ships the official English
 name and description of upcoming skills before it defines them (388 on 2026-10-14: the
 next months of uniques and their inherited copies, new general skills, two evolved skills
 per outfit, event bonus skills). The import makes rows of the uniques, inherited copies and
-general skills, so the PvP guide writers can name skills for CMs that are not out yet. An
-announced row has no `icon_id` and no `cost`; its `rarity`, `group_id` and `tier` are
-guessed from the id and name (`import_game_data.guessed_structure`) and written once, so an
-editor's correction sticks; the day the client defines the skill, every column becomes the
-game's and `availability` turns `global`. An announced EVOLVED skill is not shown: global
+general skills, and of an evolved one once the JP snapshot defines it, so the PvP guide writers
+can name skills for CMs that are not out yet. An announced row takes the JP snapshot's exact
+structure (icon and cost included) on every run. Only when JP lacks the id does it have no
+`icon_id` and no `cost`, with `rarity`, `group_id` and `tier` guessed from the id and name
+(`import_game_data.guessed_structure`) and written once, so an editor's correction sticks. The
+day the client defines the skill, every column becomes the game's and `availability` turns
+`global`. An announced EVOLVED skill is outside `on_global_q()`: global
 names every outfit's evolutions long before it has evolution, and a gold skill's "other
 versions" would list them as if they were in the game.
 
@@ -2285,12 +2337,12 @@ pages, guides, the PvP catalogue) reads it, and the catalogue ships skill links 
 outfits and cards only. Until `0135` it was a stored `is_on_global` meaning "in the global
 client", which ran ahead of the game and, with a stale snapshot, behind it.
 
-**`SupportCard.is_placeholder`** (`0121`, owner 2026-10-27, Henry's and a teammate's ask): a
+**`SupportCard.is_placeholder`** (`0121`, owner 2026-10-27, a team ask): a
 stand-in for "your best SSR Speed card" in a shared team. The 21 rows (R, SR and SSR of each
 type, made-up game ids `11000`-`37000`: rarity digit, then type) were added in the admin and
 ticked by `0121`'s fill step. The catalogue sends `placeholder`; the team builder treats one
 as always out, skips the uma-clash rules for it, and a deck may hold it twice (the
-`unique_pvp_deck_card` constraint went in `0121`; `views/pvp_team.py` checks repeats).
+`unique_pvp_deck_card` constraint went in `0121`; `pvp_teams.check_deck` checks repeats).
 Placeholders teach no skills and stay out of any ranking or team analytics. Guides don't use
 them: a guide's "Any Wit" slot already says that. An NPC uma placeholder is still to come
 (no row or art yet).
@@ -2300,19 +2352,21 @@ them: a guide's "Any Wit" slot already says that. An NPC uma placeholder is stil
 One row per version the daily masterdata check has seen on the game's CDN
 (`models/game_data_version.py`, migration `0150`). The CDN can't say which version the game
 runs, and staged versions sit there days early, so **live is a person's choice**, made with
-the admin's "Mark live" action. The check (`scripts/masterdata_check.py`) makes a snapshot
-PR only from the live version. `master_size` / `master_hash` are the CDN manifest's, and
+the admin's "Mark live" action. The check (`scripts/masterdata_check.py`) makes a Global
+snapshot PR only from the live version. JP has no Mark live: its token names the build JP is
+running, so any new build gets a PR. `master_size` / `master_hash` are the CDN manifest's, and
 change on a revision (`revised_at`). Constraints: unique (`region`, `version`); at most one
 `live` row per region. `mark_live()` also moves the previous live row, and any `new` row
 below it, to `old`, and releases (or, going back, holds) the skills that version first
-defined (`Skill.global_since_version`, below). Ops state, not content: PRIVATE in `content_snapshot`, ignored by the
+defined (`Skill.global_since_version`, above). Ops state, not content: PRIVATE in `content_snapshot`, ignored by the
 payload cache.
 
 ### `AdminChange`: the admins' change trail
 
 One row per write an admin makes, whichever admin made it (`models/admin_change.py`,
-migration `0156`; `notes/admin-mode-plan.md`, Design 5). Who (`actor`, SET_NULL, shown by
-handle at read time), when, where from (`source`: `site`, `django`, `import`), which record
+migration `0156`; `notes/admin-mode-plan.md`, Design 5). The import tools (the Patreon sync and
+CSV, Import courses, Link courses) leave none yet; the `import` source is kept for them.
+Who (`actor`, SET_NULL, shown by handle at read time), when, where from (`source`: `site`, `django`, `import`), which record
 (`content_type` + `object_id`, and `object_label`, what it was called then), what (`action`:
 `add`, `change`, `delete`, `revert`, or an admin action's name), and the values: `before` /
 `after` for the record's changed fields (the whole record on an add or a delete) and `rows`
@@ -2379,7 +2433,7 @@ and `updated_at`.
 
 The skills work imports from the global game client's own database rather than a fan
 site. The Steam client keeps it as a plain SQLite file that it re-downloads on every
-update (`.../AppData/LocalLow/Cygames/Umamusume/master/master.mdb`, about 16 MB, English
+update (`.../AppData/LocalLow/Cygames/Umamusume/master/master.mdb`, about 18 MB, English
 text, global content only). `scripts/extract_master_snapshot.py` reads it and writes the
 slice this project needs to `scripts/data/master_snapshot/*.json`, which **is committed**;
 the mdb never is. `manage.py import_game_data` reads the JSON, so an import is reviewable
@@ -2394,20 +2448,21 @@ modification time. The size and hash are the CDN manifest's own, so a later chec
 a revised mdb from the committed one without downloading it. The CDN has no listing and
 doesn't say which version the game runs: a version number is always a person's choice.
 
-The tables the extractor reads, and the two places the schema is not what it looks like:
+The tables the extractor reads, and the two places the schema is not what it looks like (row counts
+are from early extracts; `meta.json` has the current ones for the files it counts):
 
 | Need | Table | Notes |
 |---|---|---|
-| skills | `skill_data` (718 rows) | `rarity` 1 white, 2 gold, 3/4 the pre- and post-★3 uniques of a ★1/★2 character, 5 unique. No 6 (evolved) on global yet. `group_id` groups white with gold; `group_rate` is the tier (-1 the × penalty version, 1 the ○, 2 a ◎ white or the gold, 3 the gold above a ◎; `rarity` says which colour). `icon_id` is one of 63. `condition_1` is the activation condition, kept verbatim, and so are the effects (`effects`: per condition slot, the duration, cooldown and up to three `ability_type` / value / target rows, in the game's raw units; durations ÷ 10,000 = seconds). `activate_lot` 1 = a wit check before it fires |
+| skills | `skill_data` (718 rows) | `rarity` 1 white, 2 gold, 3/4 the pre- and post-★3 uniques of a ★1/★2 character, 5 unique, 6 evolved. `group_id` groups white with gold; `group_rate` is the tier (-1 the × penalty version, 1 the ○, 2 a ◎ white or the gold, 3 the gold above a ◎; `rarity` says which colour). `icon_id` is one of a few dozen generic icons. `condition_1` is the activation condition, kept verbatim, and so are the effects (`effects`: per condition slot, the duration, cooldown and up to three `ability_type` / value / target rows, in the game's raw units; durations ÷ 10,000 = seconds). `activate_lot` 1 = a wit check before it fires |
 | skill text | `text_data` cat 47 (name), 48 (description) | keyed by skill id; every skill has both. The text runs ahead of `skill_data`: names and descriptions of skills the client does not define yet go to `skill_text_ahead.json` (id, name, description; 388 on 2026-10-14) |
-| skill point cost | `single_mode_skill_need_point` | absent for every unique and 18 white/gold skills, so nullable |
+| skill point cost | `single_mode_skill_need_point` | absent for every unique, every evolved skill and about 20 white/gold ones, so nullable |
 | uma outfits | `card_data` (105, of which 2 are tutorial variants above id 9,000,000, skipped) | `default_rarity` is the initial star count; `running_style` 1 front, 2 pace, 3 late, 4 end; `talent_*` are the growth bonuses in percent |
 | per-star stats and aptitudes | `card_rarity_data` (334) | one row per outfit per star. `speed`..`wiz` are the base stats at that star; `max_*` is the cap (1200 everywhere); `proper_*` aptitudes on the game's 1..8 scale (G F E D C B A S). **`skill_set` is not a skill id**: it keys the `skill_set` table, whose `skill_id1` is the unique skill that star carries |
 | innate and awakening skills | `available_skill_set` (721) | keyed by `card_data.available_skill_set_id`; `need_rank` 0 innate, 2..5 the awakening level (up to 7 in JP's) |
 | outfit text | `text_data` cat 4 (full), 5 (title), 6 (character name by character id) | |
 | support cards | `support_card_data` | `rarity` 1 R, 2 SR, 3 SSR; `command_id` is the training command, named by `text_data` category 55 and read from there by the extractor (101 speed, 102 **power**, 103 **guts**, 105 **stamina**, 106 wit: not stat order), and 0 with `support_card_type` 2 friend / 3 group |
 | group card members | `support_card_group` | one row per (`support_card_id`, `chara_id`): every uma a group card stands for. `support_card_data.chara_id` files the card under just one of them (Team Sirius under Special Week). Written as names (`text_data` category 6), because the team builder's deck rules match cards to umas by name |
-| support card hints | `single_mode_hint_gain` (2063) | **keyed per card by `support_card_id`**, not by the card's `skill_set_id` (several cards of one character share that as `hint_id`, with different rows each). `hint_gain_type` 0 rows are skills (`hint_value_1`); type 1 are stat hints, skipped. 15 cards have none: friend, group and Haru Urara cards |
+| support card hints | `single_mode_hint_gain` (2063) | **keyed per card by `support_card_id`**, not by the card's `skill_set_id` (several cards of one character share that as `hint_id`, with different rows each). `hint_gain_type` 0 rows are skills (`hint_value_1`); type 1 are stat hints, skipped. The cards with none are friend, group and Haru Urara cards |
 | support card text | `text_data` cat 75 (full), 76 (title), 77 (character) | |
 | sparks | `succession_factor` (1,205), names in `text_data` cat 147 | keyed by `factor_id`, which a veteran's export uses. `rarity` is the stars (1..3); `factor_type` the kind: 1 stat (blue), 2 aptitude (pink), 3 unique (green), 4 skill, 5 race, 6 scenario, 7 carnival. Written to `sparks.json`, global only |
 
@@ -2416,12 +2471,12 @@ What the ids encode, which the import asserts on: an outfit id `100101` is chara
 rarity; a unique skill id embeds the character (`100011` is Special Week's base outfit,
 `110011` her second, `120011` her third), and a ★1/★2 character carries a rarity-3 unique
 (`10271`) until ★3, when the rarity-4 one (`100271`) replaces it. `card_skills.json`
-therefore lists two `unique` rows for those 17 outfits, with `level` the star at which
+therefore lists two `unique` rows for those outfits, with `level` the star at which
 each first applies.
 
 **Awakening ranks 6 and 7** (since 2026-11-17, the team board post "Awakening Level 6 and
-7"): JP raised six outfits' awakening cap to 7 (Special Week, Silence Suzuka, Tokai Teio,
-Mejiro McQueen, El Condor Pasa, Nakayama Festa, as of the 2026-10-02 export). A global
+7"): JP raised seven outfits' awakening cap to 7 (Special Week, Silence Suzuka, Tokai Teio,
+Mejiro McQueen, El Condor Pasa, Mihono Bourbon, Nakayama Festa, as of JP version 10021510). A global
 outfit otherwise takes its skill rows from global's files only, which stop at 5, so
 `game_data_sources.jp_awakening_ahead` adds JP's awakening rows at the ranks global lacks
 for that outfit, and never a rank global has. The skills are JP-only, so the pages tag them
@@ -2429,7 +2484,7 @@ and the team builder (global skills only) leaves them out; when global adds the 
 own rows match. If global fills a rank with a DIFFERENT skill, the borrowed row is removed
 (`game_data_sources.jp_awakening_superseded` and `superseded_uma_skills`): the one
 junction row the import ever deletes, and only one matching JP's row exactly, so an editor's
-own row stays. An outfit JP raised after the export needs a newer export.
+own row stays. An outfit JP raises later arrives with the next JP snapshot.
 
 Support card **event** skills are not in any clean table (they come from story choice
 data), but the client asks the server for each card's list, and a teammate captured those
@@ -2459,9 +2514,9 @@ into `calculatorapi/data/character_colours.json` (global's pair wins), the file 
 
 They are a file and not columns because they belong to a CHARACTER, which has no row here,
 and nothing filters or edits them. `test_character_colours.py` holds the file to the
-snapshots and to plain hex. The JP half was read from the 2026-10-02 export with
-`--only characters.json`, so a character newer than that has no pair until a newer export;
-the page then wears the theme's accent.
+snapshots and to plain hex. The JP half comes from the JP snapshot, which the
+masterdata check refreshes (`scripts/masterdata_check.py`), so a character newer than it has
+no pair until the next refresh; the page then wears the theme's accent.
 
 ### Team Trials rules: a snapshot file with no model (2026-12-14)
 
@@ -2497,9 +2552,10 @@ seen. A test holds the list to the committed file.
 
 JP is about three and a half years ahead of global, so its database holds the skills,
 outfits, cards and skill evolutions global hasn't released. Nobody on the team runs the JP
-client: its data arrives as a teammate's **CSV export** of a JP `master.mdb` (626 tables;
-the first, received 2026-10-23, holds JP game data of 2026-10-02). Three steps, all from
-`backend/`:
+client: since 2026-12-01 the daily masterdata check reads JP's data from its CDN and opens the
+snapshot PR. Before that it arrived as a teammate's **CSV export** of a JP `master.mdb` (626
+tables; the first, received 2026-10-23, holds JP game data of 2026-10-02), and that route still
+works by hand, all from `backend/`:
 
 ```bash
 python scripts/jp_export_to_mdb.py <export folder> /tmp/jp/master.mdb   # rebuild the SQLite file
@@ -2508,13 +2564,12 @@ python scripts/fetch_umatl.py                                           # after 
 python scripts/fetch_gametora_skill_names.py                            # any time
 ```
 
-**From the JP CDN (2026-12-01):** the daily masterdata check does this itself
-(`backend/docs/development.md`); by hand, `--cdn-token <build:token> --keep-icons` in place of
-`--mdb` (the current token: `python scripts/cdn_masterdata.py jp-check`). `meta.json` then
+**From the JP CDN**, what the daily check does (`backend/docs/development.md`); by hand,
+`--cdn-token <build:token> --keep-icons` in place of `--mdb` (the current token: `python scripts/cdn_masterdata.py jp-check`). `meta.json` then
 records `cdn_version`, `cdn_token` and the master entry's size and hash.
 
-**Since 2026-12-01 the teammate shares the `master.mdb` itself** (Drive, `Output/Masterdata/JP/`),
-so the rebuild step is skipped and the extractor reads the file as it is:
+**From a shared `master.mdb`** (a teammate's, on Drive since 2026-12-01, `Output/Masterdata/JP/`),
+the rebuild step is skipped and the extractor reads the file as it is:
 
 ```bash
 python scripts/extract_master_snapshot.py --region jp --mdb <folder>/master.mdb \
@@ -2542,10 +2597,11 @@ yourself; wherever the CSV comes from, the extractor's check below decides if it
   export's `masterdata_schema_and_previews.json`), so ids come back as integers, and
   checks each table's row count against the export's catalogue.
 - `--region jp` writes the same files as global to `scripts/data/jp_snapshot/`, in
-  Japanese, plus `evolutions.json` (global writes it too, empty so far). **Ids are shared
+  Japanese, plus `evolutions.json` (global writes it too, 240 outfit evolutions so far, but
+  the import reads JP's). **Ids are shared
   between the clients**: every global skill exists in JP under the same id, and that is
-  how the import matches them. JP's numbers are not always global's (92 shared skills have
-  different conditions), so for anything on global, global's values win.
+  how the import matches them. JP's numbers are not always global's (over a hundred shared
+  skills have different conditions), so for anything on global, global's values win.
 - `evolutions.json` has three kinds. `outfit` (`skill_upgrade_description`): one outfit's
   evolution at awakening `rank` 3, 5 or 7. The game stores **no base skill** for these.
   `scenario` (`skill_upgrade_speciality`) and `succession` (`skill_upgrade_succession_skill`)
@@ -2555,7 +2611,8 @@ yourself; wherever the CSV comes from, the extractor's check below decides if it
   The global client already ships the official English for many of those conditions, ahead
   of the evolutions themselves: `master_snapshot/evolution_condition_text.json`.
 - `fetch_umatl.py` saves the slice of **UmaTL**'s English translation (`UmaTL/hachimi-tl-en`,
-  `localized_data/text_data_dict.json`) the JP snapshot needs: categories 47, 48 and 290,
+  `localized_data/text_data_dict.json`) the JP snapshot needs: categories 47, 48, 290,
+  5 and 76 (outfit and card titles), 155 (unique effects) and 28 (race names),
   to `scripts/data/umatl/` with the pinned commit (`meta.json`) and `ATTRIBUTION.md`. UmaTL
   is not openly licensed: attributed use only, credited wherever its text shows. Its text
   ranks below global's official English, always.
@@ -2590,7 +2647,7 @@ goal for a lower grade means that grade or higher, and a placing of 1 is a win (
 2026-11-13): 300 reads "at G3 or higher" and 700 "at Pre-OP or higher", the only two codes
 in the files; any other stays unworded. The file was added with `--only objectives.json`,
 which writes one file from a newer mdb without refreshing the others. Since 2026-11-14 JP's
-routes come too (`jp_snapshot/objectives.json`, from the 2026-10-18 export) for the characters
+routes come too (`jp_snapshot/objectives.json`) for the characters
 global doesn't have: each race goal carries its `race_instance_id` (the same id in both
 clients), and the import names it from global's `race_names.json`, else UmaTL's (the goal is
 marked `translated`), else leaves it blank and counted as hidden. Global's route wins for a
@@ -2611,8 +2668,7 @@ from the teammate's screenshots, nine from their list of 2026-11-13), and every 
 A unique effect's Friendship Bonus or Specialty Priority multiplies with the card's own instead of
 adding to it (the teammate, same reply), so the page never sums the two and is told which apply
 (`unique_effect.multiplies`). JP already has a type (32) the global client doesn't
-name; an effect of an unnamed type is left out of the page until its name is extracted. Both
-files were written with `--only`, from the 2026-11-06 global mdb and the JP export.
+name; an effect of an unnamed type is left out of the page until its name is extracted.
 
 ## `PatreonTier` / `PatreonSupporter`
 
