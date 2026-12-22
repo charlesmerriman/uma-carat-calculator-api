@@ -971,6 +971,24 @@ class LookupImportTests(LookupFixture):
             self.assertEqual(self.run_import(*items).json()["updated"], count)
         return len(queries)
 
+    def test_only_the_file_says_which_game_account_the_collection_is(self):
+        # game_account.py: a looked-up veteran is anybody's, so alone she never
+        # refuses an import, and one refused import leaves her as she was.
+        veteran = self.added()
+        self.assertEqual(self.run_import(self.item(12, game_data=game_object(trained_chara_id=12))).status_code, 200)
+        another = self.item(501, game_data={**self.found()["game_data"], "viewer_id": STRANGERS_FRIEND})
+        self.assertEqual(self.run_import(another).json()["code"], "different_account")
+        veteran.refresh_from_db()
+        self.assertEqual(veteran.source, "lookup")
+        # Replacing the account with a file that has her adopts her row.
+        replaced = self.client.post(
+            "/trained-umas/import", {"items": [another], "replace_account": True}, format="json",
+        ).json()
+        self.assertEqual({key: replaced[key] for key in ("created", "updated", "removed")},
+                         {"created": 0, "updated": 1, "removed": 1})
+        veteran.refresh_from_db()
+        self.assertEqual((veteran.source, veteran.import_key), ("import", 501))
+
     def test_adopting_costs_the_same_queries_for_one_and_for_many(self):
         one = self.import_queries(1, first=600)
         # Start again, so the second import also removes nothing.
