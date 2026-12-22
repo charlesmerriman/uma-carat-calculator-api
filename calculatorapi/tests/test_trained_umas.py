@@ -1,11 +1,15 @@
 """Veterans: the model's rules, the /trained-umas routes, the import, and the links from teams and runs."""
 
+import datetime
 import gzip
 import json
+import uuid
 from unittest import mock
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from calculatorapi import gallery, public_payload_cache, trained_umas
@@ -15,6 +19,12 @@ from calculatorapi.models import (
     PvpTeam,
     PvpTeamMember,
     Spark,
+    TeamTrialsLineup,
+    TeamTrialsMatch,
+    TeamTrialsMatchRunner,
+    TeamTrialsPlannedParent,
+    TeamTrialsPlannedRunner,
+    TeamTrialsSlot,
     TrainedUma,
     TrainedUmaSkill,
 )
@@ -65,6 +75,9 @@ class ModelTests(VeteranFixture):
             TrainedUma.objects.create(user=self.user, uma=self.oguri, source="import", **STATS)
         with self.assertRaises(IntegrityError), transaction.atomic():
             TrainedUma.objects.create(user=self.user, uma=self.oguri, source="manual", import_key=5, **STATS)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            TrainedUma.objects.create(user=self.user, uma=self.oguri, source="lookup", import_key=5, **STATS)
+        TrainedUma.objects.create(user=self.user, uma=self.oguri, source="lookup", **STATS)
 
     def test_one_veteran_per_game_id_per_account(self):
         TrainedUma.objects.create(user=self.user, uma=self.oguri, source="import", import_key=5, **STATS)
@@ -670,3 +683,314 @@ class BatchReadTests(VeteranFixture):
         self.assertEqual((len(one), len(many)), (1, 12))
         # Each really carried what a per-veteran query would have fetched: skills and her own spark.
         self.assertTrue(all(veteran["skills"] and len(veteran["sparks"]) == 2 for veteran in many))
+
+
+# Made up, like every id in this file: nobody's account.
+STRANGER = 900000000001
+STRANGERS_FRIEND = 900000000002
+
+
+def keys_at_any_depth(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            yield from keys_at_any_depth(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from keys_at_any_depth(item)
+
+
+class LookupFixture(VeteranFixture):
+    """An early-access player, and a veteran found by her Partner ID."""
+
+    def setUp(self):
+        super().setUp()
+        self.user.early_access = True
+        self.user.save(update_fields=["early_access"])
+
+    def found(self, key=501, game=None, **extra):
+        """One item for a looked-up veteran, with her owner still all over the
+        game object, as if neither the client nor the page had stripped it."""
+        return self.item(key, game_data=game_object(**{
+            "viewer_id": STRANGER, "trained_chara_id": key, "owner_viewer_id": 0,
+            "create_time": "2026-05-04 03:02:01", "running_style": 3, "rank": 14, **(game or {}),
+        }), **extra)
+
+    def look_up(self, item, client=None):
+        return (client or self.client).post("/trained-umas/lookup", item, format="json")
+
+    def added(self, item=None):
+        response = self.look_up(item or self.found())
+        self.assertEqual(response.status_code, 201, response.content)
+        return TrainedUma.objects.get(id=response.json()["id"])
+
+
+class LookupTests(LookupFixture):
+    """A veteran found by her Partner ID (notes/partner-lookup-plan.md), added by
+    POST /trained-umas/lookup."""
+
+    def test_she_is_saved_with_the_games_numbers_and_no_import_key(self):
+        response = self.look_up(self.found())
+        self.assertEqual(response.status_code, 201, response.content)
+        body = response.json()
+        wanted = {
+            "uma": self.oguri.id, **STATS, "source": "lookup", "import_key": None, "has_game_data": True,
+            "rank_score": 12000, "rank_grade": 14, "running_style": 3, "trained_at": "2026-05-04T03:02:01Z",
+            "missing_from_import": False, "is_borrowed": False, "label": "", "note": "",
+            "skills": [{"skill": self.skill.id, "level": 2}],
+        }
+        self.assertEqual({key: body[key] for key in wanted}, wanted)
+        self.assertIsNone(TrainedUma.objects.get().imported_at)
+        detail = self.client.get(f"/trained-umas/{body['id']}").json()
+        self.assertEqual(detail["game_data"]["race_result_list"], [{"turn": 12, "result_rank": 1}])
+
+    def test_nobody_is_left_in_what_is_stored_at_any_depth(self):
+        veteran = self.added(self.found(game={
+            "viewer_id": STRANGER, "owner_viewer_id": STRANGER, "use_type": 1,
+            "memo": "a stranger's words", "is_locked": 1, "icon_type": 4,
+            "practice_partner_owner_info": {"owner_name": "Made-up Trainer", "owner_viewer_id": STRANGER},
+            "succession_chara_array": [
+                {"position_id": 10, "card_id": 100901, "owner_viewer_id": STRANGER, "owner_name": "Made-up Trainer"},
+                {"position_id": 20, "card_id": 100101, "owner_viewer_id": STRANGERS_FRIEND,
+                 "owner_trainer_name": "Made-up Friend", "deeper": [{"viewer_id": 0}, {"friend_viewer_id": None}]},
+            ],
+        }))
+        stored = json.dumps(veteran.game_data)
+        for text in (str(STRANGER), str(STRANGERS_FRIEND), "Made-up", "a stranger's words"):
+            self.assertNotIn(text, stored)
+        self.assertEqual([key for key in keys_at_any_depth(veteran.game_data) if key.endswith("viewer_id")], [])
+        # Whose she is is never stored, and her owner's marks are not the player's.
+        self.assertEqual((veteran.is_borrowed, veteran.memo), (False, ""))
+        listed = self.client.get("/trained-umas").json()[0]
+        self.assertEqual((listed["is_locked"], listed["favorite_icon"]), (False, None))
+        # Everything about HER is kept.
+        self.assertEqual([row["card_id"] for row in veteran.game_data["succession_chara_array"]], [100901, 100101])
+        self.assertEqual(veteran.game_data["trained_chara_id"], 501)
+
+    def test_added_twice_is_one_row(self):
+        first = self.added()
+        self.client.patch(f"/trained-umas/{first.id}", {"label": "Mine"}, format="json")
+        again = self.look_up(self.found())
+        self.assertEqual(again.status_code, 200, again.content)
+        self.assertEqual((again.json()["id"], again.json()["label"]), (first.id, "Mine"))
+        self.assertEqual(TrainedUma.objects.count(), 1)
+
+    def test_the_account_is_locked_before_looking_for_her(self):
+        """What makes two adds at once one row. SQLite has no row locks, so this
+        pins the ORDER: the account row is read before the held veterans."""
+        item = self.found()
+        with CaptureQueriesContext(connection) as queries:
+            self.look_up(item)
+        reads = [query["sql"] for query in queries if query["sql"].startswith("SELECT")]
+        held = next(n for n, sql in enumerate(reads) if 'FROM "calculatorapi_traineduma"' in sql)
+        self.assertIn('FROM "calculatorapi_customuser"', reads[held - 1])
+
+    def test_one_already_held_from_a_file_is_the_answer(self):
+        self.run_import(self.found(game={"viewer_id": OWN}))
+        imported = TrainedUma.objects.get()
+        response = self.look_up(self.found())
+        self.assertEqual((response.status_code, response.json()["id"]), (200, imported.id))
+        self.assertEqual(response.json()["source"], "import")
+        imported.refresh_from_db()
+        self.assertEqual(imported.game_data["viewer_id"], OWN)  # nothing was written
+
+    def test_her_numbers_are_locked_and_her_label_and_note_are_not(self):
+        veteran = self.added()
+        for change in ({"speed": 1}, {"skills": []}, {"apt": {"turf": 1}}, {"rank_score": 1}):
+            with self.subTest(change=change):
+                refused = self.client.patch(f"/trained-umas/{veteran.id}", change, format="json")
+                self.assertEqual(refused.status_code, 400)
+        changed = self.client.patch(f"/trained-umas/{veteran.id}", {"label": "Ace", "note": "Hers"}, format="json")
+        self.assertEqual((changed.status_code, changed.json()["speed"]), (200, STATS["speed"]))
+
+    def test_refusals(self):
+        cases = {
+            "another id": {**self.found(), "import_key": 502},
+            "no game object": self.item(501),
+            "no id in it": self.found(game={"trained_chara_id": None}),
+            "an id that is no number": self.found(game={"trained_chara_id": "501"}),
+            "true is not 1": {**self.found(game={"trained_chara_id": True}), "import_key": 1},
+            "unknown uma": {**self.found(), "uma": 9999},
+            "unknown skill": self.found(skills=[{"skill": 9999}]),
+            "the import's shape": {"items": [self.found()]},
+            "a list": [self.found()],
+        }
+        for name, item in cases.items():
+            with self.subTest(name):
+                response = self.look_up(item)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIsInstance(response.json()["error"], str)
+        self.assertFalse(TrainedUma.objects.exists())
+
+    def test_it_is_early_access_and_signed_in(self):
+        rival, _ = auth_client(make_user("rival"))
+        response = self.look_up(self.found(), client=rival)
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("early access", response.json()["error"])
+        self.assertEqual(self.look_up(self.found(), client=APIClient()).status_code, 401)
+        self.assertFalse(TrainedUma.objects.exists())
+
+    def test_a_match_file_never_links_her_by_the_games_id_alone(self):
+        self.added()
+        response = self.client.post("/team-trials/matches", {"matches": [{
+            "played_at": (timezone.now() - datetime.timedelta(minutes=5)).isoformat(),
+            "score": 500000, "races_won": 3, "class_name": "Class 6",
+            "runners": [{"race": "mile", "position": 1, "card": 100601, "import_key": 501, "style": "pace",
+                         "place": 1, "score": 40000, "base": 30000}],
+        }]}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(TeamTrialsMatchRunner.objects.get().trained_uma_id)
+
+
+class LookupImportTests(LookupFixture):
+    """What an import does with a looked-up veteran: leaves her alone when the
+    file lacks her, and turns her row into the import row when it has her."""
+
+    def test_an_import_that_lacks_her_leaves_her_as_she_is(self):
+        veteran = self.added()
+        body = self.run_import(self.item(12, uma=self.maruzensky)).json()
+        self.assertEqual({key: body[key] for key in ("created", "updated", "removed", "kept")},
+                         {"created": 1, "updated": 0, "removed": 0, "kept": 0})
+        # And one that empties the file's list entirely.
+        self.assertEqual(self.run_import().json()["removed"], 1)
+        veteran.refresh_from_db()
+        self.assertEqual((veteran.source, veteran.missing_from_import), ("lookup", False))
+
+    def link_everywhere(self, veteran):
+        """`veteran` in all five places that can link one; the five rows."""
+        team = self.client.post("/pvp-teams", self.team_body(
+            {"position": 0, "uma": self.oguri.id, "style": "pace", "cards": [], "trained_uma": veteran.id}
+        ), format="json")
+        self.assertEqual(team.status_code, 201, team.content)
+        run = self.client.put(
+            f"/pvp-runs/cm/{self.cm.id}/day/1/ticket/1",
+            {"runners": [{"position": 0, "uma": self.oguri.id, "style": "pace", "trained_uma": veteran.id}]},
+            format="json",
+        )
+        self.assertEqual(run.status_code, 200, run.content)
+        place = {"race": "mile", "uma": self.oguri, "style": "pace"}
+        plan = TeamTrialsPlannedRunner.objects.create(user=self.user, key=uuid.uuid4(), **place)
+        match = TeamTrialsMatch.objects.create(user=self.user, played_at=timezone.now(), score=1, races_won=1)
+        return [
+            PvpTeamMember.objects.get(),
+            PvpRunRunner.objects.get(),
+            TeamTrialsSlot.objects.create(
+                lineup=TeamTrialsLineup.objects.create(user=self.user, kind="current"),
+                position=1, trained_uma=veteran, **place,
+            ),
+            TeamTrialsPlannedParent.objects.create(
+                planned_runner=plan, position=1, uma=self.oguri, trained_uma=veteran
+            ),
+            TeamTrialsMatchRunner.objects.create(
+                match=match, position=1, card=100601, trained_uma=veteran, place=1, score=1, base=1, **place
+            ),
+        ]
+
+    def test_an_import_that_has_her_adopts_the_row_and_everything_on_it(self):
+        veteran = self.added()
+        self.client.patch(f"/trained-umas/{veteran.id}", {"label": "Ace", "note": "For Mile"}, format="json")
+        links = self.link_everywhere(veteran)
+
+        body = self.run_import(
+            self.item(12, uma=self.maruzensky),
+            self.found(game={"viewer_id": OWN, "memo": "my memo", "is_locked": 1, "icon_type": 2},
+                       skills=[{"skill": self.other_skill.id, "level": 1}]),
+        ).json()
+        self.assertEqual((body["created"], body["updated"]), (1, 1))
+        veteran.refresh_from_db()
+        self.assertEqual((veteran.source, veteran.import_key, veteran.label, veteran.note),
+                         ("import", 501, "Ace", "For Mile"))
+        self.assertIsNotNone(veteran.imported_at)
+        # From here she is the file's: the player's own id and memo, and her skills once.
+        self.assertEqual((veteran.game_data["viewer_id"], veteran.memo), (OWN, "my memo"))
+        self.assertEqual(list(veteran.skills.values_list("skill_id", flat=True)), [self.other_skill.id])
+        for link in links:
+            with self.subTest(link=type(link).__name__):
+                link.refresh_from_db()
+                self.assertEqual(link.trained_uma_id, veteran.id)
+        self.assertEqual(TrainedUma.objects.count(), 2)
+        # The next import finds her by key, like any other.
+        self.assertEqual(self.run_import(self.found(game={"viewer_id": OWN})).json()["updated"], 1)
+        # Gone from the file, a logged run keeps her: she is an import now.
+        self.assertEqual(self.run_import().json()["kept"], 1)
+
+    def test_the_same_game_id_on_another_accounts_veteran_is_not_her(self):
+        """trained_chara_id is unique inside one game account only."""
+        veteran = self.added()
+        different = {
+            "second": self.found(game={"create_time": "2026-05-04 03:02:02"}),
+            "stats": self.found(speed=1199),
+            "outfit": self.found(uma=self.oguri_xmas),
+            "no time": self.found(game={"create_time": None}),
+            "no game object": self.item(501),
+        }
+        for name, item in different.items():
+            with self.subTest(name):
+                TrainedUma.objects.filter(source="import").delete()
+                self.assertEqual(self.run_import(item).json()["created"], 1)
+                veteran.refresh_from_db()
+                self.assertEqual((veteran.source, veteran.import_key), ("lookup", None))
+        # The other way round: the file's 501 is not this 501, so both are kept.
+        TrainedUma.objects.filter(source="lookup").delete()
+        self.run_import(different["second"])
+        self.added()
+        self.assertEqual(TrainedUma.objects.count(), 2)
+
+    def test_another_players_rows_are_never_matched(self):
+        rival_user = make_user("rival", is_staff=True)
+        rival, _ = auth_client(rival_user)
+        theirs = self.look_up(self.found(), client=rival).json()["id"]
+        self.added()
+        self.run_import(self.found(game={"viewer_id": OWN}))
+        self.assertEqual(TrainedUma.objects.get(id=theirs).source, "lookup")
+
+    def test_an_import_row_with_her_key_already_leaves_both_rows(self):
+        """An old import with no game object can't be matched, so looking her up
+        made a second row. The next full file updates the import row and leaves
+        the looked-up one, with whatever the player put on it."""
+        self.run_import(self.item(501))
+        old = TrainedUma.objects.get()
+        veteran = self.added()
+        self.client.patch(f"/trained-umas/{veteran.id}", {"label": "Ace"}, format="json")
+        response = self.run_import(self.found(game={"viewer_id": OWN}))
+        self.assertEqual((response.status_code, response.json()["updated"]), (200, 1))
+        old.refresh_from_db()
+        veteran.refresh_from_db()
+        self.assertEqual((old.source, old.import_key), ("import", 501))
+        self.assertEqual((veteran.source, veteran.label), ("lookup", "Ace"))
+        # Looked up again, the file's row is the answer.
+        self.assertEqual(self.look_up(self.found()).json()["id"], old.id)
+
+    def import_queries(self, count, first):
+        """How many queries an import of `count` veterans takes when every one
+        adopts a looked-up row."""
+        items = [self.found(key) for key in range(first, first + count)]
+        for item in items:
+            self.added(item)
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.run_import(*items).json()["updated"], count)
+        return len(queries)
+
+    def test_only_the_file_says_which_game_account_the_collection_is(self):
+        # game_account.py: a looked-up veteran is anybody's, so alone she never
+        # refuses an import, and one refused import leaves her as she was.
+        veteran = self.added()
+        self.assertEqual(self.run_import(self.item(12, game_data=game_object(trained_chara_id=12))).status_code, 200)
+        another = self.item(501, game_data={**self.found()["game_data"], "viewer_id": STRANGERS_FRIEND})
+        self.assertEqual(self.run_import(another).json()["code"], "different_account")
+        veteran.refresh_from_db()
+        self.assertEqual(veteran.source, "lookup")
+        # Replacing the account with a file that has her adopts her row.
+        replaced = self.client.post(
+            "/trained-umas/import", {"items": [another], "replace_account": True}, format="json",
+        ).json()
+        self.assertEqual({key: replaced[key] for key in ("created", "updated", "removed")},
+                         {"created": 0, "updated": 1, "removed": 1})
+        veteran.refresh_from_db()
+        self.assertEqual((veteran.source, veteran.import_key), ("import", 501))
+
+    def test_adopting_costs_the_same_queries_for_one_and_for_many(self):
+        one = self.import_queries(1, first=600)
+        # Start again, so the second import also removes nothing.
+        TrainedUma.objects.all().delete()
+        self.assertEqual(self.import_queries(12, first=700), one)

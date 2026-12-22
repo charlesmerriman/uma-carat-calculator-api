@@ -176,7 +176,11 @@ def _links(user, matches):
     """The site's rows for the runners' game ids, one query each:
     ({card: Uma}, {import_key: TrainedUma id}), the veterans the caller's own.
 
-    Two of them can share a number: the current one, and one kept for a logged
+    Only a veteran from the player's file has an import_key, so one added by
+    Partner ID is never linked here: a match gives the game's id alone, which
+    may be the same number as somebody else's veteran (trained_umas._identity).
+
+    Two veterans can share a number: the current one, and one kept for a logged
     run from a game account imported before (trained_umas._pick_held). dict() keeps
     the last it is given, so the flagged come first and the current one wins."""
     runners = [runner for match in matches for runner in match["runners"]]

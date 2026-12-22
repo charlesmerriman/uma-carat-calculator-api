@@ -1946,6 +1946,7 @@ included.
 | `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` and `note` only; nobody changes `uma` |
 | `DELETE /trained-umas/<id>` | | `204`. Teams and runs that linked it keep their uma, link `null` |
 | `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}], replace_account?}`, plain or gzipped | `{created, updated, removed, kept, veterans}`. 30 an hour per account, then `429` |
+| `POST /trained-umas/lookup` | one import item, bare: `{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data}` | `201` the saved veteran (`source: "lookup"`), `200` the one already held. Early access: `403` without it. See "A veteran by Partner ID" below |
 
 A veteran:
 
@@ -1998,6 +1999,25 @@ different ids are `400` with `code: "mixed_accounts"`, `replace_account` or not.
 ever in the answer. A refusal spends one of the 30 an hour. Because of a replacement two
 veterans can share an `import_key`, at most one of them not `missing_from_import`: match on
 that one.
+
+**A veteran by Partner ID**, `POST /trained-umas/lookup`: keeps one veteran that was found by her
+Partner ID (`trained_umas.add_lookup`). It never does the lookup itself. Signed in and early
+access (`benefits.early_access`), both checked on the server.
+
+- **The body is the item itself**, not `{items: [...]}`, through the import's own item serializer,
+  so the same limits and sentences apply. `game_data` is required, and `import_key` must equal
+  its `trained_chara_id`, else `400`. It is compared and never stored: the veteran comes back
+  with `import_key: null`.
+- **`source` is `"lookup"`.** Her numbers are the game's: `has_game_data` is `true`, and `PATCH`
+  takes `label` and `note` only. `is_borrowed` is always `false`, `memo` blank, `is_locked` `false`
+  and `favorite_icon` `null`: whose she is is not stored, and her owner's marks are not the player's.
+- **Nobody is left in her `game_data`** (`trained_umas.strip_owner`): every `*viewer_id` at any
+  depth, her own included, every trainer name, and her owner's memo, lock and icon.
+- **The same veteran** is the same uma, `trained_chara_id`, `create_time` to the second and five
+  stats; a missing part never matches. One already held, from a file or a lookup, is answered
+  with `200` and nothing is written.
+- **An import** never removes or flags her. A file that has her turns her row into the import row:
+  the same `id`, `label`, `note` and links, counted in `updated`.
 
 **The batch**, `GET /trained-umas/details?ids=1,2,3`: many veterans in one request, for a
 page that needs several at once (Team Trials reads every plan's linked parents and each

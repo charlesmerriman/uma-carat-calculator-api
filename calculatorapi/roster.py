@@ -12,8 +12,8 @@ from calculatorapi.models import (
     CustomUser,
     OwnedSupportCard,
     OwnedUma,
+    RosterSource,
     SupportCard,
-    TrainedUmaSource,
     Uma,
 )
 from calculatorapi.trained_umas import game_time, strip_other_players
@@ -96,7 +96,7 @@ def _edit(model, user, field, changes, values):
         if not change["owned"]:
             continue
         row = rows.get(change[field]) or model(user=user, **{f"{field}_id": change[field]})
-        row.source = TrainedUmaSource.MANUAL
+        row.source = RosterSource.MANUAL
         for column in values:
             if column in change:
                 setattr(row, column, change[column])
@@ -123,7 +123,7 @@ def _import(model, user, field, items, values):
     for item in items:
         row = rows.get(item[field])
         if row is None:
-            row = model(user=user, source=TrainedUmaSource.IMPORT, **{f"{field}_id": item[field]})
+            row = model(user=user, source=RosterSource.IMPORT, **{f"{field}_id": item[field]})
             fresh.append(row)
         else:
             changed.append(row)
@@ -134,7 +134,7 @@ def _import(model, user, field, items, values):
         # veterans' rule, so a future field naming someone else never lands.
         row.game_data = strip_other_players(raw)[0] if isinstance(raw, dict) else None
         row.obtained_at = game_time(raw.get("create_time")) if isinstance(raw, dict) else None
-        row.source = TrainedUmaSource.IMPORT
+        row.source = RosterSource.IMPORT
     model.objects.bulk_create(fresh)
     model.objects.bulk_update(changed, [*values, "game_data", "obtained_at", "source"])
     return {"added": len(fresh), "updated": len(changed), "removed": len(removed)}

@@ -7,6 +7,8 @@ DELETE /trained-umas/<id>     delete it; a team or run linking it keeps its uma.
 GET    /trained-umas/details?ids=1,2,3   many veterans, each as GET /trained-umas/<id> gives her.
 POST   /trained-umas/import   write a game export: {items: [...], replace_account?}; 30 an hour.
                               See trained_umas.import_veterans.
+POST   /trained-umas/lookup   add one found by her Partner ID: the body is ONE import item, bare.
+                              201 her, 200 the one already held; see trained_umas.add_lookup.
 
 All IsAuthenticated, and account only by design: the Collection page shows a
 guest a sign-in card. Every id goes through trained_umas.get_owned(), so
@@ -26,7 +28,7 @@ GET /pvp-catalogue):
 
     {id, uma, label, note, speed, stamina, power, guts, wit,
      apt: {turf, dirt, short, mile, medium, long, front, pace, late, end},
-     rank_score, rank_grade, source: "import" | "manual", import_key, missing_from_import,
+     rank_score, rank_grade, source: "import" | "manual" | "lookup", import_key, missing_from_import,
      memo, is_locked, favorite_icon, is_borrowed, trained_at, running_style, has_game_data,
      skills: [{skill, level}], created_at, updated_at}
 
@@ -60,6 +62,8 @@ A refusal is a 400 with {"error": "<one sentence for the player>"}. An import
 from another game account is a 409 with `code: "different_account"` beside it,
 until the page sends it again with `replace_account: true`; one whose items carry
 two accounts is a 400, `code: "mixed_accounts"`, whatever it sends (game_account.py).
+
+The lookup route is early access, checked here: 403 with {"error"} without it.
 """
 
 import io
@@ -73,7 +77,7 @@ from rest_framework.exceptions import ParseError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
-from calculatorapi import game_account, trained_umas
+from calculatorapi import benefits, game_account, trained_umas
 from calculatorapi.models import (
     PLAYER_NOTE_MAX_LENGTH,
     STAT_FIELDS,
@@ -87,6 +91,7 @@ from calculatorapi.views.gallery import GalleryThrottle
 from calculatorapi.views.pvp_team import _first_error
 
 _NOT_FOUND = {"error": "Veteran not found"}
+_LOOKUP_EARLY_ACCESS = {"error": "Adding a veteran by Partner ID is in early access for supporters right now."}
 
 # The most an import may unpack to: a full account of raw veterans with room
 # to spare (the owner's 256 were 1.9 MB). Past it the request is refused
@@ -285,7 +290,7 @@ def serialize_veteran(veteran, with_game_data=False, named_sparks=None):
         "running_style": veteran.running_style,
         # From the source, not the column: the list defers game_data, and
         # reading it here would load every row's 7 KB one by one.
-        "has_game_data": veteran.source == "import",
+        "has_game_data": veteran.from_game,
         "skills": [{"skill": row.skill_id, "level": row.level} for row in veteran.skills.all()],
         "created_at": veteran.created_at,
         "updated_at": veteran.updated_at,
@@ -409,4 +414,27 @@ def trained_uma_import(request):
         return _bad_request(str(refusal))
     return Response(
         {**counts, "veterans": [serialize_veteran(veteran) for veteran in trained_umas.owned(request.user)]}
+    )
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@parser_classes([GzipJSONParser])
+def trained_uma_lookup(request):
+    """POST /trained-umas/lookup: keep a veteran found by her Partner ID. The
+    body is one item exactly as the import's `items` holds it, so the page reads
+    a looked-up veteran and a file with one parser. The lookup itself is
+    elsewhere: this route never talks to the game."""
+    if not benefits.early_access(request.user):
+        return Response(_LOOKUP_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
+    payload = _ImportItem(data=request.data)
+    if not payload.is_valid():
+        return _bad_request(_first_error(payload.errors))
+    try:
+        veteran, added = trained_umas.add_lookup(request.user, payload.validated_data)
+    except trained_umas.VeteranRefused as refusal:
+        return _bad_request(str(refusal))
+    return Response(
+        serialize_veteran(_fresh(request.user, veteran.id)),
+        status=status.HTTP_201_CREATED if added else status.HTTP_200_OK,
     )

@@ -10,8 +10,8 @@ runner hold a LINK (`trained_uma`, nullable, SET_NULL) and never a copy of the
 numbers: a game veteran cannot change once its training ends, so the link
 always reads what a copy would, and the stats live in one place.
 
-TWO SOURCES, ONE TABLE
-----------------------
+THREE SOURCES, ONE TABLE
+------------------------
 `import`: read from the player's own game export (umadump's
 trained_chara_data.json), parsed in their browser. `import_key` is the game's
 own id for the veteran (`trained_chara_id`, unique within one game account, so
@@ -30,6 +30,16 @@ parent's owner): stripped in the browser before upload and again here
 remembers that a veteran was someone else's after the id is gone.
 `manual`: typed in on the Collection page, the path for phone players. Henry's
 "enter the stats and skills of your umas" is this.
+`lookup`: found by her Partner ID (notes/partner-lookup-plan.md). Her numbers are
+the game's, so they are locked like an import's, but she is no part of the
+player's file: a re-import neither removes nor flags her. She may be anybody's,
+and WHOSE SHE IS IS NEVER STORED: every account id and trainer name is removed,
+her own `viewer_id` included (trained_umas.strip_owner), and `is_borrowed` stays
+False. She has no `import_key`: the game's id is unique only inside one game
+account, so on somebody else's veteran it could collide with the player's own.
+It stays in `game_data`, one part of what "the same veteran" is
+(trained_umas.same_veteran). When a file has her, the import turns this row
+into the import row, so her label, note and links stay.
 
 TWO NOTES, ONE OF THEM THE GAME'S
 ---------------------------------
@@ -91,6 +101,7 @@ STAT_FIELDS = ("speed", "stamina", "power", "guts", "wit")
 class TrainedUmaSource(models.TextChoices):
     IMPORT = "import", "From the game"
     MANUAL = "manual", "By hand"
+    LOOKUP = "lookup", "By Partner ID"
 
 
 def _stat():
@@ -128,7 +139,7 @@ class TrainedUma(models.Model):
     apt_late = _aptitude()
     apt_end = _aptitude()
 
-    # The game's evaluation score; only an import has it.
+    # The game's evaluation score, or one typed by hand.
     rank_score = models.PositiveIntegerField(null=True, blank=True)
     # The game's grade for that score as its own number (1 = G ... 18 = SS+,
     # 19 = UG, 20 = UG1 ...), promoted out of game_data["rank"] so the list can
@@ -147,7 +158,8 @@ class TrainedUma(models.Model):
     )
 
     source = models.CharField(max_length=6, choices=TrainedUmaSource.choices)
-    # The game's trained_chara_id; set exactly when source is "import".
+    # The game's trained_chara_id; set exactly when source is "import" (a
+    # looked-up veteran's stays in game_data: module docstring).
     import_key = models.PositiveBigIntegerField(null=True, blank=True)
     imported_at = models.DateTimeField(null=True, blank=True)
     # Kept by a re-import only because a logged run links it (module docstring).
@@ -188,7 +200,7 @@ class TrainedUma(models.Model):
             models.CheckConstraint(
                 condition=(
                     Q(source=TrainedUmaSource.IMPORT, import_key__isnull=False)
-                    | Q(source=TrainedUmaSource.MANUAL, import_key__isnull=True)
+                    | Q(source__in=[TrainedUmaSource.MANUAL, TrainedUmaSource.LOOKUP], import_key__isnull=True)
                 ),
                 name="trained_uma_source_matches_key",
             ),
@@ -216,6 +228,12 @@ class TrainedUma(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.label or self.uma}"
+
+    @property
+    def from_game(self):
+        """Whether her numbers are the game's (locked, with `game_data` behind
+        them) and not typed by hand. Ask this, never `source == "import"`."""
+        return self.source in (TrainedUmaSource.IMPORT, TrainedUmaSource.LOOKUP)
 
     def aptitudes(self):
         """{"turf": 7, ...}: the wire's `apt`, the catalogue's shape."""
