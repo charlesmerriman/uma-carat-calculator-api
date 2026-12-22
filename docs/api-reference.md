@@ -404,6 +404,7 @@ in that module).
   "daily_legend_race_data":      [ DailyLegendRaceRelease ],
   "legend_race_event_data":      [ LegendRaceEvent ],
   "story_event_data":            [ StoryEvent ],
+  "optional_story_event_data":   [ StoryEvent ],
   "character_nicknames":         { "1007": ["Golshi"] },
   "user_planned_purchase_data":  [ UserPlannedPurchase ],
   "user_step_up_selection_data": [ UserStepUpSelection ],
@@ -414,7 +415,7 @@ in that module).
 
 `user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. Step-up selections are the account's whichever plan is open.
 
-`user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `legend_race_event_data`, `story_event_data`, `banner_step_up_data`, `banner_timeline_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
+`user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `legend_race_event_data`, `story_event_data`, `optional_story_event_data`, `banner_step_up_data`, `banner_timeline_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
 
 `character_nicknames` maps a character id to the names players call her by. Search matches
 them; nothing displays them.
@@ -3077,6 +3078,11 @@ and umas never reach selector eligibility. Only events the Timeline shows
 (`timeline_visibility.shown_events`: an editor's switch, else a built-in kind or a picture) and
 can place under a banner are sent (their own banner, else the one running at their start).
 Legend Race events are never here; they are `legend_race_event_data`.
+
+`optional_story_event_data` is the same shape: the events the Timeline leaves out by default
+that a reader can switch on, a kind at a time, in its filter (`timeline_visibility.optional_events`:
+hidden by the automatic rule alone). An event an editor set to Hide is in neither list. The two
+never share an event, and only the Timeline reads this one.
 
 - `kind` is one of the four built-in kinds, `"story"`, `"main_story"`, `"anniversary"` or
   `"special"`, or the slug of a kind the editors added (`EventKind`, e.g. `"login_gift"`). An

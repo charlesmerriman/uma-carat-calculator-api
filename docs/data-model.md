@@ -1991,7 +1991,7 @@ use it, and a kind in use can't be deleted (`EventKind.delete()` raises `Protect
 | `other_rewards` | JSON, `[{"label", "amount"}]`: what the planner never counts. Kept for the record |
 | `in_income` | Whether the planner counts the row's rewards as income ("counts in the planner"). Default off |
 | `sheet_key` | Which Carat Data Sheet row made it, from the one-time import; unique when set, blank on every other row |
-| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind, or has a picture (its own or its kind's) and its kind's `pictures_show` is on. Yes and no are an editor's choice |
+| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind, or has a picture (its own or its kind's) and its kind's `pictures_show` is on. Yes and no are an editor's choice. What only the automatic rule hides, a reader can switch on by its kind in the Timeline's filter (`optional_story_event_data`); a No never leaves the server |
 | `jp_link`, `global_link`, `extra_links`, `editor_notes` | `SourceNotes`, as on banner windows: for the team, never public |
 
 **A mission row's `game_id` is the game's campaign id** (PR 10, `calculatorapi/campaign_import.py`):

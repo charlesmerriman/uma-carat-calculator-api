@@ -1,6 +1,10 @@
 """Free card events on /calculator-data (`story_event_data`), for the Timeline:
 story events, main story chapters, anniversary missions and special events,
-told apart by `kind`.
+told apart by `kind`. `optional_story_event_data` is the same shape for the
+events the Timeline leaves out until a reader ticks their kind in its filter
+(timeline_visibility.optional_events). A key of its own, so everything that
+reads `story_event_data` (release dates, search, the Encyclopedia) still sees
+only the events the Timeline shows by default.
 
 The income ledger reads the same rows (ledger._event_rows); the cards and
 umas here never reach selector eligibility, which is built from
@@ -152,12 +156,14 @@ class StoryEventSerializer(StoryEventDateMixin, serializers.ModelSerializer):
         return placements.get(obj.id) if placements is not None else obj.banner_timeline_id
 
 
-def story_event_queryset():
+def story_event_queryset(events=None):
     """Every event the Timeline shows (timeline_visibility.shown_events: its
     switch, else a built-in kind or a picture), with its rewards in their
     order, the card or uma joined. Placed under a banner by the view
-    (`placements`); one that cannot be placed is not sent."""
-    return timeline_visibility.shown_events().prefetch_related(
+    (`placements`); one that cannot be placed is not sent. `events` is another
+    set to load the same way (timeline_visibility.optional_events)."""
+    events = timeline_visibility.shown_events() if events is None else events
+    return events.prefetch_related(
         Prefetch(
             "cards",
             queryset=StoryEventCard.objects.select_related("support_card", "uma").order_by(
