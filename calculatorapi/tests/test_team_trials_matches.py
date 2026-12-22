@@ -363,8 +363,8 @@ class MatchSkillTallyTests(MatchFixture):
         """A runner carrying `skills` (ids, level 1 each) of whom `fired` fired."""
         return self.runner(uma, key=key, skills=[[skill, 1] for skill in skills], fired=fired, **extra)
 
-    def tally(self, client=None):
-        res = (client or self.client).get("/team-trials/matches/skills")
+    def tally(self, client=None, **params):
+        res = (client or self.client).get("/team-trials/matches/skills", params)
         self.assertEqual(res.status_code, 200, res.content)
         return {(row["import_key"], row["race"]): row["skills"] for row in res.json()["runners"]}
 
@@ -399,6 +399,21 @@ class MatchSkillTallyTests(MatchFixture):
             (7001, "mile"): [[10, 1, 1]], (7001, "long"): [[10, 0, 1]], (7002, "sprint"): [[10, 1, 1]],
         })
 
+    def test_one_number_two_outfits(self):
+        """Two game accounts' veterans can share a number: each keeps her own count."""
+        self.posted(
+            self.match(LAST_TUESDAY, runners=[self.ran(self.maruzensky, 7001, [10], [10])]),
+            self.match(THIS_TUESDAY, runners=[
+                self.ran(self.oguri, 7001, [10], []), self.ran(self.gold_ship, 7003, [30], [30], position=2),
+            ]),
+        )
+        rows = self.client.get("/team-trials/matches/skills").json()["runners"]
+        self.assertCountEqual([(row["import_key"], row["card"], row["skills"]) for row in rows], [
+            (7001, self.maruzensky.game_id, [[10, 1, 1]]),
+            (7001, self.oguri.game_id, [[10, 0, 1]]),
+            (7003, self.gold_ship.game_id, [[30, 1, 1]]),
+        ])
+
     def test_what_is_left_out(self):
         """A runner with no veteran, a fired skill she does not carry, a skill fired twice."""
         self.posted(self.match(THIS_TUESDAY, runners=[
@@ -426,6 +441,58 @@ class MatchSkillTallyTests(MatchFixture):
             )
             self.assertEqual(self.tally()[(7001, "sprint")], [[10, 0, 1]])
 
+    def three_weeks(self):
+        """One match in each of three weeks, the skill fired in the newest two;
+        the middle one is the last minute of its week."""
+        self.posted(
+            self.match("2026-12-07T14:59:00Z", runners=[
+                self.ran(self.oguri, 7001, [10], []), self.ran(self.maruzensky, 7002, [30], [30], position=2),
+            ]),
+            self.match("2026-12-14T14:59:00Z", runners=[self.ran(self.oguri, 7001, [10], [10])]),
+            self.match("2026-12-14T15:00:00Z", runners=[self.ran(self.oguri, 7001, [10], [10])]),
+        )
+
+    def test_since_keeps_that_week_and_later(self):
+        """By the match's week, which turns on Monday at 15:00 UTC, not by its day."""
+        self.three_weeks()
+        mine = (7001, "sprint")
+        self.assertEqual(self.tally()[mine], [[10, 2, 3]])
+        self.assertEqual(self.tally(since="2026-11-30")[mine], [[10, 2, 3]])
+        self.assertEqual(self.tally(since=self.LAST_WEEK), {mine: [[10, 2, 2]]})
+        self.assertEqual(self.tally(since=self.THIS_WEEK), {mine: [[10, 1, 1]]})
+        # Not a Monday: the weeks named after it, so last week's are out.
+        self.assertEqual(self.tally(since="2026-12-08"), {mine: [[10, 1, 1]]})
+
+    def test_since_agrees_with_the_lists_week_start(self):
+        """The page narrows the list by `week_start`: the tally counts the same matches."""
+        self.three_weeks()
+        listed = self.client.get("/team-trials/matches").json()["matches"]
+        for since in ("2026-11-30", "2026-12-01", self.LAST_WEEK, self.THIS_WEEK):
+            kept = sum(match["week_start"] >= since for match in listed)
+            self.assertEqual(self.tally(since=since)[(7001, "sprint")][0][2], kept, since)
+
+    def test_since_that_keeps_nothing(self):
+        self.posted(self.match(LAST_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10])]))
+        for since in (self.THIS_WEEK, "2026-12-15", "2026-12-21", "9999-12-31"):
+            self.assertEqual(self.tally(since=since), {}, since)
+
+    def test_since_never_reaches_past_the_newest_matches(self):
+        """The newest MATCHES_LISTED are taken first, then narrowed."""
+        self.three_weeks()
+        with mock.patch.object(team_trials_matches, "MATCHES_LISTED", 2):
+            self.assertEqual(self.tally(since="2026-11-30"), {(7001, "sprint"): [[10, 2, 2]]})
+
+    def test_a_since_that_is_not_a_date_is_refused(self):
+        for since in ("", "soon", "2026-13-01", "2026-12-14T15:00:00Z"):
+            res = self.client.get("/team-trials/matches/skills", {"since": since})
+            self.assertEqual((res.status_code, res.json()), (400, {"error": "That is not a date."}), since)
+
+    def test_since_counts_no_other_accounts_matches(self):
+        rival, _ = auth_client(make_user("rival", is_staff=True))
+        self.post(self.match(THIS_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10])]), client=rival)
+        self.assertEqual(self.tally(since=self.THIS_WEEK), {})
+        self.assertEqual(self.tally(client=rival, since=self.THIS_WEEK), {(7001, "sprint"): [[10, 1, 1]]})
+
     def test_locked_and_private(self):
         self.posted(self.match(THIS_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10])]))
         self.assertEqual(self.client_class().get("/team-trials/matches/skills").status_code, 401)
@@ -435,9 +502,9 @@ class MatchSkillTallyTests(MatchFixture):
         self.assertEqual(self.tally(client=rival), {})
 
     def test_reads_in_a_fixed_number_of_queries(self):
-        def queries():
+        def queries(**params):
             with CaptureQueriesContext(connection) as captured:
-                self.tally()
+                self.tally(**params)
             return len(captured)
 
         self.posted(self.match(LAST_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10])]))
@@ -450,5 +517,6 @@ class MatchSkillTallyTests(MatchFixture):
             for day in range(5)
         ])
         self.assertEqual(queries(), one)
+        self.assertEqual(queries(since=self.LAST_WEEK), one)
         # Token, account, the runners.
         self.assertLessEqual(one, 3)

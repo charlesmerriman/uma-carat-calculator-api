@@ -56,16 +56,21 @@ save, the new page opens. **On this page** counts each kind of record the page s
 opens the first of a kind. **Needs attention** lists what on this page wants a look.
 **Changes** holds the edits you have set aside, with **Publish** beside it. **Figures**
 puts a dot on each record that needs attention and shows how many players planned each
-banner. **Find** opens the command bar, and **Panel** opens the Admin panel. On a phone
+banner. **X-ray** makes a click show what a record is made of (where its date comes from,
+everything stored on it, its history) instead of editing it. **Find** opens the command
+bar, and **Panel** opens the Admin panel. On a phone
 the bar is a strip of five and each list opens as a sheet.
 
-**The Admin panel** (`/app/admin`) has four pages. **Today**: the banners running now or
+**The Admin panel** (`/app/admin`) has five pages. **Today**: the banners running now or
 starting in the next two weeks and whether each is ready (dates, picture, purpose lines),
 what needs attention, the latest changes and what the Discord bot will post. **Schedule**:
 banner windows, Champions Meetings and League of Heroes on a three-month board. **Library**:
 every table as a searchable list, grouped by job, with a count beside each. A table can
 hide columns (the columns button), and the uma and support card tables can show as a grid
-of pictures. **History**: every change anyone made, on the site or in the admin site,
+of pictures. **Lab**: for work across many records at once. It shows a whole table as a
+sheet, where every date and every carat comes from, and checks for things that can't both
+be true. What you change there waits in **Review** until you publish it, all together,
+with one Undo. **History**: every change anyone made, on the site or in the admin site,
 newest first, each showing what changed, with **Undo** where a change can be put back. If
 it can't (a delete, a list action), it says why.
 
@@ -84,7 +89,8 @@ like Save does, and it says what it undid. It won't undo past a delete.
 
 **Many at once.** Tick rows in a list in the Admin panel, or Shift-click tiles on a page,
 to set one thing on all of them (Recommended, a banner's category, time-limited, a
-placeholder card). It shows how many would change first, and History shows the lot as one
+placeholder card, whether an event is on the Timeline). It shows how many would change
+first, and History shows the lot as one
 change with one **Undo all**. **Add to changes** beside Save sets an edit aside instead, to
 publish several together with **Publish** in the admin bar. **Drop all** in the Changes
 list throws them away, and asks first.
@@ -100,7 +106,7 @@ from a support banner the game has and the site doesn't; a new Champions Meeting
 of Heroes fills its course and conditions once you type its number. A draft is only ever
 unsaved values: you check it, name it, and save it.
 
-**Schedule** (first in the Content list) shows banners and events on one calendar. Pick a
+**Schedule** (its own page in the Admin panel) shows banners and events on one calendar. Pick a
 predicted one and step its offset to see where every later row would land before you save.
 On the Calculator, a planner row in Admin view opens **where its income comes from**.
 
@@ -109,19 +115,34 @@ each page made when the site is built, so press **Rebuild website** (on the Page
 in the admin site) once at the end of a session of edits, as before.
 
 **Still in the admin site only:** user accounts, supporters, moderation, players' plans,
-the calculation constants, and the sign-in and security pages. The History & tools page
+the calculation constants, and the sign-in and security pages. The History page
 links to the security pages.
 
 
 ## Logging in
 
 Go to `https://<your-domain>/admin/` and sign in with the staff account you
-were given. You'll land on the **Dashboard**, which shows a few headline usage
+were given. Signing in takes your password and a code from an authenticator app
+(Google Authenticator, Authy, 1Password and the like).
+
+- **The first time**, type your username and password and leave **Authentication
+  code** blank. The next page shows a QR code: scan it with the app and type the
+  code the app gives you. You are then shown ten **backup codes**, once. Save them
+  somewhere safe; each one signs you in once if you don't have your phone.
+- **Every time after that**, type your password and the 6-digit code the app shows,
+  or a backup code.
+
+Five wrong passwords lock you out for 15 minutes. If you lose your phone and your
+backup codes, ask the site owner to reset it. **Security → Two-factor settings** in
+the sidebar shows how many backup codes you have left and makes new ones.
+
+You'll land on the **Dashboard**, which shows a few headline usage
 numbers at the top and a **Reports** card linking to the analytics dashboard.
 
-Everything you can edit is grouped in the left sidebar into sections —
-**Banners**, **Events & competitions**, **Characters**, **Income tables**,
-**Site content**, and **Users & access**. Click a section heading to expand or
+Everything you can edit is grouped in the left sidebar into sections:
+**Banners**, **Events & competitions**, **Characters**, **Income tables** and
+**Site content**. **Overview** (the dashboard and analytics) sits above them and
+**Security** (your two-factor settings) below. Click a section heading to expand or
 collapse it. The light/dark theme toggle is in the sidebar next to your account
 name.
 
@@ -142,6 +163,10 @@ Banners are organized in three levels:
 
 ### Adding a new banner, start to finish
 
+This chart shows the whole job on one page, with the choices you make along the way.
+
+![Flowchart for adding a banner. Pick an ordinary, staggered or step-up banner, check the umas and support cards are there, add the window with its JP dates (and its Global dates if they are announced), add the banners, add who is featured, then add the window to its campaign and any step-up banners if it has them, and check it on the Timeline.](banner-timeline-content-flowchart.svg)
+
 1. **Banners → Timelines → Add**. Fill in the name, dates, and
    image, then **Save and continue editing**.
 2. Still on the timeline page, add rows under **Uma banners** and/or
@@ -152,7 +177,10 @@ Banners are organized in three levels:
    optionally add a recommendation. Save.
 
 If a featured uma or card doesn't exist yet, create it first under **Umas** /
-**Support cards** (name + image), or use the green **+** next to the picker.
+**Support cards** (name, image and **Game id**), or use the three-dot button next to the
+picker (**Add another uma**, or **Add another support card**). The game id is what
+matches it to the game's files, which fill in its skills and stats. In Admin mode,
+**Needs attention** lists the ones the game has and the site doesn't.
 
 ### Confirmed vs. predicted dates
 
@@ -248,11 +276,21 @@ Timeline**:
   which SR gets the one spot. Hidden only takes the card off the Timeline: the odds and the
   Encyclopedia still use it.
 
+### When a banner's odds are unusual
+
+The site works out each card's odds by itself. Two boxes on the banner's page are for the
+banners that break the rule; leave both blank otherwise.
+
+- **Rate-up picks**: only for a Select banner ("10 Select 2"), how many of the listed cards
+  the player picks.
+- **Rate override**, on one card's row: that card's own rate, as a decimal (`0.005` for
+  0.5%). Copy it from the rates page in the game.
+
 ### Marking a banner as Recommended
 
 Tick **Recommended** on an uma or support card banner when it is exceptionally
 worth pulling on. You can tick it on the banner's own page, straight from the
-**Uma banners** / **Support card banners** lists (it's a column there), or on
+**Uma banners** / **Support banners** lists (it's a column there), or on
 the banner rows of a timeline's page.
 
 Players see it two ways: the banner's **Featured Umamusume** / **Featured
@@ -268,8 +306,9 @@ character and the site's search boxes find every outfit and support card of hers
 them. Nobody sees the nicknames themselves.
 
 In Admin view, open any of her outfits or cards in the Encyclopedia and choose
-**Nicknames** in the admin bar's menu: the card opens on her nicknames, or on a new
-record with her id filled in. One nickname per line. Spelling and capitals are up to you;
+**Nicknames for (her name)** under **Tools** in the admin bar: the editor opens on her
+nicknames, or on a new record with her id filled in. One nickname per line. Spelling and
+capitals are up to you;
 repeats and blank lines are dropped when you save. For a long list at once, use the Lab: its
 Sheet has a **Character nicknames** table under Characters, and a script can add records for
 characters who have none yet.
@@ -291,8 +330,9 @@ purpose → Empty** filter shows every card that doesn't have one yet.
 ## Events
 
 Story events, main story chapters, anniversary missions, special events and the kinds in
-**Event kinds** (login gifts, Legend Race events and so on) all live on one page, **Free card
-events**. Champions Meetings, League of Heroes and Daily legend races keep their own pages.
+**Event kinds** (login gifts, Legend Race events and so on) all live on one page: **Story
+events** in the sidebar, headed "Free card events" once it opens. Champions Meetings, League
+of Heroes and Daily legend races keep their own pages.
 There is no **Game events** page any more: players' event carats now come from the events on
 this page.
 
@@ -327,8 +367,8 @@ You don't add them. Every deploy reads them from the game's files: the name, the
 the rewards and the cards. What's left for you:
 
 - **Image:** the event's logo. The row looks fine without one, so add it when you have it.
-- **Working name:** for an upcoming event Global hasn't named yet, type the English name
-  from the Carat Data Sheet. Global's own name replaces it on the site when the game ships
+- **Working name:** for an upcoming event Global hasn't named yet, type an English name
+  for it. Global's own name replaces it on the site when the game ships
   one. An event with neither reads "Story event".
 - **Rewards:** filled from the game's files. If yours differ, change them here. The page
   ticks **Rewards set by hand** for you, and from then on deploys leave the rewards alone.
@@ -412,11 +452,28 @@ edited like the other pages below.
 **The grind guidance** ("Daily Legend Races reward 1 Star Piece...") is part of
 the page's text, so change any number in it right there.
 
+## Anniversary campaigns, step-up banners and scenarios
+
+All in the sidebar: **Anniversary campaigns** and **Scenarios** under **Events &
+competitions**, **Step-up banners** under **Banners**.
+
+- **Anniversary campaigns**: the paid packs and selectors a campaign sells. Add its banners
+  under **campaign banner parts** (Part 1, 2, 3...) and what it sells under **campaign
+  products**. **JP cutoff date** limits which cards its selectors can pick: only ones out on
+  JP by that day.
+- **Step-up banners**: one per card type (★3 Uma or SSR Support). Pick the campaign, and the
+  banner timeline it runs alongside, normally Part 2. That timeline has to be one of the
+  campaign's own parts, so add the parts first. **Banner count** is how many of them the
+  campaign sells.
+- **Scenarios**: a name, an image and the banner it launched with, which gives it its date.
+  A scenario never ends, so there is no end date.
+
 ## Site pages and FAQ
 
-The **About** page, the **carat income guide**, the intro to the **Daily Legend
-Races** tab and the whole **FAQ** are edited here, under **Site content** in the
-sidebar.
+The **About** page, the intros to the **Daily Legend Races** and **PvP guides** tabs and
+the whole **FAQ** are edited here, under **Site content** in the sidebar. The list also has a
+row for the **carat income guide**: that page is gone from the site, so editing it changes
+nothing.
 
 **Pages** has one row per page. Open it, change the **title**, the **meta
 description** (the one or two sentences search engines show under the title;
@@ -486,7 +543,7 @@ blank, which it is by default.
 The thank-you list at the bottom of the home page. Two pages in **Site content**:
 
 - **Patreon tiers** — your pledge tiers. Each has a name and an **order** number;
-  lower numbers show first, and the first two tiers get a bit more visual emphasis
+  lower numbers show first, and the first three tiers each get a colour of their own
   on the site. You can renumber the whole ladder on the list screen and save once.
   **The tier name is shown on the site**, as the heading above that tier's
   supporters, so write it as something you are happy for visitors to read.
@@ -507,28 +564,36 @@ in the *"… and 12 anonymous supporters"* line. The Patreon name on this page i
 shown on the website: Patreon's export often lists someone's **real name from their
 payment details**. There is nothing to tick.
 
-**"Is active"** — switch this off when someone's pledge ends. Don't delete the
-row: keeping it means that if they come back you still have their details,
-instead of starting over.
+**The list keeps itself up to date.** Once a day the site reads the member list from
+Patreon: new people are added, and **Is active** and the tier follow what Patreon says,
+so a change you make to either by hand on somebody Patreon lists is put back the next
+day. Don't delete the row of someone whose pledge ended: keeping it means that if they
+come back you still have their details, instead of starting over.
 
 ### Importing the monthly CSV
 
-Rather than typing everyone in, download the **members export** from Patreon and
-use the **Import Patreon CSV** button on the supporters list.
+You rarely need this. To refresh the list without waiting for the daily one, press
+**Sync from Patreon** on the supporters list: it fetches the members itself. Leave
+**Preview only** ticked the first time, press *Run sync*, read the summary, then untick
+it and run again.
+
+If the sync page says Patreon isn't connected or the last sync failed, download the
+**members export** from Patreon and use the **Import Patreon CSV** button instead. It
+only thanks people: somebody who arrives by CSV alone can't have their site account
+matched, so they don't get supporter features until a sync finds them.
 
 1. Leave **Preview only** ticked the first time and hit *Run import*. You'll get a
    summary of exactly what would change — who'd be added, deactivated or moved
    tier — without anything being saved.
 2. If it looks right, untick **Preview only** and run it again.
 
-Two things worth knowing:
+Three things worth knowing:
 
-- **The import never publishes anyone.** New people are added switched off, and it
-  won't change the switch for anyone already on your list, either way. Publishing
-  is always your separate decision.
-- Only the **Name**, **Tier** and **Patron Status** columns are read. Email
-  addresses, Discord handles, addresses and payment details in that file are
-  ignored and never saved anywhere.
+- **Neither button puts a name on the website.** People are named there only by what
+  they set on their own account (see above).
+- Only the **Name**, **Email**, **Tier** and **Patron Status** columns are read. The
+  email is saved here for you and never shown on the website. Discord handles,
+  addresses and payment details in that file are ignored and never saved anywhere.
 - **"Deactivate supporters missing from this file"** is off by default. Only tick
   it when you've uploaded a *complete* export — otherwise a partial file would
   switch off everyone it happens to leave out.
@@ -547,8 +612,10 @@ order; set their proper order on the Patreon tiers page afterwards.
 
 ### Course maps (Race courses)
 
-Each event's guide draws its course from **Course (the map)** in Track details. You don't
-pick it by hand: the **Race courses** page in the sidebar fills it for you.
+Each event's guide draws its course from **Course (the map)** in Track details. You rarely
+pick it by hand: an event added on the site in Admin mode gets it when you type its number,
+and the **Race courses** page in the sidebar fills it for the rest. The one exception is an
+event the game runs on several courses. The preview below says "link it by hand" for those.
 
 1. **Import courses** (only when new course data arrives, which Claude prepares as a
    file): upload it with *Preview only* ticked, read the list, then untick and run again.
@@ -580,7 +647,7 @@ optional. Fill in what you have and leave the rest empty; the site skips the
 empty parts.
 
 **Starting a guide.** Open the event's own page (Champions Meetings or League of
-Heroes) and press **Write a guide for this event** at the bottom, or press **Add
+Heroes) and press **Write a guide for this event** in its PvP guide section, or press **Add
 PvP guide** on the PvP guides list and pick the event from the dropdown. Each
 event has one guide, so events that already have one are not offered. Pick the
 **scenario**, leave **Visibility** on Private for now, and press **Save and
@@ -607,6 +674,10 @@ Nothing on a style tab asks which style it is for. A number on a tab is how
 many rows it holds; a red number, after a save, is how many rows refused. The
 line under the tabs says what the guide still lacks.
 
+**Under construction.** Tick it (here, or on the site editor's Guide tab) when you publish a
+guide you haven't finished: readers see a banner saying it is still being updated. Untick it
+when you're done.
+
 **Decks.** On a style tab, press **Add another deck**, give it a label
 ("Beginner", "Standard", "Whale", or anything you like) and fill its six cards
 in the table under it: the slot is numbered already, pick the **card**, tick
@@ -622,8 +693,8 @@ so you can tell two of the same name apart.
 **Red text and skill links.** In any note or text box, wrap words in two
 equals signs to show them in red, like the sheet's must-haves: `==Must have==`.
 Put a skill's name in double square brackets to link it: `Take [[Groundwork]]
-first`. Typing `[[` offers the matching skill names; the name must be a skill
-already on global, and saving tells you if it is not. Put an uma's name in double
+first`. Typing `[[` offers the matching skill names, with "JP only" on the ones global
+doesn't have yet. Saving tells you if no skill has that name. Put an uma's name in double
 round brackets to show her picture, which opens her card: `((Copano Rickey))`, or
 `((Oguri Cap (Christmas)))` for an outfit. Typing `((` offers the matching names. In
 the style ranking, `((Copano Rickey)) > Pace` puts her picture on rank 1. The long text boxes have
@@ -640,9 +711,9 @@ guide already has (the same uma for a style, say) is skipped. Then edit.
 
 **Filling in the track skills.** **Fill track green skills** at the top of
 the page adds the green skills this event's track calls for (racecourse,
-direction, ground, season, weather and distance) to the Everyone tab's Green
-list. It shows what it will add first, then **Add** puts them in. Skills the
-guide already has, in any version, are left alone, so pressing it twice is
+direction, ground, season, weather and distance) to **General skills (every
+position)** on the Guide tab. It shows what it will add first, then **Add** puts them in.
+Skills the guide already has, in any version, are left alone, so pressing it twice is
 safe. If the event's track details have a typo or aren't filled in yet, the
 page says which one; fix it on the event and press the button again. Skills
 that don't depend on the track (Maverick, post proficiency and so on) are
@@ -656,10 +727,11 @@ or straight from the PvP guides list) and save:
 - **Private**: only staff. Use it while you're still writing.
 - **Supporters**: Patreon supporters and anyone with early access. Everyone else
   gets an invite to support us.
-- **Public**: everyone, signed in or not. Tick **My team and Gallery open to
-  everyone** as well to open the team builder and the gallery for this event to
-  everyone too. Supporters always have both, so the box only works on a Public
-  guide.
+- **Public**: everyone, signed in or not.
+
+My team, CM Runs (once signed in) and the Gallery are open to everyone on every event,
+whatever you pick here. The **My team and Gallery open to everyone** box on this page is
+left over and no longer does anything.
 
 Nothing opens by itself any more: a guide stays on its setting until someone
 changes it, even when its event starts. Out of Private, the event's card on the
@@ -678,7 +750,7 @@ in the admin. Both edit the same guide: a change made in one shows in the other.
 site's editor is the quicker of the two, and it is the one to reach for.
 
 **Who sees it.** Sign in on the site with the account you use there (Discord, Google or
-Patreon). Staff accounts get a fourth tab on the PvP page: **Edit guide**. Nobody else
+Patreon). Staff accounts get a fifth tab on the PvP page: **Edit guide**. Nobody else
 sees the tab. If you sign in and it is not there, the account you signed in with is not
 a staff account; ask the owner.
 
@@ -709,7 +781,8 @@ holds; a red number is how many problems the last check found there.
   evolved), set the tier. The pencil on a chip changes its tier, category or note.
 - **Decks.** **Add a deck**, give it a label, then fill the six slots: **Card** opens the
   card list (a card already in the deck is greyed; a card not out by the cup is marked),
-  **Note** adds the small text under a card, **Borrow** marks the borrowed slot, and
+  **Note** adds the small text under a card, the box under a card says how many limit
+  breaks it needs, **Borrow** marks the borrowed slot, and
   **+ or card** / **+ or note** adds an alternative under a slot. A slot with only a note
   ("or any speed") is fine. Duplicate or delete a deck from its top-right corner; drag
   the grip to reorder decks. Readers see one deck at a time, picked by its label
@@ -736,8 +809,9 @@ holds; a red number is how many problems the last check found there.
   will show it.
 
 **Saving.** There is no Save button to remember. Two seconds after your last change the
-guide saves itself; the line at the top says **Saving…** then **Saved**. Undo and redo
-are the arrows at the top (or Ctrl+Z / Ctrl+Shift+Z outside a text box). If something in
+guide saves itself; the line at the top says **Saving…** then **Saved**. **Save now** shows
+while a change is waiting, if you'd rather not wait. **Undo** and **Redo** are at the top
+too (or Ctrl+Z / Ctrl+Shift+Z outside a text box). If something in
 the guide is wrong (an uma twice in one style, a deck with two borrowed slots, a
 `[[mention]]` of a skill that does not exist), the line says **Not saved: N problems to
 fix**, the problem is written under the field it is about, and the tab carries a red
@@ -761,9 +835,9 @@ skills). Each shows what it would do before it does it.
 your latest save. Come back with **Edit guide**.
 
 **Publishing.** Press **Publish** (it reads **Visibility** once the guide is out of
-Private) and pick who can see it: Private, Supporters or Public, and under Public, whether
-My team and the Gallery open to everyone too. Leaving Private, the box lists what the
-guide still lacks. From then on readers see the guide and the event's Timeline card links
+Private) and pick who can see it: Private, Supporters or Public. Leaving Private, the box
+lists what the guide still lacks. From then on readers see the guide and the event's
+Timeline card links
 to it, and every save goes live as it lands. A guide anyone but staff can see cannot be
 deleted; make it Private first. **Delete this guide** is under Actions for a Private
 guide.
@@ -779,6 +853,11 @@ earn per rank. The amounts are edited directly in the list — change as many
 rows as you need, then press **Save** once at the bottom. Only change these
 when the game itself rebalances payouts — they feed every player's income
 projection.
+
+**Champions Meeting and League of Heroes ranks have a second place to look.** Open a rank
+and there are rows for **rewards from a later meeting** (or league): **From event #** and
+the **Carats** it pays from that event on. The amount in the list only counts for events
+before the first of those rows.
 
 ## Images
 
@@ -828,10 +907,14 @@ Creating a content-editor account:
    ```
 2. In the admin as a superuser: **Users → Add** → set username/password →
    on the next screen check **Staff status** and add the **Content editors**
-   group → Save.
+   group → Save. Their first login sets up their authenticator app.
+3. For Admin mode on the site, the account they sign in to the site with (Google,
+   Discord or Patreon) needs the same two things: open that user and check
+   **Staff status** and add the group.
 
-The group grants add/change/delete/view on all game content, rank tables and
-site content (pages and FAQ), and nothing else. Rerunning the command is safe — it resets the group's
+The group grants add/change/delete/view on all game content, rank tables, site
+content (pages and FAQ), the changelog, and the Patreon tiers and supporters (their
+Patreon names and emails included), and nothing else. Rerunning the command is safe — it resets the group's
 permissions to exactly the intended set (see
 `calculatorapi/management/commands/create_content_editor_group.py`).
 

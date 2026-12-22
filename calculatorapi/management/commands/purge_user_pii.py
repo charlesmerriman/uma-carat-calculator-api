@@ -1,8 +1,8 @@
 """
 Strips personal data from non-staff accounts.
 
-Ordinary accounts now sign in through Google/Discord and store nothing but an
-opaque provider id (see models/social_account.py). This command retires the
+Ordinary accounts now sign in through Google, Discord or Patreon, which give the
+site nothing but an opaque id (see models/social_account.py). This command retires the
 personal data collected by the old password-based sign-up, so the promise holds
 for rows that already exist rather than only for new ones.
 
@@ -15,18 +15,20 @@ For every user with is_staff=False it:
   - deletes their API token, so any key still sitting in a browser's
     localStorage stops working immediately
   - erases what they put in the gallery (gallery.erase_users, the same
-    function DELETE /account uses): posts, votes, and comments, a comment
-    others replied to staying as "[deleted]" with no text and no author
+    function DELETE /account uses): posts, guide drafts, votes, saves, and
+    comments, a comment others replied to staying as "[deleted]" with no text
+    and no author
 
 Staff accounts are untouched — they still sign in with a password to reach
 /admin and the analytics dashboard.
 
 SUPPORTER LINKS ARE ALWAYS CLEARED, flag or no flag. This command's job is to
-make an account unreachable, and a `PatreonSupporter.linked_user` pointing at a
-purged account would outlive it — granting entitlement to a login nobody can
-perform, and keeping a pointer at a person the purge was meant to disconnect.
-The supporter ROW survives untouched, exactly as it does when someone unlinks
-by hand; only the link to the account goes.
+disconnect accounts from people, and `PatreonSupporter.linked_user` ties an
+account to a row that holds a person's name and email. The supporter ROW
+survives untouched, exactly as it does when someone unlinks by hand; only the
+link to the account goes. It isn't gone for good: someone who still has Patreon
+linked gets it back at their next Patreon sign-in, or at the next Patreon sync
+(benefits.link_supporter_to_user / link_user_to_supporter).
 
 PATREON SUPPORTERS ARE NOT ACCOUNTS, and their DATA is left alone unless you
 pass --include-patreon. PatreonSupporter.email is the admin's only way to tell two
@@ -36,10 +38,21 @@ lever — a takedown request, or decommissioning the Patreon integration — rat
 than because a routine run should pull it. It blanks the email and nothing else:
 the rows, the tiers and the publication decisions survive.
 
-IRREVERSIBLE. There is no backup of the blanked values, and afterwards those
-accounts cannot be logged into at all (their plans stay in the database but
-become unreachable). This is the accepted consequence of the migration; see
-the project plan.
+WHAT IT KEEPS, so nobody takes a purge for a deletion (DELETE /account is that):
+  - the account row itself, with its username (the handle) and its game stats
+  - the SocialAccount rows: the provider's id and the last sign-in date
+  - everything saved to the account: plans, teams, runs, Team Trials lineups
+    and weeks, trained umas. That includes the words typed there (names, labels
+    and notes) and what a game import brought in (`TrainedUma.game_data`, the
+    raw veteran object, and `memo`)
+
+SIGNING IN AFTERWARDS. Everyone is signed out. An account with a Google, Discord
+or Patreon link can sign in again, and lands in the SAME account with those
+things still in it. An account with no provider linked (password only, from
+before the social login) can't sign in at all; its plans stay in the database
+but nobody can open them.
+
+IRREVERSIBLE. There is no backup of the blanked values or the erased posts.
 
 Usage:
     python manage.py purge_user_pii --dry-run   # report only, changes nothing
@@ -151,7 +164,9 @@ class Command(BaseCommand):
 
         if not options["no_input"]:
             self.stdout.write(self.style.ERROR(
-                "\nThis cannot be undone. Affected accounts will no longer be able to sign in."
+                "\nThis cannot be undone. Every account listed is signed out. One with a "
+                "sign-in provider linked can sign in again, to the same account; one "
+                "without can't."
             ))
             answer = input(f'Type "{CONFIRM_PHRASE}" to continue: ')
             if answer.strip() != CONFIRM_PHRASE:
@@ -179,18 +194,18 @@ class Command(BaseCommand):
             CustomUser.objects.bulk_update(users, PII_FIELDS + ["password"])
 
             # A blanked display name would leave every post and comment
-            # saying "Unnamed trainer" under a team or text the person can no
-            # longer take down. The purge removes them instead.
+            # saying "Unnamed trainer", under a team or text a person with no
+            # provider linked could never take down. The purge removes them instead.
             gallery.erase_users(users)
 
             # The provider rows stay untouched: they are the (provider,
             # subject_id) pairs that make a returning sign-in resolve to this
-            # account, and the pair identifies nobody without the provider's
-            # own database.
+            # account, so a person with one can still sign in. The pair
+            # identifies nobody without the provider's own database.
 
             # Always, not behind --include-patreon: this severs a link, it does
-            # not touch supporter data. Leaving it would keep entitlement alive
-            # on an account that can no longer be signed into.
+            # not touch supporter data. Leaving it would keep the account
+            # tied to a row with a person's name and email.
             PatreonSupporter.objects.filter(linked_user__in=targets).update(
                 linked_user=None
             )

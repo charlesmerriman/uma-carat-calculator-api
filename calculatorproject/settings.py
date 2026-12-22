@@ -564,6 +564,18 @@ REST_FRAMEWORK = {
         # rate, and starting a guide or starting over, a handful an hour.
         "community_guide_save": "1200/hour",
         "community_guide_action": "60/hour",
+        # A game export written into the Collection (views/trained_uma.py
+        # ImportThrottle), each route counted apart. One veteran import rewrites
+        # every imported veteran and all their skills. A person imports a few
+        # times a day; the web's folder watch spaces its own saves 5 minutes
+        # apart, so 12 an hour at most. This is for the browser that doesn't.
+        "veteran_import": "30/hour",
+        "roster_import": "30/hour",
+        # Asking for a veteran by Partner ID (views/partner_lookup.py, POST only:
+        # the page asks how it is getting on once a second, unthrottled). Ten in
+        # ten minutes: the game takes about 30 a minute for the whole site.
+        # Seconds, because DRF has no rate per ten minutes (PartnerLookupThrottle).
+        "partner_lookup": "10/600s",
         # The /plan/<id> share page (views/plan_share.py), for the same reason.
         "plan_share": "600/hour",
         # The /guide/<kind>-<id> share page (views/guide_share.py), likewise.
@@ -1033,6 +1045,16 @@ CACHES = {
         "LOCATION": "pvp-guides",
         "OPTIONS": {"MAX_ENTRIES": 64},
     },
+    # Who has looked up how many Partner IDs in the last ten minutes
+    # (views/partner_lookup.py PartnerLookupThrottle): one key of at most ten
+    # times per account. The veterans found are NOT here: partner_lookup/ keeps
+    # those itself. Its own alias so it never crowds "default". Same
+    # single-process caveat.
+    "partner-lookup": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "partner-lookup",
+        "OPTIONS": {"MAX_ENTRIES": 2000},
+    },
     # The per-visitor request counters (calculatorapi/rate_limit.py), two or
     # three tiny keys per active visitor. Its own alias, like "gallery", so they
     # never push the /calculator-data payload out of "default".
@@ -1075,6 +1097,20 @@ RATE_LIMIT_BUILD_KEY = os.getenv("RATE_LIMIT_BUILD_KEY", "")
 # would call YouTube. tests/test_youtube_feed.py turns it on with requests.get mocked.
 YOUTUBE_FEED_ENABLED = not _TEST_RUN
 
+# Looking up a veteran by Partner ID (partner_lookup/, notes/partner-lookup-plan.md):
+# one background thread, signed in to the game with an account of its own. OFF
+# unless the env var says "True". Off, or with either secret blank or wrong,
+# partner_lookup.is_available() is False and the thread never starts.
+#
+# Leave it off on a developer's machine: the game allows one login per account,
+# so a second one breaks production's. Off for a test run too, on the same two
+# paths as the feed above (here, and calculatorproject/test_runner.py).
+PARTNER_LOOKUP_ENABLED = not _TEST_RUN and os.getenv("PARTNER_LOOKUP_ENABLED", "False") == "True"
+# Both are logins. The first signs the account in to Steam; the second is its
+# game login, in the format partner_lookup/account.py describes.
+PARTNER_LOOKUP_STEAM_REFRESH_TOKEN = os.getenv("PARTNER_LOOKUP_STEAM_REFRESH_TOKEN", "")
+PARTNER_LOOKUP_ACCOUNT = os.getenv("PARTNER_LOOKUP_ACCOUNT", "")
+
 # Log all Django errors to stdout so DigitalOcean runtime logs capture tracebacks.
 # Without this, Django silently swallows 500 errors when DEBUG=False.
 LOGGING = {
@@ -1090,6 +1126,12 @@ LOGGING = {
         # propagate to the root logger, which has no handler configured here --
         # so an OAuth integration failing would write nothing anywhere.
         "calculatorapi": {
+            "handlers": ["console"],
+            "level": "WARNING",
+        },
+        # The Partner ID client, a package of its own: why lookups are off or
+        # resting. It logs reasons ("217", "timeout"), never a value.
+        "partner_lookup": {
             "handlers": ["console"],
             "level": "WARNING",
         },

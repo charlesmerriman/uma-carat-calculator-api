@@ -67,7 +67,7 @@ jobs:
         run: pip install -r requirements-dev.txt
 
       - name: Lint
-        run: pylint calculatorapi/ calculatorproject/
+        run: pylint calculatorapi/ calculatorproject/ partner_lookup/
 
   # The Discord bot worker (bot/): its own dependencies, tests and lint, beside
   # the API's. It never imports Django, so none of the jobs above cover it.

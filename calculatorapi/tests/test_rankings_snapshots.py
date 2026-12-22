@@ -4,6 +4,7 @@ payload compares with, what `previous` carries, and the Monday movers post."""
 import datetime
 from unittest import mock
 
+from django.db.models import QuerySet
 from django.test import override_settings
 
 from calculatorapi.models import RankingsSnapshot, SupportCard
@@ -40,6 +41,25 @@ class SnapshotTests(CalculatorTestCase):
         payload = attach_previous("players", favourites("a", 1), WEDNESDAY)
         self.assertIsNone(payload["previous"])
         self.assertEqual(RankingsSnapshot.objects.get(name="players").generated_at, WEDNESDAY)
+
+    def test_two_first_builds_at_once_share_one_snapshot(self):
+        real_get = QuerySet.get
+        first_look = []
+
+        def get(queryset, *args, **kwargs):
+            # The other request's row lands just after this one looked for it.
+            if not first_look:
+                first_look.append(True)
+                RankingsSnapshot.objects.bulk_create(
+                    [RankingsSnapshot(name="players", generated_at=WEDNESDAY, payload=favourites("a", 1))]
+                )
+                raise RankingsSnapshot.DoesNotExist
+            return real_get(queryset, *args, **kwargs)
+
+        with mock.patch.object(QuerySet, "get", get):
+            payload = attach_previous("players", favourites("b", 2), WEDNESDAY)
+        self.assertEqual(payload["previous"]["generated_at"], "a")
+        self.assertEqual(RankingsSnapshot.objects.count(), 1)
 
     def test_kept_within_the_week_and_replaced_after_monday(self):
         attach_previous("players", favourites("a", 1, 2), WEDNESDAY)

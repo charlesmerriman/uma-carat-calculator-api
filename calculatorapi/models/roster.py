@@ -30,7 +30,6 @@ from django.db.models import Q
 
 from .custom_user import CustomUser
 from .support_card import SupportCard
-from .trained_uma import TrainedUmaSource
 from .uma import Uma
 
 # The game's ranges: an outfit's stars and potential (talent) run 1..5, a
@@ -40,6 +39,14 @@ ROSTER_LIMIT_BREAK_MAX = 4
 # Spare copies (the game's `stock`): the owner's file holds 0 or 1; the ceiling
 # only stops abuse.
 ROSTER_SPARE_COPIES_MAX = 99
+
+
+class RosterSource(models.TextChoices):
+    """The roster's own two sources. Apart from TrainedUmaSource on purpose: a
+    veteran can also come from a Partner ID lookup, an owned uma or card can't."""
+
+    IMPORT = "import", "From the game"
+    MANUAL = "manual", "By hand"
 
 
 class OwnedUma(models.Model):
@@ -54,7 +61,7 @@ class OwnedUma(models.Model):
     talent_level = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(ROSTER_STARS_MAX)]
     )
-    source = models.CharField(max_length=6, choices=TrainedUmaSource.choices)
+    source = models.CharField(max_length=6, choices=RosterSource.choices)
     game_data = models.JSONField(null=True, blank=True)
     # When the game says she joined the account (`create_time`), if imported.
     obtained_at = models.DateTimeField(null=True, blank=True)
@@ -91,7 +98,7 @@ class OwnedSupportCard(models.Model):
     spare_copies = models.PositiveSmallIntegerField(
         default=0, validators=[MaxValueValidator(ROSTER_SPARE_COPIES_MAX)]
     )
-    source = models.CharField(max_length=6, choices=TrainedUmaSource.choices)
+    source = models.CharField(max_length=6, choices=RosterSource.choices)
     game_data = models.JSONField(null=True, blank=True)
     obtained_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

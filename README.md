@@ -1,10 +1,10 @@
 # Uma Carat Calculator (API)
 
 **Live at [umacaratcalculator.com](https://umacaratcalculator.com)**, with browsable API docs at
-[umacaratcalculator.com/api/docs](https://umacaratcalculator.com/api/docs). A planning tool for
-Uma Musume Pretty Derby players with over **100,000 visitors a month**. Since its September
-2026 launch: nearly 400,000 visits, 16,600 accounts (95% of them actively planning) holding
-18,500 saved plans, and 86 Patreon supporters.
+[umacaratcalculator.com/api/docs](https://umacaratcalculator.com/api/docs). A planner and
+PvP companion for Uma Musume Pretty Derby players, with **150,000 visitors in November 2026**.
+Since its September 2026 launch: over a million visits, 22,000 accounts (93% of them actively
+planning) holding 26,900 saved plans, and 159 Patreon supporters.
 
 [![CI](https://github.com/charlesmerriman/uma-carat-calculator-api/actions/workflows/ci.yml/badge.svg)](https://github.com/charlesmerriman/uma-carat-calculator-api/actions/workflows/ci.yml)
 
@@ -22,12 +22,22 @@ README describes what the site does for players.
 - **Predicts dates.** The global server follows the Japanese release schedule but announces
   late, so banner and event dates are predicted from the JP calendar, with admin-set offsets for
   when global slips. Every predicted date is flagged as one.
-- **Stores players' plans**: about 18,500 of them holding 356,000 planned banners, several per account, each shareable by a public link with a
-  server-drawn preview image for Discord and X.
-- **Runs the PvP side**: guides with revisions and an editor, a community gallery of teams with
-  votes, comments, reports and moderation.
-- **Is the CMS.** Every banner, event, reward and FAQ answer is entered in the Django admin by a
-  small team of non-technical editors.
+- **Stores players' plans**: about 26,900 of them holding 510,000 planned banners, several per
+  account, each shareable by a public link with a server-drawn preview image for Discord and X,
+  or posted to a public library with votes and comments.
+- **Runs the PvP side**: staff and community guides with revisions and an editor, a gallery of
+  teams with votes, comments, reports and moderation, race logs with win rates, rankings of what
+  players plan and build, and a Team Trials planner (in early access).
+- **Keeps each player's collection**: owned umas and support cards, and trained veterans, typed in
+  or imported from a game export.
+- **Notifies players** about comments, newly confirmed dates and banners on their plan that are
+  about to end.
+- **Serves an encyclopedia** of every uma, support card and skill.
+- **Is the CMS.** A small team of non-technical editors runs the content from the Django admin and
+  from an on-site editing mode with its own change trail and undo.
+- **Imports the game's own data.** Umas, cards, skills and story events are read from the game's
+  client files, committed as reviewable JSON and imported on deploy. A daily GitHub Action opens
+  the pull request when a new game version goes live.
 
 ## Engineering highlights
 
@@ -46,13 +56,13 @@ README describes what the site does for players.
 - **A locked-down admin.** Staff sign in with a password and an authenticator code
   (django-otp), with lockout after repeated failures (django-axes). Nothing else on the API
   takes a password. The staff analytics page reports aggregates only, never per-user rows.
-- **Content flows one way.** Production content is authored in the admin and never overwritten
-  by a script: there is no seed path into production, and the command that copies content
+- **Content flows one way.** What the editors write in production is never overwritten by a
+  script: there is no seed path into production, and the command that copies content
   down to a developer's machine refuses any database that isn't local SQLite.
 - **Moderation from Discord.** A report on gallery content becomes a card in the team's Discord,
   and a small bot worker ([`bot/`](bot/)) acts on the moderators' button clicks. Every message
   the site sends to Discord goes through one keyed sender, so nothing is ever posted twice.
-- **Tested.** About 1,570 tests in 55 modules, run in four parallel shards in CI on every push
+- **Tested.** About 3,300 tests in 120 modules, run in four parallel shards in CI on every push
   to `develop` and `master`, plus pylint.
 
 ## Architecture
@@ -78,7 +88,7 @@ One site, two repositories, both deployed by DigitalOcean App Platform on every 
 | django-storages + boto3 | Image uploads to DigitalOcean Spaces |
 | Pillow | Link-preview images for shared plans and gallery posts |
 | whitenoise, gunicorn | Static files and the WSGI server |
-| requests | Calls to the OAuth providers and the Patreon API |
+| requests | Calls to the OAuth providers, Patreon, Discord, DigitalOcean and YouTube |
 
 ## Quick start
 
@@ -113,12 +123,12 @@ How the frontend turns this data into a forecast is covered in the
 ## About this project
 
 In continuous development since December 2025 and live since September 2026. The resource
-model follows [Henry's resource spreadsheet](https://docs.google.com/spreadsheets/d/100t3hnYl5Qm2UR8RtPlH-8Xd9KQbBlxEdXUOIR4d394/),
+model began as [Henry's resource spreadsheet](https://docs.google.com/spreadsheets/d/100t3hnYl5Qm2UR8RtPlH-8Xd9KQbBlxEdXUOIR4d394/),
 the community reference built by Daptrius that this site grew out of. The application is my
 own work: the projection engine, authentication, admin and deployment.
 
-Visitor figures come from the site's own privacy-first analytics (no third-party trackers):
-bots are filtered out and each browser session counts once, as of October 2026.
+Visitor figures come from the site's own analytics, counted by this API and not by Google
+Analytics: bots are filtered out and each browser session counts once, as of December 21, 2026.
 
 ## License
 

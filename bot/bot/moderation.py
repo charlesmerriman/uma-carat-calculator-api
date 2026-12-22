@@ -235,7 +235,7 @@ class Moderation:
             await interaction.followup.send(fmt.SITE_DOWN, ephemeral=True)
             return
         if answer.status == 404:
-            await interaction.followup.send(fmt.GONE, ephemeral=True)
+            await interaction.followup.send(fmt.NOT_REPORTED, ephemeral=True)
             return
         kwargs = {"embed": fmt.item_embed(answer.data), "ephemeral": True}
         if answer.data.get("open_reports"):
@@ -287,7 +287,7 @@ class Moderation:
         async def reports(interaction: discord.Interaction):
             await self.reports(interaction)
 
-        @group.command(name="post", description="Show a post and its open reports, with the buttons")
+        @group.command(name="post", description="Show a reported post and its open reports, with the buttons")
         @app_commands.describe(link="The post's link or its id")
         async def post(interaction: discord.Interaction, link: str):
             await self.post(interaction, link)

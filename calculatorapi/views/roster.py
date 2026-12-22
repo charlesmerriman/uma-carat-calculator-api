@@ -1,7 +1,7 @@
 """
 GET    /roster          what the caller owns: {umas: [...], support_cards: [...]}.
 PATCH  /roster          grid edits: {umas?: [change], support_cards?: [change]}.
-POST   /roster/import   a game export's umas and/or cards; plain or gzipped JSON.
+POST   /roster/import   a game export's umas and/or cards; plain or gzipped JSON. 30 an hour.
 DELETE /roster/umas     start over: every owned uma removed.
 DELETE /roster/support-cards   the same for cards.
 
@@ -26,16 +26,18 @@ Each list sent REPLACES that table, hand edits included, and removes what the
 file lacks (owner, 2026-10-26); a list left out is untouched. The answer counts
 {added, updated, removed} per table sent and returns the roster.
 
-A refusal is a 400 with {"error": "<one sentence for the player>"}.
+A refusal is a 400 with {"error": "<one sentence for the player>"}. An import
+from another game account is a 409 with `code: "different_account"`, as for the
+veterans (views/trained_uma.py), until it is sent with `replace_account: true`.
 """
 
 import json
 
 from rest_framework import permissions, serializers, status
-from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.decorators import api_view, parser_classes, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from calculatorapi import roster
+from calculatorapi import game_account, roster
 from calculatorapi.models import (
     ROSTER_LIMIT_BREAK_MAX,
     ROSTER_SPARE_COPIES_MAX,
@@ -43,7 +45,7 @@ from calculatorapi.models import (
     TRAINED_UMA_GAME_DATA_MAX_BYTES,
 )
 from calculatorapi.views.pvp_team import _first_error
-from calculatorapi.views.trained_uma import GzipJSONParser
+from calculatorapi.views.trained_uma import GzipJSONParser, ImportThrottle, account_refusal
 
 # Far past the catalogue (a few hundred umas, several hundred cards): it only
 # stops a crafted request, never a real collection.
@@ -106,6 +108,14 @@ class _ImportInput(serializers.Serializer):  # pylint: disable=abstract-method
     # with nothing (roster.import_roster).
     umas = _UmaItem(many=True, required=False, max_length=_LIST_MAX)
     support_cards = _CardItem(many=True, required=False, max_length=_LIST_MAX)
+    # The player chose to replace the game account held (game_account.py).
+    replace_account = serializers.BooleanField(required=False, default=False)
+
+
+class RosterImportThrottle(ImportThrottle):
+    """Counted apart from the veterans' import (trained_uma.ImportThrottle)."""
+
+    scope = "roster_import"
 
 
 def _bad_request(message):
@@ -150,12 +160,15 @@ def roster_detail(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
 @parser_classes([GzipJSONParser])
+@throttle_classes([RosterImportThrottle])
 def roster_import(request):
     payload = _ImportInput(data=request.data)
     if not payload.is_valid():
         return _bad_request(_first_error(payload.errors))
     try:
         counts = roster.import_roster(request.user, **payload.validated_data)
+    except game_account.AccountRefused as refusal:
+        return account_refusal(refusal)
     except roster.RosterRefused as refusal:
         return _bad_request(str(refusal))
     return Response({**counts, "roster": serialize_roster(request.user)})

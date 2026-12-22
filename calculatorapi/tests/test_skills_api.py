@@ -388,6 +388,15 @@ class SkillOwnersAndTypeTests(CalculatorTestCase):
         # A family nobody placed is "other", never a guess.
         self.assertEqual(rows[200601]["type"], "other")
 
+    def test_a_page_adds_the_whites_under_it_to_the_cost(self):
+        make(200012, name="White Skill", group_id=20002, cost=160)
+        gold = make(200013, name="Gold Above", rarity=2, group_id=20002, tier=2, cost=170)
+        body = self.client.get(f"/skills/{gold.game_id}").json()
+        self.assertEqual((body["cost"], body["total_cost"]), (170, 330))
+        self.assertIsNone(self.client.get("/skills/100011").json()["total_cost"])
+        # The page alone carries it: a list row stays as small as it was.
+        self.assertNotIn("total_cost", self.rows()[200013])
+
     def test_a_unique_and_its_copy_name_their_uma_and_each_other(self):
         rows = self.rows()
         self.assertEqual((rows[100011]["owners"], rows[100011]["pair"]), (["Special Week"], 900011))

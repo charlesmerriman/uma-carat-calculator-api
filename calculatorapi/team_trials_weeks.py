@@ -49,6 +49,18 @@ def week_start(moment=None):
     return shifted.date() - datetime.timedelta(days=shifted.weekday())
 
 
+def opens_at(day):
+    """week_start() read the other way: the moment the first week named `day`
+    or later opened. A match was played in one of those weeks exactly when it
+    was played at this moment or after, so a query can ask for them.
+
+        Monday    2026-12-14   Monday 2026-12-14 15:00 UTC
+        Tuesday   2026-12-15   Monday 2026-12-21 15:00 UTC
+    """
+    monday = day + datetime.timedelta(days=-day.weekday() % 7)
+    return datetime.datetime.combine(monday, datetime.time(RESET_HOUR_UTC), tzinfo=datetime.timezone.utc)
+
+
 def owned(user):
     """The account's logged weeks, newest first."""
     return list(TeamTrialsWeek.objects.filter(user=user).order_by("-week_start"))

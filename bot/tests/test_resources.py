@@ -201,6 +201,25 @@ class OpsResourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("this time yesterday (30%)", embed.description)
         self.assertIn("Busiest routes, last 5 minutes (4 in progress now):", embed.description)
 
+    async def test_a_warning_says_whether_the_lookup_client_was_running(self):
+        do = FakeDo(
+            {"memory_percentage": series([81, 81, 81]), "cpu_percentage": series([93, 95, 97]),
+             "restart_count": series([0, 0, 0])},
+            {"memory_percentage": CREEP, "cpu_percentage": CPU_DAY},
+        )
+        running = {"state": "running", "memory_mb": {"before": 480, "after": 530}}
+        ops = self.ops(do, Answer(200, {"partner_lookup": running}), Answer(404, {}))
+        await ops.partner_lookups(NOW)
+        self.assertEqual(await ops.resources(NOW), ["memory high", "cpu high"])
+        for _, kwargs in self.channel.sent:
+            self.assertIn("The Partner ID lookup client was running. When it first started, the API went "
+                          "from 480 MB to 530 MB.", kwargs["embed"].description)
+        # An API that doesn't send the block: the warning goes out without the line.
+        ops = self.ops(do, Answer(200, ROUTES))
+        await ops.partner_lookups(NOW)
+        self.assertEqual(await ops.resources(NOW), ["memory high", "cpu high"])
+        self.assertNotIn("Partner ID", self.channel.sent[0][1]["embed"].description)
+
     async def test_a_crash_pings_the_team_and_a_deploy_does_not(self):
         recent = {"memory_percentage": series([97, 99, 30]), "cpu_percentage": series([40, 40, 5]),
                   "restart_count": series([0, 0, 1])}

@@ -18,6 +18,7 @@ from calculatorapi.views import (
 from calculatorapi.admin_pvp import PictureAutocompleteJsonView
 from calculatorapi.views.admin_images import admin_image_library
 from calculatorapi.views.analytics import analytics_dashboard
+from calculatorapi.views.partner_lookup_check import partner_lookup_check
 from calculatorapi.views.user import user_logout
 from calculatorapi.views.account import account_detail
 from calculatorapi.views.site_admin import (
@@ -109,8 +110,9 @@ from calculatorapi.views.pvp_team import pvp_team_detail, pvp_team_list
 from calculatorapi.views.pvp_run import (
     pvp_run_final, pvp_run_history, pvp_run_list, pvp_run_slots, pvp_run_ticket,
 )
+from calculatorapi.views.partner_lookup import partner_lookup_detail, partner_lookup_list
 from calculatorapi.views.trained_uma import (
-    trained_uma_detail, trained_uma_details, trained_uma_import, trained_uma_list,
+    trained_uma_detail, trained_uma_details, trained_uma_import, trained_uma_list, trained_uma_lookup,
 )
 from calculatorapi.views.roster import roster_clear, roster_detail, roster_import
 from calculatorapi.views.gallery import (
@@ -388,10 +390,16 @@ urlpatterns = [
     # game export. Account only. → views/trained_uma.py
     path("trained-umas", trained_uma_list, name="trained-uma-list"),
     path("trained-umas/import", trained_uma_import, name="trained-uma-import"),
+    # Keeps one veteran found by her Partner ID; it never does the lookup.
+    path("trained-umas/lookup", trained_uma_lookup, name="trained-uma-lookup"),
     # Many veterans in one request (?ids=1,2,3). A word, so it can never be
     # taken for the <int> id below.
     path("trained-umas/details", trained_uma_details, name="trained-uma-details"),
     path("trained-umas/<int:veteran_id>", trained_uma_detail, name="trained-uma-detail"),
+    # A Partner ID lookup: asked for, then polled. Early access. A <str>, never
+    # <int>: a Partner ID can start with 0. → views/partner_lookup.py
+    path("partner-lookups", partner_lookup_list, name="partner-lookup-list"),
+    path("partner-lookups/<str:partner_id>", partner_lookup_detail, name="partner-lookup-detail"),
     # What a signed-in player owns (the Collection's Umas and Support cards),
     # and the import of a game export. Account only. → views/roster.py
     path("roster", roster_detail, name="roster"),
@@ -477,6 +485,13 @@ urlpatterns = [
         "admin/image-library/",
         admin.site.admin_view(admin_image_library),
         name="admin-image-library",
+    ),
+    # One Partner ID lookup, to try the client on the real server. Same
+    # placement rule, and staff-only the same way.
+    path(
+        "admin/partner-lookup-check/",
+        admin.site.admin_view(partner_lookup_check),
+        name="admin-partner-lookup-check",
     ),
     # The admin's autocomplete JSON, with each result's picture added so the
     # uma, card and skill pickers can show one (calculatorapi/admin_pvp.py).

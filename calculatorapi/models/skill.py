@@ -536,3 +536,41 @@ def skill_families(skills):
             (row for row in members if row.pk != skill.pk), key=_version_rank,
         )
     return families
+
+
+def total_costs(skills):
+    """{skill id: skill points for that skill and every weaker version under it}.
+
+    Learning a gold means buying what sits below it first: the white, or the
+    ○ and then the ◎ where the group has both. So a total is the skill's own
+    `cost` plus the cost of every lower tier in its `group_id`. Only a skill
+    with a total is in the result: one with nothing under it (a lone white, a
+    ○, a unique, an inherited copy), an evolved skill and a × penalty have none.
+
+    UNLIKE skill_families, NOT LIMITED TO GLOBAL: a JP-only gold's whites cost
+    what they cost, and that function would leave them out.
+
+    A part with no known cost means no total: a sum missing a part would read
+    as the real price. Tiers are compared within the group, never read by
+    their label (SkillTier: tier 2 is a gold in one group and a ◎ in another).
+    One query for the whole set, none when no skill here can have a total.
+    """
+    buyable = [
+        skill for skill in skills
+        # Tier 1 is the bottom of every group, so it has nothing to add.
+        if skill.cost is not None and skill.tier > SkillTier.WHITE and not skill.evolves_from_id
+    ]
+    if not buyable:
+        return {}
+    by_group = {}
+    # Tier above 0: the × penalty is in the group, but nobody buys it on the way up.
+    for group_id, tier, cost in Skill.objects.filter(
+        group_id__in={skill.group_id for skill in buyable}, tier__gt=0, evolves_from__isnull=True,
+    ).values_list("group_id", "tier", "cost"):
+        by_group.setdefault(group_id, []).append((tier, cost))
+    totals = {}
+    for skill in buyable:
+        below = [cost for tier, cost in by_group.get(skill.group_id, []) if tier < skill.tier]
+        if below and None not in below:
+            totals[skill.pk] = skill.cost + sum(below)
+    return totals

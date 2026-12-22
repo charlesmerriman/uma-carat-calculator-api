@@ -18,12 +18,26 @@ Concretely, a non-staff `CustomUser` row carries:
 - blank `email`, `first_name`, `last_name`
 - an unusable password
 - a generated `user_xxxxxx` username
-- and, since 2026-09-13, a **preference** the person may set on their account
-  page: `display_name` (see below)
+- and, since 2026-09-13, **preferences** the person may set on their account
+  page: `display_name` (see below), and on/off switches for the supporter badge, the
+  supporter list and the bell
+- their calculator stats, when they last opened the bell, and two switches only the admin
+  sets (`publishing_blocked`, `early_access`)
 
 The linked `SocialAccount` row stores `(provider, subject_id)` — unique together —
-and **nothing else about the person**. No name, no email, no picture. The opaque
-`subject_id` is the only *identifying* value stored anywhere in the system.
+and two dates, when it was linked and when it last signed in. No name, no email, no
+picture. For an ordinary account the opaque `subject_id` is the only value that comes from
+the provider. Identifying values are held in three other places: the supporter list
+(Patreon names, emails and ids, admin only), an imported veteran (the player's own in-game
+account id), and a report decided from Discord (the moderator's Discord name and id).
+A veteran added by Partner ID holds none: she may be a stranger's, so
+`trained_umas.strip_owner` removes every account id (her own `viewer_id` included), every
+trainer name and her owner's memo before she is stored, whatever the client sent.
+Before that, a looked-up veteran is only ever in the API's memory: `partner_lookup/strip.py`
+takes her owner's name and every account id off as the game's answer arrives, the answer is kept
+10 minutes, and `GET /partner-lookups/<id>` sends it `no-store`. The site never records who
+looked up what. A Partner ID names one veteran, not an account; it is in that route's path, so it
+appears in the request log like any path.
 An account may hold **several** rows (one per provider); `SocialAccount.user` is a
 ForeignKey, not a OneToOne, precisely so that linking is possible.
 
@@ -50,7 +64,7 @@ gallery, and the supporter list for Champion Class only (next section). A public
 `PatreonSupporter.linked_user` and `NAMED_ON_SUPPORTER_LIST`, never the handle.
 
 **The supporter list names a supporter by their site display name, and only that**
-(Henry, 2026-12-11, `notes/supporter-names-plan.md`). `GET /supporters` names an active
+(2026-12-11, `notes/supporter-names-plan.md`). `GET /supporters` names an active
 supporter whose Patreon is linked to an account with a display name, whose
 `CustomUser.show_name_on_supporters` switch is on (default on: choosing a name is choosing
 to be seen by it) and who is not `publishing_blocked`. That rule is ONE `Q`,
@@ -70,7 +84,7 @@ user id) reaches the list.
 
 **Extra oshi slots are entitlement-gated, and entitlement is derived.** How
 many a person may hold is `benefits.oshi_slots(user)` — 1 for any signed-in
-account (`FREE_OSHI_SLOTS`), 3 / 5 / 7 by tier via `OSHI_SLOT_LADDER` — resolved
+account (`FREE_OSHI_SLOTS`), 3 / 5 / 7 by tier via `OSHI_SLOT_LADDER`, 7 for staff — resolved
 on every request from the linked `PatreonSupporter` row, never stored. A lapse
 or a downgrade **keeps every row** and simply stops covering some of them:
 `GET /account` still lists them all, the picture is the first one (always
@@ -92,8 +106,12 @@ switch that opens early access and nothing else (→ [data-model.md](data-model.
 What early access opens on the PvP page is each guide's own setting since 2026-11-02
 (`PvpGuide.visibility`: Private, Supporters, Public). A Supporters guide and its comment
 threads are refused **on the server** to anyone without early access
-(`guide_access.can_read`, the 403 on `GET /pvp-guides/<kind>/<id>`), as Rankings already
-was. My team and the Gallery remain page-only gates, opened per event by `tools_public`.
+(`guide_access.can_read`, the 403 on `GET /pvp-guides/<kind>/<id>`). Everything else on the
+page is open on every event since 2026-12-03 (CM Runs still needs an account); the API still
+stores and sends `tools_public`, and the site no longer reads it. The Team Trials planner is
+early access too, refused on the server (`views/team_trials.py`, `EARLY_ACCESS_ONLY`), and so
+is a veteran by Partner ID: looking her up (`/partner-lookups`, all three routes) and adding her
+(`POST /trained-umas/lookup`).
 
 ---
 
@@ -206,7 +224,8 @@ Enforced server-side. Hiding the button is a suggestion; this has to be a rule.
 `DELETE /account` (`views/account.py`) exists because an account that holds no
 email has no other way to ask. It deletes the `CustomUser` (display name with it)
 and lets the models' `on_delete` rules decide the rest: the token, the
-`SocialAccount` rows, the oshis and the whole plan cascade (gallery content first goes
+`SocialAccount` rows, the oshis, the whole plan cascade, and their income profiles, PvP
+teams and runs, veterans, roster, Team Trials data and bell rows (gallery content first goes
 through `gallery.erase_users`, below); the `PatreonSupporter` row
 is `SET_NULL` and survives with its pointer cleared — the same treatment a
 pledge gets on an unlink, a lapse or a purge. Staff are refused (`403`); admin
@@ -233,7 +252,7 @@ Django only invokes the callable when it actually creates. Adding `()` would cre
 orphan `CustomUser` on **every returning sign-in** — silently, because nothing else
 breaks. Covered by `test_returning_user_same_account_no_orphan`.
 
-### The display name in public: only beside a post, only through `poster_block`
+### The display name in public: beside a post, and on the supporter list
 
 Until the gallery the display name and the picture were shown to their owner alone. A
 gallery post or comment is the person choosing to show them: the post dialog and the
@@ -267,12 +286,13 @@ Clicking a name on a post or comment opens a card (`views/profile_card.py`, 2026
 has no public id, and a card doesn't give them one**: the two routes take a post's `public_id` or a
 comment's id, so a card can't be bookmarked and reaches only what those threads already show.
 
-It adds three things to what sits beside a post: every favorite the slots cover
-(`public_identity.favorite_umas`, so a lapsed supporter's greyed-out picks stay private), their
+It adds two things to what sits beside a post: every favorite the slots cover
+(`public_identity.favorite_umas`, so a lapsed supporter's greyed-out picks stay private), and their
 visible gallery posts (Library posts only: a link-only or private plan is listed nowhere). The
 shared-plans list and its switch (`show_shared_plans_on_card`) retired on 2026-12-01 with the old
-share links; `plans` is always empty. `gallery.visible_posts` is the read filter, so
-`publishing_blocked` and a hidden post close the card, and `gallery.erase_users` removes it with
+share links; `plans` is always empty. The card opens through `gallery.get_post` and
+`readable_posts` (so from a link-only post too) and lists `visible_posts`: `publishing_blocked`
+and a hidden post close it, and `gallery.erase_users` removes it with
 the account. The Privacy Policy and the post dialog both mention the card.
 
 ### A Community plans post: a plan beside a name, the author's choices only
@@ -293,6 +313,9 @@ asks through `gallery_access.can_open`: the detail (a 403), and votes, comments,
 views and the profile cards (the same 404 as a missing post). It was early access first and
 has answered yes to everyone, guests included, since the opening release (2026-11-30); it
 stays the one place to close it again. Posting still needs an account with a display name.
+Each plan post has a level (`GalleryPost.visibility`): `private` (its author only; anyone else gets
+the same 404 as an id never issued), `link` (anyone with the address, listed nowhere) or
+`public` (in the Library). Link and public show the name, so they need the agree box.
 
 ### Reports reach moderators in a private Discord channel, and leave it again
 
@@ -318,9 +341,10 @@ A Discord-only moderator decides through the card's buttons: the bot worker chec
 `@Moderator` role and calls the bot API (`views/bot_api.py`, shared secret). The decision is
 recorded as their Discord "username (id)" in `GalleryReport.resolved_by_discord`, with
 `resolved_by` left empty; **nothing on that path creates, finds or signs in an account**,
-the same rule as "linking is not sign-in". The bot API serves the worker exactly what the
-open card shows (display names and handles, never an email, provider, linked account or
-user id).
+the same rule as "linking is not sign-in". The bot API follows the card: text, the author's
+display name and the reporters only while a report is open, the status and the outcome once
+decided, and a `404` for an item nobody has reported. Never an email, provider, linked
+account or user id.
 
 ### There is no password login on the API
 
@@ -372,7 +396,8 @@ all content, and adds a fourth:
    content table but the calculation constants). Accounts, supporters, players' plans,
    moderation and the constants (tier B) open only after an authenticator code typed on
    the site (release 3: a secret held by that one device, because one sign-in token
-   serves every device). The admin's own security (staff flags, groups, permissions,
+   serves every device). That unlock isn't built, so today tier B never opens on the site.
+   The admin's own security (staff flags, groups, permissions,
    passwords, authenticators, the lockout log: tier C) never opens on the site.
 4. **The change trail copies nothing personal**: a row about a record that is not
    content keeps field names and on/off values only, with a label like "User #93";
@@ -417,11 +442,12 @@ about comments on their posts and replies to them. It discloses nothing new:
 - A comment the thread wouldn't show the reader (hidden, deleted, a blocked author, a hidden
   post) is left out, and so is a post or guide the reader may no longer open
   (`gallery_access.can_open`, `guide_access.can_read`).
-- The switches (`notifications_off`) and the seen time are preferences the person sets, on
-  `PATCH /account`'s whitelist; nothing comes from a provider.
+- The switches (`notifications_off`) are a preference the person sets, on `PATCH /account`'s
+  whitelist; the seen time is written when they open the bell (`POST /notifications/read`).
+  Nothing comes from a provider.
 - **Erasure**: `gallery.erase_users` deletes the rows a person received. Rows about their
   comments go with the comments or drop out once a comment is a "[deleted]" placeholder.
-- **Henry's videos** (`new_video`, and the home page's `latest_video`): the server reads his
+- **New videos** (`new_video`, and the home page's `latest_video`): the server reads the channel's
   public YouTube feed (`youtube_feed.py`), at most every 15 minutes, with no key and nothing
   about any visitor in the request. The bell's row is text only (no thumbnail, which would
   be a request from every reader's browser to Google).
@@ -432,7 +458,7 @@ Derived once as `settings.OAUTH_REDIRECT_URI = f"{FRONTEND_URL}/auth/callback"`.
 match the provider console entry exactly — a trailing slash breaks it.
 
 Note the frontend owns the `/auth/callback` route: the SPA's `catchall_document:
-index.html` serves it, and DigitalOcean ingress does **not** proxy it to Django.
+spa.html` serves it, and DigitalOcean ingress does **not** proxy it to Django.
 
 ### The redirect URI allowlist
 
@@ -473,7 +499,9 @@ Covered by `SocialAuthRedirectUriTests` and `SocialAuthDefaultAllowlistTests`.
 
 ## `purge_user_pii`
 
-Retires PII from accounts created before the social-login cutover.
+Retires PII from **every** non-staff account. It was written for the ones created before the
+social-login cutover, but it does not pick them out: newer accounts lose their chosen name
+and gallery content too.
 
 ```bash
 python manage.py purge_user_pii --dry-run   # report only
@@ -484,19 +512,25 @@ Strips email, name, password and the chosen `display_name` from all non-staff
 accounts. The `SocialAccount` rows survive untouched — the `(provider,
 subject_id)` pair identifies nobody without the provider's own database — and
 so do the oshis: they are the site's art, not personal data. **Irreversible.**
-After it runs, those accounts cannot sign in at all —
-their plans stay in the database but are unreachable. Intended to be run once in
-production.
+It deletes every purged account's API token, so everyone is signed out. An account with a
+linked provider can sign in again and is the same account; one without (password only, from
+before the cutover) cannot sign in at all, and its plans stay in the database but are
+unreachable. Intended to be run once in production.
+
+**It is not a deletion.** The account row stays with everything saved to it: plans, teams,
+runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
+there and the raw game object an import stored (`TrainedUma.game_data`). `DELETE /account`
+is what removes those.
 
 It also erases the purged accounts' gallery content through `gallery.erase_users`, the
 same function `DELETE /account` uses: posts, votes and saves go, and comments go too except where
 others replied, which stay as "[deleted]" with no text and no author.
 
 **It always clears `PatreonSupporter.linked_user` for the accounts it purges**,
-flag or no flag. The command's job is to make an account unreachable, and a
-supporter link pointing at a purged account would outlive it — granting
-entitlement to a login nobody can perform. The supporter **row** is untouched;
-only the link goes. Blanking supporter *data* is separate and still needs
+flag or no flag. The link comes back for an account that still has Patreon linked: at its
+next Patreon sign-in (`benefits.link_supporter_to_user`) or at the next Patreon sync
+(`benefits.link_user_to_supporter`). The supporter **row** is
+untouched; only the link goes. Blanking supporter *data* is separate and still needs
 `--include-patreon`.
 
 ---
@@ -504,5 +538,5 @@ only the link goes. Blanking supporter *data* is separate and still needs
 ## Related
 
 - Client-side flow, `oauthState.v1` handling, and the StrictMode double-mount guard:
-  [../../frontend/docs/state-and-guest-mode.md](../../frontend/docs/state-and-guest-mode.md)
+  [state-and-guest-mode.md, in the web repo](https://github.com/charlesmerriman/uma-carat-calculator-web/blob/develop/docs/state-and-guest-mode.md)
 - Endpoint shapes: [api-reference.md](api-reference.md)
