@@ -875,6 +875,24 @@ class ConfigureTests(CalculatorTestCase):
         self.assertEqual(done.returncode, 0)
 
 
+class CrashProtectionTests(CalculatorTestCase):
+
+    @needs_libraries
+    def test_answers_are_read_by_python_never_by_compiled_code(self):
+        # A new process, without the setting: this one may have loaded aiohttp already.
+        code = (
+            "import partner_lookup, steam, aiohttp.http_parser as parser\n"
+            "from aiohttp._websocket import reader\n"
+            "print(parser.HttpResponseParser.__module__, reader.WebSocketReader.__module__)"
+        )
+        clean = {name: value for name, value in os.environ.items() if name != "AIOHTTP_NO_EXTENSIONS"}
+        done = subprocess.run(
+            [sys.executable, "-c", code], cwd=Path(settings.BASE_DIR), env=clean,
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(done.stdout.split(), ["aiohttp.http_parser", "aiohttp._websocket.reader_py"])
+
+
 class StaffCheckTests(CalculatorTestCase):
 
     def setUp(self):
