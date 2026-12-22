@@ -126,6 +126,7 @@ from .team_trials_planned_runner import (
 )
 from .roster import (
     OwnedUma,
+    RosterSource,
     OwnedSupportCard,
     ROSTER_STARS_MAX,
     ROSTER_LIMIT_BREAK_MAX,

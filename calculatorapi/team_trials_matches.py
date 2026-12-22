@@ -166,7 +166,11 @@ def _weeks_of(matches, now):
 
 def _links(user, matches):
     """The site's rows for the runners' game ids, one query each:
-    ({card: Uma}, {import_key: TrainedUma id}), the veterans the caller's own."""
+    ({card: Uma}, {import_key: TrainedUma id}), the veterans the caller's own.
+
+    Only a veteran from the player's file has an import_key, so one added by
+    Partner ID is never linked here: a match gives the game's id alone, which
+    may be the same number as somebody else's veteran (trained_umas._identity)."""
     runners = [runner for match in matches for runner in match["runners"]]
     cards = {runner["card"] for runner in runners}
     keys = {runner["import_key"] for runner in runners if runner["import_key"] is not None}
