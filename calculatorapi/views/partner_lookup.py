@@ -2,7 +2,7 @@
 Looking a veteran up by her Partner ID, the 9 digits the game gives a player to
 share one veteran (notes/partner-lookup-plan.md).
 
-GET  /partner-lookups                {"available": true | false}: would a lookup be taken now?
+GET  /partner-lookups                {"available": true | false}: are lookups set up here?
 POST /partner-lookups                {"partner_id": "012345678"}: put it on the waiting list. 202.
 GET  /partner-lookups/<partner_id>   how that lookup is getting on.
 
@@ -49,6 +49,9 @@ _PARTNER_ID = re.compile(r"[0-9]{9}")
 
 # The game's name for a stat where it isn't the site's.
 _GAME_STAT = {"wit": "wiz"}
+
+# The client's states (partner_lookup.health) in which nobody can ever look anyone up.
+_NOT_SET_UP = ("off", "incomplete")
 
 # Shown to the player as they are (.claude/rules/copy.md).
 _EARLY_ACCESS = "Partner ID lookups are in early access for supporters right now."
@@ -163,7 +166,10 @@ def partner_lookup_list(request):
     if refusal:
         return refusal
     if request.method == "GET":
-        return Response({"available": partner_lookup.is_available()})
+        # Still true while the client rests after a failure: the box stays where
+        # it was, and asking says lookups aren't available right now. A box that
+        # came and went by the minute would look broken.
+        return Response({"available": partner_lookup.health()["state"] not in _NOT_SET_UP})
     return _ask(request)
 
 

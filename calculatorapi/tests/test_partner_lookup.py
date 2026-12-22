@@ -137,13 +137,16 @@ class GateTests(LookupFixture):
 
 class AskTests(LookupFixture):
 
-    def test_available_follows_the_client(self):
+    def test_available_says_whether_lookups_are_set_up(self):
         self.assertEqual(self.client.get(URL).json(), {"available": False})
+        with mock.patch.object(partner_lookup._Setup, "state", "incomplete"):
+            self.assertEqual(self.client.get(URL).json(), {"available": False})
         self.lookups_on(login="refuse")
         self.assertEqual(self.client.get(URL).json(), {"available": True})
         self.settled()
-        # Resting after a failure.
-        self.assertEqual(self.client.get(URL).json(), {"available": False})
+        # Resting after a failure: the box stays, and asking says why.
+        self.assertFalse(partner_lookup.is_available())
+        self.assertEqual(self.client.get(URL).json(), {"available": True})
 
     def test_a_bad_id(self):
         self.lookups_on()

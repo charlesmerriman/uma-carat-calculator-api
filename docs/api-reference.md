@@ -2043,7 +2043,7 @@ route, checked on the server: `403` without it. Nothing here is saved; keeping h
 
 | Route | Body | Returns |
 |---|---|---|
-| `GET /partner-lookups` | | `{"available": true \| false}`: whether a lookup would be taken now. `false` while lookups are off or resting after a failure |
+| `GET /partner-lookups` | | `{"available": true \| false}`: whether lookups are set up. `false` while they are off or a secret is missing. Still `true` while they rest after a failure, when the `POST` answers `503` |
 | `POST /partner-lookups` | `{"partner_id": "012345678"}` | `202` the lookup, below |
 | `GET /partner-lookups/<partner_id>` | | `200` the lookup |
 
