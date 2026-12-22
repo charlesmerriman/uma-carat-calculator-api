@@ -407,7 +407,7 @@ def import_veterans(user, items, replace_account=False):
         # Locks the account row, so two imports at once run one after the other
         # instead of both deleting and re-adding the same veterans.
         CustomUser.objects.select_for_update().get(pk=user.pk)
-        game_account.check_veterans(user, items, replace_account)
+        game_account.check(user, items, replace_account)
         imported, gone = _match_held(_held_by(user).filter(source=TrainedUmaSource.IMPORT), items)
         linked = set(
             PvpRunRunner.objects.filter(trained_uma__in=gone).values_list("trained_uma_id", flat=True)

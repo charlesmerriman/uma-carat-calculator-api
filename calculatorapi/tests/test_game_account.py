@@ -8,6 +8,7 @@ from calculatorapi.models import (
     OwnedSupportCard,
     OwnedUma,
     PvpRunRunner,
+    SupportCard,
     TeamTrialsMatchRunner,
     TrainedUma,
 )
@@ -200,6 +201,14 @@ class RefusalTests(TwoAccountsFixture):
         self.log_run(TrainedUma.objects.get())
         self.run_import()                                                              # she is kept, flagged
         self.assertEqual(self.run_import(self.of(SECOND, 12)).status_code, 200)
+
+    def test_with_no_veterans_the_cards_held_name_the_account(self):
+        """Else the second account's veterans would land beside the first's cards."""
+        OwnedSupportCard.objects.create(
+            user=self.user, support_card=SupportCard.objects.create(name="Kitasan Black"),
+            limit_break=0, source="import", game_data={"viewer_id": FIRST})
+        self.assert_refused(self.run_import(self.of(SECOND, 12)))
+        self.assertEqual(self.run_import(self.of(FIRST, 12)).status_code, 200)
 
     def test_somebody_elses_veterans_are_not_the_known_account(self):
         rival_only = TrainedUma.objects.create(

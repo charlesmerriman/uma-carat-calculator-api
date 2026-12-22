@@ -152,7 +152,7 @@ def import_roster(user, *, umas=None, support_cards=None, replace_account=False)
     with transaction.atomic():
         # Two imports at once run one after the other (trained_umas.import_veterans).
         CustomUser.objects.select_for_update().get(pk=user.pk)
-        game_account.check_roster(user, [*(umas or []), *(support_cards or [])], replace_account)
+        game_account.check(user, [*(umas or []), *(support_cards or [])], replace_account)
         if umas is not None:
             counts["umas"] = _import(OwnedUma, user, "uma", umas, ("stars", "talent_level"))
         if support_cards is not None:

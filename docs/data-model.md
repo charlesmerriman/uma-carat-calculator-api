@@ -1307,9 +1307,8 @@ for CM Runs").
 - **One game account at a time** (`game_account.py`). `import_key` is unique only inside one
   game account, so another account's file is refused (409 `different_account`) unless the
   request says `replace_account: true`. The account the site knows is the player's own
-  `viewer_id` in the `game_data` of an imported veteran that is not flagged; `/roster/import`
-  falls back to an owned support card's when there is no such veteran (the uma file carries no
-  id). No id known, or none in the import: no refusal. The ids are only compared, never in a
+  `viewer_id` in the `game_data` of an imported veteran that is not flagged, or an owned
+  support card's when there is no such veteran (the uma file carries no id). No id known, or none in the import: no refusal. The ids are only compared, never in a
   refusal or a log. After a replacement, a veteran kept for a logged run can share her number with a new
   one: **a lookup by `import_key` takes the unflagged row** (`team_trials_matches._links`), and
   importing the first account again finds the kept one and unflags her.

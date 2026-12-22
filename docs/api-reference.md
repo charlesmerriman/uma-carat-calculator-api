@@ -1988,8 +1988,7 @@ veterans an account keeps** (owner, 2026-10-26).
 **Another game account's file** (`game_account.py`) is **`409 {"error": "<one sentence>", "code":
 "different_account"}`** and nothing is written, on this route and on `POST /roster/import`: the
 `viewer_id` in the items' `game_data` is not the one on the veterans already imported (not
-counting `missing_from_import`; the roster falls back to an owned support card's when there are
-none). Ask the player, then send the same body with `replace_account: true`. Items without an id
+counting `missing_from_import`), or on an owned support card when there are none. Ask the player, then send the same body with `replace_account: true`. Items without an id
 (all of `card_data.json`), or an account holding none, are never refused. Items carrying two
 different ids are `400` with `code: "mixed_accounts"`, `replace_account` or not. Neither id is
 ever in the answer. A refusal spends one of the 30 an hour. Because of a replacement two

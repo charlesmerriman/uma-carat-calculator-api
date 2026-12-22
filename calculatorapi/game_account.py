@@ -78,38 +78,27 @@ def _id_in(rows):
     return _whole_id(next(iter(found), None))
 
 
-def _veterans_id(user):
-    """THE ACCOUNT THE SITE KNOWS: the id on an imported veteran. Not one flagged
-    `missing_from_import`: she may be left from the account before this one."""
+def _known_id(user):
+    """THE ACCOUNT THE SITE KNOWS, or None: the id on an imported veteran, or, when
+    there is none, on an owned support card. Two queries at most.
+
+    Not a veteran flagged `missing_from_import`: she may be left from the account
+    before this one. Never the umas: their file carries no id. A card edited by
+    hand still counts, since the edit keeps its `game_data`."""
     return _id_in(TrainedUma.objects.filter(
         user=user, source=TrainedUmaSource.IMPORT, missing_from_import=False,
-    ))
+    )) or _id_in(OwnedSupportCard.objects.filter(user=user))
 
 
-def _roster_id(user):
-    """The known account, or for a Collection with no imported veterans the id on
-    an owned support card. Never the umas: their file carries no id. A card edited
-    by hand still counts, since the edit keeps its `game_data`."""
-    return _veterans_id(user) or _id_in(OwnedSupportCard.objects.filter(user=user))
+def check(user, items, replace_account=False):
+    """AccountRefused when this import may not be written. `items` is every row the
+    request sends, from any of the three files. Call it with the account row locked,
+    so two imports at once can't both pass.
 
-
-def _check(import_id, known_id, user, replace_account):
+    A Collection that names no account takes any file: there is nothing to protect."""
+    import_id = _import_id(items)
     if import_id is None or replace_account:
         return
-    known = known_id(user)
+    known = _known_id(user)
     if known is not None and known != import_id:
         raise DifferentAccount
-
-
-def check_veterans(user, items, replace_account=False):
-    """AccountRefused when this veteran import may not be written. Call it with
-    the account row locked, so two imports at once can't both pass. One query at most.
-
-    An account with no imported veterans takes any file: there is none to protect."""
-    _check(_import_id(items), _veterans_id, user, replace_account)
-
-
-def check_roster(user, items, replace_account=False):
-    """The same for umas and support cards (`items`: every row the request sends,
-    both lists together). Two queries at most."""
-    _check(_import_id(items), _roster_id, user, replace_account)
