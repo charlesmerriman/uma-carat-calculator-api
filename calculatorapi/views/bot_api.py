@@ -55,6 +55,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
+import partner_lookup
 from calculatorapi import (
     announcements,
     database_stats,
@@ -371,6 +372,10 @@ def bot_blocked_term(request):
 # database:<yyyymmdd>     one Monday post of the database's numbers per week
 # deploy:<uuid>           one #calc-dev-log line per DigitalOcean deployment
 # announce:<moment key>   one post per banner/event milestone (announcements.py)
+# lookups:stopped         held from the line saying Partner ID lookups stopped to the one
+#                         saying they work again. The one claim that is given back AFTER a
+#                         post, so its message is never recorded (bot/bot/lookups.py)
+# lookups:token-<yyyymmdd>  one warning per Steam token, named by the day it runs out
 _DIGITS = r"[0-9]{5,25}"
 WORKER_KEYS = {
     "promote": _DIGITS,
@@ -380,6 +385,7 @@ WORKER_KEYS = {
     "database": r"[0-9]{8}",
     "deploy": r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
     "announce": r"(banner|cm|loh|campaign|legend_races)-[0-9]{1,12}-[a-z_]{4,40}",
+    "lookups": r"stopped|token-[0-9]{8}",
 }
 WORKER_KEY_PREFIXES = tuple(f"{prefix}:" for prefix in WORKER_KEYS)
 _SNOWFLAKE = re.compile(f"^{_DIGITS}$")
@@ -516,14 +522,25 @@ def bot_digest(request):  # pylint: disable=unused-argument
 
 # ── The health snapshot (middleware.py) ────────────────────────────────────
 
+def _partner_lookup_health():
+    """How the Partner ID lookups are doing (partner_lookup.health: a state,
+    counts, codes and dates, nothing about a person), or None if that fails.
+    The alert this feeds is about the whole site, so it never costs the answer."""
+    try:
+        return partner_lookup.health()
+    except Exception as error:
+        logger.warning("Partner lookup health failed: %s", type(error).__name__)
+        return None
+
+
 @bot_route(["GET"])
 def bot_health(request):
     """GET /bot/health?minutes=5: what the API has been busy with, for the
     health alert. Per route PATTERN, never a raw path (so no plan or post ids),
     over the last `minutes` (1 to WINDOW_MINUTES): requests, total and slowest
     time, database time and queries; plus how many requests are in progress,
-    whether the guest payload is cached, and the database's connections right
-    now (database_stats.activity). Aggregates only, and only this process's
+    whether the guest payload is cached, the database's connections right now
+    (database_stats.activity), and the Partner ID lookups' state. Aggregates only, and only this process's
     (middleware.py says why that is the whole picture today)."""
     try:
         minutes = int(request.query_params.get("minutes", 5))
@@ -538,6 +555,7 @@ def bot_health(request):
     snapshot["minutes"] = minutes
     snapshot["payload_cached"] = public_payload_cache.is_cached()
     snapshot["database"] = database_stats.activity()
+    snapshot["partner_lookup"] = _partner_lookup_health()
     return Response(snapshot)
 
 

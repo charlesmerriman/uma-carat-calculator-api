@@ -372,7 +372,8 @@ class BotMessageTests(GalleryFixture):
         # The keys bot/bot/ builds. One the site doesn't know is a 404, and the
         # worker then never posts that message.
         for key in ("weekly:20261221", "digest:20261221", "database:20261221",
-                    "deploy:6c058011-003f-4a2a-bab7-8ff7491d1cd0", "announce:banner-12-starts"):
+                    "deploy:6c058011-003f-4a2a-bab7-8ff7491d1cd0", "announce:banner-12-starts",
+                    "lookups:stopped", "lookups:token-20270121"):
             with self.subTest(key=key):
                 self.assertEqual(self.claim(key=key).status_code, 201)
 
@@ -578,6 +579,8 @@ class WorkerKeyShapeTests(GalleryFixture):
             ("weekly:2026102", 404),
             ("promote:abcdef", 404),
             ("upnext:", 404),
+            ("lookups:token-2027", 404),
+            ("lookups:other", 404),
         ):
             with self.subTest(key=key):
                 self.assertEqual(self.claim(key), expected)

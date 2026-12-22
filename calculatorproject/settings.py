@@ -571,6 +571,11 @@ REST_FRAMEWORK = {
         # apart, so 12 an hour at most. This is for the browser that doesn't.
         "veteran_import": "30/hour",
         "roster_import": "30/hour",
+        # Asking for a veteran by Partner ID (views/partner_lookup.py, POST only:
+        # the page asks how it is getting on once a second, unthrottled). Ten in
+        # ten minutes: the game takes about 30 a minute for the whole site.
+        # Seconds, because DRF has no rate per ten minutes (PartnerLookupThrottle).
+        "partner_lookup": "10/600s",
         # The /plan/<id> share page (views/plan_share.py), for the same reason.
         "plan_share": "600/hour",
         # The /guide/<kind>-<id> share page (views/guide_share.py), likewise.
@@ -1039,6 +1044,16 @@ CACHES = {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "LOCATION": "pvp-guides",
         "OPTIONS": {"MAX_ENTRIES": 64},
+    },
+    # Who has looked up how many Partner IDs in the last ten minutes
+    # (views/partner_lookup.py PartnerLookupThrottle): one key of at most ten
+    # times per account. The veterans found are NOT here: partner_lookup/ keeps
+    # those itself. Its own alias so it never crowds "default". Same
+    # single-process caveat.
+    "partner-lookup": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "partner-lookup",
+        "OPTIONS": {"MAX_ENTRIES": 2000},
     },
     # The per-visitor request counters (calculatorapi/rate_limit.py), two or
     # three tiny keys per active visitor. Its own alias, like "gallery", so they
