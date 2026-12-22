@@ -171,9 +171,9 @@ but not sent here: the race page reads them as a tally, from its own route
 reads this list too):
 
     GET /team-trials/matches/skills
-    {runners: [{import_key, race, skills: [[id, fired, of], ...]}]}
+    {runners: [{import_key, card, race, skills: [[id, fired, of], ...]}]}
 
-per veteran and race over the same newest 500, `of` the matches she carried
+per veteran (her number and her outfit) and race over the same newest 500, `of` the matches she carried
 the skill in and `fired` how many of those it fired in. A match with no
 replay is left out (team_trials_matches.skill_tally). `?since=YYYY-MM-DD`
 keeps only the matches, of those 500, whose `week_start` is that day or later;

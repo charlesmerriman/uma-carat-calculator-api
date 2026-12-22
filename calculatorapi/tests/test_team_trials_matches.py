@@ -399,6 +399,21 @@ class MatchSkillTallyTests(MatchFixture):
             (7001, "mile"): [[10, 1, 1]], (7001, "long"): [[10, 0, 1]], (7002, "sprint"): [[10, 1, 1]],
         })
 
+    def test_one_number_two_outfits(self):
+        """Two game accounts' veterans can share a number: each keeps her own count."""
+        self.posted(
+            self.match(LAST_TUESDAY, runners=[self.ran(self.maruzensky, 7001, [10], [10])]),
+            self.match(THIS_TUESDAY, runners=[
+                self.ran(self.oguri, 7001, [10], []), self.ran(self.gold_ship, 7003, [30], [30], position=2),
+            ]),
+        )
+        rows = self.client.get("/team-trials/matches/skills").json()["runners"]
+        self.assertCountEqual([(row["import_key"], row["card"], row["skills"]) for row in rows], [
+            (7001, self.maruzensky.game_id, [[10, 1, 1]]),
+            (7001, self.oguri.game_id, [[10, 0, 1]]),
+            (7003, self.gold_ship.game_id, [[30, 1, 1]]),
+        ])
+
     def test_what_is_left_out(self):
         """A runner with no veteran, a fired skill she does not carry, a skill fired twice."""
         self.posted(self.match(THIS_TUESDAY, runners=[

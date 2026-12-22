@@ -77,10 +77,15 @@ def skill_tally(user, since=None):
     U5), and the two must be over the same matches. A week that has not
     started holds none.
 
-    Returns [{import_key, race, skills: [[id, fired, of], ...]}]: `of` is the
+    Returns [{import_key, card, race, skills: [[id, fired, of], ...]}]: `of` is the
     matches she carried the skill in, `fired` how many of those it fired in.
     Skills in the order she carries them in her newest match (the game lists
     her unique first); the page orders them for showing.
+
+    A VETERAN IS HER NUMBER AND HER OUTFIT (`card`). The numbers are small and
+    each game account counts from the start, and an account whose Collection was
+    replaced by another's keeps its matches: by number alone, the old account's
+    games would count for the new one's veteran.
 
     A MATCH WITH NO REPLAY IS LEFT OUT. The page sends `fired: []` for every
     runner when a file's replay could not be read, and nothing else marks it,
@@ -101,22 +106,22 @@ def skill_tally(user, since=None):
         runners = runners.filter(match__played_at__gte=team_trials_weeks.opens_at(since))
     rows = (
         runners.order_by("-match__played_at", "race", "position")
-        .values_list("match_id", "import_key", "race", "skills", "fired")
+        .values_list("match_id", "import_key", "card", "race", "skills", "fired")
     )
     by_match = {}
-    for match_id, import_key, race, skills, fired in rows:
-        by_match.setdefault(match_id, []).append((import_key, race, skills, fired))
+    for match_id, *runner in rows:
+        by_match.setdefault(match_id, []).append(runner)
 
     tally = {}
     for runners in by_match.values():
-        if not any(fired for _, _, _, fired in runners):
+        if not any(fired for *_, fired in runners):
             continue
-        for import_key, race, skills, fired in runners:
-            if import_key is None:
+        for *veteran, skills, fired in runners:
+            if veteran[0] is None:
                 continue
             fired = set(fired)
             # {skill id: [fired, of]}; a dict keeps the first-seen order (her newest match's).
-            counts = tally.setdefault((import_key, race), {})
+            counts = tally.setdefault(tuple(veteran), {})
             for skill_id, _level in skills:
                 count = counts.setdefault(skill_id, [0, 0])
                 count[1] += 1
@@ -124,8 +129,11 @@ def skill_tally(user, since=None):
                     count[0] += 1
 
     return [
-        {"import_key": import_key, "race": race, "skills": [[skill_id, *count] for skill_id, count in counts.items()]}
-        for (import_key, race), counts in tally.items()
+        {
+            "import_key": import_key, "card": card, "race": race,
+            "skills": [[skill_id, *count] for skill_id, count in counts.items()],
+        }
+        for (import_key, card, race), counts in tally.items()
     ]
 
 

@@ -51,7 +51,7 @@ from django.core.cache import caches
 CACHE_ALIAS = "pvp-guides"
 GENERATION_KEY = "pvp_guide:generation"
 # Bump the version suffix when the body's SHAPE changes.
-BODY_KEY = "pvp_guide:body:v1:{generation}:{guide_id}:{version}:{updated_at}:{preview}:{origin}"
+BODY_KEY = "pvp_guide:body:v2:{generation}:{guide_id}:{version}:{updated_at}:{preview}:{origin}"
 
 # Backstop only, as in pvp_catalogue_cache.py: it bounds how stale a body can
 # be after a write nothing here saw, and how long "out on Global" can lag.

@@ -59,7 +59,7 @@ from calculatorapi.models import (
     UmaSkillSource,
 )
 from calculatorapi.models.pvp_guide import STYLE_RANK, find_skill_mentions, find_uma_mentions
-from calculatorapi.models.skill import skill_families
+from calculatorapi.models.skill import skill_families, total_costs
 from calculatorapi.skill_types import skill_type
 from calculatorapi.views.pvp_catalogue import APTITUDE_FIELDS
 
@@ -209,6 +209,9 @@ class _SkillSerializer(serializers.ModelSerializer):
     # two facts GET /skills sends, so the card reads alike on a guide and in
     # the Encyclopedia.
     type = serializers.SerializerMethodField()
+    # `cost` plus the whites under it, or null when there are none
+    # (models.skill.total_costs), one query for the guide (context["total_costs"]).
+    total_cost = serializers.SerializerMethodField()
 
     class Meta:
         model = Skill
@@ -218,11 +221,14 @@ class _SkillSerializer(serializers.ModelSerializer):
             "id", "game_id", "name", "description", "image", "rarity", "unique_of", "is_inherited",
             "version", "tier", "is_evolved", "versions",
             "availability", "uses_translation", "readable", "sources",
-            "cost", "type",
+            "cost", "total_cost", "type",
         )
 
     def get_type(self, obj):
         return skill_type(obj.icon_id, obj.effects)
+
+    def get_total_cost(self, obj):
+        return self.context.get("total_costs", {}).get(obj.id)
 
     def get_readable(self, obj):
         return skill_text.describe(obj, self.context["text"])
@@ -548,6 +554,7 @@ def serialize_guide(guide, request=None, *, comment_counts=True):
             [row.uma_id for row in guide.uma_recommendations.all()]
         ),
         "versions": skill_families(skills),
+        "total_costs": total_costs(skills),
         "text": skill_text.context_from_database(),
         "sources": _sources(skill_ids),
     }
