@@ -33,6 +33,8 @@ guesses from the shape of the numbers, worded that way:
   rush (2026-10-20/21/26/27 and 11-10). Names the biggest one-hour climb since
   the last restart and how busy the CPU was then.
 * CPU: compared with the same time yesterday, and the daily 15:00 UTC peak.
+* Memory and CPU: whether the Partner ID lookup client was running at the last
+  look (lookups.py). It shares the API's process, so it is one suspect.
 * Restart: a deploy rolling out (not a crash), else memory or CPU maxed out
   just before, else "look at the crash log".
 """
@@ -319,9 +321,11 @@ def explain_restart(memory, cpu, restart_ts, during_deploy):
 # ── The posts ──
 
 
-def render_memory(memory, cpu, route_lines=()):
+def render_memory(memory, cpu, route_lines=(), lookup_line=None):
     now_value = memory[-1][1]
     lines = explain_memory(memory, cpu)
+    if lookup_line:
+        lines.append(lookup_line)
     # The busiest routes are the last 5 minutes: they explain a jump happening
     # now, not a creep built up over a day.
     if is_fast_jump(memory) and route_lines:
@@ -329,8 +333,10 @@ def render_memory(memory, cpu, route_lines=()):
     return discord.Embed(title=f"API memory is high ({now_value:.0f}%)", description="\n".join(lines), colour=AMBER)
 
 
-def render_cpu(cpu, now_ts, hour, route_lines=()):
+def render_cpu(cpu, now_ts, hour, route_lines=(), lookup_line=None):  # pylint: disable=too-many-arguments
     lines = explain_cpu(cpu, now_ts, hour)
+    if lookup_line:
+        lines.append(lookup_line)
     if route_lines:
         lines += ["", *route_lines]
     return discord.Embed(title=f"API CPU is high ({cpu[-1][1]:.0f}%)", description="\n".join(lines), colour=AMBER)

@@ -73,7 +73,14 @@ repeated it.
   for 5 minutes, any restart). ONE post per episode with the likely reason (a fast jump, a
   creep since the last restart and its biggest climb, the daily peak or a busier-than-yesterday
   rush, out of memory before a restart), and ONE line when it's back under 75% memory / 70% CPU,
-  so a number hovering at 80% posts once. Only a crash pings `@Web Developer`.
+  so a number hovering at 80% posts once. Only a crash pings `@Web Developer`. A memory or CPU
+  warning also says whether the Partner ID lookup client was running.
+- **Partner ID lookups** every 45 seconds (`bot/lookups.py`), from `GET bot/health`: ONE line when
+  they stop (the client is backing off, or its settings are incomplete), ONE when they work again,
+  and one warning when the Steam token has under 30 days left. A back-off ends by itself, so
+  "work again" is a newer `last_success`, never the state. The site holds whether a stop is open
+  (claimed as `lookups:stopped`), so a deploy or a restart neither repeats the first line nor loses
+  the second. Switched off: silent. No pings.
 - **Deploy news** in `#calc-dev-log` (`DISCORD_DEVLOG_CHANNEL_ID`): one line per finished
   deploy (live, failed, cancelled), polled every 2 minutes. Needs `DO_API_TOKEN` (a
   READ-ONLY token: custom scopes app read + monitoring read, never the admin's) and
