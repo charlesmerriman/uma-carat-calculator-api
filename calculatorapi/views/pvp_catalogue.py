@@ -14,7 +14,8 @@ Fetched once by the builder the first time a picker opens, never on /app load.
                    rarity, title, character_id (the game's 4-digit character,
                    null when unknown), group_members (a group card's umas, by
                    name; [] on any other card), on_global, released_at and
-                   skills [{skill, source}]
+                   skills [{skill, source}]. A card NOT out on Global also
+                   has gold_skills (below)
     skills         skills ON GLOBAL only: id, name, description, image,
                    rarity, tier, group_id, cost, game_id, version (the
                    label "○ white" / "◎ gold" / ..., for the guide editor)
@@ -61,9 +62,21 @@ cards on no banner, the launch roster and event rewards, which have no release
 date: on global means out, otherwise "Not on global yet". Links are shipped
 for on-global cards only, so the builder never counts a JP card's skills.
 
-Built from plain values() queries rather than serializers: five queries for
-the whole catalogue, and a few thousand junction rows that a nested
-serializer would walk one by one.
+GOLD SKILLS OF A CARD NOT OUT YET
+---------------------------------
+`gold_skills` is on a card that is not out on Global, and only there: the gold
+skills it will give, hints before events, each once, [] when it gives none.
+Whole rows, not links, because most of them are not in `skills` (Global's
+only): id, game_id, name (Skill.shown_name: global's, else UmaTL's, else the
+Japanese one), image, rarity, tier, version, is_evolved, availability, cost and
+uses_translation (credit UmaTL where the name is drawn). The Team Trials
+planner draws them, since it plans with cards a player will have later.
+A field of its own so `skills` keeps its promise: the team builder, the skill
+search, the veteran form and the guide editor read that one as Global only.
+
+Built from plain values() queries rather than serializers: one query per
+table for the whole catalogue (never one per card), and a few thousand
+junction rows that a nested serializer would walk one by one.
 """
 
 import json
@@ -77,7 +90,16 @@ from rest_framework.decorators import api_view, permission_classes
 
 from calculatorapi import character_colours, pvp_catalogue_cache
 from calculatorapi.global_release import game_release_passed, released_cards, released_umas
-from calculatorapi.models import CharacterNicknames, Skill, SupportCard, SupportCardSkill, Uma, UmaSkill
+from calculatorapi.models import (
+    CharacterNicknames,
+    Skill,
+    SkillRarity,
+    SupportCard,
+    SupportCardSkill,
+    SupportCardSkillSource,
+    Uma,
+    UmaSkill,
+)
 
 # The uma's ten aptitude columns, keyed by the short names the client uses.
 APTITUDE_FIELDS = (
@@ -94,6 +116,42 @@ def image_url(name):
 
 
 _url = image_url
+
+
+def upcoming_golds(out_cards):
+    """The gold skills of every card not out on Global: {card id: [row, ...]},
+    hints before events, each skill once. Two queries whatever the number of
+    cards. See "GOLD SKILLS OF A CARD NOT OUT YET" in the module docstring."""
+    rows = {
+        skill.id: {
+            "id": skill.id,
+            "game_id": skill.game_id,
+            "name": skill.shown_name,
+            "image": _url(skill.image.name if skill.image else ""),
+            "rarity": skill.rarity,
+            "tier": skill.tier,
+            "version": skill.version_label,
+            "is_evolved": skill.evolves_from_id is not None,
+            "availability": skill.availability,
+            "cost": skill.cost,
+            "uses_translation": skill.uses_translation,
+        }
+        for skill in Skill.objects.shown().filter(rarity=SkillRarity.GOLD)
+    }
+    golds = defaultdict(list)
+    links = (
+        SupportCardSkill.objects.filter(skill_id__in=rows)
+        .exclude(support_card_id__in=out_cards)
+        .order_by("support_card_id", "skill_id")
+        .values_list("support_card_id", "skill_id", "source")
+    )
+    # Hints first by name: sorted as text, "event" would come before "hint".
+    # The sort is stable, so each half keeps the query's order.
+    for card_id, skill_id, _source in sorted(links, key=lambda link: link[2] != SupportCardSkillSource.HINT):
+        # A skill a card both hints and gives by event is one skill.
+        if rows[skill_id] not in golds[card_id]:
+            golds[card_id].append(rows[skill_id])
+    return golds
 
 
 def build_catalogue():
@@ -138,6 +196,8 @@ def build_catalogue():
         card_skills[row["support_card_id"]].append(
             {"skill": row["skill_id"], "source": row["source"]}
         )
+
+    golds = upcoming_golds(out_cards)
 
     umas = []
     # Trainees only: a casual outfit or an NPC is a picture, not a racer (Uma.trainees).
@@ -197,6 +257,8 @@ def build_catalogue():
         # A stand-in ("your best SSR Speed card"): always out, see SupportCard.
         card["placeholder"] = card.pop("is_placeholder")
         card["skills"] = card_skills.get(card["id"], [])
+        if not card["on_global"]:
+            card["gold_skills"] = golds.get(card["id"], [])
         support_cards.append(card)
 
     return {

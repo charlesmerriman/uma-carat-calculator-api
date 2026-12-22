@@ -25,10 +25,10 @@ from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import RELEASED_ON_GLOBAL, make_user
 
 
-def make_skill(name, game_id, description="Does a thing.", availability="global"):
+def make_skill(name, game_id, description="Does a thing.", availability="global", rarity=1, tier=1):  # pylint: disable=too-many-arguments,too-many-positional-arguments
     return Skill.objects.create(
         name=name, game_id=game_id, description=description, availability=availability,
-        rarity=1, group_id=game_id // 10, tier=1, icon_id=10011,
+        rarity=rarity, group_id=game_id // 10, tier=tier, icon_id=10011,
     )
 
 
@@ -197,6 +197,72 @@ class CatalogueTests(CalculatorTestCase):  # pylint: disable=too-many-public-met
             body["support_cards"][0]["skills"],
             [{"skill": self.on_global.id, "source": "hint"}],
         )
+
+    def upcoming_card(self, **links):
+        """A card not out on Global, with `links` {source: [skills]}."""
+        card = SupportCard.objects.create(name="Later Card", game_id=30300, image="support_cards/30300.png")
+        for source, skills in links.items():
+            for skill in skills:
+                SupportCardSkill.objects.create(support_card=card, skill=skill, source=source)
+        return card
+
+    def card_named(self, name):
+        return next(card for card in self.fetch()["support_cards"] if card["name"] == name)
+
+    def test_a_card_not_out_sends_its_golds_hints_first_each_once(self):
+        # Made event-first, so neither the id order nor the source's spelling
+        # ("event" sorts before "hint") puts the hint first by luck.
+        by_event = make_skill("Clean Sweep", 200031, availability="jp", rarity=2, tier=2)
+        by_hint = make_skill("Daring Strike", 200041, rarity=2, tier=2)
+        self.upcoming_card(event=[by_event, by_hint], hint=[by_hint, self.on_global, self.jp_only])
+        card = self.card_named("Later Card")
+        self.assertEqual([gold["name"] for gold in card["gold_skills"]], ["Daring Strike", "Clean Sweep"])
+        self.assertEqual(card["gold_skills"][1], {
+            "id": by_event.id, "game_id": 200031, "name": "Clean Sweep", "image": None,
+            "rarity": 2, "tier": 2, "version": "◎ gold", "is_evolved": False,
+            "availability": "jp", "cost": None, "uses_translation": False,
+        })
+        # `skills` stays what it was: nothing for a card not out, Global's alone in the table.
+        self.assertEqual(card["skills"], [])
+        self.assertNotIn("Clean Sweep", [skill["name"] for skill in self.fetch()["skills"]])
+
+    def test_a_card_not_out_with_no_gold_says_none(self):
+        self.upcoming_card(hint=[self.on_global])
+        self.assertEqual(self.card_named("Later Card")["gold_skills"], [])
+
+    def test_a_global_card_sends_no_golds_and_no_skill_not_on_global(self):
+        gold = make_skill("Clean Sweep", 200031, availability="jp", rarity=2, tier=2)
+        SupportCardSkill.objects.create(support_card=self.card, skill=gold, source="event")
+        card = self.card_named("Kitasan Black")
+        self.assertNotIn("gold_skills", card)
+        self.assertEqual(card["skills"], [{"skill": self.on_global.id, "source": "hint"}])
+
+    def test_a_translated_gold_is_flagged_and_a_japanese_one_is_not(self):
+        translated = make_skill("", 200031, availability="jp", rarity=2, tier=2)
+        Skill.objects.filter(pk=translated.pk).update(translated_name="Clean Sweep", jp_name="一掃")
+        japanese = make_skill("", 200041, availability="jp", rarity=2, tier=2)
+        Skill.objects.filter(pk=japanese.pk).update(jp_name="当機立断")
+        # No name in any language: never sent (Skill.objects.shown).
+        nameless = make_skill("", 200051, availability="jp", rarity=2, tier=2)
+        self.upcoming_card(hint=[translated, japanese, nameless])
+        self.assertEqual(
+            [(gold["name"], gold["uses_translation"]) for gold in self.card_named("Later Card")["gold_skills"]],
+            [("Clean Sweep", True), ("当機立断", False)],
+        )
+
+    def test_the_golds_cost_the_same_queries_for_any_number_of_cards(self):
+        gold = make_skill("Clean Sweep", 200031, availability="jp", rarity=2, tier=2)
+        self.upcoming_card(hint=[gold])
+        with CaptureQueriesContext(connection) as one:
+            self.fetch()
+        for number in range(3):
+            card = SupportCard.objects.create(
+                name=f"Card {number}", game_id=30400 + number, image="support_cards/x.png",
+            )
+            SupportCardSkill.objects.create(support_card=card, skill=gold, source="hint")
+        with CaptureQueriesContext(connection) as four:
+            self.fetch()
+        self.assertEqual(len(one), len(four))
 
     def test_a_skill_carries_every_other_name_for_search(self):
         Skill.objects.filter(pk=self.on_global.pk).update(translated_name="Ground Work", jp_name="下準備")
