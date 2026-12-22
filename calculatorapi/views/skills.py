@@ -36,7 +36,7 @@ from rest_framework.decorators import api_view, permission_classes
 from calculatorapi import character_colours, skill_text, skills_cache
 from calculatorapi.global_release import released_cards, released_umas
 from calculatorapi.models import Skill, SupportCardSkill, UmaSkill
-from calculatorapi.models.skill import SkillRarity, SkillTier, skill_families
+from calculatorapi.models.skill import SkillRarity, SkillTier, skill_families, total_costs
 from calculatorapi.models.uma import layers_from_names
 from calculatorapi.skill_tags import skill_tags
 from calculatorapi.skill_types import skill_type
@@ -316,6 +316,8 @@ def build_detail(skill, shared):
     pair = _shown().filter(game_id=pair_id).first() if pair_id else None
     return {
         **summary(skill),
+        # With the whites under it, as on a guide (total_costs); null when there are none.
+        "total_cost": total_costs([skill]).get(skill.pk),
         "other_names": skill.search_names,
         "owners": owners.of(skill.game_id),
         "owner_umas": (owner_umas := owners.umas_of(skill.game_id)),
