@@ -1,7 +1,7 @@
 """
 GET    /roster          what the caller owns: {umas: [...], support_cards: [...]}.
 PATCH  /roster          grid edits: {umas?: [change], support_cards?: [change]}.
-POST   /roster/import   a game export's umas and/or cards; plain or gzipped JSON.
+POST   /roster/import   a game export's umas and/or cards; plain or gzipped JSON. 30 an hour.
 DELETE /roster/umas     start over: every owned uma removed.
 DELETE /roster/support-cards   the same for cards.
 
@@ -32,7 +32,7 @@ A refusal is a 400 with {"error": "<one sentence for the player>"}.
 import json
 
 from rest_framework import permissions, serializers, status
-from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.decorators import api_view, parser_classes, permission_classes, throttle_classes
 from rest_framework.response import Response
 
 from calculatorapi import roster
@@ -43,7 +43,7 @@ from calculatorapi.models import (
     TRAINED_UMA_GAME_DATA_MAX_BYTES,
 )
 from calculatorapi.views.pvp_team import _first_error
-from calculatorapi.views.trained_uma import GzipJSONParser
+from calculatorapi.views.trained_uma import GzipJSONParser, ImportThrottle
 
 # Far past the catalogue (a few hundred umas, several hundred cards): it only
 # stops a crafted request, never a real collection.
@@ -108,6 +108,12 @@ class _ImportInput(serializers.Serializer):  # pylint: disable=abstract-method
     support_cards = _CardItem(many=True, required=False, max_length=_LIST_MAX)
 
 
+class RosterImportThrottle(ImportThrottle):
+    """Counted apart from the veterans' import (trained_uma.ImportThrottle)."""
+
+    scope = "roster_import"
+
+
 def _bad_request(message):
     return Response({"error": message}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -150,6 +156,7 @@ def roster_detail(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
 @parser_classes([GzipJSONParser])
+@throttle_classes([RosterImportThrottle])
 def roster_import(request):
     payload = _ImportInput(data=request.data)
     if not payload.is_valid():

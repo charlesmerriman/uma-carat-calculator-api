@@ -5,7 +5,7 @@ GET    /trained-umas/<id>     one veteran.
 PATCH  /trained-umas/<id>     change it (a game veteran: its label and note only).
 DELETE /trained-umas/<id>     delete it; a team or run linking it keeps its uma.
 GET    /trained-umas/details?ids=1,2,3   many veterans, each as GET /trained-umas/<id> gives her.
-POST   /trained-umas/import   write a game export: {items: [...]}; see trained_umas.import_veterans.
+POST   /trained-umas/import   write a game export: {items: [...]}; see trained_umas.import_veterans. 30 an hour.
 POST   /trained-umas/lookup   add one found by her Partner ID: the body is ONE import item, bare.
                               201 her, 200 the one already held; see trained_umas.add_lookup.
 
@@ -67,7 +67,7 @@ import re
 import zlib
 
 from rest_framework import permissions, serializers, status
-from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.decorators import api_view, parser_classes, permission_classes, throttle_classes
 from rest_framework.exceptions import ParseError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
@@ -82,6 +82,7 @@ from calculatorapi.models import (
     TRAINED_UMA_STAT_MAX,
     TrainedUma,
 )
+from calculatorapi.views.gallery import GalleryThrottle
 from calculatorapi.views.pvp_team import _first_error
 
 _NOT_FOUND = {"error": "Veteran not found"}
@@ -127,6 +128,15 @@ class GzipJSONParser(JSONParser):  # pylint: disable=too-few-public-methods
 
 
 # ── Input ────────────────────────────────────────────────────────────────────
+
+class ImportThrottle(GalleryThrottle):
+    """An import is the Collection's one heavy write, so it is counted per
+    account (settings, DEFAULT_THROTTLE_RATES). Checked before the body is
+    read: a refused import is never unpacked. views/roster.py has its own scope,
+    so saving all three files counts once on each."""
+
+    scope = "veteran_import"
+
 
 def _aptitude_field():
     return serializers.IntegerField(min_value=1, max_value=8, allow_null=True, required=False, default=None)
@@ -378,6 +388,7 @@ def trained_uma_details(request):
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
 @parser_classes([GzipJSONParser])
+@throttle_classes([ImportThrottle])
 def trained_uma_import(request):
     payload = _ImportInput(data=request.data)
     if not payload.is_valid():

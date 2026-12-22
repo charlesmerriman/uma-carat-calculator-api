@@ -564,6 +564,13 @@ REST_FRAMEWORK = {
         # rate, and starting a guide or starting over, a handful an hour.
         "community_guide_save": "1200/hour",
         "community_guide_action": "60/hour",
+        # A game export written into the Collection (views/trained_uma.py
+        # ImportThrottle), each route counted apart. One veteran import rewrites
+        # every imported veteran and all their skills. A person imports a few
+        # times a day; the web's folder watch spaces its own saves 5 minutes
+        # apart, so 12 an hour at most. This is for the browser that doesn't.
+        "veteran_import": "30/hour",
+        "roster_import": "30/hour",
         # The /plan/<id> share page (views/plan_share.py), for the same reason.
         "plan_share": "600/hour",
         # The /guide/<kind>-<id> share page (views/guide_share.py), likewise.

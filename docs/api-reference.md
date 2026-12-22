@@ -1941,7 +1941,7 @@ included.
 | `GET /trained-umas/details?ids=1,2,3` | | a list of veterans, each exactly as `GET /trained-umas/<id>` returns her (`game_data` and `sparks` included), newest first. See "The batch" below |
 | `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` and `note` only; nobody changes `uma` |
 | `DELETE /trained-umas/<id>` | | `204`. Teams and runs that linked it keep their uma, link `null` |
-| `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}]}`, plain or gzipped | `{created, updated, removed, kept, veterans}` |
+| `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}]}`, plain or gzipped | `{created, updated, removed, kept, veterans}`. 30 an hour per account, then `429` |
 | `POST /trained-umas/lookup` | one import item, bare: `{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data}` | `201` the saved veteran (`source: "lookup"`), `200` the one already held. Early access: `403` without it. See "A veteran by Partner ID" below |
 
 A veteran:
@@ -2032,7 +2032,7 @@ What a signed-in player owns, for the Collection's Umas and Support cards tabs
 |---|---|---|
 | `GET /roster` | | `{umas: [uma], support_cards: [card]}` |
 | `PATCH /roster` | `{umas?: [{uma, owned, stars?, talent_level?}], support_cards?: [{support_card, owned, limit_break?, spare_copies?}]}` | the roster. `owned: false` removes the row; every change applies or none does |
-| `POST /roster/import` | `{umas?: [{uma, stars?, talent_level?, game_data?}], support_cards?: [{support_card, limit_break, spare_copies?, game_data?}]}`, plain or gzipped | `{umas?: counts, support_cards?: counts, roster}`, counts `{added, updated, removed}` per list sent |
+| `POST /roster/import` | `{umas?: [{uma, stars?, talent_level?, game_data?}], support_cards?: [{support_card, limit_break, spare_copies?, game_data?}]}`, plain or gzipped | `{umas?: counts, support_cards?: counts, roster}`, counts `{added, updated, removed}` per list sent. 30 an hour per account, counted apart from the veterans' import, then `429` |
 | `DELETE /roster/umas`, `DELETE /roster/support-cards` | | the roster, that list emptied (start over) |
 
 `uma` = `{uma, stars, talent_level, source, obtained_at, hint_levels}`; `card` = `{support_card,
