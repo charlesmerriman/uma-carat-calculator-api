@@ -62,7 +62,7 @@ Sign-in there is real: signed in, a save writes to the live database under your 
 python manage.py test --parallel                                     # the whole suite
 python manage.py test calculatorapi.tests.test_ledger                # one module
 python manage.py test calculatorapi.tests.test_ledger.LedgerTests    # one class
-pylint calculatorapi/ calculatorproject/
+pylint calculatorapi/ calculatorproject/ partner_lookup/
 ```
 
 CI runs both on every push to `develop` and `master`, never on a pull request, with the tests in
