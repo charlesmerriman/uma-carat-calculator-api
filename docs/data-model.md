@@ -1272,8 +1272,9 @@ for CM Runs").
   (0..2000), ten nullable aptitudes `apt_<key>` (1..8 = G..S, the catalogue's keys),
   `rank_score` (an import's, or typed by hand), `rank_grade` (the game's grade number for it,
   from an import only; promoted out of `game_data["rank"]` by `0117`, which also fills
-  existing rows), `source` `import` | `manual`, `import_key` (the game's `trained_chara_id`,
-  set exactly for an import: `trained_uma_source_matches_key`; unique per account),
+  existing rows), `source` `import` | `manual` | `lookup` (`0189`), `import_key` (the game's
+  `trained_chara_id`, set exactly for an import: `trained_uma_source_matches_key`; unique per
+  account),
   `imported_at`, `missing_from_import`, `game_data` (the whole raw game object, NULL for a
   hand entry, deferred by every list), `memo` (the player's own game note, shown only to
   them), `note` (`0187`, up to 1,000 characters: the SITE's note, typed in Team Trials or the
@@ -1302,6 +1303,18 @@ for CM Runs").
   links it (then `missing_from_import`). One transaction. **No cap on how many veterans an
   account keeps** (owner, 2026-10-26). The game file is parsed in the browser and the request is gzipped
   (`views/trained_uma.GzipJSONParser`, 24 MB unpacked at most).
+- **A looked-up veteran** (`source` `lookup`, `trained_umas.add_lookup`,
+  `notes/partner-lookup-plan.md`) was found by her Partner ID and may be anybody's. Her numbers
+  are the game's and locked (`TrainedUma.from_game`, asked in place of `source == "import"`), but
+  she is no part of the player's file, so no import removes or flags her. Whose she is is never
+  stored (`strip_owner`; `is_borrowed` stays false), and she has no `import_key`: the game's id is
+  unique only inside one game account.
+- **"The same veteran"** (`trained_umas._identity`) is the same uma, `trained_chara_id`,
+  `create_time` to the second and five stats; a missing part never matches. An import that has a
+  looked-up veteran turns her row into the import row in place, so her label, note and every link
+  stay. If an import row already holds her key (an old import with no `game_data` can't be
+  matched), both rows stay. A stored Team Trials match never links her: it names the game's id
+  alone.
 - `DELETE /account` cascades; `purge_user_pii` leaves veterans as they are, including the
   label, `memo`, `note` and the player's own game account id in `game_data`.
 
@@ -1452,7 +1465,8 @@ not having trained her.
 
 - **`OwnedUma`**: `uma` (one per account), `stars` and `talent_level` (1..5, nullable).
   **`OwnedSupportCard`**: `support_card` (one per account), `limit_break` (0..4),
-  `spare_copies` (the game's `stock`). Both: `source` `manual` | `import`, `game_data` (the
+  `spare_copies` (the game's `stock`). Both: `source` `manual` | `import` (`RosterSource`, its own
+  two choices: a veteran's third, `lookup`, can't reach the roster), `game_data` (the
   game's whole object for an import), `obtained_at` (the game's `create_time`).
 - **The file is the truth** (owner, 2026-10-26): each list an import sends replaces that
   table, hand edits included, and removes what the file lacks; a list not sent is untouched

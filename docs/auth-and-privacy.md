@@ -30,6 +30,9 @@ picture. For an ordinary account the opaque `subject_id` is the only value that 
 the provider. Identifying values are held in three other places: the supporter list
 (Patreon names, emails and ids, admin only), an imported veteran (the player's own in-game
 account id), and a report decided from Discord (the moderator's Discord name and id).
+A veteran added by Partner ID holds none: she may be a stranger's, so
+`trained_umas.strip_owner` removes every account id (her own `viewer_id` included), every
+trainer name and her owner's memo before she is stored, whatever the client sent.
 An account may hold **several** rows (one per provider); `SocialAccount.user` is a
 ForeignKey, not a OneToOne, precisely so that linking is possible.
 
@@ -101,7 +104,8 @@ threads are refused **on the server** to anyone without early access
 (`guide_access.can_read`, the 403 on `GET /pvp-guides/<kind>/<id>`). Everything else on the
 page is open on every event since 2026-12-03 (CM Runs still needs an account); the API still
 stores and sends `tools_public`, and the site no longer reads it. The Team Trials planner is
-early access too, refused on the server (`views/team_trials.py`, `EARLY_ACCESS_ONLY`).
+early access too, refused on the server (`views/team_trials.py`, `EARLY_ACCESS_ONLY`), and so
+is adding a veteran by Partner ID (`POST /trained-umas/lookup`).
 
 ---
 

@@ -111,7 +111,7 @@ from calculatorapi.views.pvp_run import (
     pvp_run_final, pvp_run_history, pvp_run_list, pvp_run_slots, pvp_run_ticket,
 )
 from calculatorapi.views.trained_uma import (
-    trained_uma_detail, trained_uma_details, trained_uma_import, trained_uma_list,
+    trained_uma_detail, trained_uma_details, trained_uma_import, trained_uma_list, trained_uma_lookup,
 )
 from calculatorapi.views.roster import roster_clear, roster_detail, roster_import
 from calculatorapi.views.gallery import (
@@ -389,6 +389,8 @@ urlpatterns = [
     # game export. Account only. → views/trained_uma.py
     path("trained-umas", trained_uma_list, name="trained-uma-list"),
     path("trained-umas/import", trained_uma_import, name="trained-uma-import"),
+    # Keeps one veteran found by her Partner ID; it never does the lookup.
+    path("trained-umas/lookup", trained_uma_lookup, name="trained-uma-lookup"),
     # Many veterans in one request (?ids=1,2,3). A word, so it can never be
     # taken for the <int> id below.
     path("trained-umas/details", trained_uma_details, name="trained-uma-details"),
