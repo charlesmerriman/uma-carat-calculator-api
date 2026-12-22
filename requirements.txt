@@ -28,3 +28,11 @@ Pillow==11.3.0
 python-dotenv==1.1.0
 qrcode==8.2
 requests==2.32.5
+# Partner ID lookups (partner_lookup/). steam.py is pinned to a commit because
+# its Python 3.14 fix is in no release yet; move to the first release that has
+# it. It holds cryptography below 43, so that can't take its current security
+# fixes until it lets go (none reaches how we use it: api #452).
+steamio @ https://github.com/Gobot1234/steam.py/archive/b007a0bc6a18e5835a6b7289503d16ea82fbc966.tar.gz
+aiohttp==3.14.5
+cryptography==42.0.8
+msgpack==1.2.4

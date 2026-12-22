@@ -1082,6 +1082,20 @@ RATE_LIMIT_BUILD_KEY = os.getenv("RATE_LIMIT_BUILD_KEY", "")
 # would call YouTube. tests/test_youtube_feed.py turns it on with requests.get mocked.
 YOUTUBE_FEED_ENABLED = not _TEST_RUN
 
+# Looking up a veteran by Partner ID (partner_lookup/, notes/partner-lookup-plan.md):
+# one background thread, signed in to the game with an account of its own. OFF
+# unless the env var says "True". Off, or with either secret blank or wrong,
+# partner_lookup.is_available() is False and the thread never starts.
+#
+# Leave it off on a developer's machine: the game allows one login per account,
+# so a second one breaks production's. Off for a test run too, on the same two
+# paths as the feed above (here, and calculatorproject/test_runner.py).
+PARTNER_LOOKUP_ENABLED = not _TEST_RUN and os.getenv("PARTNER_LOOKUP_ENABLED", "False") == "True"
+# Both are logins. The first signs the account in to Steam; the second is its
+# game login, in the format partner_lookup/account.py describes.
+PARTNER_LOOKUP_STEAM_REFRESH_TOKEN = os.getenv("PARTNER_LOOKUP_STEAM_REFRESH_TOKEN", "")
+PARTNER_LOOKUP_ACCOUNT = os.getenv("PARTNER_LOOKUP_ACCOUNT", "")
+
 # Log all Django errors to stdout so DigitalOcean runtime logs capture tracebacks.
 # Without this, Django silently swallows 500 errors when DEBUG=False.
 LOGGING = {
@@ -1097,6 +1111,12 @@ LOGGING = {
         # propagate to the root logger, which has no handler configured here --
         # so an OAuth integration failing would write nothing anywhere.
         "calculatorapi": {
+            "handlers": ["console"],
+            "level": "WARNING",
+        },
+        # The Partner ID client, a package of its own: why lookups are off or
+        # resting. It logs reasons ("217", "timeout"), never a value.
+        "partner_lookup": {
             "handlers": ["console"],
             "level": "WARNING",
         },

@@ -52,12 +52,22 @@ bell's news) and GET /site-content, so nearly every test would reach YouTube.
 YOUTUBE_FEED_ENABLED is off for the run on the same two paths;
 tests/test_youtube_feed.py turns it on per class with requests.get mocked, and
 `test_a_test_run_starts_with_the_feed_off` there guards this path.
+
+AND PARTNER ID LOOKUPS
+----------------------
+partner_lookup/ logs in to the game. Its settings are read once, when Django
+starts, which for this process is before the runner exists. So a developer's
+.env with lookups on is undone here by configuring it again, and spawned
+workers get settings.py's CALCULATOR_TEST_RUN branch.
+tests/test_partner_lookup_client.py configures it with a fake game server.
 """
 
 import os
 
 from django.test.runner import DiscoverRunner
 from django.test.utils import override_settings
+
+import partner_lookup
 
 # Read by settings.py. The value is not a secret and not a mode switch for
 # the app: it only ever exists inside a `manage.py test` process tree.
@@ -82,8 +92,10 @@ class FastHashRunner(DiscoverRunner):
             RATE_LIMIT_ACCOUNT_MODE="off",
             RATE_LIMIT_ADDRESS_MODE="off",
             YOUTUBE_FEED_ENABLED=False,
+            PARTNER_LOOKUP_ENABLED=False,
         )
         self._fast_hashers.enable()
+        partner_lookup.configure(enabled=False)
         os.environ[TESTING_ENV] = "1"
 
     def teardown_test_environment(self, **kwargs):

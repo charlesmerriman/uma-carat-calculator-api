@@ -18,6 +18,7 @@ from calculatorapi.views import (
 from calculatorapi.admin_pvp import PictureAutocompleteJsonView
 from calculatorapi.views.admin_images import admin_image_library
 from calculatorapi.views.analytics import analytics_dashboard
+from calculatorapi.views.partner_lookup_check import partner_lookup_check
 from calculatorapi.views.user import user_logout
 from calculatorapi.views.account import account_detail
 from calculatorapi.views.site_admin import (
@@ -477,6 +478,13 @@ urlpatterns = [
         "admin/image-library/",
         admin.site.admin_view(admin_image_library),
         name="admin-image-library",
+    ),
+    # One Partner ID lookup, to try the client on the real server. Same
+    # placement rule, and staff-only the same way.
+    path(
+        "admin/partner-lookup-check/",
+        admin.site.admin_view(partner_lookup_check),
+        name="admin-partner-lookup-check",
     ),
     # The admin's autocomplete JSON, with each result's picture added so the
     # uma, card and skill pickers can show one (calculatorapi/admin_pvp.py).

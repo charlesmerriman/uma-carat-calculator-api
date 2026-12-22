@@ -31,3 +31,13 @@ class CalculatorapiConfig(AppConfig):
         # -> calculatorapi/moderation_cards.py
         from calculatorapi import moderation_cards  # pylint: disable=import-outside-toplevel
         moderation_cards.connect_signals()
+        # Hands the Partner ID client its settings, since it imports no Django.
+        # Reads them and nothing more: the first lookup is what logs in, so a
+        # command, a migration or a test never does. -> partner_lookup/__init__.py
+        import partner_lookup  # pylint: disable=import-outside-toplevel
+        from django.conf import settings  # pylint: disable=import-outside-toplevel
+        partner_lookup.configure(
+            enabled=settings.PARTNER_LOOKUP_ENABLED,
+            refresh_token=settings.PARTNER_LOOKUP_STEAM_REFRESH_TOKEN,
+            account=settings.PARTNER_LOOKUP_ACCOUNT,
+        )
