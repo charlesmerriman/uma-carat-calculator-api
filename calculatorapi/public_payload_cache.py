@@ -266,8 +266,9 @@ _IRRELEVANT_MODELS = frozenset({
     "faqitem",
     # The PvP guide's children: served by GET /pvp-guides, never here. NOT the
     # guide itself, whose visibility feeds has_guide, guide_visibility and
-    # guide_tools_public on both race arrays, so changing who may read a guide
-    # must drop the payload. A few rebuilds per event is fine.
+    # guide_tools_public on both race arrays (its under_construction feeds
+    # guide_under_construction), so changing who may read a guide must drop
+    # the payload. A few rebuilds per event is fine.
     "pvpstatconfig",
     "pvpumarecommendation",
     "pvpskillrecommendation",

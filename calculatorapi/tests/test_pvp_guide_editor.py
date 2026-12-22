@@ -320,6 +320,35 @@ class DocumentRoundTripTests(CalculatorTestCase):
         self.client.put(doc_url(self.guide), put_body(document), format="json")
         self.assertIsNotNone(public_payload_cache.read(), "an autosave dropped the payload")
 
+    def test_flipping_under_construction_drops_the_public_payload(self):
+        # The one thing a save can change on the payload: the early-access card
+        # reads guide_under_construction from the race arrays.
+        guest = APIClient()
+
+        def flag():
+            return guest.get("/calculator-data").json()["champions_meeting_data"][0]["guide_under_construction"]
+
+        def save(**changes):
+            document = self.client.get(doc_url(self.guide)).json()
+            with self.captureOnCommitCallbacks(execute=True):
+                res = self.client.put(doc_url(self.guide), put_body(document, **changes), format="json")
+            self.assertEqual(res.status_code, 200, res.content)
+
+        PvpGuide.objects.filter(pk=self.guide.pk).update(visibility="supporters")
+        self.assertIs(flag(), False)
+        save(under_construction=True)
+        self.assertIsNone(public_payload_cache.read(), "the flag moved and the payload stayed")
+        self.assertIs(flag(), True)
+        # Autosaves while it stays on leave the payload alone.
+        save(short_description="More words.")
+        self.assertIsNotNone(public_payload_cache.read(), "an autosave dropped the payload")
+        save(under_construction=False)
+        self.assertIs(flag(), False)
+        # A Private guide is not on the payload, so its switch drops nothing.
+        PvpGuide.objects.filter(pk=self.guide.pk).update(visibility="private")
+        save(under_construction=True)
+        self.assertIsNotNone(public_payload_cache.read(), "a draft's switch dropped the payload")
+
     def test_the_editable_list(self):
         loh = make_league_of_heroes(name="LoH 3", loh_number=3)
         res = self.client.get("/pvp-guides/editable")

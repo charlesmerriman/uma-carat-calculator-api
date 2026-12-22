@@ -1058,7 +1058,7 @@ create and the actions.
 | `POST /pvp-guides` | `{kind, event, scenario?, copy_from?}` | `201` the document of a new draft; with `copy_from` every section of that guide is copied in. `400` for an event with a guide, an unknown event or source |
 | `GET /pvp-guides/<id>/document` | | the document |
 | `PUT /pvp-guides/<id>/document` | `{version, ...document}` | `{document, guide}`: the saved document and the public route's shape, so the client primes the page's cache. `400 {error, errors: [{path, message}]}`; `409 {error, current}` when `version` is behind the guide's (someone else saved) |
-| `PATCH /pvp-guides/<id>` | `{visibility: "private" \| "supporters" \| "public", tools_public?}` | the document; drops the public payload (`has_guide`, `guide_visibility`, `guide_tools_public`). `tools_public: true` with anything but `"public"` is a 400 on `tools_public`; left out it is stored as `false`, and the site's editor no longer sends it |
+| `PATCH /pvp-guides/<id>` | `{visibility: "private" \| "supporters" \| "public", tools_public?}` | the document; drops the public payload (`has_guide`, `guide_visibility`, `guide_tools_public`, `guide_under_construction`). `tools_public: true` with anything but `"public"` is a 400 on `tools_public`; left out it is stored as `false`, and the site's editor no longer sends it |
 | `DELETE /pvp-guides/<id>` | | `204`; `400` for a Supporters or Public guide (make it Private first) |
 | `GET /pvp-guides/<id>/revisions` | | `[{number, saved_at, by, is_you, source, counts}]`, newest first; `by` is the author's handle (never a display name) or `null` |
 | `GET /pvp-guides/<id>/revisions/<n>` | | `{number, source, saved_at, document}` |
@@ -3517,7 +3517,7 @@ summarise them (`zones` merged, `spread` the whole stretch, `spurt.useful` and `
 no odds or shares). `straight_front_type==2` is a place (the course's `front: 2` straights,
 the backstretch); `lastspurt==2` ("still going strong") is a state, worded in `needs`.
 
-**`has_guide`**: whether the event has a PvP guide out of draft, Supporters or Public (`GET /pvp-guides/cm/<id>`); a Private guide counts as none. **`guide_visibility`**: `"supporters"`, `"public"`, or `null` (no guide, or a Private one). The page reads it to draw the early-access card on a Supporters guide; the API refuses that guide itself. **`guide_tools_public`**: still sent, no longer read by the site. It said whether My team and the Gallery opened to everyone with a Public guide; since 2026-12-03 they are open on every event. Annotations (`views.pvp_guide.annotate_has_guide`), so changing who may read a guide drops the cached payload. The five `*_recommendation` stat fields left the wire with the PvP guide (2026-10); the guide's `stat_configs` replace them.
+**`has_guide`**: whether the event has a PvP guide out of draft, Supporters or Public (`GET /pvp-guides/cm/<id>`); a Private guide counts as none. **`guide_visibility`**: `"supporters"`, `"public"`, or `null` (no guide, or a Private one). The page reads it to draw the early-access card on a Supporters guide; the API refuses that guide itself. **`guide_tools_public`**: still sent, no longer read by the site. It said whether My team and the Gallery opened to everyone with a Public guide; since 2026-12-03 they are open on every event. **`guide_under_construction`**: whether that guide's editors marked it unfinished; `false` with no guide or a Private one. The early-access card says so to a reader who can't open the guide. Annotations (`views.pvp_guide.annotate_has_guide`), so changing who may read a guide, or turning its under construction switch on or off, drops the cached payload. The five `*_recommendation` stat fields left the wire with the PvP guide (2026-10); the guide's `stat_configs` replace them.
 
 ```json
 {
@@ -3540,7 +3540,8 @@ the backstretch); `lastspurt==2` ("still going strong") is a state, worded in `n
   "course": "RaceCourse (above) | null",
   "has_guide": false,
   "guide_visibility": null,
-  "guide_tools_public": false
+  "guide_tools_public": false,
+  "guide_under_construction": false
 }
 ```
 
@@ -3571,6 +3572,7 @@ Same resolved-date contract as above, with its own anchor set (schedule offsets 
   "course": "RaceCourse (above) | null",
   "has_guide": false,
   "guide_visibility": null,
-  "guide_tools_public": false
+  "guide_tools_public": false,
+  "guide_under_construction": false
 }
 ```

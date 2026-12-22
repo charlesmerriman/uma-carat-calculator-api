@@ -84,6 +84,11 @@ def annotate_has_guide(queryset):
       Private one, so a draft's existence never reaches the payload).
     - `guide_tools_public`: whether My team and the Gallery open to everyone
       with it (only ever on a Public guide).
+    - `guide_under_construction`: whether its editors marked it unfinished.
+      A reader refused a Supporters guide is told so on the early-access card,
+      so nobody pledges for a guide and then finds it half written. False for
+      no guide and for a Private one, like the rest. The editor's switch drops
+      the cached payload when it moves (pvp_guide_editing.save_document).
 
     The page decides what a reader without early access may open from these
     (frontend hooks/usePvpAccess.ts). Subqueries on the one guide row, so no
@@ -96,6 +101,7 @@ def annotate_has_guide(queryset):
         has_guide=Exists(guide),
         guide_visibility=Subquery(guide.values("visibility")[:1]),
         guide_tools_public=Subquery(guide.values("tools_public")[:1]),
+        guide_under_construction=Subquery(guide.values("under_construction")[:1]),
     )
 
 
