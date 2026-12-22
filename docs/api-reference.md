@@ -2224,7 +2224,7 @@ for a plan post.
 | Route | Who | Returns |
 |---|---|---|
 | `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, six cards for each one that isn't a debuffer, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error` |
-| `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas: [{uma, count}]}`: the top `limit` rows (20 by default, at most 200) |
+| `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&card=<id>&styles=front,front,late&supporters=all\|<tier name>&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas, cards, styles, supporters}`: the top `limit` rows (20 by default, at most 200), and what each filter offers ("The feed's filters" below) |
 | `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30. A PRIVATE plan post answers every route but its author's exactly as a missing id (`404`, same body); a link-only one answers anyone holding its address |
 | `PATCH /gallery/posts/<public_id>` `{visibility?: "private" \| "link" \| "public", confirm_public_identity?, sticker?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). `sticker` (`advice`, `plan_guide`, `oshi` or `""`) changes a plan's sticker alone or with the level, moving no date (`plan_gallery.set_sticker`); a body with neither key is refused as a level change. The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team or guide post (only a plan has levels); `404` for anyone but the author |
 | `DELETE /gallery/posts/<public_id>` | author | `204`, the post with its votes, comments and reports |
@@ -2268,10 +2268,25 @@ older comments are flagged `earlier_version`.
 
 **"Load more" asks for a longer `limit`, never a next page.** Hot and Top are re-ranked on
 every request, so an offset page cut from a fresh ranking would repeat a post that sank and
-skip one that rose since the page before. `uma` keeps the posts whose team has that uma (a
-non-number is ignored); `count` and `has_more` follow the filter, and `umas` is the whole
-event's tally either way (each uma once per post, most-used first, catalogue umas only), so
-the filter menu only offers umas that find something.
+skip one that rose since the page before.
+
+**The feed's filters** (`gallery_filters.py`). A team must match every one that is set;
+`count` and `has_more` follow them. An unreadable value is no filter, and a readable one
+nobody used is an empty feed.
+
+| Parameter | Keeps a team that | Choices in the answer |
+|---|---|---|
+| `uma=<id>` | has that uma | `umas: [{uma, count}]` |
+| `card=<id>` | has that support card in any deck, the borrowed slot included | `cards: [{support_card, count}]` |
+| `styles=front,front,late` | runs at least that many of each style (here two Front and one Late) | `styles: [{style, at_least, count}]`, a row per number of a style that finds something |
+| `supporters=all` or a tier's name | was posted by somebody whose tier shows on the post | `supporters: {count, tiers: [{tier_name, gallery_style, count}]}` |
+
+A filter's choices are counted over the teams that match the OTHER filters, so every choice
+offered finds its `count` (each team once, most-used first, catalogue rows only). They come from
+the event's visible teams alone. `supporters` reads the same rule as the post's chip
+(`public_identity.shown_tier`): a hidden badge or a lapsed pledge is neither matched nor counted,
+and the tiers are ordered by their counts, never by tier. The filters run on the ranked list
+already in memory, so they add no query, and nothing about a feed is cached.
 
 `my_vote` is `"up"`, `"down"` or `"none"`, and `null` for a guest; `my_save` is `true` or
 `false`, `null` for a guest, and the only place a save is ever on the wire. `score` is ups minus downs,

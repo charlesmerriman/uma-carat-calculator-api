@@ -109,15 +109,45 @@ def favorite_umas(user):
     ]
 
 
+# What to select_related from a user before shown_tier(), so that asking it of
+# a whole event's posters is no query at all.
+SHOWN_TIER_JOIN = "patreon_supporter__tier"
+
+
+def shown_tier(user):
+    """(tier name, look key) as this person's block shows them, or (None, None).
+
+    For the PvP Gallery's supporter filter, which asks it of every poster of an
+    event: it must match exactly the posts whose chip says a tier, so it goes
+    through _tier_fields like the block itself. Load the user with
+    SHOWN_TIER_JOIN, or this is a query per person.
+    """
+    supporter = getattr(user, "patreon_supporter", None)
+    # The conditions of benefits.entitled_supporter, on a loaded row.
+    if supporter is not None and not (supporter.is_active and supporter.tier):
+        supporter = None
+    fields = _tier_fields(user, supporter)
+    return fields["tier_name"], fields["gallery_style"]
+
+
+def _tier_fields(user, supporter):
+    """The two keys of a block that say somebody supports the site, both None
+    with the badge off or no live pledge. `supporter` is an ENTITLED row or
+    None."""
+    shows_badge = user.show_supporter_badge and supporter is not None
+    return {
+        "tier_name": supporter.tier.name if shows_badge else None,
+        "gallery_style": benefits.gallery_style_for(supporter) if shows_badge else None,
+    }
+
+
 def _block(user, supporter, oshis):
     slots = benefits.oshi_slots_for(supporter, is_staff=user.is_staff)
-    shows_badge = user.show_supporter_badge and supporter is not None
     return {
         "display_name": user.display_name,
         "portrait": current_avatar_url(oshis, slots),
         "portrait_layers": current_avatar_layers(oshis, slots),
-        "tier_name": supporter.tier.name if shows_badge else None,
-        "gallery_style": benefits.gallery_style_for(supporter) if shows_badge else None,
+        **_tier_fields(user, supporter),
     }
 
 

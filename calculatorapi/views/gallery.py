@@ -160,7 +160,7 @@ def refused(refusal):
     return Response(body, status=refusal.status)
 
 
-def _known_ids(posts):
+def known_ids(posts):
     """The uma and card ids in these posts' snapshots that are still in the
     catalogue: two queries for a whole page, for snapshot_for_display's rule."""
     uma_ids, card_ids = set(), set()
@@ -173,21 +173,6 @@ def _known_ids(posts):
         set(SupportCard.objects.filter(id__in=card_ids).values_list("id", flat=True)),
     )
 
-
-
-def uma_tally(posts):
-    """[{uma, count}] over these posts' teams, most-used first then by id:
-    each uma counted once per post, and only umas still in the catalogue, so
-    the feed's filter never offers one the rows cannot draw."""
-    known, _ = _known_ids(posts)
-    counts = {}
-    for post in posts:
-        for uma in {member["uma"] for member in post.team_snapshot} & known:
-            counts[uma] = counts.get(uma, 0) + 1
-    return [
-        {"uma": uma, "count": count}
-        for uma, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
-    ]
 
 def _comment_counts(posts):
     """{post id: comments a reader can see}. Hidden, deleted and blocked
@@ -227,7 +212,7 @@ def vote_value(request):
 
 def _team_fields(post, full, known):
     """A team post's own fields: its umas on a feed row, and the whole team
-    and its event once the post is opened. `known["team"]` is _known_ids'
+    and its event once the post is opened. `known["team"]` is known_ids'
     pair, so an uma or card that left the catalogue is dropped
     (snapshot_for_display's rule)."""
     umas, cards = known["team"]
@@ -342,7 +327,7 @@ def serialize_posts(posts, viewer, *, full=False):
     blocks = public_identity.poster_blocks([post.author for post in posts])
     comments = _comment_counts(posts)
     known = {
-        "team": _known_ids([post for post in posts if post.is_team]),
+        "team": known_ids([post for post in posts if post.is_team]),
         "plan": plan_gallery.known_banners([post.plan_snapshot for post in posts if post.is_plan]),
         "guide": guide_gallery.known_umas([post.guide_snapshot for post in posts if post.is_guide]),
     }
