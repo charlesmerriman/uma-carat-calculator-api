@@ -26,11 +26,19 @@ packet: reasons are logged and shown in health().
 
 import asyncio
 import logging
+import os
 import struct
 from dataclasses import dataclass
 
 from partner_lookup.codec import BadPacket, decode_answer, encode_request, next_sid
 from partner_lookup.strip import veteran_from
+
+# aiohttp reads answers with compiled C code unless this is set before it is
+# imported (both imports below are inside functions, so it always is). A bug in C
+# can take the whole process down, and this process is the whole site: one did
+# (CVE-2026-69244, fixed in 3.14.3). The Python version can only raise an error,
+# which ends one lookup. Slower, which a few small answers a minute never notice.
+os.environ.setdefault("AIOHTTP_NO_EXTENSIONS", "1")
 
 GAME_URL = "https://api.games.umamusume.com/umamusume"
 START_ROUTE = "/tool/start_session"
