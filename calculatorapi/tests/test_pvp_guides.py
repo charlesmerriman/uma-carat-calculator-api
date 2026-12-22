@@ -19,7 +19,7 @@ from rest_framework.test import APIClient
 
 from calculatorapi import public_payload_cache, pvp_guide_cache, pvp_guides, pvp_track_skills
 from calculatorapi.deck_limit_breaks import split_limit_break
-from calculatorapi.models.skill import skill_families
+from calculatorapi.models.skill import skill_families, total_costs
 from calculatorapi.models import (
     SkillAlias,
     CalculationConstants,
@@ -1095,6 +1095,71 @@ class TrackGreenSkillTests(CalculatorTestCase):  # pylint: disable=too-many-inst
             pvp_track_skills.parse_condition("a==1&b>=2@c!=3"),
             [[("a", "==", 1), ("b", ">=", 2)], [("c", "!=", 3)]],
         )
+
+
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class SkillTotalCostTests(CalculatorTestCase):
+    """A skill's own cost plus every weaker version under it (total_costs)."""
+
+    def setUp(self):
+        # Spring Spectacle's group: ×, ○, ◎ and the gold above both.
+        self.penalty = make_skill("Spring Runner ×", 200173, group_id=20017, tier=-1, cost=50)
+        self.single = make_skill("Spring Runner ○", 200172, group_id=20017, tier=1, cost=90)
+        self.double = make_skill("Spring Runner ◎", 200171, group_id=20017, tier=2, cost=110)
+        self.gold = make_skill("Spring Spectacle", 200174, group_id=20017, tier=3, rarity=2, cost=130)
+        # Top Runner's: one white, and the gold at tier 2.
+        self.white = make_skill("Leader's Pride", 201272, group_id=20127, tier=1, cost=180)
+        self.top = make_skill("Top Runner", 201271, group_id=20127, tier=2, rarity=2, cost=180)
+
+    def total(self, skill):
+        return total_costs([skill]).get(skill.pk)
+
+    def test_a_gold_counts_both_circles_and_never_the_penalty(self):
+        self.assertEqual(self.total(self.gold), 330)
+        self.assertEqual(self.total(self.double), 200)
+
+    def test_a_gold_over_one_white(self):
+        self.assertEqual(self.total(self.top), 360)
+
+    def test_nothing_under_it_is_no_total(self):
+        unique = make_skill("Shooting Star", 100011, rarity=5, cost=None)
+        # A unique's inherited copy is a lone white at tier 2.
+        copy = make_skill("Shooting Star", 900011, tier=2, cost=200)
+        evolved = make_skill("Topmost Runner", 100101111, group_id=20127, tier=3, rarity=6, cost=180,
+                             evolves_from=self.top)
+        for skill in (self.single, self.white, self.penalty, unique, copy, evolved):
+            with self.subTest(skill.name):
+                self.assertIsNone(self.total(skill))
+
+    def test_an_unknown_part_is_no_total_never_a_partial_one(self):
+        Skill.objects.filter(pk=self.single.pk).update(cost=None)
+        self.assertIsNone(self.total(self.gold))
+        self.top.cost = None
+        self.assertIsNone(self.total(self.top))
+
+    def test_whites_that_are_jp_only_still_count(self):
+        make_skill("", 210011, group_id=21001, tier=1, cost=160, availability="jp", jp_name="白")
+        gold = make_skill("", 210012, group_id=21001, tier=2, rarity=2, cost=170, availability="jp", jp_name="金")
+        self.assertEqual(gold.family(), [])  # what the popup lists, which is why it can't add them up
+        self.assertEqual(self.total(gold), 330)
+
+    def test_one_query_for_any_number_of_skills_and_none_for_none(self):
+        with self.assertNumQueries(1):
+            self.assertEqual(total_costs([self.gold, self.double, self.single, self.top]),
+                             {self.gold.pk: 330, self.double.pk: 200, self.top.pk: 360})
+        with self.assertNumQueries(0):
+            self.assertEqual(total_costs([self.single, self.penalty]), {})
+
+    def test_a_guide_sends_it_on_rows_and_mentions(self):
+        cm = make_champions_meeting()
+        guide = PvpGuide.objects.create(champions_meeting=cm, visibility="public",
+                                        short_description="Take [[Top Runner]], or [[Leader's Pride]].")
+        PvpSkillRecommendation.objects.create(guide=guide, style="front", category="speed",
+                                              skill=self.gold, tier=1)
+        body = APIClient().get(url("cm", cm.id)).json()
+        self.assertEqual(body["skill_recommendations"][0]["skill"]["total_cost"], 330)
+        self.assertEqual(body["skill_mentions"]["top runner"]["total_cost"], 360)
+        self.assertIsNone(body["skill_mentions"]["leader's pride"]["total_cost"])
 
 
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)

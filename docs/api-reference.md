@@ -881,7 +881,7 @@ may hold `==highlight==` spans the client renders red.
   "skill_recommendations": [{"style": "front", "category": "acceleration", "tier": 0, "order": 0, "note": "",
       "skill": {"id": 210, "game_id": 100021, "name": "Lead the Pack", "description": "string", "image": "url | null",
                 "rarity": 5, "unique_of": "Maruzensky", "is_inherited": false, "version": "○ white", "tier": 1, "is_evolved": false,
-                "cost": null, "type": "velocity",
+                "cost": null, "total_cost": null, "type": "velocity",
                 "versions": [{"id": 211, "name": "Lead the Pack ◎", "description": "string", "image": "url | null",
                               "rarity": 2, "tier": 2, "version": "◎ gold", "is_evolved": false}]}}],
   "style_notes": [{"style": "front", "body": "markdown"}],
@@ -897,6 +897,10 @@ may hold `==highlight==` spans the client renders red.
                                              "portrait": "url | null", "portrait_layers": "object | null"}},
   "comment_counts": {"": 4, "front": 2} }
 ```
+
+A skill's `total_cost` is its `cost` plus every weaker version under it in the same group (a
+gold's white, or its ○ and ◎; `models.skill.total_costs`): what learning it takes from
+nothing. Null when nothing is under it, for an evolved skill, and when any part's cost is unknown.
 
 Each guide uma carries `apt`, its ten aptitudes as `/pvp-catalogue` sends them (1..8 for
 G..S, null when not imported). The guide draws this course's distance and the row's style
@@ -1127,7 +1131,7 @@ game id of a unique's inherited copy or the copy's unique, else null), and `othe
 GameTora's names, the Japanese name when it isn't the shown one), for search.
 
 `GET /skills/<game_id>` is one skill in full: the list fields (with `pair` as a list row
-instead of an id) plus `colours` (`[main, sub]` when the skill belongs to ONE character, the
+instead of an id) plus `total_cost` (as on a guide), `colours` (`[main, sub]` when the skill belongs to ONE character, the
 game's pair for her from `character_colours.py`; else null), `description`, `readable`
 (as on a guide), `raw_conditions` (`[{"after", "when"}]`, the game's own precondition and
 condition strings per slot in `readable.slots`' order, for the page's Detailed view; not on a
