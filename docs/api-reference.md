@@ -1443,7 +1443,7 @@ the same early-access `403` as the lineups.
 | `GET /team-trials/matches` | | `{"matches": [...]}`, the newest 500, newest first |
 | `POST /team-trials/matches` | `{"matches": [match, ...]}`, 1 to 50 | `{"matches": [{id, played_at, new}], "weeks": [week, ...]}` |
 | `DELETE /team-trials/matches/<id>` | | `204`, also when there was no row; its week stays as it is |
-| `GET /team-trials/matches/skills` | `?since=YYYY-MM-DD`, optional | `{"runners": [{import_key, race, skills: [[id, fired, of], ...]}]}` |
+| `GET /team-trials/matches/skills` | `?since=YYYY-MM-DD`, optional | `{"runners": [{import_key, card, race, skills: [[id, fired, of], ...]}]}` |
 
 ```json
 { "played_at": "2026-12-15T09:15:00Z", "score": 905945, "victory": 26829, "races_won": 4,
