@@ -14,8 +14,9 @@ TWO SOURCES, ONE TABLE
 ----------------------
 `import`: read from the player's own game export (umadump's
 trained_chara_data.json), parsed in their browser. `import_key` is the game's
-own id for the veteran (`trained_chara_id`, unique within one game account),
-which is what a re-import and, later, a race replay match on.
+own id for the veteran (`trained_chara_id`, unique within one game account, so
+two accounts' veterans can share one). A re-import matches on it together with
+the outfit and `trained_at`; a race replay has only the number.
 
 ALL OF IT IS KEPT, MINUS OTHER PEOPLE (owner, 2026-10-26)
 ---------------------------------------------------------
@@ -38,9 +39,17 @@ no import touches it (trained_umas.import_veterans).
 
 A RE-IMPORT NEVER STRIPS CM HISTORY
 -----------------------------------
-A re-import updates veterans in place by `import_key`. One missing from the new
-file is deleted, UNLESS a logged run links it: then it is kept and flagged
+A re-import updates in place each veteran the file still has: the same
+`import_key`, outfit and `trained_at` (trained_umas._pick_held). One missing from
+the new file is deleted, UNLESS a logged run links it: then it is kept and flagged
 `missing_from_import`, so the run keeps its stats (trained_umas.import_veterans).
+
+ONE GAME ACCOUNT AT A TIME
+--------------------------
+An import from another game account is refused unless the player chose to
+replace this one (game_account.py). After that, a veteran kept for a logged run
+can share her number with a new one, so `import_key` is unique among the rows
+NOT flagged, and whatever looks a veteran up by it takes the unflagged row.
 
 PRIVATE: content_snapshot.PRIVATE_MODELS, public_payload_cache._IRRELEVANT_MODELS.
 """
@@ -172,7 +181,8 @@ class TrainedUma(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "import_key"],
-                condition=Q(import_key__isnull=False),
+                # Not the flagged: "ONE GAME ACCOUNT AT A TIME" above.
+                condition=Q(import_key__isnull=False, missing_from_import=False),
                 name="one_trained_uma_per_import_key",
             ),
             models.CheckConstraint(

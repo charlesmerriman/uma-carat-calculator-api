@@ -1941,7 +1941,7 @@ included.
 | `GET /trained-umas/details?ids=1,2,3` | | a list of veterans, each exactly as `GET /trained-umas/<id>` returns her (`game_data` and `sparks` included), newest first. See "The batch" below |
 | `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` and `note` only; nobody changes `uma` |
 | `DELETE /trained-umas/<id>` | | `204`. Teams and runs that linked it keep their uma, link `null` |
-| `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}]}`, plain or gzipped | `{created, updated, removed, kept, veterans}`. 30 an hour per account, then `429` |
+| `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}], replace_account?}`, plain or gzipped | `{created, updated, removed, kept, veterans}`. 30 an hour per account, then `429` |
 
 A veteran:
 
@@ -1970,7 +1970,8 @@ number for `rank_score` (1 G ... 18 SS+, 19 UG, 20 UG1 ... 29 UF), from an impor
 hand entry may carry a score but never a grade (the thresholds aren't published). The
 letters are the frontend's (`utils/veteranGrade.ts`). **The import** is the game's export
 read in the player's browser (umadump's `trained_chara_data.json`); `import_key` is the game's
-`trained_chara_id`. It updates veterans already imported in place (labels kept), adds new
+`trained_chara_id`. It updates veterans already imported in place (labels kept; the same veteran
+is the same `import_key`, outfit and `create_time`), adds new
 ones, and removes the ones the file no longer has EXCEPT any a logged run links: those stay,
 `missing_from_import: true`, so a re-import never strips CM history. Hand entries are never
 touched. **`game_data`** is the veteran's whole game object (sparks, parents, the training
@@ -1983,6 +1984,16 @@ unpack, with `400`. **`400 {"error": "<one sentence>"}`** for: a stat over 2000,
 1..8, an unknown uma or skill, a skill twice, more than 80 skills, a label over 40, the same
 `import_key` twice in one file, a `game_data` over 64 KB. **There is no limit on how many
 veterans an account keeps** (owner, 2026-10-26).
+
+**Another game account's file** (`game_account.py`) is **`409 {"error": "<one sentence>", "code":
+"different_account"}`** and nothing is written, on this route and on `POST /roster/import`: the
+`viewer_id` in the items' `game_data` is not the one on the veterans already imported (not
+counting `missing_from_import`), or on an owned support card when there are none. Ask the player, then send the same body with `replace_account: true`. Items without an id
+(all of `card_data.json`), or an account holding none, are never refused. Items carrying two
+different ids are `400` with `code: "mixed_accounts"`, `replace_account` or not. Neither id is
+ever in the answer. A refusal spends one of the 30 an hour. Because of a replacement two
+veterans can share an `import_key`, at most one of them not `missing_from_import`: match on
+that one.
 
 **The batch**, `GET /trained-umas/details?ids=1,2,3`: many veterans in one request, for a
 page that needs several at once (Team Trials reads every plan's linked parents and each
@@ -2012,7 +2023,7 @@ What a signed-in player owns, for the Collection's Umas and Support cards tabs
 |---|---|---|
 | `GET /roster` | | `{umas: [uma], support_cards: [card]}` |
 | `PATCH /roster` | `{umas?: [{uma, owned, stars?, talent_level?}], support_cards?: [{support_card, owned, limit_break?, spare_copies?}]}` | the roster. `owned: false` removes the row; every change applies or none does |
-| `POST /roster/import` | `{umas?: [{uma, stars?, talent_level?, game_data?}], support_cards?: [{support_card, limit_break, spare_copies?, game_data?}]}`, plain or gzipped | `{umas?: counts, support_cards?: counts, roster}`, counts `{added, updated, removed}` per list sent. 30 an hour per account, counted apart from the veterans' import, then `429` |
+| `POST /roster/import` | `{umas?: [{uma, stars?, talent_level?, game_data?}], support_cards?: [{support_card, limit_break, spare_copies?, game_data?}], replace_account?}`, plain or gzipped | `{umas?: counts, support_cards?: counts, roster}`, counts `{added, updated, removed}` per list sent. 30 an hour per account, counted apart from the veterans' import, then `429` |
 | `DELETE /roster/umas`, `DELETE /roster/support-cards` | | the roster, that list emptied (start over) |
 
 `uma` = `{uma, stars, talent_level, source, obtained_at, hint_levels}`; `card` = `{support_card,
@@ -2027,6 +2038,7 @@ The player edits afterwards. `source` says where a row's values last came from. 
 row keeps the game's whole object (`game_data`, not on the wire; other players' ids stripped as
 for veterans). **`400 {"error": ...}`** for an
 unknown uma or card, one twice in a request, a value out of range, a `game_data` over 64 KB.
+**`409`, `code: "different_account"`** for another game account's cards, as for veterans above.
 
 ## Admin mode (`/site-admin/`)
 
