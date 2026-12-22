@@ -250,6 +250,31 @@ class CatalogueTests(CalculatorTestCase):  # pylint: disable=too-many-public-met
             [("Clean Sweep", True), ("当機立断", False)],
         )
 
+    def test_every_card_says_what_kind_of_gold_it_gives(self):
+        """The Encyclopedia's Gold skill filter: out on Global or not, each
+        kind once, a gold not on Global yet included, a white never."""
+        recovery = make_skill("Clean Sweep", 200031, availability="jp", rarity=2, tier=2)
+        stamina = make_skill("Deep Breath", 200041, rarity=2, tier=2)
+        second = make_skill("Second Wind", 200051, rarity=2, tier=2)
+        Skill.objects.filter(pk__in=(recovery.pk, second.pk)).update(icon_id=20022)
+        Skill.objects.filter(pk=stamina.pk).update(icon_id=10022)
+        self.upcoming_card(hint=[recovery], event=[recovery, stamina, second])
+        self.assertEqual(self.card_named("Later Card")["gold_types"], ["recovery", "stat_stamina"])
+        self.assertEqual(self.card_named("Kitasan Black")["gold_types"], [])
+        SupportCardSkill.objects.create(support_card=self.card, skill=recovery, source="event")
+        self.assertEqual(self.card_named("Kitasan Black")["gold_types"], ["recovery"])
+
+    def test_growth_names_only_the_stats_with_a_bonus(self):
+        self.assertIsNone(self.fetch()["umas"][0]["growth"])
+        for values, sent in (
+            ({"speed": 20, "stamina": 0, "power": 0, "guts": 0, "wit": 10}, {"speed": 20, "wit": 10}),
+            ({"speed": 0, "stamina": 0, "power": 0, "guts": 0, "wit": 0}, {}),
+        ):
+            for stat, value in values.items():
+                setattr(self.uma, f"growth_{stat}", value)
+            self.uma.save()
+            self.assertEqual(self.fetch()["umas"][0]["growth"], sent)
+
     def test_the_golds_cost_the_same_queries_for_any_number_of_cards(self):
         gold = make_skill("Clean Sweep", 200031, availability="jp", rarity=2, tier=2)
         self.upcoming_card(hint=[gold])

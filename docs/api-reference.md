@@ -1492,7 +1492,7 @@ the same early-access `403` as the lineups.
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and
 **cached** in `pvp_catalogue_cache.py` (`CACHE_KEY`, TTL 300, dropped by any
 save or delete of an Uma, SupportCard, Skill, SkillAlias, CharacterNicknames, UmaSkill or SupportCardSkill; the same
-one-process caveat as `/calculator-data`). About 890 KB raw, 100 KB gzipped; the client
+one-process caveat as `/calculator-data`). About 910 KB raw, 105 KB gzipped; the client
 fetches it once, when a picker first opens. Beside `umas`, `support_cards` and `skills` it
 carries `character_colours`: `{"1006": ["#3A7AD2", "#ECE7E7"], ...}`, every character's two
 colours from the game files, looked up by an uma's or a card's `character_id`, and
@@ -1516,12 +1516,14 @@ the Team Trials page draws it, in place of its drawn ring, so this is the one ro
             "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
             "apt": {"turf": 8, "dirt": 1, "short": 6, "mile": 8, "medium": 7, "long": 4,
                     "front": 8, "pace": 5, "late": 2, "end": 1},
+            "growth": {"speed": 20, "wit": 10},
             "skills": [{"skill": 210, "source": "unique", "level": 1}]}],
   "support_cards": [{"id": 302, "name": "Kitasan Black", "game_id": 30086, "image": "url",
                      "image_borderless": "url | null", "card_type": "speed",
                      "rarity": 3, "title": "[Fire at My Heels]", "character_id": 1068,
                      "group_members": [], "on_global": true, "placeholder": false,
                      "released_at": "2026-03-12T00:00:00+00:00",
+                     "gold_types": ["recovery"],
                      "skills": [{"skill": 88, "source": "hint"}]}],
   "skills": [{"id": 88, "name": "Groundwork", "description": "string", "image": "url | null",
               "rarity": 1, "tier": 1, "group_id": 2001, "cost": 120,
@@ -1540,6 +1542,11 @@ credit UmaTL. The Team Trials planner's card picker and deck draw them.
                  "rarity": 2, "tier": 2, "version": "◎ gold", "is_evolved": false,
                  "availability": "jp", "cost": 170, "uses_translation": true}]
 ```
+
+Two fields are for the Encyclopedia's list filters. An uma's `growth` holds only the stats with a
+growth bonus, in percent (`{}` when every one is 0, `null` when not imported). A card's
+`gold_types` is the kinds of gold skill it gives, each once, as `GET /skills`' `type` keys
+(`skill_types.py`): on every card, out on Global or not, and counting a gold not on Global yet.
 
 A skill's `other_names` (`Skill.search_names`) are every name a search should match besides
 `name`: UmaTL's when global's is shown, its aliases (old names, and GameTora's names, which
