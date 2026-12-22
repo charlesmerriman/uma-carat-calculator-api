@@ -121,9 +121,12 @@ def attach_previous(name, payload, now=None):
     it does, and return `payload` with `previous` (None before the first
     snapshot existed)."""
     now = now or timezone.now()
-    snapshot = RankingsSnapshot.objects.filter(name=name).first()
-    if snapshot is None:
-        RankingsSnapshot.objects.create(name=name, generated_at=now, payload=payload)
+    # get_or_create, not a look and then a create: two visitors opening a new
+    # list together both find nothing, and the slower create was a 500.
+    snapshot, created = RankingsSnapshot.objects.get_or_create(
+        name=name, defaults={"generated_at": now, "payload": payload}
+    )
+    if created:
         return {**payload, "previous": None}
     if snapshot.generated_at < week_start(now):
         post_movers(name, ranked_lists(name, snapshot.payload), ranked_lists(name, payload), payload, now)
