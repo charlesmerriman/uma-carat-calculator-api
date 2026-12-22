@@ -2516,9 +2516,9 @@ all of them while production runs one gunicorn process. Aggregates only.
 (`database_stats.activity`), or `null` off Postgres.
 `partner_lookup` is how the Partner ID lookups are doing (`partner_lookup.health`): `{state, waiting,
 last_success, failures: {code: count}, memory_mb: {before, after}, steam_token_expires}`, or `null` if
-reading it failed. `state` is `off`, `incomplete` (on, but a secret or a library is missing or
-wrong), `ready` (nothing looked up since the start), `asleep`, `signing_in`, `running` or
-`backing_off`. No id, name or veteran. Oguri Bot reads it every 45 seconds (`bot/bot/lookups.py`).
+reading it failed. `state` is `off`, `incomplete` (on, but a secret or a library is missing or wrong), `asleep` (on, and
+nobody has looked anyone up lately, or yet), `signing_in`, `running` or `backing_off`.
+No id, name or veteran. Oguri Bot reads it every 45 seconds (`bot/bot/lookups.py`).
 
 **The database's week**: `GET bot/database` returns `{overview: {size_bytes, cache_hit_pct,
 deadlocks, temp_files, temp_bytes, since}, top_queries: {since, queries: [{query, calls,
