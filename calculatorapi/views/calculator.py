@@ -56,7 +56,7 @@ from calculatorapi.views.banner_timeline import BannerTimelineForViewingSerializ
 from calculatorapi.views.anniversary_event import AnniversaryEventSerializer
 from calculatorapi.views.scenario import ScenarioSerializer
 from calculatorapi.views.story_event import StoryEventSerializer, story_event_queryset
-from calculatorapi.timeline_visibility import banner_placements
+from calculatorapi.timeline_visibility import banner_placements, optional_events
 from calculatorapi.views.legend_race_event import legend_race_event_payload, legend_race_event_queryset
 from calculatorapi.views.daily_legend_race import DailyLegendRaceReleaseSerializer
 from calculatorapi.views.ledger import IncomeLedgerRowSerializer
@@ -568,14 +568,20 @@ class CalculatorViewSet(ViewSet):
         # (resolve_event_dates), and each sits under the banner running at its
         # start when it has no banner of its own. One that cannot be placed is
         # not sent: the Timeline draws events under banner cards only.
-        story_event_data = list(story_event_queryset())
-        story_event_emap = resolve_event_dates(story_event_data)
-        story_event_placements = banner_placements(story_event_data, story_event_emap, emap)
-        story_event_data = sorted(
-            (event for event in story_event_data if event.id in story_event_placements),
-            key=lambda ev: effective_sort_key(story_event_emap.get(ev.id)),
-        )
         event_kinds = {kind.slug: kind for kind in EventKind.objects.all()}
+
+        def story_event_rows(events):
+            events = list(events)
+            dates = resolve_event_dates(events)
+            placements = banner_placements(events, dates, emap)
+            placed = sorted(
+                (event for event in events if event.id in placements),
+                key=lambda ev: effective_sort_key(dates.get(ev.id)),
+            )
+            return StoryEventSerializer(
+                placed, many=True,
+                context={"effective_dates": dates, "placements": placements, "kinds": event_kinds},
+            ).data
 
         # Legend Race events: their place is the Legend Races page, never the
         # Timeline (notes/carat-data-sheet-plan.md, PR 7).
@@ -687,11 +693,10 @@ class CalculatorViewSet(ViewSet):
                 context={"effective_dates": daily_legend_race_emap}
             ).data,
             "legend_race_event_data": legend_race_event_data,
-            "story_event_data": StoryEventSerializer(
-                story_event_data, many=True,
-                context={"effective_dates": story_event_emap, "placements": story_event_placements,
-                         "kinds": event_kinds}
-            ).data,
+            "story_event_data": story_event_rows(story_event_queryset()),
+            # The events a reader can switch on, kind by kind, in the
+            # Timeline's filter (timeline_visibility.optional_events).
+            "optional_story_event_data": story_event_rows(story_event_queryset(optional_events())),
             "champions_meeting_data": ChampionsMeetingSerializer(
                 champions_meeting_data, many=True, context={"effective_dates": cm_emap}
             ).data,
