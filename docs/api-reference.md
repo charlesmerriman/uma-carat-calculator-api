@@ -1492,7 +1492,7 @@ the same early-access `403` as the lineups.
 The team builder's catalogue (`views/pvp_catalogue.py`). Public, the same for everyone, and
 **cached** in `pvp_catalogue_cache.py` (`CACHE_KEY`, TTL 300, dropped by any
 save or delete of an Uma, SupportCard, Skill, SkillAlias, CharacterNicknames, UmaSkill or SupportCardSkill; the same
-one-process caveat as `/calculator-data`). About 540 KB raw, 50 KB gzipped; the client
+one-process caveat as `/calculator-data`). About 890 KB raw, 100 KB gzipped; the client
 fetches it once, when a picker first opens. Beside `umas`, `support_cards` and `skills` it
 carries `character_colours`: `{"1006": ["#3A7AD2", "#ECE7E7"], ...}`, every character's two
 colours from the game files, looked up by an uma's or a card's `character_id`, and
@@ -1527,6 +1527,18 @@ the Team Trials page draws it, in place of its drawn ring, so this is the one ro
               "rarity": 1, "tier": 1, "group_id": 2001, "cost": 120,
               "game_id": 200061, "version": "○ white",
               "other_names": ["Ground Work", "下準備"]}] }
+```
+
+**`gold_skills` is only on a card that is not out on Global** (`on_global` false), whose `skills`
+is always `[]`: the gold skills it will give, hints before events, each once, `[]` when it gives
+none. Whole rows, since most are not in `skills` above, which stays Global only. `name` is the
+shown name (Global's, else UmaTL's, else the Japanese one) and `uses_translation` says when to
+credit UmaTL. The Team Trials planner's card picker and deck draw them.
+
+```json
+"gold_skills": [{"id": 910, "game_id": 203011, "name": "Clean Sweep", "image": "url | null",
+                 "rarity": 2, "tier": 2, "version": "◎ gold", "is_evolved": false,
+                 "availability": "jp", "cost": 170, "uses_translation": true}]
 ```
 
 A skill's `other_names` (`Skill.search_names`) are every name a search should match besides
