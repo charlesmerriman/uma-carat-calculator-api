@@ -7,6 +7,7 @@ shape and input validation: views/roster.py.
 from django.db import transaction
 from django.db.models.fields.json import KeyTransform
 
+from calculatorapi import game_account
 from calculatorapi.models import (
     CustomUser,
     OwnedSupportCard,
@@ -139,17 +140,19 @@ def _import(model, user, field, items, values):
     return {"added": len(fresh), "updated": len(changed), "removed": len(removed)}
 
 
-def import_roster(user, *, umas=None, support_cards=None):
+def import_roster(user, *, umas=None, support_cards=None, replace_account=False):
     """Write a game export's umas and/or cards. Each list given REPLACES that
     table (models/roster.py); a list not given (None) leaves its table alone,
-    so dropping only the cards file never empties the umas. Counts per table
-    written, {added, updated, removed}."""
+    so dropping only the cards file never empties the umas. Another game
+    account's cards are refused (game_account.DifferentAccount) unless
+    `replace_account`. Counts per table written, {added, updated, removed}."""
     _check_ids(Uma, [i["uma"] for i in umas or []], "umas")
     _check_ids(SupportCard, [i["support_card"] for i in support_cards or []], "cards")
     counts = {}
     with transaction.atomic():
         # Two imports at once run one after the other (trained_umas.import_veterans).
         CustomUser.objects.select_for_update().get(pk=user.pk)
+        game_account.check(user, [*(umas or []), *(support_cards or [])], replace_account)
         if umas is not None:
             counts["umas"] = _import(OwnedUma, user, "uma", umas, ("stars", "talent_level"))
         if support_cards is not None:
