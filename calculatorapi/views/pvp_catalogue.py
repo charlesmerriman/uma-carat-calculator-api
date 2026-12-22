@@ -7,15 +7,16 @@ Fetched once by the builder the first time a picker opens, never on /app load.
     umas           Uma.trainees(): id, name, image, portrait, trained_icon
                    (the game's horseshoe portrait, null until linked), rarity,
                    running_style, character_id, is_variant, on_global, apt
-                   ({turf, dirt, ..., end}, 1..8 = G..S, null when unknown)
-                   and skills [{skill, source, level}]
+                   ({turf, dirt, ..., end}, 1..8 = G..S, null when unknown),
+                   growth (her growth bonuses, below) and skills
+                   [{skill, source, level}]
     support_cards  every card with art: id, name, image, image_borderless
                    (the frameless texture, null until uploaded), card_type,
                    rarity, title, character_id (the game's 4-digit character,
                    null when unknown), group_members (a group card's umas, by
-                   name; [] on any other card), on_global, released_at and
-                   skills [{skill, source}]. A card NOT out on Global also
-                   has gold_skills (below)
+                   name; [] on any other card), on_global, released_at,
+                   gold_types (below) and skills [{skill, source}]. A card NOT
+                   out on Global also has gold_skills (below)
     skills         skills ON GLOBAL only: id, name, description, image,
                    rarity, tier, group_id, cost, game_id, version (the
                    label "○ white" / "◎ gold" / ..., for the guide editor)
@@ -74,6 +75,18 @@ planner draws them, since it plans with cards a player will have later.
 A field of its own so `skills` keeps its promise: the team builder, the skill
 search, the veteran form and the guide editor read that one as Global only.
 
+FOR THE ENCYCLOPEDIA'S FILTERS
+------------------------------
+Two facts nothing but its lists read, sent here because the lists are drawn
+from this payload:
+
+* An uma's `growth`: only the stats that have a bonus, in percent
+  ({"speed": 20, "wit": 10}), {} when every one is 0, null when not imported.
+* A card's `gold_types`: the kinds of gold skill it gives, by GET /skills'
+  `type` keys (skill_types.py), sorted, each once. On EVERY card, out or not,
+  so one filter covers both halves: `skills` carries no type, and a card not
+  out sends none. Every gold it gives counts, one not on Global yet included.
+
 Built from plain values() queries rather than serializers: one query per
 table for the whole catalogue (never one per card), and a few thousand
 junction rows that a nested serializer would walk one by one.
@@ -90,6 +103,7 @@ from rest_framework.decorators import api_view, permission_classes
 
 from calculatorapi import character_colours, pvp_catalogue_cache
 from calculatorapi.global_release import game_release_passed, released_cards, released_umas
+from calculatorapi.skill_types import skill_type
 from calculatorapi.models import (
     CharacterNicknames,
     Skill,
@@ -106,6 +120,8 @@ APTITUDE_FIELDS = (
     "turf", "dirt", "short", "mile", "medium", "long",
     "front", "pace", "late", "end",
 )
+
+GROWTH_STATS = ("speed", "stamina", "power", "guts", "wit")
 
 
 def image_url(name):
@@ -152,6 +168,32 @@ def upcoming_golds(out_cards):
         if rows[skill_id] not in golds[card_id]:
             golds[card_id].append(rows[skill_id])
     return golds
+
+
+def growth(uma):
+    """The stats an outfit has a growth bonus in, {"speed": 20}; None when the
+    import hasn't filled them (a blank is unknown, a 0 is a real 0)."""
+    bonuses = {stat: getattr(uma, f"growth_{stat}") for stat in GROWTH_STATS}
+    if all(value is None for value in bonuses.values()):
+        return None
+    return {stat: value for stat, value in bonuses.items() if value}
+
+
+def add_gold_types(cards):
+    """Gives each card row its `gold_types`: the type of every gold skill it
+    gives, whether or not either is on Global. Two queries whatever the number
+    of cards."""
+    types = {
+        skill_id: skill_type(icon_id, effects)
+        for skill_id, icon_id, effects in Skill.objects.shown().filter(rarity=SkillRarity.GOLD)
+        .values_list("id", "icon_id", "effects")
+    }
+    by_card = defaultdict(set)
+    links = SupportCardSkill.objects.filter(skill_id__in=types).values_list("support_card_id", "skill_id")
+    for card_id, skill_id in links:
+        by_card[card_id].add(types[skill_id])
+    for card in cards:
+        card["gold_types"] = sorted(by_card[card["id"]])
 
 
 def build_catalogue():
@@ -227,6 +269,7 @@ def build_catalogue():
             "is_variant": uma.is_costume_variant,
             "on_global": uma.id in out_umas,
             "apt": {key: getattr(uma, f"apt_{key}") for key in APTITUDE_FIELDS},
+            "growth": growth(uma),
             "skills": uma_skills.get(uma.id, []),
         })
 
@@ -260,6 +303,7 @@ def build_catalogue():
         if not card["on_global"]:
             card["gold_skills"] = golds.get(card["id"], [])
         support_cards.append(card)
+    add_gold_types(support_cards)
 
     return {
         "umas": umas, "support_cards": support_cards, "skills": skills,
