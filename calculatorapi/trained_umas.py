@@ -358,12 +358,12 @@ def _pick_held(rows, item):
     ))
 
 
-def _match_held(user, items):
-    """({import_key: the held veteran that item is}, [the held ones no item is]),
-    of the account's imported veterans. One query. An item missing from the first
-    is a new veteran."""
+def _match_held(held, items):
+    """({import_key: the held veteran that item is}, [the held ones no item is]).
+    `held` are the account's imported veterans. An item missing from the first is
+    a new veteran."""
     by_key, found, gone = {}, {}, []
-    for veteran in _held_by(user).filter(source=TrainedUmaSource.IMPORT):
+    for veteran in held:
         by_key.setdefault(veteran.import_key, []).append(veteran)
     for item in items:
         # Popped: the rows of a number no item has are all that is left, below.
@@ -408,7 +408,7 @@ def import_veterans(user, items, replace_account=False):
         # instead of both deleting and re-adding the same veterans.
         CustomUser.objects.select_for_update().get(pk=user.pk)
         game_account.check_veterans(user, items, replace_account)
-        imported, gone = _match_held(user, items)
+        imported, gone = _match_held(_held_by(user).filter(source=TrainedUmaSource.IMPORT), items)
         linked = set(
             PvpRunRunner.objects.filter(trained_uma__in=gone).values_list("trained_uma_id", flat=True)
         )
