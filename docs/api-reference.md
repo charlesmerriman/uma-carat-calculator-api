@@ -2038,6 +2038,40 @@ serializer call as `GET /trained-umas/<id>`, so the two shapes cannot drift.
 - **At most four queries however many ids**: the token, the veterans, their skills, and
   every spark they hold named once (no spark query when none of them has a spark).
 
+### `/partner-lookups`
+
+Finding a veteran by her Partner ID, the 9 digits the game gives a player to share one veteran
+(`views/partner_lookup.py`; the client is `partner_lookup/`). Signed in and early access on every
+route, checked on the server: `403` without it. Nothing here is saved; keeping her is
+`POST /trained-umas/lookup`, above.
+
+| Route | Body | Returns |
+|---|---|---|
+| `GET /partner-lookups` | | `{"available": true \| false}`: whether lookups are set up. `false` while they are off or a secret is missing. Still `true` while they rest after a failure, when the `POST` answers `503` |
+| `POST /partner-lookups` | `{"partner_id": "012345678"}` | `202` the lookup, below |
+| `GET /partner-lookups/<partner_id>` | | `200` the lookup |
+
+```json
+{ "partner_id": "012345678", "status": "waiting", "veteran": null, "owned": null }
+```
+
+- **`partner_id` is a string of 9 digits, always.** It can start with 0.
+- **`status`**: `waiting`, `found`, `not_found`, `expired` (an ID stops working after a while),
+  `unavailable`, or `unknown` (never asked for, or forgotten: an answer is kept 10 minutes and an
+  API restart forgets them all).
+- **No request waits on the game.** `POST` adds the ID to a waiting list and answers at once; ask the
+  `GET` once a second until `status` isn't `waiting`. A `POST` for an ID already answered carries the
+  answer, `veteran` included.
+- **`veteran`** is her raw game object, the shape `game_data` has, with her owner's block, every
+  `*viewer_id` and every trainer name removed at any depth. `null` unless `found`.
+- **`owned`** is the `id` of the same veteran in the caller's own Collection (`trained_umas.same_veteran`,
+  the rule under "A veteran by Partner ID"), or `null`. An outfit the site doesn't have is `null`.
+- **Refusals** are `{"error": "<a sentence for the player>"}`: `400` not 9 digits, `403` no early
+  access, `429` past 10 lookups in 10 minutes for the account (with `Retry-After`), `503` lookups
+  unavailable or the waiting list full (15), each with its own sentence.
+- **The `GET`s have no limit of their own.** The per-visitor one (240 a minute, 1,200 in ten minutes)
+  holds: ten lookups each waited on for a minute are 610 requests.
+
 ### `/roster`
 
 What a signed-in player owns, for the Collection's Umas and Support cards tabs
@@ -2489,13 +2523,18 @@ saved in the last 7 days, active supporters, gallery posts / comments / reports 
 
 **The health snapshot**: `GET bot/health?minutes=5` (1 to 10) returns what the API has been
 busy with, for Oguri Bot's health alert: `{minutes, in_flight, requests, payload_cached,
-database, routes: [{route, count, total_ms, max_ms, db_ms, queries}]}`, the eight routes with the most
+database, partner_lookup, routes: [{route, count, total_ms, max_ms, db_ms, queries}]}`, the eight routes with the most
 total time first. A route is its method and URL PATTERN (`PATCH calculator-data`, `GET
 plan/<str:public_id>`), never a path, so it carries no ids. `in_flight` leaves out the health
 request itself. It counts this process's requests (`calculatorapi/middleware.py`), which is
 all of them while production runs one gunicorn process. Aggregates only.
 `database` is `{connections: {state: count}, waiting_on_locks}` from `pg_stat_activity`
 (`database_stats.activity`), or `null` off Postgres.
+`partner_lookup` is how the Partner ID lookups are doing (`partner_lookup.health`): `{state, waiting,
+last_success, failures: {code: count}, memory_mb: {before, after}, steam_token_expires}`, or `null` if
+reading it failed. `state` is `off`, `incomplete` (on, but a secret or a library is missing or wrong), `asleep` (on, and
+nobody has looked anyone up lately, or yet), `signing_in`, `running` or `backing_off`.
+No id, name or veteran. Oguri Bot reads it every 45 seconds (`bot/bot/lookups.py`).
 
 **The database's week**: `GET bot/database` returns `{overview: {size_bytes, cache_hit_pct,
 deadlocks, temp_files, temp_bytes, since}, top_queries: {since, queries: [{query, calls,
@@ -2516,7 +2555,9 @@ constants are set). Catalogue names only.
 
 Worker key prefixes, each with its own shape: `promote:`/`upnext:` a Discord id,
 `weekly:`/`digest:`/`database:` a `yyyymmdd`, `deploy:` a DigitalOcean deployment uuid, `announce:` a
-moment key (`<kind>-<id>-<milestone>`).
+moment key (`<kind>-<id>-<milestone>`), and `lookups:stopped` / `lookups:token-<yyyymmdd>`.
+`lookups:stopped` is the one that is never recorded: it is claimed with the line saying Partner ID
+lookups stopped and given back with the one saying they work again.
 
 **The team board's queue** (`team_queue.py`, `TeamQueueEntry`): post ids in order, always
 1..N. Which posts are in it follows the board's status tags (the worker adds a post tagged

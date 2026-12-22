@@ -18,7 +18,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 from bot.api import SiteApi
-from bot import health
+from bot import health, lookups
 from bot.announce import Announcer
 from bot.board import Board
 from bot.digitalocean import DigitalOcean
@@ -77,6 +77,7 @@ class SiteBot(discord.Client):
         if self.ops is not None:
             self.health_probe.start()
             self.daily_digest.start()
+            self.lookup_watch.start()
         if self.deploy_news:
             self.deploy_watch.start()
         if self.ops is not None and self.do is not None:
@@ -99,6 +100,14 @@ class SiteBot(discord.Client):
             await self.ops.check(self.probe_session, discord.utils.utcnow())
         except discord.HTTPException:
             logger.warning("Could not post a health change", exc_info=True)
+
+    @tasks.loop(seconds=lookups.LOOK_EVERY_SECONDS)
+    async def lookup_watch(self):
+        """Whether Partner ID lookups work (bot/lookups.py)."""
+        try:
+            await self.ops.partner_lookups(discord.utils.utcnow())
+        except discord.HTTPException:
+            logger.warning("Could not post about Partner ID lookups", exc_info=True)
 
     @tasks.loop(minutes=5)
     async def daily_digest(self):

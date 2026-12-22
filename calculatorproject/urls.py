@@ -110,6 +110,7 @@ from calculatorapi.views.pvp_team import pvp_team_detail, pvp_team_list
 from calculatorapi.views.pvp_run import (
     pvp_run_final, pvp_run_history, pvp_run_list, pvp_run_slots, pvp_run_ticket,
 )
+from calculatorapi.views.partner_lookup import partner_lookup_detail, partner_lookup_list
 from calculatorapi.views.trained_uma import (
     trained_uma_detail, trained_uma_details, trained_uma_import, trained_uma_list, trained_uma_lookup,
 )
@@ -395,6 +396,10 @@ urlpatterns = [
     # taken for the <int> id below.
     path("trained-umas/details", trained_uma_details, name="trained-uma-details"),
     path("trained-umas/<int:veteran_id>", trained_uma_detail, name="trained-uma-detail"),
+    # A Partner ID lookup: asked for, then polled. Early access. A <str>, never
+    # <int>: a Partner ID can start with 0. → views/partner_lookup.py
+    path("partner-lookups", partner_lookup_list, name="partner-lookup-list"),
+    path("partner-lookups/<str:partner_id>", partner_lookup_detail, name="partner-lookup-detail"),
     # What a signed-in player owns (the Collection's Umas and Support cards),
     # and the import of a game export. Account only. → views/roster.py
     path("roster", roster_detail, name="roster"),

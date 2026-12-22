@@ -33,6 +33,11 @@ account id), and a report decided from Discord (the moderator's Discord name and
 A veteran added by Partner ID holds none: she may be a stranger's, so
 `trained_umas.strip_owner` removes every account id (her own `viewer_id` included), every
 trainer name and her owner's memo before she is stored, whatever the client sent.
+Before that, a looked-up veteran is only ever in the API's memory: `partner_lookup/strip.py`
+takes her owner's name and every account id off as the game's answer arrives, the answer is kept
+10 minutes, and `GET /partner-lookups/<id>` sends it `no-store`. The site never records who
+looked up what. A Partner ID names one veteran, not an account; it is in that route's path, so it
+appears in the request log like any path.
 An account may hold **several** rows (one per provider); `SocialAccount.user` is a
 ForeignKey, not a OneToOne, precisely so that linking is possible.
 
@@ -105,7 +110,8 @@ threads are refused **on the server** to anyone without early access
 page is open on every event since 2026-12-03 (CM Runs still needs an account); the API still
 stores and sends `tools_public`, and the site no longer reads it. The Team Trials planner is
 early access too, refused on the server (`views/team_trials.py`, `EARLY_ACCESS_ONLY`), and so
-is adding a veteran by Partner ID (`POST /trained-umas/lookup`).
+is a veteran by Partner ID: looking her up (`/partner-lookups`, all three routes) and adding her
+(`POST /trained-umas/lookup`).
 
 ---
 
