@@ -1273,7 +1273,8 @@ for CM Runs").
   `rank_score` (an import's, or typed by hand), `rank_grade` (the game's grade number for it,
   from an import only; promoted out of `game_data["rank"]` by `0117`, which also fills
   existing rows), `source` `import` | `manual`, `import_key` (the game's `trained_chara_id`,
-  set exactly for an import: `trained_uma_source_matches_key`; unique per account),
+  set exactly for an import: `trained_uma_source_matches_key`; unique per account among the rows
+  not flagged `missing_from_import`, `one_trained_uma_per_import_key`, `0189`),
   `imported_at`, `missing_from_import`, `game_data` (the whole raw game object, NULL for a
   hand entry, deferred by every list), `memo` (the player's own game note, shown only to
   them), `note` (`0187`, up to 1,000 characters: the SITE's note, typed in Team Trials or the
@@ -1297,11 +1298,21 @@ for CM Runs").
   a game veteran is frozen once trained. `trained_umas.check_links` refuses a link to
   somebody else's veteran or to another outfit on every team and run save. A gallery
   snapshot never carries it (`gallery.snapshot_from_team` lists its fields).
-- **The import** (`trained_umas.import_veterans`) updates in place by `import_key`, keeps
-  labels and hand entries, and deletes a veteran gone from the file UNLESS a logged run
-  links it (then `missing_from_import`). One transaction. **No cap on how many veterans an
-  account keeps** (owner, 2026-10-26). The game file is parsed in the browser and the request is gzipped
-  (`views/trained_uma.GzipJSONParser`, 24 MB unpacked at most).
+- **The import** (`trained_umas.import_veterans`) updates in place, keeps labels and hand
+  entries, and deletes a veteran gone from the file UNLESS a logged run links it (then
+  `missing_from_import`). The same veteran means the same `import_key`, outfit AND `trained_at`
+  (an unknown `trained_at` counts as agreeing; `trained_umas._pick_held`). One transaction. **No cap
+  on how many veterans an account keeps** (owner, 2026-10-26). The game file is parsed in the
+  browser and the request is gzipped (`views/trained_uma.GzipJSONParser`, 24 MB unpacked at most).
+- **One game account at a time** (`game_account.py`). `import_key` is unique only inside one
+  game account, so another account's file is refused (409 `different_account`) unless the
+  request says `replace_account: true`. The account the site knows is the player's own
+  `viewer_id` in the `game_data` of an imported veteran that is not flagged; `/roster/import`
+  falls back to an owned support card's when there is no such veteran (the uma file carries no
+  id). No id known, or none in the import: no refusal. The ids are only compared, never in a
+  refusal or a log. After a replacement, a veteran kept for a logged run can share her number with a new
+  one: **a lookup by `import_key` takes the unflagged row** (`team_trials_matches._links`), and
+  importing the first account again finds the kept one and unflags her.
 - `DELETE /account` cascades; `purge_user_pii` leaves veterans as they are, including the
   label, `memo`, `note` and the player's own game account id in `game_data`.
 

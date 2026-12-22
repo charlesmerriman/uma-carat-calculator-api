@@ -5,7 +5,8 @@ GET    /trained-umas/<id>     one veteran.
 PATCH  /trained-umas/<id>     change it (a game veteran: its label and note only).
 DELETE /trained-umas/<id>     delete it; a team or run linking it keeps its uma.
 GET    /trained-umas/details?ids=1,2,3   many veterans, each as GET /trained-umas/<id> gives her.
-POST   /trained-umas/import   write a game export: {items: [...]}; see trained_umas.import_veterans. 30 an hour.
+POST   /trained-umas/import   write a game export: {items: [...], replace_account?}; 30 an hour.
+                              See trained_umas.import_veterans.
 
 All IsAuthenticated, and account only by design: the Collection page shows a
 guest a sign-in card. Every id goes through trained_umas.get_owned(), so
@@ -55,7 +56,10 @@ THE IMPORT MAY BE GZIPPED. A long-time account's raw veterans run to megabytes
 The page sends `Content-Encoding: gzip`; GzipJSONParser unpacks it, refusing
 anything that unpacks past IMPORT_MAX_BYTES (a zip bomb).
 
-A refusal is a 400 with {"error": "<one sentence for the player>"}.
+A refusal is a 400 with {"error": "<one sentence for the player>"}. An import
+from another game account is a 409 with `code: "different_account"` beside it,
+until the page sends it again with `replace_account: true`; one whose items carry
+two accounts is a 400, `code: "mixed_accounts"`, whatever it sends (game_account.py).
 """
 
 import io
@@ -69,7 +73,7 @@ from rest_framework.exceptions import ParseError
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
-from calculatorapi import trained_umas
+from calculatorapi import game_account, trained_umas
 from calculatorapi.models import (
     PLAYER_NOTE_MAX_LENGTH,
     STAT_FIELDS,
@@ -231,10 +235,18 @@ class _ImportItem(_VeteranInput):  # pylint: disable=abstract-method
 class _ImportInput(serializers.Serializer):  # pylint: disable=abstract-method
     # No count limit (no veteran cap); IMPORT_MAX_BYTES bounds the request.
     items = _ImportItem(many=True)
+    # The player chose to replace the game account held (game_account.py).
+    replace_account = serializers.BooleanField(required=False, default=False)
 
 
 def _bad_request(message):
     return Response({"error": message}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def account_refusal(refusal):
+    """The answer to a game_account.AccountRefused, here and on /roster/import.
+    `code` is for the page; neither account's id is ever in it."""
+    return Response({"error": str(refusal), "code": refusal.code}, status=refusal.status)
 
 
 # ── Output ───────────────────────────────────────────────────────────────────
@@ -390,7 +402,9 @@ def trained_uma_import(request):
     if not payload.is_valid():
         return _bad_request(_first_error(payload.errors))
     try:
-        counts = trained_umas.import_veterans(request.user, payload.validated_data["items"])
+        counts = trained_umas.import_veterans(request.user, **payload.validated_data)
+    except game_account.AccountRefused as refusal:
+        return account_refusal(refusal)
     except trained_umas.VeteranRefused as refusal:
         return _bad_request(str(refusal))
     return Response(

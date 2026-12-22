@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models import BooleanField, Case, IntegerField, Value, When
 from django.utils import timezone
 
+from calculatorapi import game_account
 from calculatorapi.models import (
     APTITUDE_KEYS,
     STAT_FIELDS,
@@ -328,16 +329,69 @@ def _apply_import(veteran, item, now):
     _apply(veteran, item)
 
 
-def import_veterans(user, items):
-    """Write a game export's veterans: update the ones already imported (by
-    the game's id), add the new ones, and remove the ones the game no longer
-    has, EXCEPT any a logged run links: those are kept and flagged
-    `missing_from_import`, so a re-import never strips stats off CM history.
+def _pick_held(rows, item):
+    """The one of `rows` (held veterans with this item's import_key) that this
+    item IS, or None.
+
+    THE SAME VETERAN is the same number, the same outfit and the same `trained_at`.
+    Never the number alone: it is unique only inside one game account, so a second
+    account's file would turn a held veteran into another uma, under her label and
+    in every run that links her. An unknown `trained_at` on either side counts as
+    agreeing (an import from before game_data was kept).
+
+    Several rows can share a number: the current one, and any kept for a logged run
+    from an account imported before. A `trained_at` that is known and equal decides
+    first, then the current row. So when the first account comes back, its kept
+    veteran is found again and nothing is duplicated.
+    """
+    raw = item.get("game_data")
+    trained_at = game_time(raw.get("create_time")) if isinstance(raw, dict) else None
+    same = [
+        veteran for veteran in rows
+        if veteran.uma_id == item["uma"]
+        and (trained_at is None or veteran.trained_at is None or veteran.trained_at == trained_at)
+    ]
+    return max(same, default=None, key=lambda veteran: (
+        trained_at is not None and veteran.trained_at == trained_at,
+        not veteran.missing_from_import,
+        veteran.id,
+    ))
+
+
+def _match_held(user, items):
+    """({import_key: the held veteran that item is}, [the held ones no item is]),
+    of the account's imported veterans. One query. An item missing from the first
+    is a new veteran."""
+    by_key, found, gone = {}, {}, []
+    for veteran in _held_by(user).filter(source=TrainedUmaSource.IMPORT):
+        by_key.setdefault(veteran.import_key, []).append(veteran)
+    for item in items:
+        # Popped: the rows of a number no item has are all that is left, below.
+        rows = by_key.pop(item["import_key"], [])
+        veteran = _pick_held(rows, item)
+        if veteran is not None:
+            found[item["import_key"]] = veteran
+        gone += [row for row in rows if row is not veteran]
+    for rows in by_key.values():
+        gone += rows
+    return found, gone
+
+
+def import_veterans(user, items, replace_account=False):
+    """Write a game export's veterans: update the ones already imported
+    (_pick_held says who is the same veteran), add the new ones, and remove the
+    ones the game no longer has, EXCEPT any a logged run links: those are kept
+    and flagged `missing_from_import`, so a re-import never strips stats off CM
+    history. A flagged one that is in the file again is updated and unflagged.
     Hand-entered veterans are never touched. Labels and notes survive a
     re-import: neither is in the bulk_update list below, and a new row starts
     with a blank one (an import item carries no note: views/trained_uma.py). Each
     item's `game_data` (the raw game object) is kept after
     strip_other_players, with its memo and borrowed flag.
+
+    Another game account's file is refused (game_account.DifferentAccount)
+    unless `replace_account`: then its veterans take the place of the old ones,
+    by the same rules.
 
     Returns {"created", "updated", "removed", "kept"} counts.
     """
@@ -353,17 +407,16 @@ def import_veterans(user, items):
         # Locks the account row, so two imports at once run one after the other
         # instead of both deleting and re-adding the same veterans.
         CustomUser.objects.select_for_update().get(pk=user.pk)
-        imported = {
-            veteran.import_key: veteran
-            for veteran in _held_by(user).filter(source=TrainedUmaSource.IMPORT)
-        }
-        gone = [veteran for key, veteran in imported.items() if key not in set(keys)]
+        game_account.check_veterans(user, items, replace_account)
+        imported, gone = _match_held(user, items)
         linked = set(
             PvpRunRunner.objects.filter(trained_uma__in=gone).values_list("trained_uma_id", flat=True)
         )
         kept = [veteran for veteran in gone if veteran.id in linked]
         removed = [veteran for veteran in gone if veteran.id not in linked]
 
+        # Before anything is written below: a gone veteran may hold the number a
+        # new or a returning one is about to take (one_trained_uma_per_import_key).
         TrainedUma.objects.filter(id__in=[veteran.id for veteran in removed]).delete()
         TrainedUma.objects.filter(id__in=[veteran.id for veteran in kept]).update(missing_from_import=True)
 

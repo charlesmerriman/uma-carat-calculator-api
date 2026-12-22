@@ -166,13 +166,18 @@ def _weeks_of(matches, now):
 
 def _links(user, matches):
     """The site's rows for the runners' game ids, one query each:
-    ({card: Uma}, {import_key: TrainedUma id}), the veterans the caller's own."""
+    ({card: Uma}, {import_key: TrainedUma id}), the veterans the caller's own.
+
+    Two of them can share a number: the current one, and one kept for a logged
+    run from a game account imported before (trained_umas._pick_held). dict() keeps
+    the last it is given, so the flagged come first and the current one wins."""
     runners = [runner for match in matches for runner in match["runners"]]
     cards = {runner["card"] for runner in runners}
     keys = {runner["import_key"] for runner in runners if runner["import_key"] is not None}
     umas = {uma.game_id: uma for uma in Uma.trainees().filter(game_id__in=cards)}
     veterans = dict(
-        TrainedUma.objects.filter(user=user, import_key__in=keys).values_list("import_key", "id")
+        TrainedUma.objects.filter(user=user, import_key__in=keys)
+        .order_by("-missing_from_import", "id").values_list("import_key", "id")
     ) if keys else {}
     return umas, veterans
 
