@@ -31,8 +31,9 @@ site autosaves every couple of seconds while someone types, and PvpGuide is
 NOT in public_payload_cache._IRRELEVANT_MODELS (its visibility feeds
 has_guide and guide_visibility), so a save() would drop the whole
 /calculator-data payload on every autosave, the 2026-09-23 outage's shape.
-Who may read it, the one change the payload cares about, invalidates on
-purpose (pvp_guide_editing.set_visibility). The document carries visibility
+The two changes the payload cares about, who may read it and a flipped
+"under construction", invalidate on purpose (pvp_guide_editing.set_visibility
+and save_document). The document carries visibility
 and tools_public to show them; a save never writes them (DocumentPut has
 neither), only PATCH /pvp-guides/<id> does.
 

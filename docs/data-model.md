@@ -1127,10 +1127,12 @@ erDiagram
   meant. `is_published` left the model in `0185` (Django's state only: the column stays,
   with a database default of false, for the release before it); a later release drops the
   column (`notes/guide-visibility-plan.md`, PR 3).
-- **`has_guide`, `guide_visibility`, `guide_tools_public`** on both race serializers are
-  annotations over the guide (`views.pvp_guide.annotate_has_guide`). That is why
-  `PvpGuide` is NOT in `public_payload_cache._IRRELEVANT_MODELS` while its seven children
-  are.
+- **`has_guide`, `guide_visibility`, `guide_tools_public`, `guide_under_construction`** on
+  both race serializers are annotations over the guide
+  (`views.pvp_guide.annotate_has_guide`). That is why `PvpGuide` is NOT in
+  `public_payload_cache._IRRELEVANT_MODELS` while its seven children are. The last one lets
+  the early-access card say a Supporters guide is unfinished; it is the only fact of the
+  guide's own content a refused reader is sent.
 - **`merge_duplicate_umas` / `_support_cards`** re-point the uma and card FKs here like
   any other; a re-point that would collide with one of the unique constraints is dropped,
   as the command does everywhere.
@@ -1164,7 +1166,8 @@ rows. Two things ride on it:
   `save()` on every autosave would drop the whole payload, the 2026-09-23 shape.
   A new visibility (`pvp_guide_editing.set_visibility`) invalidates by hand; it records a
   `publish` revision when the guide ends up out of draft and `unpublish` when it goes
-  back to Private.
+  back to Private. A save that flips `under_construction` on a guide out of draft
+  (`save_document`) invalidates too, on commit; every other save leaves the payload alone.
 - **`PvpGuideRevision`** (`models/pvp_guide_revision.py`): one row per save, `document`
   (the same JSON), `author` (SET_NULL; the handle is all the editor shows), `source`
   (`site`, `admin`, `sheet`, `copy`, `track_greens`, `restore`, `publish`, `unpublish`,

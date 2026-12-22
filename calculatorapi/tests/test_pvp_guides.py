@@ -4,6 +4,7 @@ and the track green filler."""
 # the sheet loader in it.
 # pylint: disable=too-many-lines
 
+import json
 from html.parser import HTMLParser
 from io import StringIO
 
@@ -321,8 +322,8 @@ class GuideEndpointTests(CalculatorTestCase):
 
 class HasGuideTests(CalculatorTestCase):
     """The guide on both race arrays: has_guide for a guide out of draft, and
-    who may read it (guide_visibility, guide_tools_public), never a Private
-    guide's existence."""
+    who may read it (guide_visibility, guide_tools_public) and whether it is
+    unfinished (guide_under_construction), never a Private guide's existence."""
 
     def setUp(self):
         self.client = APIClient()
@@ -352,6 +353,37 @@ class HasGuideTests(CalculatorTestCase):
         self.assertEqual(
             (loh["has_guide"], loh["guide_visibility"], loh["guide_tools_public"]), (True, "public", False),
         )
+
+    def test_a_locked_guide_says_it_is_under_construction_and_nothing_else(self):
+        # The early-access card says so (nobody should pledge for a guide and
+        # find it half written), so this one boolean goes to a reader who is
+        # refused the guide. None of the guide's content goes with it.
+        guide = PvpGuide.objects.get(champions_meeting=self.cm_supporters)
+        guide.under_construction = True
+        guide.short_description = "Secret overview"
+        guide.admin_comments = "Secret comment"
+        guide.save()
+        PvpStyleNote.objects.create(guide=guide, style="front", body="Secret advice")
+        # A Private guide's flag stays home, like its existence.
+        PvpGuide.objects.filter(champions_meeting=self.cm_draft).update(under_construction=True)
+
+        res = self.client.get("/calculator-data")
+        rows = {cm["name"]: cm for cm in res.json()["champions_meeting_data"]}
+        self.assertEqual(
+            {name: cm["guide_under_construction"] for name, cm in rows.items()},
+            {"Published": False, "Draft": False, "None": False, "Supporters": True},
+        )
+        self.assertEqual(
+            {key for key in rows["Supporters"] if "guide" in key},
+            {"has_guide", "guide_visibility", "guide_tools_public", "guide_under_construction"},
+        )
+        self.assertNotIn("Secret", json.dumps(res.json()))
+        loh = res.json()["league_of_heroes_event_data"][0]
+        self.assertIs(loh["guide_under_construction"], False)
+
+        refused = self.client.get(url("cm", self.cm_supporters.id))
+        self.assertEqual(refused.status_code, 403)
+        self.assertEqual(refused.json(), {"error": "This guide is for supporters for now.", "supporters_only": True})
 
     def test_the_five_recommendation_keys_are_gone(self):
         body = self.client.get("/calculator-data").json()
