@@ -40,12 +40,15 @@
     - added: "Use umadump? Pick its folder once and the site takes it from there."
     - added: "Start it under Umadump in your profile menu, in Chrome or Edge on a computer. While you have any calculator page open, new CM races save themselves, and your Collection keeps up with the veterans you train and the cards you pull. Collection changes wait for your OK unless you turn off Ask first, and each part has its own switch. It saves Team Trials matches too if you have early access."
     - added: "Playing on a second game account? The watch pauses and asks you first. Importing another account's files by hand asks before it replaces your Collection."
+    - added: "Early access can add a veteran to the Collection by her Partner ID. Type the 9 digits, and her stats, aptitudes and skills come straight from the game."
+    - added: "In the Encyclopedia, a gold skill's popup shows its total SP cost, counting the white skills under it."
     - changed: "Team Trials (early access) can average all your matches, the last 4 weeks, the last 2, or just this week. Train next starts with your lowest match averages and lists the skills that rarely fire. A planned uma can go straight into a slot, and her parents show the same details as a veteran's. Events and Team Trials are tabs at the top of PvP now."
     - fixed: "The Team Trials buttons no longer cover your Team Rank, and the Weekly log fits without scrolling sideways on tablets and computers."
     - fixed: "Banner pictures on the Rankings page no longer cover their names."
     - fixed: "PvP event art fills its card on phones."
     - fixed: "On the course map, a skill that lasts to the finish now stops at the goal."
-    - changed: "The Privacy Policy covers the umadump watch."
+    - changed: "A skill's page lists weaker versions on the left and stronger ones on the right."
+    - changed: "The Privacy Policy covers the umadump watch and Partner ID lookups."
 
 - key: team-trials-testers-notes-and-onyx-soldier
   date: 2026-12-21
