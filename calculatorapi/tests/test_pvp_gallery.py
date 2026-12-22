@@ -130,7 +130,9 @@ class FeedTests(RouteFixture):
         self.post(self.person(CLASSIC, display_name="Turf"), )
         response = self.feed()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.data), {"count", "sort", "limit", "has_more", "results", "umas"})
+        self.assertEqual(set(response.data), {
+            "count", "sort", "limit", "has_more", "results", "umas", "cards", "styles", "supporters",
+        })
         row = response.data["results"][0]
         self.assertEqual(set(row), ROW_KEYS)
         self.assertEqual(row["kind"], "pvp_team")

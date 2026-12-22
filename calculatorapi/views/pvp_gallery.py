@@ -4,7 +4,8 @@ The PvP team gallery: posting a team, and one event's feed.
 POST /pvp-teams/<id>/publish            post the team, or replace your post for
                                         its event (signed in)
 GET  /pvp-gallery/<kind>/<event_id>     the event's posts, ranked (anyone)
-     ?sort=hot|top|new&uma=<id>&limit=N
+     ?sort=hot|top|new&uma=<id>&card=<id>&styles=front,front,late
+     &supporters=all|<tier name>&limit=N
 
 Everything about one post (votes, views, copies, taking it down) is on the
 shared /gallery/posts routes (views/gallery.py).
@@ -21,15 +22,15 @@ from rest_framework import permissions, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from calculatorapi import gallery, gallery_ranking, pvp_teams
+from calculatorapi import gallery, gallery_filters, gallery_ranking, public_identity, pvp_teams
 from calculatorapi.models import PvpTeam
 from calculatorapi.views.gallery import (
     GalleryReadThrottle,
     GalleryThrottle,
+    known_ids,
     post_payload,
     refused,
     serialize_posts,
-    uma_tally,
 )
 
 # How many rows a feed request returns by default, and the most it may ask for.
@@ -85,9 +86,9 @@ def pvp_gallery_feed(request, kind, event_id):
 
     The whole event is ranked and then cut, because Hot depends on every
     post's age and points together; one event's gallery is small enough
-    (gallery_ranking.py, "Scale"). `uma` keeps the posts whose team has that
-    uma; `umas` lists every uma in the event's posts, filter or not, with how
-    many posts have it, so the filter only offers umas that find something.
+    (gallery_ranking.py, "Scale"). The filters then work on that one list, in
+    Python: which posts match, and the choices each filter has left to offer
+    (gallery_filters.py). A filter adds no query.
     """
     try:
         event = pvp_teams.resolve_event(kind, event_id)
@@ -98,23 +99,28 @@ def pvp_gallery_feed(request, kind, event_id):
         sort = gallery_ranking.SORT_HOT
     limit = _int_param(request, "limit", GALLERY_PAGE_SIZE)
     limit = min(max(limit, 1), GALLERY_LIMIT_MAX) if limit is not None else GALLERY_PAGE_SIZE
-    # An unreadable uma is no filter at all; a readable one nobody used is an
+    # An unreadable value is no filter at all; a readable one nobody used is an
     # empty feed, which the client words as such.
-    uma = _int_param(request, "uma", None)
+    filters = gallery_filters.TeamFilters(
+        uma=_int_param(request, "uma", None),
+        card=_int_param(request, "card", None),
+        styles=gallery_filters.parse_styles(request.query_params.get("styles")),
+        supporters=request.query_params.get("supporters") or None,
+    )
 
     # Teams only: community guides on the same event have their own list.
-    posts = gallery.visible_teams().filter(**event).select_related("author")
+    posts = gallery.visible_teams().filter(**event).select_related(
+        "author", f"author__{public_identity.SHOWN_TIER_JOIN}"
+    )
     ranked = gallery_ranking.ranked(posts, sort)
-    tally = uma_tally(ranked)
-    if uma is not None:
-        ranked = [post for post in ranked if any(member["uma"] == uma for member in post.team_snapshot)]
+    ranked, choices = gallery_filters.apply(ranked, filters, known_ids(ranked))
     return Response({
         "count": len(ranked),
         "sort": sort,
         "limit": limit,
         "has_more": len(ranked) > limit,
         "results": serialize_posts(ranked[:limit], request.user),
-        "umas": tally,
+        **choices,
     })
 
 

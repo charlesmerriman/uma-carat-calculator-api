@@ -1490,7 +1490,8 @@ not having trained her.
 `models/gallery.py`, all PRIVATE (`content_snapshot.PRIVATE_MODELS`) and on
 `public_payload_cache._IRRELEVANT_MODELS`, so a vote or a comment never rebuilds
 `/calculator-data`. The rules live in `gallery.py` (posting, votes, views, copies, comments,
-reports, erasure), `gallery_ranking.py` (Hot / Top / New), `gallery_moderation.py` (text
+reports, erasure), `gallery_ranking.py` (Hot / Top / New), `gallery_filters.py` (a feed's
+filters and the choices they offer), `gallery_moderation.py` (text
 filters, auto-hide, the moderator's decisions, the Discord alert) and `public_identity.py`
 (the one place a person is shown beside public content).
 
