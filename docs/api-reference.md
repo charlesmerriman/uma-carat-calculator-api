@@ -1443,7 +1443,7 @@ the same early-access `403` as the lineups.
 | `GET /team-trials/matches` | | `{"matches": [...]}`, the newest 500, newest first |
 | `POST /team-trials/matches` | `{"matches": [match, ...]}`, 1 to 50 | `{"matches": [{id, played_at, new}], "weeks": [week, ...]}` |
 | `DELETE /team-trials/matches/<id>` | | `204`, also when there was no row; its week stays as it is |
-| `GET /team-trials/matches/skills` | | `{"runners": [{import_key, race, skills: [[id, fired, of], ...]}]}` |
+| `GET /team-trials/matches/skills` | `?since=YYYY-MM-DD`, optional | `{"runners": [{import_key, race, skills: [[id, fired, of], ...]}]}` |
 
 ```json
 { "played_at": "2026-12-15T09:15:00Z", "score": 905945, "victory": 26829, "races_won": 4,
@@ -1475,6 +1475,10 @@ the same early-access `403` as the lineups.
   carried as `[game id, fired, of]`, `of` the matches she carried it in. A match where no
   runner fired anything had no readable replay and is left out; a runner with no
   `import_key` is left out; a fired id she does not carry is ignored. One query.
+  **`since`** keeps only the matches, of those 500, whose `week_start` is that day or later, for
+  the page's choice of recent weeks (it narrows its averages from the list by the same rule). Left
+  out, all 500 count; a day whose week has not started answers `{"runners": []}`; anything that is
+  not a date, blank included, is `400 {"error": "That is not a date."}`.
 - Refused with `400 {"error": "<a sentence>"}`, nothing saved: a match from a week that has
   not started or is before the game, the same `played_at` twice, two runners in one place,
   more than 50 matches, a place past 12.

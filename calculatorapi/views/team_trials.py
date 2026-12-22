@@ -13,7 +13,7 @@ DELETE /team-trials/weeks/<monday> remove it.
 GET /team-trials/matches           the caller's stored matches: {matches}.
 POST /team-trials/matches          store up to 50: {matches}. Counts new ones into their weeks.
 DELETE /team-trials/matches/<id>   remove one. Its week stays as it is.
-GET /team-trials/matches/skills    how often each veteran's skills fired: {runners}.
+GET /team-trials/matches/skills    how often each veteran's skills fired: {runners}. ?since=<day> for recent weeks.
 
 THE RULES
 
@@ -175,7 +175,9 @@ reads this list too):
 
 per veteran and race over the same newest 500, `of` the matches she carried
 the skill in and `fired` how many of those it fired in. A match with no
-replay is left out (team_trials_matches.skill_tally).
+replay is left out (team_trials_matches.skill_tally). `?since=YYYY-MM-DD`
+keeps only the matches, of those 500, whose `week_start` is that day or later;
+anything else in it, blank included, is a 400.
 
 Token auth. While the page is in early access (EARLY_ACCESS_ONLY) the lineup
 and week routes answer 403 to an account without it. A refusal is a 400 with
@@ -510,7 +512,7 @@ def serialize_week(week):
 
 
 def _week_of(text):
-    """The URL's YYYY-MM-DD as a date, or None when it is not one."""
+    """A YYYY-MM-DD from the URL as a date, or None when it is not one."""
     try:
         return datetime.date.fromisoformat(text)
     except ValueError:
@@ -678,7 +680,12 @@ def team_trials_match_list(request):
 def team_trials_match_skills(request):
     if _locked(request.user):
         return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
-    return Response({"runners": team_trials_matches.skill_tally(request.user)})
+    since = None
+    if "since" in request.query_params:
+        since = _week_of(request.query_params["since"])
+        if since is None:
+            return Response({"error": "That is not a date."}, status=status.HTTP_400_BAD_REQUEST)
+    return Response({"runners": team_trials_matches.skill_tally(request.user, since)})
 
 
 @api_view(["DELETE"])

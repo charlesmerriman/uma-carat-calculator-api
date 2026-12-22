@@ -54,8 +54,8 @@ class MatchRefused(Exception):
 
 def _newest(user):
     """The account's newest MATCHES_LISTED matches, newest first: the one
-    window both the list and the skill tally read, so a skill's "of" can
-    never be more than the runner's match count on the page."""
+    list both the matches route and the skill tally read, so a skill's "of"
+    can never be more than the runner's match count on the page."""
     return TeamTrialsMatch.objects.filter(user=user).order_by("-played_at")[:MATCHES_LISTED]
 
 
@@ -66,10 +66,16 @@ def owned(user):
     return list(_newest(user).prefetch_related(Prefetch("runners", queryset=runners)))
 
 
-def skill_tally(user):
+def skill_tally(user, since=None):
     """How often each veteran's skills fired, by veteran and race, over the
     same newest matches as `owned` (add-on "Fired in 4 of 6",
     notes/team-trials-plan-2.md). One query, whatever the count.
+
+    `since` (a date) keeps the matches whose week_start is that day or later,
+    WITHIN those newest matches and never past them: the page narrows its own
+    averages to recent weeks by the same rule (notes/team-trials-plan-4.md,
+    U5), and the two must be over the same matches. A week that has not
+    started holds none.
 
     Returns [{import_key, race, skills: [[id, fired, of], ...]}]: `of` is the
     matches she carried the skill in, `fired` how many of those it fired in.
@@ -87,9 +93,14 @@ def skill_tally(user):
     skills 10 and 20; skill 10 fired in two, skill 20 in one, and the third
     match had no replay: [[10, 2, 2], [20, 1, 2]].
     """
+    if since is not None and since > team_trials_weeks.week_start():
+        return []
+    runners = TeamTrialsMatchRunner.objects.filter(match__in=_newest(user).values("id"))
+    if since is not None:
+        # Outside the slice above, so the 500 are counted first, then narrowed.
+        runners = runners.filter(match__played_at__gte=team_trials_weeks.opens_at(since))
     rows = (
-        TeamTrialsMatchRunner.objects.filter(match__in=_newest(user).values("id"))
-        .order_by("-match__played_at", "race", "position")
+        runners.order_by("-match__played_at", "race", "position")
         .values_list("match_id", "import_key", "race", "skills", "fired")
     )
     by_match = {}
