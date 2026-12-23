@@ -389,6 +389,9 @@ erDiagram
     UserPlannedPurchase }o--|| AnniversaryEventProduct : "product"
     UserPlannedPurchase }o--o| Uma : "target_uma"
     UserPlannedPurchase }o--o| SupportCard : "target_support"
+    UserCampaignNote }o--|| CustomUser : "user"
+    UserCampaignNote }o--o| IncomeProfile : "income_profile"
+    UserCampaignNote }o--|| AnniversaryEvent : "anniversary_event"
 ```
 
 ---
@@ -546,6 +549,7 @@ An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the acti
 | Carats, tickets, selector tickets, shards, crystals, ranks | `CustomUser`, or an `IncomeProfile` the account owns | facts about the person (or about their other game account) |
 | The income toggles | same row as the balances | income side |
 | `UserPlannedPurchase` | the same stats block as the balances (`income_profile`, nullable) | money the person spends; it feeds income, so it follows the income it feeds |
+| `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
 | `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its pick only dates a step-up row's reserved copies) |
 
 So the same plan projected for two people gives two different answers, which is the point.
@@ -770,6 +774,27 @@ credits. `attach_income_profile` copies the purchases the plan sees today onto t
 profile (including selector picks), the same way it copies the stats, so flipping the
 toggle changes nothing on screen. A Duplicate shares the pointer and so shares the
 purchases. Step-up picks stay on the account: they change no rate.
+
+### `UserCampaignNote`: a note on a campaign, beside its purchases
+
+Migration `0191`. One row is what a player wrote about one `AnniversaryEvent` on the
+Selectors page: `user`, `income_profile` (null is the account's own), `anniversary_event`,
+`note` (1,000 characters, the banner note's `NOTE_MAX_LENGTH`, checked by the serializer).
+A campaign has no row of the user's own to put a column on, hence a table.
+
+- **It follows the stats block exactly as purchases do**: `plans.purchase_scope()` decides
+  whose notes a plan reads and saves, `attach_income_profile` copies them, the profile's
+  `CASCADE` takes them.
+- **One note per campaign per block takes two constraints**, `one_account_note_per_campaign`
+  (`user`, campaign, where the profile is null) and `one_profile_note_per_campaign`
+  (`income_profile`, campaign, where it isn't). SQL never counts two NULLs as equal, so one
+  constraint over all three columns would not hold for the account's own notes.
+- **An empty note is no row.** `views/user_campaign_note.py` matches rows by campaign, not
+  by row id, so its save is its own function rather than `replace_user_rows`.
+- **Private text.** Only its owner is ever sent it. `attach_income_profile` leaves the notes
+  behind when the seed plan is another person's, even with `share_stats` and `share_notes`
+  on, and no share route or post carries them. The admin page shows whose note is on which
+  campaign and never the text. It is in `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
 
 ### `UserPlannedBanner` — exactly-one check constraint
 

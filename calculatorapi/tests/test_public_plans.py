@@ -475,7 +475,8 @@ class AccountCopyTests(CalculatorTestCase):
         # Shaped like POST /plans, so the client stores it with the same code.
         self.assertEqual(
             set(res.data),
-            {"plan", "user_stats_data", "user_planned_banner_data", "user_planned_purchase_data"},
+            {"plan", "user_stats_data", "user_planned_banner_data", "user_planned_purchase_data",
+             "user_campaign_note_data"},
         )
         [row] = res.data["user_planned_banner_data"]
         self.assertEqual(row["number_of_pulls"], 42)
