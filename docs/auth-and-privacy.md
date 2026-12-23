@@ -231,13 +231,14 @@ is `SET_NULL` and survives with its pointer cleared — the same treatment a
 pledge gets on an unlink, a lapse or a purge. Staff are refused (`403`); admin
 accounts are deleted in the admin, deliberately and logged. There is no undo.
 
-### A campaign note is shown to nobody but its author
+### A campaign note is shown to nobody but its author, unless they post it
 
 `UserCampaignNote.note`, the text a player writes on a campaign (Selectors page), is sent
 only on `GET /calculator-data` and the `/plans` routes, to the account that wrote it. A share
 link hands out the planned purchases of the same stats block when its owner shares their
 resources, and still never these notes, whatever `share_notes` says: that switch was offered
-for the notes on banner rows. No Library post carries them. The admin shows whose note is on
+for the notes on banner rows. The one way out is a Library post whose author ticks both the
+notes box and the selectors box, every time they post (below). The admin shows whose note is on
 which campaign, not the text. `tests/test_campaign_notes.py` pins each way out.
 
 ### Google's `id_token` is decoded without signature verification
@@ -310,13 +311,18 @@ A plan post (`plan_gallery.py`, `notes/pull-plan-database-plan.md`) is the secon
 person can show beside their name, and posting it is its own opt-in: none of a person's
 share links posts anything, and a share link's `share_notes` / `share_stats` never tick a
 post's boxes. A post always shows the plan's banners and pulls, the title and words its author
-wrote, and `poster_block`. Two more things show **only when the author ticks them, every
+wrote, and `poster_block`. Three more things show **only when the author ticks them, every
 time they post**: their row notes (through the gallery's text filters, 1,000 characters each),
-and their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
-into "average a month"). **Never a balance**: carats, tickets, selector tickets, shards and
+their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
+into "average a month"), and their **selectors and packs** (`plan_gallery.posted_purchases`,
+the owner, 2026-12-23): what they plan to buy at campaigns that have not ended (the product, how
+many, and the card picked for a selector) and the step-up cards they picked themselves, as
+catalogue ids. With notes ticked as well, their notes on those campaigns, through the same
+filters. The webstore bonus and the "count my purchases" switch stay on the account.
+**Never a balance**: carats, tickets, selector tickets, shards and
 crystals stay on the account (the owner, 2026-11-20). Never the plan's name, its id,
 `pulls_already_made`, `free_pulls_left` or the source plan. A copy of a post is a plain plan on the copier's own
-stats. The link preview (`/post/<id>`) carries only counts and catalogue names, as a shared
+stats, with none of the author's income, purchases, step-up picks or campaign notes. The link preview (`/post/<id>`) carries only counts and catalogue names, as a shared
 plan's does. One gate (`plan_gallery.can_use`), which every route that reaches a plan post
 asks through `gallery_access.can_open`: the detail (a 403), and votes, comments, reports,
 views and the profile cards (the same 404 as a missing post). It was early access first and

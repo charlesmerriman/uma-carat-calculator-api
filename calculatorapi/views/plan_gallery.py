@@ -19,11 +19,12 @@ says no to. Since the opening release (2026-11-30) it says yes to everyone,
 guests included, so the feed and the copy are open; posting still needs an
 account.
 
-POSTING IS THE OPT-IN, AND SO ARE NOTES AND INCOME
---------------------------------------------------
-`confirm_public_identity`, `include_notes` and `include_income` each count only
-when literally `true`: agreeing to show your name, and choosing to show your
-notes and your income, are the person's own ticks in the dialog, every time.
+POSTING IS THE OPT-IN, AND SO ARE NOTES, INCOME AND PURCHASES
+-------------------------------------------------------------
+`confirm_public_identity`, `include_notes`, `include_income` and
+`include_purchases` each count only when literally `true`: agreeing to show
+your name, and choosing to show your notes, your income and the selectors and
+packs you plan to buy, are the person's own ticks in the dialog, every time.
 
 A COPY IS A POST, NEVER A SIDE EFFECT OF READING
 ------------------------------------------------
@@ -80,6 +81,7 @@ def plan_publish(request, plan_id):
             strategies=body.get("strategies"),
             include_notes=body.get("include_notes", False),
             include_income=body.get("include_income", False),
+            include_purchases=body.get("include_purchases", False),
             confirm_public_identity=body.get("confirm_public_identity", False),
             # True: a new post even when this plan has one (several per plan
             # since 2026-11-24). Left out: update the plan's newest post.
@@ -162,7 +164,8 @@ def plan_post_copy(request, public_id):
     rows = plan_gallery.rows_for_display(post.plan_snapshot, known)
     gallery.count_post_copy(request, post)
     # The keys a shared plan's guest copy uses, so the client stores both the
-    # same way. Never the author's income: a copy runs on the copier's numbers.
+    # same way. Never the author's income or purchases: a copy runs on the
+    # copier's numbers.
     return Response({
         "user_planned_banner_data": rows,
         "user_stats_data": None,

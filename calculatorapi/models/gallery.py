@@ -290,8 +290,8 @@ class GalleryPost(models.Model):
     )
 
     # ── Pull plan posts ─────────────────────────────────────────────────
-    # The plan as it was posted: {"rows": [...]} plus "income" when the author
-    # chose to show it (notes/pull-plan-database-plan.md, Design 1). A copy on
+    # The plan as it was posted: {"rows": [...]} plus "income", "purchases" and
+    # the rest the author chose to show (plan_gallery.py's docstring). A copy on
     # the post rather than a hidden Plan row, so nothing that lists a person's
     # plans has to learn to skip it. Empty on a team post.
     plan_snapshot = models.JSONField(default=dict, blank=True)

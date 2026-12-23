@@ -188,7 +188,9 @@ def item_text(item):
         if item.is_plan:
             # Notes are public text when the author posted them. Never the
             # income: it is numbers, not words, and nothing to moderate.
-            rows = (item.plan_snapshot or {}).get("rows", [])
+            # Campaign notes are the same kind of text (plan_gallery.posted_purchases).
+            snapshot = item.plan_snapshot or {}
+            rows = snapshot.get("rows", []) + snapshot.get("campaign_notes", [])
             notes = [row["note"].strip() for row in rows if row.get("note", "").strip()]
             if notes:
                 parts.append("Notes: " + " / ".join(notes))

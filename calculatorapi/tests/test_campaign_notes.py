@@ -1,7 +1,8 @@
 """Campaign notes: the text a player writes on a campaign (UserCampaignNote).
 
 They follow the plan's stats block, as the planned purchases do, and they are
-private: the last class pins every public way out of an account.
+private: the last class pins every public way out of an account. The author's
+own way out, a Library post, is in test_plan_post_purchases.py.
 """
 
 from io import StringIO
@@ -275,7 +276,9 @@ class PrivacyTests(CampaignNoteCase):
         self.assertEqual(len(res.data["user_planned_purchase_data"]), 1)
         self.assertFalse(UserCampaignNote.objects.filter(user=bob).exists())
 
-    def test_a_post_never_carries_them_with_every_box_ticked(self):
+    def test_a_post_never_carries_them_without_the_purchases_box(self):
+        """Ticking notes alone posts the banner rows' notes. What ticking both
+        posts is in test_plan_post_purchases.py."""
         self.user.display_name = "Poster"
         self.user.save()
         post, _ = plan_gallery.publish_plan(
