@@ -1596,7 +1596,8 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   holds both columns to Champions Meeting teams, and does not tie the group to the uma: deleting
   her from the catalogue empties `winning_uma` alone, and a leftover group means nothing. Plan columns (`0144`): `plan_snapshot` (JSON,
   the plan as posted: `{"rows": [...], "ends": [...]}` (`ends` = each row's banner end when posted)
-  plus `"income"` when the author chose to show it, and `"purchases"`, `"step_up_picks"` and,
+  plus `"income"` when the author chose to show it, `"resources"` (what they held when posting)
+  when they chose to show that, and `"purchases"`, `"step_up_picks"` and,
   with notes ticked too, `"campaign_notes"` when they chose to show their selectors and packs:
   catalogue ids, choices and note text, for campaigns not ended when posted. The purchases and
   notes are `plans.purchase_scope()`'s; the step-up picks are the account's, whichever plan is
@@ -1619,10 +1620,11 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   rules are `plan_gallery.py`: posting (`publish_plan`, at most `PLAN_POST_CAP` = 5 plan
   posts per person in the Library and `PLAN_POST_TOTAL_CAP` = 10 at every level),
   `set_visibility` (joining the Library restarts `published_at` once: `listed_at`, filled for the posts before it by `0160`), the income whitelist (`POSTED_INCOME_FIELDS`,
-  what the Average Monthly Income tiles read, never a balance), the range (`range_for`: the
+  what the Average Monthly Income tiles read, never a balance), the balance whitelist
+  (`POSTED_BALANCE_FIELDS`, posted only with its own box ticked), the range (`range_for`: the
   newest scenario started by the plan's last banner's end), and the feed. **Two copy counts,
   never mixed**: `Plan.copy_count` is copies through a share link, `GalleryPost.copy_count`
-  copies of the post (`plans.plan_from_snapshot`, which never brings the author's income or purchases).
+  copies of the post (`plans.plan_from_snapshot`, which never brings the author's income, balances or purchases).
   **The feed's order is remembered** for 60 seconds per sort in the `gallery` cache (ids with
   their five filter values, filtered in memory per request); it decides order only, since every
   page is fetched through `gallery.visible_posts()`, and publishing forgets it. See

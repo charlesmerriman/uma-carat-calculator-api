@@ -318,18 +318,23 @@ A plan post (`plan_gallery.py`, `notes/pull-plan-database-plan.md`) is the secon
 person can show beside their name, and posting it is its own opt-in: none of a person's
 share links posts anything, and a share link's `share_notes` / `share_stats` never tick a
 post's boxes. A post always shows the plan's banners and pulls, the title and words its author
-wrote, and `poster_block`. Three more things show **only when the author ticks them, every
+wrote, and `poster_block`. Four more things show **only when the author ticks them, every
 time they post**: their row notes (through the gallery's text filters, 1,000 characters each),
 their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
-into "average a month"), and their **selectors and packs** (`plan_gallery.posted_purchases`,
+into "average a month"), **what they hold** (`POSTED_BALANCE_FIELDS`, the owner, 2026-12-23:
+free and paid carats, tickets, selector tickets, shards and crystals, as they stood when posted),
+and their **selectors and packs** (`plan_gallery.posted_purchases`,
 the owner, 2026-12-23): what they plan to buy at campaigns that have not ended (the product, how
 many, and the card picked for a selector) and the step-up cards they picked themselves, as
 catalogue ids. With notes ticked as well, their notes on those campaigns, through the same
-filters. The webstore bonus and the "count my purchases" switch stay on the account.
-**Never a balance**: carats, tickets, selector tickets, shards and
-crystals stay on the account (the owner, 2026-11-20). Never the plan's name, its id,
+filters. **A balance goes on a post only through its own box** (`include_resources`, counted only
+when literally `true`): until 2026-12-23 no post showed one, the income box still never does, and
+only the open post carries the numbers (a list row has a flag, `has_resources`; the profile card,
+the link preview, a moderation card and a copy have nothing). Never the spending switches, the
+webstore bonus or the "count my purchases" switch, whatever is ticked; a test pins every
+`GameStats` field to income, balances or never. Never the plan's name, its id,
 `pulls_already_made`, `free_pulls_left` or the source plan. A copy of a post is a plain plan on the copier's own
-stats, with none of the author's income, purchases, step-up picks or campaign notes. The link preview (`/post/<id>`) carries only counts and catalogue names, as a shared
+stats, with none of the author's income, balances, purchases, step-up picks or campaign notes. The link preview (`/post/<id>`) carries only counts and catalogue names, as a shared
 plan's does. One gate (`plan_gallery.can_use`), which every route that reaches a plan post
 asks through `gallery_access.can_open`: the detail (a 403), and votes, comments, reports,
 views and the profile cards (the same 404 as a missing post). It was early access first and

@@ -20,7 +20,7 @@ from calculatorapi.models import (
 )
 from calculatorapi.tests.factories import make_anniversary_event, make_step_up_banner, make_timeline
 from calculatorapi.tests.test_gallery_plan_posts import PLAN_FULL_KEYS, PLAN_ROW_KEYS
-from calculatorapi.tests.test_plan_gallery import NEVER_POSTED, PlanGalleryFixture, days
+from calculatorapi.tests.test_plan_gallery import BALANCES, NEVER_POSTED, PlanGalleryFixture, days
 from calculatorapi.tests.test_pvp_gallery import FORBIDDEN, all_keys
 
 BASE_KEYS = {"rows", "ends"}
@@ -29,7 +29,7 @@ PURCHASE_KEYS = {"product", "quantity", "target_uma", "target_support"}
 PICK_KEYS = {"banner_step_up", "uma", "support", "slot", "is_target"}
 NOTE_KEYS = {"anniversary_event", "note"}
 PLAN_BLOCK_KEYS = {
-    "row_count", "pull_count", "step_count", "lead", "has_notes", "has_income", "has_purchases",
+    "row_count", "pull_count", "step_count", "lead", "has_notes", "has_income", "has_purchases", "has_resources",
 }
 
 
@@ -300,7 +300,7 @@ class OnTheWireTests(PurchasePostFixture):
             with self.subTest(url=url):
                 response = client.get(url)
                 self.assertEqual(response.status_code, 200)
-                self.assertFalse(all_keys(getattr(response, "data", {})) & (FORBIDDEN | NEVER_POSTED))
+                self.assertFalse(all_keys(getattr(response, "data", {})) & (FORBIDDEN | BALANCES | NEVER_POSTED))
                 text = response.content.decode()
                 self.assertNotIn("126500", text)
                 self.assertNotIn("4321", text)

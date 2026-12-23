@@ -319,10 +319,10 @@ class GalleryPost(models.Model):
     )
 
     # ── Pull plan posts ─────────────────────────────────────────────────
-    # The plan as it was posted: {"rows": [...]} plus "income", "purchases" and
-    # the rest the author chose to show (plan_gallery.py's docstring). A copy on
-    # the post rather than a hidden Plan row, so nothing that lists a person's
-    # plans has to learn to skip it. Empty on a team post.
+    # The plan as it was posted: {"rows": [...]} plus "income", "resources",
+    # "purchases" and the rest the author chose to show (plan_gallery.py's
+    # docstring). A copy on the post rather than a hidden Plan row, so nothing
+    # that lists a person's plans has to learn to skip it. Empty on a team post.
     plan_snapshot = models.JSONField(default=dict, blank=True)
     # The four things the Community plans sidebar filters on. Three the author
     # picks, all optional; blank means "not said", and such a post shows only

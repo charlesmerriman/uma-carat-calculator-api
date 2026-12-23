@@ -187,7 +187,7 @@ def item_text(item):
                 parts.append(f"Guide: {words}")
         if item.is_plan:
             # Notes are public text when the author posted them. Never the
-            # income: it is numbers, not words, and nothing to moderate.
+            # income or the balances: numbers, not words, and nothing to moderate.
             # Campaign notes are the same kind of text (plan_gallery.posted_purchases).
             snapshot = item.plan_snapshot or {}
             rows = snapshot.get("rows", []) + snapshot.get("campaign_notes", [])
