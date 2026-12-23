@@ -1,6 +1,6 @@
 """What an author holds, on a Library post (plan_gallery.posted_balances): only
-with "Include my current resources" ticked, only the ten balances, and only on
-the open post.
+with "Include my current resources" ticked, only the ten balances, and only
+where the post is sent in full.
 """
 
 # Every class here sits on RouteFixture's chain plus this module's own fixture.
@@ -152,7 +152,7 @@ class OnTheWireTests(ResourcePostFixture):
             with self.subTest(url=url):
                 self.assert_holds_nothing(client.get(url))
 
-    def test_ticked_only_the_open_post_does(self):
+    def test_ticked_the_open_post_does_and_the_feed_card_and_report_do_not(self):
         post = self.share(include_income=True)
         reader = self.client_for(self.member())
         opened = reader.get(f"/gallery/posts/{post.public_id}")
@@ -181,6 +181,23 @@ class OnTheWireTests(ResourcePostFixture):
         url = f"/gallery/posts/{post.public_id}"
         self.assertEqual(self.client_for(self.author).get(url).data["resources"], HELD)
         self.assertEqual(self.client_for(self.member()).get(url).status_code, 404)
+
+    def test_a_readers_saved_list_sends_whole_posts_until_they_may_not_open_one(self):
+        """The saved and upvoted lists send posts in full, balances included,
+        and only the ones the reader could open anyway."""
+        post = self.share()
+        reader = self.client_for(self.member())
+        reader.put(f"/gallery/posts/{post.public_id}/save")
+        saved = reader.get("/gallery/saved")
+        self.assertEqual([row["resources"] for row in saved.data["results"]], [HELD])
+        # Taken off the post: gone from the list too.
+        self.publish(self.author, self.main)
+        self.assert_holds_nothing(reader.get("/gallery/saved"))
+        # Shown again, then made private: the post itself leaves the list.
+        self.share(visibility="private", confirm_public_identity=False)
+        hidden = reader.get("/gallery/saved")
+        self.assertEqual(hidden.data["results"], [])
+        self.assert_holds_nothing(hidden)
 
     def test_a_copy_brings_none_of_it(self):
         post = self.share(include_income=True)

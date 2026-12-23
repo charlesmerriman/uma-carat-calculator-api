@@ -696,7 +696,7 @@ their device holds one set of stats, so taking the owner's costs them their own 
 2026-10-12; an account copy needs no such choice, its seeded profile sits beside the
 account's numbers and touches nothing). That is the
 one place the owner's full resources leave an account, and only for a plan its owner shared
-them on. The count can be
+them on (a Library post can show parts of them, each behind its own box). The count can be
 inflated by a script hitting that route; the `public_plan_copy` throttle caps the rate, not
 the intent, which is acceptable for a number that is social proof.
 

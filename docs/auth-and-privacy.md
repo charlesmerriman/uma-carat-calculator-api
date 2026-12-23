@@ -334,8 +334,9 @@ many, and the card picked for a selector) and the step-up cards they picked them
 catalogue ids. With notes ticked as well, their notes on those campaigns, through the same
 filters. **A balance goes on a post only through its own box** (`include_resources`, counted only
 when literally `true`): until 2026-12-23 no post showed one, the income box still never does, and
-only the open post carries the numbers (a list row has a flag, `has_resources`; the profile card,
-the link preview, a moderation card and a copy have nothing). Never the spending switches, the
+only a post sent in full carries the numbers: the open post, and a person's own, saved and upvoted
+lists, which send whole posts and only ones that person may open. A Library row has a flag
+(`has_resources`); the profile card, the link preview, a moderation card and a copy have nothing. Never the spending switches, the
 webstore bonus or the "count my purchases" switch, whatever is ticked; a test pins every
 `GameStats` field to income, balances or never. Never the plan's name, its id,
 `pulls_already_made`, `free_pulls_left` or the source plan. A copy of a post is a plain plan on the copier's own
