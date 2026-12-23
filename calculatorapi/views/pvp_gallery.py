@@ -5,7 +5,7 @@ POST /pvp-teams/<id>/publish            post the team, or replace your post for
                                         its event (signed in)
 GET  /pvp-gallery/<kind>/<event_id>     the event's posts, ranked (anyone)
      ?sort=hot|top|new&uma=<id>&card=<id>&styles=front,front,late
-     &supporters=all|<tier name>&limit=N
+     &supporters=all|<tier name>&won=1&limit=N
 
 Everything about one post (votes, views, copies, taking it down) is on the
 shared /gallery/posts routes (views/gallery.py).
@@ -115,6 +115,7 @@ def pvp_gallery_feed(request, kind, event_id):
         card=_int_param(request, "card", None),
         styles=gallery_filters.parse_styles(request.query_params.get("styles")),
         supporters=request.query_params.get("supporters") or None,
+        won=request.query_params.get("won") == "1",
     )
 
     # Teams only: community guides on the same event have their own list.

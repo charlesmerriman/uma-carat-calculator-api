@@ -2253,7 +2253,7 @@ for a plan post.
 | Route | Who | Returns |
 |---|---|---|
 | `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?, show_win?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, six cards for each one that isn't a debuffer, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error`. `show_win`: see "A Finals win on a post" below |
-| `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&card=<id>&styles=front,front,late&supporters=all\|<tier name>&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas, cards, styles, supporters}`: the top `limit` rows (20 by default, at most 200), and what each filter offers ("The feed's filters" below) |
+| `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&card=<id>&styles=front,front,late&supporters=all\|<tier name>&won=1&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas, cards, styles, supporters, won}`: the top `limit` rows (20 by default, at most 200), and what each filter offers ("The feed's filters" below) |
 | `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30. A PRIVATE plan post answers every route but its author's exactly as a missing id (`404`, same body); a link-only one answers anyone holding its address |
 | `PATCH /gallery/posts/<public_id>` `{visibility?: "private" \| "link" \| "public", confirm_public_identity?, sticker?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). `sticker` (`advice`, `plan_guide`, `oshi` or `""`) changes a plan's sticker alone or with the level, moving no date (`plan_gallery.set_sticker`); a body with neither key is refused as a level change. The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team (without `show_win`, next row) or guide post (only a plan has levels); `404` for anyone but the author |
 | `PATCH /gallery/posts/<public_id>` `{show_win: true \| false}` | a team post's author | the post in full, with their Finals win shown or taken off ("A Finals win on a post" below). Moves no date. `400` with one sentence when there is no win to show, `404` for anyone but the author, throttled as a publish (`429`) |
@@ -2328,6 +2328,7 @@ nobody used is an empty feed.
 | `card=<id>` | has that support card in any deck, the borrowed slot included | `cards: [{support_card, count}]` |
 | `styles=front,front,late` | runs at least that many of each style (here two Front and one Late) | `styles: [{style, at_least, count}]`, a row per number of a style that finds something |
 | `supporters=all` or a tier's name | was posted by somebody whose tier shows on the post | `supporters: {count, tiers: [{tier_name, gallery_style, count}]}` |
+| `won=1` | shows a Champions Meeting Finals win ("A Finals win on a post" above); with `uma` too, one that SHE won. Any other value is no filter | `won: <int>`, how many teams `won=1` finds beside the other filters |
 
 A filter's choices are counted over the teams that match the OTHER filters, so every choice
 offered finds its `count` (each team once, most-used first, catalogue rows only). They come from
@@ -2335,6 +2336,12 @@ the event's visible teams alone. `supporters` reads the same rule as the post's 
 (`public_identity.shown_tier`): a hidden badge or a lapsed pledge is neither matched nor counted,
 and the tiers are ordered by their counts, never by tier. The filters run on the ranked list
 already in memory, so they add no query, and nothing about a feed is cached.
+
+While `won=1` is on, `umas` counts winners only: each uma's `count` is the teams she won, and one
+who only ran beside a winner is left out. `cards`, `styles` and `supporters` count whole teams as
+always, over the winning teams (with `uma`, the ones she won). `won` is the same number whether the
+filter is on or off, so with `uma` set and `won` off it is already the ones she won. It is `0` for a
+League of Heroes, and for a win whose uma has left the catalogue.
 
 `my_vote` is `"up"`, `"down"` or `"none"`, and `null` for a guest; `my_save` is `true` or
 `false`, `null` for a guest, and the only place a save is ever on the wire. `score` is ups minus downs,

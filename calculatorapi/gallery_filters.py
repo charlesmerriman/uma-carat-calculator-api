@@ -1,18 +1,27 @@
 """
 Which teams an event's gallery shows, and what its filters offer.
 
-Four filters, and a team must match every one that is set:
+Five filters, and a team must match every one that is set:
 
     uma         one of its umas is this one
     card        this support card is in one of its decks (the borrowed slot too)
     styles      it runs at least this many of each style: "front,front,late"
                 is two Front and one Late, the third uma running anything
     supporters  its poster shows a tier: "all", or one tier by its name
+    won         it shows a Champions Meeting Finals win (gallery_wins.py)
 
 THE CHOICES. Each filter's choices are counted over the teams that match the
 OTHER filters, so a choice on screen always finds something: with an uma
 picked, the card filter offers only cards on her teams. A filter is left out
 of its own count, or it would offer nothing but what is already picked.
+
+WON, WITH AN UMA. The two together mean SHE won the Finals, not that she was
+on a team that did. So while `won` is on, the uma filter reads each team's
+winner and nobody else on it: its choices count the wins each uma has, and one
+who only ran beside a winner is not offered. The other filters still read the
+whole team. `won` offers one number, how many teams turning it on finds (or
+found), so with an uma picked it counts the ones she won. It is 0 where no win
+can be shown: a League of Heroes, or a meeting before its Finals.
 
 Everything is read from the event's ranked list the view already holds
 (gallery.visible_teams), so a filter costs no query, and a hidden or blocked
@@ -48,6 +57,7 @@ class TeamFilters:
     # {style: at least this many}, only the styles asked for.
     styles: Counter = dataclasses.field(default_factory=Counter)
     supporters: str | None = None
+    won: bool = False
 
 
 def parse_styles(raw):
@@ -59,10 +69,16 @@ def parse_styles(raw):
 class _Team:  # pylint: disable=too-few-public-methods
     """What the filters read off one post, once."""
 
-    def __init__(self, post, known_umas, known_cards):
+    def __init__(self, post, known_umas, known_cards, won):
         members = [member for member in post.team_snapshot if member["uma"] in known_umas]
         self.post = post
-        self.umas = {member["uma"] for member in members}
+        umas = {member["uma"] for member in members}
+        # Whose Finals win the post shows, or None. The id column alone:
+        # reading post.winning_uma would be a query for every post.
+        self.winner = post.winning_uma_id if post.winning_uma_id in umas else None
+        # The umas the uma filter finds this team by, and offers: only the
+        # winner while `won` is on (module docstring, "WON, WITH AN UMA").
+        self.umas = umas & {self.winner} if won else umas
         self.cards = {card["support_card"] for member in members for card in member["cards"]} & known_cards
         self.styles = Counter(member["style"] for member in members)
         self.tier, self.look = public_identity.shown_tier(post.author)
@@ -80,6 +96,8 @@ class _Team:  # pylint: disable=too-few-public-methods
             self.tier is None or filters.supporters not in (ANY_SUPPORTER, self.tier)
         ):
             missed.add("supporters")
+        if filters.won and self.winner is None:
+            missed.add("won")
         return missed
 
     def style_choices(self, mix):
@@ -104,11 +122,16 @@ def apply(posts, filters, known):
     """
     matching = []
     umas, cards, styles, tiers, looks = Counter(), Counter(), Counter(), Counter(), {}
+    won = 0
     for post in posts:
-        team = _Team(post, *known)
+        team = _Team(post, *known, filters.won)
         missed = team.misses(filters)
         if not missed:
             matching.append(post)
+            # Whether `won` is on or not, the number it finds. With an uma
+            # picked, a team a teammate of hers won is not one of them.
+            if team.winner is not None and filters.uma in (None, team.winner):
+                won += 1
         if missed <= {"uma"}:
             umas.update(team.umas)
         if missed <= {"card"}:
@@ -133,6 +156,7 @@ def apply(posts, filters, known):
                 for tier, count in _most_first(tiers)
             ],
         },
+        "won": won,
     }
 
 
