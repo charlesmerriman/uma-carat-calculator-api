@@ -39,8 +39,14 @@ WHAT A SKILL COMES OUT AS
 
 `passive` (an alternative of gates only, which passes: a track green) and
 `anywhere` (an alternative no place narrows) win over places, because then
-the skill can fire anywhere; their zones are empty. The precondition (what
-must have held EARLIER) is not a place and is not read here.
+the skill can fire anywhere; their zones are empty.
+
+THE PRECONDITION (what must have held EARLIER in the race) is read for one
+thing: whether it can hold on this course at all. An effect slot whose
+precondition can't (blocked on a corner, at Niigata's straight 1,000 m) can't
+fire there, the same as one whose own condition can't (`live_slots`). One that
+CAN hold never moves or clips the zones, and one this module can't read, or
+that names no place, blocks nothing.
 
 ONCE A RACE, FIRST POINT WINS (notes/course-map-plan-2.md, section 2): a skill
 that fires once a race, whose alternatives are each a random point and nothing
@@ -371,7 +377,7 @@ def zones_for(condition, course, once_per_race=False):
     alternatives = [_alternative(facts, course, clauses) for clauses in parsed]
     live = [alt for alt in alternatives if alt[0] != "never"]
     if not live:
-        return {"kind": "never", "zones": [], "styles": None}
+        return never_entry()
 
     style_keys = _style_keys(live)
     clipped = _first_point_wins(live) if once_per_race else None
@@ -391,9 +397,23 @@ def zones_for(condition, course, once_per_race=False):
     return {"kind": "place", "zones": _merge(zones), "styles": style_keys}
 
 
+def never_entry():
+    """The entry of a skill that can't fire on a course (a new dict each time,
+    since the caller adds the verdict fields to it)."""
+    return {"kind": "never", "zones": [], "styles": None}
+
+
+def _slot_can_fire(slot, course):
+    """Whether one effect slot can fire on a course: neither its condition nor
+    its precondition is `never` there. An empty or unreadable one reads
+    `anywhere` from zones_for, so it blocks nothing."""
+    return all(zones_for(slot.get(key) or "", course)["kind"] != "never" for key in ("condition", "precondition"))
+
+
 def live_slots(condition, effects, course):
     """A skill's condition and effect slots as they apply on one course:
-    `(condition, effects)` for zones_for and skill_verdicts.verdict_for.
+    `(condition, effects, can_fire)`, the first two for zones_for and
+    skill_verdicts.verdict_for.
 
     The game can give a skill two slots, each with its own condition and
     values, and it fires when either slot's condition holds. `Skill.condition`
@@ -403,24 +423,32 @@ def live_slots(condition, effects, course):
     same trigger at any distance at 3500, so a mile CM listed it as unable to
     fire. 88 global skills had slots whose conditions differ.
 
-    So: drop the slots whose own condition can't fire on this course, and join
-    the conditions of the rest as alternatives (`@`). The kept slots stay in
-    the game's order, so where both apply slot 1 still leads, and on a mile
-    the verdict reads slot 2's own value instead of the Long one. When no slot
-    can fire, or the skill has one slot (or none, an older snapshot), the
-    stored condition and effects come back as they are.
+    So: drop the slots that can't fire on this course, by their own condition
+    or by their precondition (Dreams Donned with Pride!'s slot 1 has the same
+    condition as slot 2 and a precondition of Nakayama), and join the
+    conditions of the rest as alternatives (`@`). The kept slots stay in the
+    game's order, so where both apply slot 1 still leads, and on a mile the
+    verdict reads slot 2's own value instead of the Long one. When no slot can
+    fire, or the skill has one slot (or none, an older snapshot), the stored
+    condition and effects come back as they are.
+
+    `can_fire` is False when the skill has slots and none of them can fire.
+    The caller must then use `never_entry()` and not ask zones_for: the
+    returned condition may well have a place here, since only the precondition
+    rules the skill out (Budding Blossom on a course with no corners). A skill
+    with no slots is True, and its condition alone decides.
     """
     slots = effects or []
+    live = [slot for slot in slots if _slot_can_fire(slot, course)]
+    if slots and not live:
+        return condition, effects, False
     if len(slots) < 2:
-        return condition, effects
-    live = [slot for slot in slots if zones_for(slot.get("condition") or "", course)["kind"] != "never"]
-    if not live:
-        return condition, effects
+        return condition, effects, True
     # A slot with no condition fires anywhere, and so does the skill. Joining
     # an empty string into the `@` list would parse as a broken alternative.
     if not all(slot.get("condition") for slot in live):
-        return "", live
-    return "@".join(slot["condition"] for slot in live), live
+        return "", live, True
+    return "@".join(slot["condition"] for slot in live), live, True
 
 
 def _style_keys(live):

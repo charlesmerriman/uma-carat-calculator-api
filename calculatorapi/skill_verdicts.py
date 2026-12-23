@@ -809,7 +809,11 @@ def verdict_for(condition, effects, course, entry, context):
     if any(classify(variable) == "unconfirmed" for clauses in parsed for variable, _, _ in clauses):
         out["unreadable"] = True
         return out
-    paths = _paths(parsed, kinds, effects, course, context)
+    # A skill that can't fire here gets no paths. _paths reads zones off the
+    # condition again, which can have places here when only the precondition
+    # rules the skill out (skill_zones.live_slots). _timing reads `entry`, so
+    # it already says nothing for a `never` one.
+    paths = _paths(parsed, kinds, effects, course, context) if entry["kind"] != "never" else None
     if paths is not None:
         out["paths"] = paths
         out.update(_summary(paths, course))

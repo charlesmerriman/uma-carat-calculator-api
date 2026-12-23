@@ -144,10 +144,10 @@ class NoGuessingTests(CalculatorTestCase):
         self.assertEqual(unknown, [])
 
 
-def slot(condition, value):
-    """One effect slot in Skill.effects' shape: a target speed boost."""
-    return {"precondition": "", "condition": condition, "duration": 50000, "duration_usage": 1,
-            "cooldown": 5000000, "abilities": [{"type": 27, "value": value, "value_usage": 1,
+def slot(condition, value, precondition="", kind=27):
+    """One effect slot in Skill.effects' shape: a target speed boost (31 is acceleration)."""
+    return {"precondition": precondition, "condition": condition, "duration": 50000, "duration_usage": 1,
+            "cooldown": 5000000, "abilities": [{"type": kind, "value": value, "value_usage": 1,
                                                 "value_level_usage": 1, "target_type": 1}]}
 
 
@@ -157,10 +157,29 @@ DIGNITY_TRIGGER = "is_finalcorner==1&corner!=0&distance_diff_rate<=30"
 DIGNITY = [slot(f"{DIGNITY_TRIGGER}&distance_type==4&lastspurt==2", 4500), slot(DIGNITY_TRIGGER, 3500)]
 
 
+# Niigata turf 1000 m (course 10301): one straight, no corners.
+NIIGATA = RaceCourse(
+    region="jp", game_id=10301, racecourse="Niigata", track_id=10003, surface="turf", distance=1000,
+    direction="straight", corners=[], straights=[{"start": 0, "length": 1000, "front": 1}],
+    slopes=[{"start": 0, "length": 240, "slope": 10000}, {"start": 240, "length": 60, "slope": -10000}],
+)
+
+# Budding Blossom, as the game has it: blocked on a mid-race corner first.
+BLOSSOM = slot(
+    "phase>=2&is_finalcorner_laterhalf==1&order>=3&order_rate<=40"
+    "@phase>=2&is_finalcorner==1&corner==0&order>=3&order_rate<=40",
+    4000, precondition="phase==1&blocked_side_continuetime>=2&corner!=0", kind=31,
+)
+# Every verdict field that says when or where a skill fires.
+TIMING_FIELDS = {"fires_at", "spread", "spurt", "speed_rank", "before_spurt", "carry", "carry_window",
+                 "carry_speed", "carry_seconds", "repeats", "paths"}
+
+
 class LiveSlotsTests(CalculatorTestCase):
     def test_a_slot_gated_to_another_distance_drops_out(self):
         # Chukyo 1200 m is a sprint, so slot 1's Long gate fails and slot 2 stands alone.
-        condition, effects = skill_zones.live_slots(DIGNITY[0]["condition"], DIGNITY, CHUKYO)
+        condition, effects, can_fire = skill_zones.live_slots(DIGNITY[0]["condition"], DIGNITY, CHUKYO)
+        self.assertTrue(can_fire)
         self.assertEqual(condition, DIGNITY_TRIGGER)
         self.assertEqual([s["abilities"][0]["value"] for s in effects], [3500])
         self.assertEqual(zones_for(condition, CHUKYO)["kind"], "place")
@@ -168,18 +187,39 @@ class LiveSlotsTests(CalculatorTestCase):
     def test_where_both_slots_apply_slot_1_still_leads(self):
         long_course = RaceCourse(**{**{f.attname: getattr(CHUKYO, f.attname)
                                        for f in RaceCourse._meta.concrete_fields}, "distance": 3200})
-        condition, effects = skill_zones.live_slots(DIGNITY[0]["condition"], DIGNITY, long_course)
+        condition, effects, can_fire = skill_zones.live_slots(DIGNITY[0]["condition"], DIGNITY, long_course)
+        self.assertTrue(can_fire)
         self.assertEqual(condition, f"{DIGNITY[0]['condition']}@{DIGNITY_TRIGGER}")
         self.assertEqual([s["abilities"][0]["value"] for s in effects], [4500, 3500])
 
     def test_one_slot_or_no_slot_that_can_fire_comes_back_as_stored(self):
         single = [slot("distance_type==4&phase==2", 4500)]
         self.assertEqual(skill_zones.live_slots("distance_type==4&phase==2", single, CHUKYO),
-                         ("distance_type==4&phase==2", single))
+                         ("distance_type==4&phase==2", single, False))
         both_long = [slot("distance_type==4", 4500), slot("distance_type==4&phase==2", 3500)]
         self.assertEqual(skill_zones.live_slots("distance_type==4", both_long, CHUKYO),
-                         ("distance_type==4", both_long))
-        self.assertEqual(skill_zones.live_slots("phase==1", None, CHUKYO), ("phase==1", None))
+                         ("distance_type==4", both_long, False))
+        self.assertEqual(skill_zones.live_slots("phase==1", None, CHUKYO), ("phase==1", None, True))
+
+    def test_a_slot_whose_precondition_can_t_hold_drops_out(self):
+        slots = [slot(DIGNITY_TRIGGER, 4500, precondition="track_id==10005"), slot(DIGNITY_TRIGGER, 2500)]
+        self.assertEqual(skill_zones.live_slots(DIGNITY_TRIGGER, slots, CHUKYO), (DIGNITY_TRIGGER, slots[1:], True))
+
+    def test_no_slot_left_by_precondition_can_t_fire(self):
+        # One slot (Budding Blossom) and two (Into High Gear! with no downhill).
+        self.assertEqual(skill_zones.live_slots(BLOSSOM["condition"], [BLOSSOM], NIIGATA),
+                         (BLOSSOM["condition"], [BLOSSOM], False))
+        # Niigata's downhill ends at 300 m; the late race starts at 667.
+        gear = [slot("slope==0@slope==1", 3500, precondition="phase>=2&slope==2&track_id==10006"),
+                slot("slope==0@slope==1", 3500, precondition="phase>=2&slope==2")]
+        self.assertEqual(skill_zones.live_slots("slope==0@slope==1", gear, NIIGATA),
+                         ("slope==0@slope==1", gear, False))
+
+    def test_a_precondition_that_names_no_place_or_can_t_be_read_blocks_nothing(self):
+        for precondition in ("order_rate>=50&is_overtake==1", "not a condition", "a_new_variable==1"):
+            with self.subTest(precondition=precondition):
+                slots = [slot("phase==2", 3500, precondition=precondition)]
+                self.assertEqual(skill_zones.live_slots("phase==2", slots, NIIGATA), ("phase==2", slots, True))
 
 
 class SkillZonesEndpointTests(CalculatorTestCase):
@@ -208,6 +248,54 @@ class SkillZonesEndpointTests(CalculatorTestCase):
         # The final corner on Chukyo 1200 m, not "Can't fire on this course".
         self.assertEqual(body[str(dignity.id)]["kind"], "place")
         self.assertEqual(body[str(dignity.id)]["zones"], [{"start": 550, "end": 788, "kind": "fixed"}])
+
+    def entry(self, slots, course=None):
+        """The endpoint's entry for a skill with these slots, on `course` (Chukyo 1200 m unless given)."""
+        # One row, rewritten by each call: the save drops the cached map.
+        skill, _ = Skill.objects.update_or_create(game_id=100511, defaults={
+            "name": "Under Test", "group_id": 10051, "condition": slots[0]["condition"], "effects": slots,
+            "description": "Does a thing.", "rarity": 5, "tier": 1, "icon_id": 20043, "availability": "global",
+        })
+        course_id = self.course.id
+        if course is not None:
+            course_id = RaceCourse.objects.create(**{
+                f.attname: getattr(course, f.attname) for f in RaceCourse._meta.concrete_fields if f.attname != "id"
+            }).id
+        return APIClient().get(self.url(course_id)).json()[str(skill.id)]
+
+    def test_a_precondition_no_metre_can_meet_means_never(self):
+        # No corners, so no mid-race corner to be blocked on, though the
+        # condition itself still finds a place in the late race.
+        self.assertEqual(zones_for(BLOSSOM["condition"], NIIGATA)["kind"], "place")
+        blossom = self.entry([BLOSSOM], NIIGATA)
+        self.assertEqual((blossom["kind"], blossom["zones"], blossom["styles"]), ("never", [], None))
+        self.assertEqual(TIMING_FIELDS & blossom.keys(), set())
+        # What it does and needs is still said, as for any other `never` skill.
+        self.assertEqual(blossom["effects"], ["accel"])
+        self.assertEqual(blossom["placing"], [{"order": [3, None], "rate": [0, 40]}])
+
+    def test_a_precondition_that_can_hold_changes_nothing(self):
+        with_it = self.entry([BLOSSOM])
+        self.assertEqual(with_it["kind"], "place")
+        self.assertIn("fires_at", with_it)
+        self.assertEqual(self.entry([{**BLOSSOM, "precondition": ""}]), with_it)
+
+    def test_a_slot_1_for_another_racecourse_leaves_slot_2_s_value(self):
+        # Dreams Donned with Pride!'s shape: slot 1 is Nakayama's, by precondition alone.
+        pride = self.entry([slot(DIGNITY_TRIGGER, 4500, precondition="track_id==10005"), slot(DIGNITY_TRIGGER, 2500)])
+        self.assertEqual(pride["zones"], [{"start": 550, "end": 788, "kind": "fixed"}])
+        self.assertEqual(pride["carry_speed"], 0.25)
+
+    def test_a_never_skill_with_two_ways_has_no_paths(self):
+        # Two ways needing different things: a verdict per way (`paths`) where
+        # it can fire, and none where the precondition rules the skill out,
+        # though each way alone still has a place on the course.
+        ways = "phase>=2&order_rate>=70&is_overtake==1@phase>=2&order_rate<=30"
+        blocked = slot(ways, 4000, precondition="corner!=0", kind=31)
+        entry = self.entry([blocked], NIIGATA)
+        self.assertEqual(entry["kind"], "never")
+        self.assertEqual(TIMING_FIELDS & entry.keys(), set())
+        self.assertEqual(len(self.entry([blocked])["paths"]), 2)
 
     def test_a_hidden_or_missing_course_is_a_404(self):
         RaceCourse.objects.filter(pk=self.course.id).update(show_map=False)

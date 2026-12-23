@@ -3639,8 +3639,13 @@ request and cached in its own `course-zones` cache until a course or a skill is 
 
 `kind`: `place` (it fires in `zones`), `anywhere` (an alternative no place narrows: by
 position, HP, a timer, or a variable whose meaning isn't verified), `passive` (an
-alternative of course or event gates only, which hold here: a track green), or `never` (a
-course gate fails: another racecourse's skill). A zone's `kind` is `fixed` (fires there),
+alternative of course or event gates only, which hold here: a track green), or `never` (it
+can't fire here: a course gate fails, as on another racecourse's skill, or the course has no
+such place, or its precondition, what must have held earlier in the race, can't hold here, as
+a mid-race corner on a course with no corners). Each effect slot is judged alone: one that
+can't fire here drops out of the entry, and a skill is `never` when none is left. A `never`
+entry has no timing fields and no `paths`. A precondition that can hold doesn't change
+`zones`. A zone's `kind` is `fixed` (fires there),
 `random` (at one random point in it) or `point` (one spot; `start` equals `end`). `styles` is
 the runner gate as the guide's style keys (`front`, `pace`, `late`, `end`), or `null` for
 every style. Event gates (season, weather, ground) narrow nothing. A skill that fires once a
