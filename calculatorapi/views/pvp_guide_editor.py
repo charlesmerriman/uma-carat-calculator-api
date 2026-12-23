@@ -14,6 +14,9 @@ PATCH  /pvp-guides/<id>                       {visibility, tools_public?} -> the
 DELETE /pvp-guides/<id>                       204; a guide out of draft is refused (400)
 GET    /pvp-guides/<id>/revisions             [{number, saved_at, by, is_you, source, counts}]
 GET    /pvp-guides/<id>/revisions/<n>         {number, source, saved_at, document}
+GET    /pvp-guides/<id>/changelog             {entries: [entry]}, public and internal
+PATCH  /pvp-guides/<id>/changelog/<entry>     {reword?: {key, text}, hide?: [key], show?: [key],
+                                               is_hidden?} -> the entry
 POST   /pvp-guides/<id>/actions/copy-from     {source, sections?, preview?}
 POST   /pvp-guides/<id>/actions/track-greens  {preview?}
 
@@ -27,17 +30,23 @@ along with every write (`guide`) is views.pvp_guide.serialize_guide, so the
 client primes the page's cache without a second request. The actions apply
 to the SAVED guide (the client flushes its autosave first) and answer the
 document, so the client replaces its own copy with the result.
+
+Every write leaves a PvpGuideRevision with its author, except the changelog's:
+that one changes no guide content, and its trail is in the entry (`edited_by`,
+and the time on each line that is reworded or deleted).
 """
 
 from django.db import transaction
 from django.db.models import F
 from django.db.models.functions import Coalesce
 from rest_framework import permissions, serializers, status
-from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.decorators import api_view, parser_classes, permission_classes, throttle_classes
+from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
+    pvp_guide_cache,
     pvp_guide_changelog,
     pvp_guide_document,
     pvp_guide_editing,
@@ -49,6 +58,7 @@ from calculatorapi.models import (
     ChampionsMeeting,
     LeagueOfHeroes,
     PvpGuide,
+    PvpGuideChangelogAudience,
     PvpGuideRevision,
     PvpGuideRevisionSource,
     PvpGuideVisibility,
@@ -67,6 +77,11 @@ class EditorSaveThrottle(UserRateThrottle):
 class EditorActionThrottle(UserRateThrottle):
     """Copy, sheet and track greens: a preview-then-apply loop, a few an hour."""
     scope = "guide_editor_action"
+
+
+class EditorChangelogThrottle(UserRateThrottle):
+    """The changelog panel: one request per line reworded or deleted."""
+    scope = "guide_editor_changelog"
 
 
 # ── Lookups ──────────────────────────────────────────────────────────────────
@@ -288,6 +303,74 @@ def pvp_guide_revision_detail(request, guide_id, number):
         "saved_at": revision.saved_at,
         "document": revision.document,
     })
+
+
+# ── The changelog ────────────────────────────────────────────────────────────
+
+class _RewordInput(serializers.Serializer):  # pylint: disable=abstract-method
+    key = serializers.CharField(trim_whitespace=False)
+    # Blank for the automatic wording.
+    text = serializers.CharField(allow_blank=True, max_length=300)
+
+    def validate_text(self, value):
+        if len(value.splitlines()) > 1:
+            raise serializers.ValidationError("Keep it to one line.")
+        return value
+
+
+def _keys():
+    return serializers.ListField(child=serializers.CharField(trim_whitespace=False), required=False)
+
+
+class _ChangelogInput(serializers.Serializer):  # pylint: disable=abstract-method
+    reword = _RewordInput(required=False)
+    hide = _keys()
+    show = _keys()
+    is_hidden = serializers.BooleanField(required=False)
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([EditorChangelogThrottle])
+def pvp_guide_changelog_list(request, guide_id):
+    guide = _editable_guide(request, guide_id)
+    if guide is None:
+        return _not_found()
+    return Response({"entries": pvp_guide_changelog.for_editors(guide)})
+
+
+@api_view(["PATCH"])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([EditorChangelogThrottle])
+# JSON alone: a form has no way to leave a true-or-false field out, so
+# rewording a line of a deleted entry would put the entry back.
+@parser_classes([JSONParser])
+def pvp_guide_changelog_entry(request, guide_id, entry_id):
+    guide = _editable_guide(request, guide_id)
+    if guide is None:
+        return _not_found()
+    data, error = _action_payload(_ChangelogInput, request)
+    if error:
+        return error
+    with transaction.atomic():
+        # The guide row's lock, which every save of the guide takes first
+        # (pvp_guide_revisions.record), and the entry read only once it is
+        # held: an autosave rewrites the same columns.
+        PvpGuide.objects.select_for_update().filter(pk=guide.pk).first()
+        entry = pvp_guide_changelog.editable_entries(guide).filter(pk=entry_id).first()
+        if entry is None:
+            return Response({"error": "That entry isn't there any more."}, status=status.HTTP_404_NOT_FOUND)
+        problems = pvp_guide_changelog.edit_entry(entry, request.user, data)
+        if problems:
+            return _invalid(problems)
+    # The entry is in the guide's cached page, and the guide's version is what
+    # that page is filed under. It must NOT move here, or the open editor's
+    # next autosave would be refused as out of date, so the cache is dropped by
+    # hand: after the commit, or a reader in between would file the old lines
+    # again. An internal entry is on nobody's page.
+    if entry.audience == PvpGuideChangelogAudience.PUBLIC:
+        pvp_guide_cache.invalidate()
+    return Response(pvp_guide_changelog.for_editor(entry))
 
 
 # ── Actions ──────────────────────────────────────────────────────────────────

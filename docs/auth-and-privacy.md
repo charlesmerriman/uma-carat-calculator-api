@@ -396,13 +396,19 @@ must match, is three conditions:
    or Patreon sign-in, behind the provider's own second factor; nothing on the API takes
    a password.
 2. **Every write leaves a revision with its author** (`PvpGuideRevision`), which is the
-   "admin history row" the old `POST /login` tokens lacked.
-3. **The route touches its own tables and nothing else**: the eight guide tables, no
+   "admin history row" the old `POST /login` tokens lacked. **One write leaves none**:
+   rewording or deleting a line of a guide's changelog changes no guide content, and a
+   revision would raise the version and refuse the open editor's next save. Its trail is in
+   the entry (`PvpGuideChangelogEntry`): who last edited it (`edited_by`), the time on each line
+   that is reworded or deleted, and the automatic wording, which an edit never overwrites.
+   Deleting a whole entry keeps who, not when.
+3. **The route touches its own tables and nothing else**: the eight guide tables, their
+   revisions and the changelog, no
    account, no PII, no other content.
 
 Supporters writing guides of their own is a separate gallery feature with its own rules
 (next section); it does not widen this function. The revision list shows authors by
-handle, never by display name.
+handle, never by display name; the changelog names no editor at all.
 
 ### The second content write route: Admin mode (`/site-admin/`)
 

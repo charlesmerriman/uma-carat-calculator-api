@@ -1204,7 +1204,7 @@ rows. Two things ride on it:
   (the same JSON), `author` (SET_NULL; the handle is all the editor shows), `source`
   (`site`, `admin`, `sheet`, `copy`, `track_greens`, `restore`, `publish`, `unpublish`,
   `limit_breaks`), `counts`, `saved_at`; unique `(guide, number)`. Written by EVERY path that
-  writes a guide (the site, `PvpGuideAdmin.save_related`, the actions, publish,
+  writes a guide's content (the site, `PvpGuideAdmin.save_related`, the actions, publish,
   `convert_deck_limit_breaks`), so both editors share one history. Site saves by one
   author within ten minutes **coalesce** into one row; the last 40 per guide are
   kept plus every `publish` row (`pvp_guide_revisions.KEEP`). PRIVATE
@@ -1229,13 +1229,19 @@ What is compared and how it reads is `pvp_guide_changes.py`.
 - **`baseline`** is set while an entry is open and emptied when it closes, so a guide stores two at
   most (one held, one open); a unique constraint keeps one open entry per audience.
 - **`changes`** holds facts (ids and values), never sentences: they are written for each reader.
-  **`edits`** (`{key: {"text"}}` or `{key: {"hidden": true}}`), `edited_by` and `is_hidden` are
-  what an editor did to it. When a sitting is worked out again, a rewording is dropped if its
+  **`edits`** (`{key: {"text", "hidden", "at"}}`, `at` being when), `edited_by` (who last) and
+  `is_hidden` (the whole entry deleted) are what an editor did to it, through
+  `PATCH /pvp-guides/<id>/changelog/<entry_id>` (`pvp_guide_changelog.edit_entry`, `api-reference.md`). When a sitting is worked out again, a rewording is dropped if its
   line's facts changed, a deletion stays, and an edit whose line is gone goes.
+- **A deleted roll-up is stored on the lines under it**, never on its own `many:` key: a reader
+  without the skills preview may see too few of them for a roll-up, and would be shown the single
+  lines. Its rewording does stay on the `many:` key, so such a reader gets the automatic single lines.
 - **It never costs a save**: `note` runs in its own savepoint and a failure is logged.
 - **Only `public_entries` goes out with a guide**, in the cached body. Held and internal entries
-  are never in it. A change to an entry outside a save must call `pvp_guide_cache.invalidate()`
-  and must not raise the guide's version.
+  are never in it. A change to an entry outside a save must take the guide row's lock first (an
+  autosave rewrites the same columns), call `pvp_guide_cache.invalidate()` once committed, and must
+  not raise the guide's version, or the open editor's next autosave is refused. So it leaves no
+  `PvpGuideRevision` either. A held entry that is let go is shown, even if an editor had deleted it.
 - PRIVATE (`content_snapshot.PRIVATE_MODELS`: it names an editor) and in `_IRRELEVANT_MODELS`
   (written on every autosave). No admin page.
 

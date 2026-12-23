@@ -633,8 +633,13 @@ def lines(changes, edits=None, *, preview, names=None):
 
 def every_line(changes, edits=None, *, preview, names=None):
     """What lines() is made from, for the editors' own list: [{key, text,
-    automatic, hidden}], the deleted lines and the wording an editor replaced
-    included. NEVER for a reader."""
+    automatic, hidden, members}], the deleted lines and the wording an editor
+    replaced included. NEVER for a reader.
+
+    `members` is the keys of the changes under the line: its own, or for a
+    rolled-up line each one it stands for. Deleting a rolled-up line has to
+    hide those and never the "many:" key itself, because a reader who can't
+    see some of them may be under the limit and be shown the single lines."""
     # An edit put back to nothing (no wording, not deleted) is no edit.
     edits = {key: edit for key, edit in (edits or {}).items() if edit.get("text") or edit.get("hidden")}
     wording = _Wording(changes, names or Names(changes))
@@ -651,20 +656,21 @@ def every_line(changes, edits=None, *, preview, names=None):
             said.append((change["key"], change, sentence))
 
     result = []
-    for key, automatic in _rolled_up(said, edits):
+    for key, automatic, members in _rolled_up(said, edits):
         edit = edits.get(key, {})
         result.append({
             "key": key,
             "text": edit.get("text") or automatic,
             "automatic": automatic,
             "hidden": bool(edit.get("hidden")),
+            "members": members,
         })
     return result
 
 
 def _rolled_up(said, edits):
-    """(key, sentence) with each long run of one kind on one style made one
-    line, where the last of them stood.
+    """(key, sentence, the keys under it) with each long run of one kind on one
+    style made one line, where the last of them stood.
 
     A line an editor touched stays by itself: their words are kept, and one
     they deleted isn't counted back in."""
@@ -680,9 +686,12 @@ def _rolled_up(said, edits):
     for key, change, sentence in said:
         if key in last:
             kind, style = change["kind"], change["style"]
-            yield f"many:{kind}:{style or 'guide'}", _MANY[kind](_count(kind, last[key]), style)
+            yield (
+                f"many:{kind}:{style or 'guide'}", _MANY[kind](_count(kind, last[key]), style),
+                [member["key"] for member in last[key]],
+            )
         elif key not in swallowed:
-            yield key, sentence
+            yield key, sentence, [key]
 
 
 def _count(kind, group):

@@ -1,6 +1,6 @@
 """A PvP guide's changelog (pvp_guide_changelog.py): which entry a save belongs to,
-who each entry is for, and what a reader is sent. The sentences themselves are
-test_pvp_guide_changes.py's."""
+who each entry is for, what a reader is sent, and the editors' panel. The sentences
+themselves are test_pvp_guide_changes.py's."""
 # pylint: disable=too-many-instance-attributes
 
 import datetime
@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.db import IntegrityError, connection, transaction
+from django.db.models import QuerySet
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -16,6 +17,7 @@ from rest_framework.test import APIClient
 
 from calculatorapi import (
     public_payload_cache,
+    pvp_guide_cache,
     pvp_guide_changelog,
     pvp_guide_document,
     pvp_guide_revisions,
@@ -524,7 +526,7 @@ class FailureTests(ChangelogTestCase):
 
 class TouchedLineTests(ChangelogTestCase):
     """What an editor did to a line, when the sitting is worked out again.
-    Nothing writes `edits` yet, so the tests do."""
+    `edits` is written by hand here; EditorPanelTests go through the route."""
 
     def setUp(self):
         super().setUp()
@@ -676,3 +678,291 @@ class ReaderTests(ChangelogTestCase):
             self.save(self.tier(self.curve, 1))
         dropped.assert_not_called()
         self.assertEqual(self.entries(), [("public", [RAISED])])
+
+
+class PanelTestCase(ChangelogTestCase):
+    """One public entry of two lines, and the editors' two routes."""
+
+    def setUp(self):
+        super().setUp()
+        self.list_url = f"/pvp-guides/{self.guide.pk}/changelog"
+        self.curve_key = f"skill:front:speed:{self.curve.pk}"
+        self.at("14:00")
+        self.save(self.tier(self.curve, 1))
+        self.at("14:05")
+        self.save(self.tier(self.groundwork, 3))
+
+    def panel(self):
+        res = self.client.get(self.list_url)
+        self.assertEqual(res.status_code, 200, res.content)
+        return res.json()["entries"]
+
+    def change(self, status=200, client=None, entry=None, **asked):
+        """One PATCH, of the newest entry unless told otherwise."""
+        entry = entry or PvpGuideChangelogEntry.objects.filter(guide=self.guide).first().pk
+        res = (client or self.client).patch(f"{self.list_url}/{entry}", asked, format="json")
+        self.assertEqual(res.status_code, status, res.content)
+        return res.json()
+
+    def many_skills(self, count, **fields):
+        """Adds `count` new skills to Front in one save."""
+        skills = [make_skill(f"Skill {n}", 201001 + 10 * n) for n in range(count)]
+        if fields:
+            skills.append(make_skill("", 200999, **fields))
+        rows = [{"style": "front", "category": "speed", "tier": 1, "skill": skill.pk, "note": ""} for skill in skills]
+        self.save(lambda document: document["skill_recommendations"].extend(rows))
+        return skills
+
+
+class EditorPanelTests(PanelTestCase):
+
+    def test_the_list(self):
+        self.save(under_construction=True)
+        self.at("17:00")
+        self.save(self.stars(self.taiki, 3))
+        self.save(under_construction=False)
+        # The held entry was let go; the internal one stays for editors.
+        public, internal = sorted(self.panel(), key=lambda entry: entry["audience"], reverse=True)
+        stars = "Raised ((Taiki Shuttle)) from 2 to 3 stars on Pace."
+        self.assertEqual(internal, {
+            "id": internal["id"], "changed_at": "2026-12-03T17:00:00Z", "audience": "internal", "is_hidden": False,
+            "lines": [{
+                "key": f"uma:pace:{self.taiki.pk}", "text": stars, "automatic": stars, "hidden": False,
+            }],
+        })
+        self.assertEqual(public["audience"], "public")
+        self.assertEqual([line["text"] for line in public["lines"]], [stars, RAISED, LOWERED])
+
+    def test_a_held_entry_is_out_of_reach(self):
+        self.save(under_construction=True)
+        self.assertEqual(self.entries(), [("held", [RAISED, LOWERED])])
+        self.assertEqual(self.panel(), [])
+        self.change(404, is_hidden=True)
+        self.assertFalse(PvpGuideChangelogEntry.objects.get().is_hidden)
+
+    def test_an_entry_that_came_to_nothing_is_left_out(self):
+        self.save(lambda document: (self.tier(self.curve, 2)(document), self.tier(self.groundwork, 1)(document)))
+        self.assertEqual(PvpGuideChangelogEntry.objects.count(), 1)
+        self.assertEqual(self.panel(), [])
+
+    def test_the_newest_hundred_for_the_same_queries(self):
+        def queries():
+            with CaptureQueriesContext(connection) as captured:
+                self.panel()
+            return len(captured)
+
+        one = queries()
+        document = pvp_guide_document.serialize(pvp_guide_revisions.fresh(self.guide))
+        for number in range(101):
+            moment = self.time + datetime.timedelta(hours=2 * (number + 1))
+            after = {**document, "uma_recommendations": [], "meta_analysis": f"Draft {number}"}
+            pvp_guide_changelog.note(self.guide, document, after, moment)
+        # Entries about umas as well as skills: one more table, not one more an entry.
+        self.assertLessEqual(queries(), one + 1)
+        self.assertEqual(len(self.panel()), 100)
+
+    def test_only_an_editor_and_only_their_guide_s_entry(self):
+        plain, _ = editor_client("plain", is_staff=False)
+        for client, status in ((APIClient(), 401), (plain, 404)):
+            with self.subTest(status=status):
+                self.assertEqual(client.get(self.list_url).status_code, status)
+                self.change(status, client=client, is_hidden=True)
+        self.assertEqual(plain.get(self.list_url).json(), {"error": "Guide not found"})
+
+        other = PvpGuide.objects.create(champions_meeting=make_champions_meeting(name="Leo Cup", cm_number=11))
+        entry = PvpGuideChangelogEntry.objects.get()
+        res = self.client.patch(f"/pvp-guides/{other.pk}/changelog/{entry.pk}", {"is_hidden": True}, format="json")
+        self.assertEqual(res.status_code, 404)
+        self.assertEqual(self.client.patch("/pvp-guides/99999/changelog/1", {}, format="json").status_code, 404)
+        self.assertEqual(self.told(), [[RAISED, LOWERED]])
+
+    def test_reword_and_back(self):
+        answer = self.change(reword={"key": self.curve_key, "text": "  [[Groundwork]] is out, ((Air Shakur)) too. "})
+        words = "[[Groundwork]] is out, ((Air Shakur)) too."
+        self.assertEqual(answer["lines"][0], {
+            "key": self.curve_key, "text": words, "automatic": RAISED, "hidden": False,
+        })
+        self.assertEqual([answer], self.panel())
+        self.assertEqual(self.told(), [[words, LOWERED]])
+        for automatic in ("", RAISED):
+            with self.subTest(text=automatic):
+                self.change(reword={"key": self.curve_key, "text": words})
+                self.change(reword={"key": self.curve_key, "text": automatic})
+                self.assertEqual(PvpGuideChangelogEntry.objects.get().edits, {})
+                self.assertEqual(self.told(), [[RAISED, LOWERED]])
+
+    def test_delete_a_line_and_put_it_back(self):
+        self.change(reword={"key": self.curve_key, "text": "Curvature is a must."})
+        answer = self.change(hide=[self.curve_key])
+        self.assertEqual([line["hidden"] for line in answer["lines"]], [True, False])
+        self.assertEqual(self.told(), [[LOWERED]])
+        self.change(show=[self.curve_key])
+        self.assertEqual(self.told(), [["Curvature is a must.", LOWERED]])
+
+    def test_delete_an_entry_and_put_it_back(self):
+        self.assertTrue(self.change(is_hidden=True)["is_hidden"])
+        self.assertEqual(self.told(), [])
+        self.assertEqual(len(self.panel()), 1)
+        # Another change leaves it deleted.
+        self.change(hide=[self.curve_key])
+        self.assertEqual(self.told(), [])
+        self.assertFalse(self.change(is_hidden=False, show=[self.curve_key])["is_hidden"])
+        self.assertEqual(self.told(), [[RAISED, LOWERED]])
+
+    def test_an_internal_entry_changes_and_stays_internal(self):
+        self.save(under_construction=True)
+        self.save(self.stars(self.taiki, 3))
+        [entry] = self.panel()
+        with patch.object(pvp_guide_cache, "invalidate") as dropped:
+            answer = self.change(entry=entry["id"], reword={"key": entry["lines"][0]["key"], "text": "Taiki is up."})
+        dropped.assert_not_called()
+        self.assertEqual((answer["audience"], answer["lines"][0]["text"]), ("internal", "Taiki is up."))
+        self.assertEqual(self.told(), [])
+
+    def test_what_a_rewording_may_not_be(self):
+        def refused(text, key=self.curve_key):
+            return self.change(400, reword={"key": key, "text": text})["errors"]
+
+        self.assertEqual(refused("a" * 301), [
+            {"path": "reword.text", "message": "Ensure this field has no more than 300 characters."},
+        ])
+        self.assertEqual(refused("One.\nTwo."), [{"path": "reword.text", "message": "Keep it to one line."}])
+        self.assertEqual(refused("Mine.", "skill:front:speed:0"), [
+            {"path": "reword.key", "message": "That line isn't there any more."},
+        ])
+        # The very sentences a save of the guide is refused with.
+        words = "[[Groundwrk]] over ((Air Shakr))."
+        res = self.client.put(doc_url(self.guide), put_body(self.document(), meta_analysis=words), format="json")
+        messages = [error["message"] for error in res.json()["errors"]]
+        self.assertEqual(len(messages), 2)
+        self.assertEqual(refused(words), [{"path": "reword.text", "message": message} for message in messages])
+
+        self.change(reword={"key": self.curve_key, "text": "a" * 300})
+        self.assertEqual(self.told()[0][0], "a" * 300)
+
+    def test_one_bad_key_and_nothing_is_written(self):
+        answer = self.change(400, hide=[self.curve_key, "text:meta_analysis"], is_hidden=True)
+        self.assertEqual(answer["errors"], [{"path": "hide[1]", "message": "That line isn't there any more."}])
+        self.change(400, show=["many:skill:front"])
+        entry = PvpGuideChangelogEntry.objects.get()
+        self.assertEqual((entry.edits, entry.is_hidden, entry.edited_by), ({}, False, None))
+
+    def test_who_and_when_stay_on_the_server(self):
+        other, colleague = editor_client("colleague")
+        answer = self.change(client=other, hide=[self.curve_key])
+        entry = PvpGuideChangelogEntry.objects.get()
+        self.assertEqual(entry.edited_by, colleague)
+        self.assertIn("at", entry.edits[self.curve_key])
+        self.assertNotIn("colleague", str(answer))
+        self.assertEqual(set(answer), {"id", "changed_at", "audience", "is_hidden", "lines"})
+        self.assertEqual(answer["changed_at"], "2026-12-03T14:05:00Z")
+        for asked in ({"is_hidden": True}, {"show": [self.curve_key]}):
+            PvpGuideChangelogEntry.objects.update(edited_by=None)
+            self.change(**asked)
+            self.assertEqual(PvpGuideChangelogEntry.objects.get().edited_by, self.editor)
+        # Asked for what already is, nobody has edited anything.
+        PvpGuideChangelogEntry.objects.update(edited_by=None)
+        self.change(is_hidden=True, show=[self.curve_key], reword={"key": self.curve_key, "text": ""})
+        self.assertIsNone(PvpGuideChangelogEntry.objects.get().edited_by)
+
+    def test_the_open_editor_can_still_save(self):
+        """No version bump and no revision, and the reader's page is new at once."""
+        document = self.document()
+        revisions = PvpGuideRevision.objects.count()
+        self.assertEqual(self.told(), [[RAISED, LOWERED]])  # and cached
+        self.change(reword={"key": self.curve_key, "text": "Mine."}, is_hidden=False)
+        self.assertEqual(self.told(), [["Mine.", LOWERED]])
+        self.assertEqual(PvpGuideRevision.objects.count(), revisions)
+        self.assertEqual(self.document(), document)
+        res = self.client.put(doc_url(self.guide), put_body(document, admin_comments="x"), format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.told(), [["Mine.", LOWERED]])
+
+    def test_the_entry_is_read_under_the_guide_s_lock(self):
+        """An autosave that got the lock first is not written over."""
+        real, locked = QuerySet.select_for_update, []
+
+        def after_an_autosave(queryset, *args, **kwargs):
+            if not locked:
+                locked.append(queryset.model)
+                self.save(self.stars(self.taiki, 3))
+            return real(queryset, *args, **kwargs)
+
+        with patch.object(QuerySet, "select_for_update", after_an_autosave):
+            answer = self.change(hide=[self.curve_key])
+        self.assertEqual(locked, [PvpGuide])
+        self.assertEqual(len(answer["lines"]), 3)
+        self.assertEqual(self.told(), [["Raised ((Taiki Shuttle)) from 2 to 3 stars on Pace.", LOWERED]])
+
+    def test_the_same_thing_changes_again_under_a_touched_line(self):
+        """Both rows of the plan's table, through the routes."""
+        groundwork = f"skill:front:speed:{self.groundwork.pk}"
+        self.change(reword={"key": self.curve_key, "text": "Mine."}, hide=[groundwork])
+        self.save(lambda document: (self.tier(self.curve, 0)(document), self.tier(self.groundwork, 4)(document)))
+        self.assertEqual(self.told(), [["Raised [[Professor of Curvature]] from Tier 2 to Tier 0 on Front."]])
+        self.save(lambda document: (self.tier(self.curve, 2)(document), self.tier(self.groundwork, 1)(document)))
+        self.assertEqual(self.told(), [])
+        self.assertEqual(PvpGuideChangelogEntry.objects.get().edits, {})
+
+    def test_a_deleted_entry_that_was_held_is_let_go_shown(self):
+        self.change(is_hidden=True)
+        self.save(under_construction=True)
+        self.save(self.stars(self.taiki, 3), under_construction=False)
+        self.assertEqual(self.told(), [["Raised ((Taiki Shuttle)) from 2 to 3 stars on Pace.", RAISED, LOWERED]])
+
+
+class RolledUpPanelTests(PanelTestCase):
+    """A rolled-up line, and the reader for whom it isn't one: seven changes to
+    Front, one of them about a skill that reader can't see."""
+
+    ROLLED = "many:skill:front"
+
+    def setUp(self):
+        super().setUp()
+        self.skills = self.many_skills(4, translated_name="Not Out Yet", availability="jp")
+        self.singles = [RAISED, LOWERED, *(f"Added [[Skill {n}]] to Front in Tier 1." for n in range(4))]
+
+    def test_as_each_of_them_sees_it(self):
+        self.assertEqual([(line["key"], line["text"]) for line in self.panel()[0]["lines"]],
+                         [(self.ROLLED, "Changed 7 skills on Front.")])
+        self.assertEqual(self.told(self.client), [["Changed 7 skills on Front."]])
+        self.assertEqual(self.told(), [self.singles])
+
+    def test_deleting_it_deletes_the_lines_under_it(self):
+        answer = self.change(hide=[self.ROLLED])
+        self.assertEqual(self.told(), [])
+        self.assertEqual(self.told(self.client), [])
+        # Each its own deleted line now, and never one under the "many:" key.
+        self.assertEqual([line["hidden"] for line in answer["lines"]], [True] * 7)
+        keys = [line["key"] for line in answer["lines"]]
+        self.assertEqual(set(PvpGuideChangelogEntry.objects.get().edits), set(keys))
+        self.assertNotIn(self.ROLLED, keys)
+        # A later save of the sitting brings none of them back.
+        self.save(meta_analysis="New.")
+        self.assertEqual(self.told(), [["Updated the meta analysis."]])
+
+        answer = self.change(show=keys)
+        self.assertEqual(answer["lines"][0]["key"], self.ROLLED)
+        self.assertEqual(self.told(), [[*self.singles, "Updated the meta analysis."]])
+
+    def test_a_reader_with_the_single_lines_doesn_t_get_its_rewording(self):
+        """Known and kept: the words are about all of them together."""
+        self.change(reword={"key": self.ROLLED, "text": "Reworked the Front skills."})
+        self.assertEqual(self.told(self.client), [["Reworked the Front skills."]])
+        self.assertEqual(self.told(), [self.singles])
+        # The wording outlives a deletion.
+        keys = [line["key"] for line in self.change(hide=[self.ROLLED])["lines"]]
+        self.change(show=keys)
+        self.assertEqual(self.told(self.client), [["Reworked the Front skills."]])
+
+    def test_a_japan_only_skill_named_in_another_line(self):
+        """The same as in the guide's own text: accepted, and a reader without
+        the preview gets the bare name and nothing more about the skill."""
+        words = "Swap it for [[Not Out Yet]]."
+        self.save(meta_analysis=words)
+        self.change(reword={"key": "text:meta_analysis", "text": words})
+        body = APIClient().get(self.path).json()
+        self.assertEqual(body["meta_analysis"], words)
+        self.assertEqual(body["changelog"][0]["lines"][-1], words)
+        self.assertNotIn("not out yet", body["skill_mentions"])
+        self.assertIn("not out yet", self.client.get(self.path).json()["skill_mentions"])

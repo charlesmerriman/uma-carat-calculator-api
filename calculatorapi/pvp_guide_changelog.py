@@ -1,6 +1,7 @@
 """
 A PvP guide's changelog (models/pvp_guide_changelog.py): which entry a save
-belongs to, and what a reader is sent. What changed and how it reads is
+belongs to, what a reader is sent, and what an editor sees and may change
+(views/pvp_guide_editor.py). What changed and how it reads is
 pvp_guide_changes.py.
 
 ONE SITTING, ONE ENTRY. An entry compares the guide as it was BEFORE the
@@ -35,10 +36,12 @@ and one open.
 import logging
 from datetime import timedelta
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import PvpGuideChangelogAudience, PvpGuideChangelogEntry, PvpGuideVisibility
-from .pvp_guide_changes import Names, compared, diff, known, lines, with_names
+from .pvp_guide_changes import Names, compared, diff, every_line, known, lines, with_names
+from .pvp_guide_document import mention_errors
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +50,8 @@ SITTING_LIMIT = timedelta(hours=24)
 
 # How many entries go out with the guide.
 SHOWN = 40
+# How many the editors' panel lists.
+SHOWN_TO_EDITORS = 100
 
 PUBLIC = PvpGuideChangelogAudience.PUBLIC
 HELD = PvpGuideChangelogAudience.HELD
@@ -166,7 +171,10 @@ def _release(guide, after, now):
         entry.delete()
         return
     entry.audience, entry.changed_at, entry.baseline = PUBLIC, now, None
-    entry.save(update_fields=["audience", "changed_at", "baseline", "changes", "edits"])
+    # An editor may have deleted it while it was still a public one. What it
+    # says now, readers have never seen, so it starts out shown.
+    entry.is_hidden = False
+    entry.save(update_fields=["audience", "changed_at", "baseline", "changes", "edits", "is_hidden"])
 
 
 def _changes(baseline, after):
@@ -240,14 +248,124 @@ def for_reader(entries, *, preview):
         for entry in entries:
             said = lines(entry.changes, entry.edits, preview=preview, names=names)
             if said:
-                told.append({
-                    "changed_at": serializers.DateTimeField().to_representation(entry.changed_at),
-                    "lines": said,
-                })
+                told.append({"changed_at": _as_sent(entry.changed_at), "lines": said})
         return told
     except Exception:  # pylint: disable=broad-exception-caught
         logger.exception("A PvP guide's changelog could not be read")
         return []
 
 
-__all__ = ["SITTING_GAP", "SITTING_LIMIT", "SHOWN", "note", "public_entries", "for_reader"]
+def _as_sent(moment):
+    return serializers.DateTimeField().to_representation(moment)
+
+
+# ── The editors' panel ───────────────────────────────────────────────────────
+
+def editable_entries(guide):
+    """The entries an editor may see and change, newest first: public and
+    internal, deleted ones included. Not a held one, whose lines are worked out
+    only when it is let go, nor one whose changes came to nothing."""
+    return (
+        PvpGuideChangelogEntry.objects.filter(guide=guide, audience__in=(PUBLIC, INTERNAL))
+        .exclude(changes=[])
+        .defer("baseline")
+        .order_by("-changed_at", "-id")
+    )
+
+
+def for_editors(guide):
+    """The panel's list, a fixed number of queries however long it is."""
+    entries = list(editable_entries(guide)[:SHOWN_TO_EDITORS])
+    names = Names([change for entry in entries for change in entry.changes])
+    told = [for_editor(entry, names) for entry in entries]
+    return [entry for entry in told if entry["lines"]]
+
+
+def for_editor(entry, names=None):
+    """One entry with every line, the deleted ones and the automatic wording
+    included. Never who edited it."""
+    return {
+        "id": entry.pk,
+        "changed_at": _as_sent(entry.changed_at),
+        "audience": entry.audience,
+        "is_hidden": entry.is_hidden,
+        "lines": [
+            {field: line[field] for field in ("key", "text", "automatic", "hidden")}
+            for line in every_line(entry.changes, entry.edits, preview=True, names=names)
+        ],
+    }
+
+
+GONE = "That line isn't there any more."
+
+
+def edit_entry(entry, user, asked):
+    """An editor's change to one entry: `asked` holds any of `reword` ({key,
+    text}, blank for the automatic wording), `hide` and `show` (keys) and
+    `is_hidden`. Returns the problems, [{path, message}]; with any, nothing is
+    written.
+
+    The caller read `entry` under the guide row's lock, or a save of the guide
+    could be written over. It also clears the cached guides afterwards: the
+    guide's version must not move for this (views/pvp_guide_editor.py).
+    """
+    lines_by_key = {line["key"]: line for line in every_line(entry.changes, entry.edits, preview=True)}
+    problems = _missing_lines(asked, lines_by_key)
+    if problems:
+        return problems
+
+    # {line's key: the fields to set}, in the order they were asked for.
+    wanted = []
+    reword = asked.get("reword")
+    if reword:
+        text = reword["text"]
+        if text == lines_by_key[reword["key"]]["automatic"]:
+            # Not a rewording: stored, it would stop following a renamed skill.
+            text = ""
+        problems = mention_errors({"reword.text": text})
+        if problems:
+            return problems
+        wanted.append((reword["key"], {"text": text}))
+    for key in asked.get("hide", ()):
+        # A rolled-up line is deleted by deleting each line under it (every_line).
+        wanted.extend((member, {"hidden": True}) for member in lines_by_key[key]["members"])
+    wanted.extend((key, {"hidden": False}) for key in asked.get("show", ()))
+
+    edits = dict(entry.edits)
+    for key, fields in wanted:
+        _set(edits, key, fields)
+    is_hidden = asked.get("is_hidden", entry.is_hidden)
+    if edits != entry.edits or is_hidden != entry.is_hidden:
+        entry.edits, entry.is_hidden, entry.edited_by = edits, is_hidden, user
+        # Not changed_at: that is when the guide changed, and what the sitting counts from.
+        entry.save(update_fields=["edits", "is_hidden", "edited_by"])
+    return []
+
+
+def _missing_lines(asked, lines_by_key):
+    """A key that names no line of the entry as it is now: a mistake, or the
+    guide was saved since the panel loaded."""
+    keys = {f"{field}[{i}]": key for field in ("hide", "show") for i, key in enumerate(asked.get(field, ()))}
+    if asked.get("reword"):
+        keys["reword.key"] = asked["reword"]["key"]
+    return [{"path": path, "message": GONE} for path, key in keys.items() if key not in lines_by_key]
+
+
+def _set(edits, key, fields):
+    """Change one line's edit, with the time. One that says nothing any more
+    (no wording, not deleted) goes: a leftover would keep its line out of a
+    roll-up, and an unchanged one keeps its time."""
+    old = edits.get(key, {})
+    if all((old.get(field) or None) == (value or None) for field, value in fields.items()):
+        return
+    new = {field: value for field, value in {**old, **fields}.items() if field != "at" and value}
+    if new:
+        edits[key] = {**new, "at": _as_sent(timezone.now())}
+    else:
+        edits.pop(key, None)
+
+
+__all__ = [
+    "SITTING_GAP", "SITTING_LIMIT", "SHOWN", "SHOWN_TO_EDITORS", "note", "public_entries", "for_reader",
+    "editable_entries", "for_editors", "for_editor", "edit_entry",
+]
