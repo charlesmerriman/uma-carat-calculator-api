@@ -718,6 +718,12 @@ class InstantTests(CalculatorTestCase):
         # Nor do we know it for a skill stored without its slots.
         self.assertNotIn("instant", verdict("phase==2", None))
 
+    def test_an_unconfirmed_clause_means_no_flag(self):
+        with mock.patch.object(skill_zones, "UNCONFIRMED", frozenset({"mystery_place"})):
+            self.assertTrue(served([way("phase==2&mystery_place==2")])["unreadable"])
+            self.assertIsNone(self.flagged([way("phase==2&mystery_place==2")]))
+            self.assertIsNone(self.flagged([way("phase==2", "mystery_place==2")]))
+
     def test_every_way_of_firing_agrees_on_the_metre(self):
         # Into High Gear!: after Chukyo's downhill comes an uphill (875 m), then
         # the flat (975 m). On Niigata's straight only the flat is left, at 300 m.
