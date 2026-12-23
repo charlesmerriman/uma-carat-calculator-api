@@ -19,7 +19,8 @@ are gallery.publish_team's; this view only shapes the request.
 
 `"show_win": true` in the same body also shows the player's Finals win from
 their private CM Runs, and false takes it off; left out, nothing is added
-(gallery_wins.py).
+(gallery_wins.py). `"show_win_rates"` is the same choice for the umas' win
+rates.
 """
 
 from rest_framework import permissions, status
@@ -29,13 +30,14 @@ from rest_framework.response import Response
 from calculatorapi import gallery, gallery_filters, gallery_ranking, public_identity, pvp_teams
 from calculatorapi.models import PvpTeam
 from calculatorapi.views.gallery import (
-    BAD_SHOW_WIN,
+    BadShowFlag,
     GalleryReadThrottle,
     GalleryThrottle,
     known_ids,
     post_payload,
     refused,
     serialize_posts,
+    show_flags,
 )
 
 # How many rows a feed request returns by default, and the most it may ask for.
@@ -67,9 +69,12 @@ def pvp_team_publish(request, team_id):
     strategy = request.data.get("strategy", "")
     if not isinstance(caption, str) or not isinstance(strategy, str):
         return Response({"error": "The caption and strategy must be text."}, status=status.HTTP_400_BAD_REQUEST)
-    show_win = request.data.get("show_win")
-    if show_win is not None and not isinstance(show_win, bool):
-        return Response(BAD_SHOW_WIN, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        # A null is the same as leaving the key out: a post dialog that has
+        # nothing to say about it.
+        flags = show_flags({key: value for key, value in request.data.items() if value is not None})
+    except BadShowFlag as bad:
+        return Response({"error": str(bad)}, status=status.HTTP_400_BAD_REQUEST)
     try:
         post, created = gallery.publish_team(
             request.user,
@@ -77,7 +82,7 @@ def pvp_team_publish(request, team_id):
             caption=caption,
             strategy=strategy,
             confirm_public_identity=request.data.get("confirm_public_identity"),
-            show_win=show_win,
+            **flags,
         )
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
