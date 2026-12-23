@@ -152,6 +152,22 @@ Table calculatorapi_userplannedpurchase as UserPlannedPurchase {
   Note: 'Django model: calculatorapi.UserPlannedPurchase. Source: calculatorapi/models/user_planned_purchase.py. At most one selector target may be set; neither is valid for an unchosen target or a carat pack.'
 }
 
+Table calculatorapi_usercampaignnote as UserCampaignNote {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  income_profile_id bigint [null, note: 'NULL = the account\'s own notes; set = that stats block\'s. Django on_delete: CASCADE.']
+  anniversary_event_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  note text [not null, note: 'Owner-only free text; 1,000-char cap enforced by the serializer. An empty note is no row.']
+
+  indexes {
+    user_id
+    income_profile_id
+    anniversary_event_id
+  }
+
+  Note: 'Django model: calculatorapi.UserCampaignNote. Source: calculatorapi/models/user_campaign_note.py. What a player wrote on a campaign, one per campaign per stats block. Never on a public payload. Partial unique index one_account_note_per_campaign: UNIQUE ("user_id", "anniversary_event_id") WHERE "income_profile_id" IS NULL. Partial unique index one_profile_note_per_campaign: UNIQUE ("income_profile_id", "anniversary_event_id") WHERE "income_profile_id" IS NOT NULL.'
+}
+
 Table calculatorapi_userstepupselection as UserStepUpSelection {
   id bigint [pk, increment, not null]
   user_id bigint [not null, note: 'Django on_delete: CASCADE.']
@@ -2391,6 +2407,9 @@ Ref: AttentionDismissal.dismissed_by_id > CustomUser.id
 Ref: LabScript.saved_by_id > CustomUser.id
 Ref: UserPlannedBanner.plan_id > Plan.id
 Ref: UserPlannedPurchase.income_profile_id > IncomeProfile.id
+Ref: UserCampaignNote.user_id > CustomUser.id
+Ref: UserCampaignNote.income_profile_id > IncomeProfile.id
+Ref: UserCampaignNote.anniversary_event_id > AnniversaryEvent.id
 Ref: ChampionsMeeting.course_id > RaceCourse.id
 Ref: LeagueOfHeroes.course_id > RaceCourse.id
 Ref: PvpSkillRecommendation.skill_id > Skill.id
@@ -2416,6 +2435,7 @@ TableGroup Accounts_and_Plans {
   SocialAccount
   UserPlannedBanner
   UserPlannedPurchase
+  UserCampaignNote
   UserStepUpSelection
   PvpTeam
   PvpTeamMember

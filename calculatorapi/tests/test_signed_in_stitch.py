@@ -321,25 +321,25 @@ class SharedNestedSerializerTests(CalculatorTestCase):
         # Two windows, each with three cards and two umas.
         self.assertEqual(checked, 10)
 
-    def test_a_signed_in_load_costs_ten_queries_however_many_rows(self):
+    def test_a_signed_in_load_costs_eleven_queries_however_many_rows(self):
         # On production a query is a ~4 ms round trip whatever it reads, so
         # the COUNT is a cost of its own, and a per-row query is the classic
-        # way for it to grow. The ten: the token (with its user); the plans
+        # way for it to grow. The eleven: the token (with its user); the plans
         # (with their income profiles) and their gallery posts; the
         # transitional planless-row UPDATE; the rows (with their banners), the
         # umas, the uma links and the support links (with their cards); the
-        # purchases; the step-up picks.
+        # purchases; the campaign notes; the step-up picks.
         APIClient().get('/calculator-data')    # the catalogue is cached
         self.client.get('/calculator-data')    # and so is user_context()
 
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(11):
             self.client.get('/calculator-data')
 
         for index in range(2, 5):
             self._add_rows(index)
         # Adding banners dropped the catalogue; warm both caches again.
         self.client.get('/calculator-data')
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(11):
             res = self.client.get('/calculator-data')
         self.assertEqual(len(res.json()['user_planned_banner_data']), 15)
 
@@ -351,7 +351,7 @@ class SharedNestedSerializerTests(CalculatorTestCase):
         self.plan.save(update_fields=['income_profile'])
         self.client.get('/calculator-data')
 
-        with self.assertNumQueries(10):
+        with self.assertNumQueries(11):
             res = self.client.get('/calculator-data')
 
         self.assertEqual(res.json()['user_stats_data']['current_carat'], 4321)

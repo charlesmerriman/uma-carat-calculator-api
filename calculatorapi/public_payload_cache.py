@@ -181,6 +181,7 @@ _IRRELEVANT_MODELS = frozenset({
     # User-scoped: served per-request from the DB, never part of the cached half.
     "userplannedbanner",
     "userplannedpurchase",
+    "usercampaignnote",
     "userstepupselection",
     # Plans, their stats blocks and oshis are user-scoped too. Plan and
     # IncomeProfile shipped on 2026-09-17 and 2026-09-21 WITHOUT being listed

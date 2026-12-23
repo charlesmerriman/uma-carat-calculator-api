@@ -41,8 +41,8 @@ the rows, the tiers and the publication decisions survive.
 WHAT IT KEEPS, so nobody takes a purge for a deletion (DELETE /account is that):
   - the account row itself, with its username (the handle) and its game stats
   - the SocialAccount rows: the provider's id and the last sign-in date
-  - everything saved to the account: plans, teams, runs, Team Trials lineups
-    and weeks, trained umas. That includes the words typed there (names, labels
+  - everything saved to the account: plans, campaign notes, teams, runs, Team
+    Trials lineups and weeks, trained umas. That includes the words typed there (names, labels
     and notes) and what a game import brought in (`TrainedUma.game_data`, the
     raw veteran object, and `memo`)
 

@@ -52,6 +52,7 @@ from calculatorapi.views.calculator import (
 )
 from calculatorapi.views.income_profile import stats_serializer
 from calculatorapi.views.plan import PlanSerializer
+from calculatorapi.views.user_campaign_note import serialize_campaign_notes
 
 _NOT_FOUND = {"error": "Plan not found"}
 NO_NEW_LINKS = "Share it from \"Share or post this plan\" instead."
@@ -65,8 +66,8 @@ def _plan_list(user):
 
 
 def plan_with_rows(plan):
-    """A plan, its banner rows, its stats and its purchases, shaped like the
-    matching /calculator-data keys so the client stores them with the same
+    """A plan, its banner rows, its stats, its purchases and its campaign
+    notes, shaped like the matching /calculator-data keys so the client stores them with the same
     code. Everything that changes on a switch, and nothing that does not."""
     emap, anniversary_emap, card_context = user_context()
     return {
@@ -82,6 +83,10 @@ def plan_with_rows(plan):
         "user_planned_purchase_data": serialize_planned_purchases(
             plans.purchase_scope(plan), anniversary_emap=anniversary_emap
         ),
+        # And that block's campaign notes. Without them a switch would leave
+        # the last plan's on screen, and the next auto-save would write them
+        # into this plan's block.
+        "user_campaign_note_data": serialize_campaign_notes(plans.purchase_scope(plan)),
     }
 
 

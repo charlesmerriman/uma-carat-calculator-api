@@ -96,6 +96,8 @@ PRIVATE_MODELS = (
     "Plan",
     "UserPlannedBanner",
     "UserPlannedPurchase",
+    # What a player wrote about a campaign.
+    "UserCampaignNote",
     "UserStepUpSelection",
     "UserOshi",
     "PvpTeam",

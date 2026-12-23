@@ -108,6 +108,7 @@ from .models import (
     SocialAccount,
     AnniversaryEvent, AnniversaryEventBanner, AnniversaryEventProduct,
     UserPlannedPurchase,
+    UserCampaignNote,
     UserStepUpSelection,
     CalculationConstants,
     PatreonTier, PatreonSupporter, PatreonCredentials,
@@ -2104,6 +2105,22 @@ class UserPlannedPurchaseAdmin(ModelAdmin):
     @admin.display(description="Selector target")
     def selector_target(self, obj):
         return obj.target_uma or obj.target_support or "—"
+
+
+@admin.register(UserCampaignNote)
+class UserCampaignNoteAdmin(ModelAdmin):
+    """Whose note, on which campaign, and never what it says: the text is the
+    owner's private writing, kept off this page like a planned banner's note.
+    So there is nothing to add here either, only a row to delete."""
+    list_display = ("user", "income_profile", "anniversary_event")
+    list_filter = ("anniversary_event",)
+    list_select_related = ("user", "income_profile__user", "anniversary_event")
+    search_fields = ("user__username",)
+    raw_id_fields = ("user", "income_profile")
+    exclude = ("note",)
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(UserStepUpSelection)
