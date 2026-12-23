@@ -282,12 +282,17 @@ comments then read "Unnamed trainer"). Votes are stored per account and never sh
 list of savers, no admin page; only the saver's own `my_save` and Saved list carry them.
 Views store nothing about the viewer in the database.
 
-**A Finals win is the only thing from CM Runs that can appear on a post**, and only when its
-player asks (`gallery_wins.py`): which of their umas won that Champions Meeting's Finals, and the group.
-The request says "show" or "hide" and the server reads the result from the player's own log. The
-post keeps a copy, so no public route reads the private tables. A later save of the Finals can
-move or remove a win on show, never add one, so a result taken back in CM Runs leaves the post in the
-same save. It is on the post's rows only: not on the share page, its picture or the profile card.
+**Two things from CM Runs can appear on a post, and only when its player asks**
+(`gallery_wins.py`), each by its own choice, for a Champions Meeting only: **a Finals win** (which
+of their umas won, and the group) and **win rates** (how many races the posted umas ran in those
+styles at that event, and how many each won). Never a ticket, a day, a place, a note, a veteran or
+who beat them. The request says "show" or "hide" and the server reads the rest from the player's own
+log. The post keeps a copy, so no public route reads the private tables. A later save of their runs
+can correct or remove what is on show, never add it, so a result taken back in CM Runs leaves the
+post in the same save, and deleting the runs takes the win rates with them. They are on the post's
+rows only: not on the share page, its picture, the profile card or a copy of the team. Both are
+columns on the post, so deleting the post, the account or a purge (`gallery.erase_users`) removes
+them with nothing of their own to clean up.
 
 **A link preview carries no identity and no user text.** `/post/<id>` is built from the
 event and the uma names, and its picture is the site's brand strip with the event's name

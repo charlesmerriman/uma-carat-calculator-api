@@ -37,7 +37,7 @@ from calculatorapi.views.gallery_share import SITE_NAME
 # A plan post's row: the common fields and the plan's own (test_plan_gallery.py
 # pins what each holds). Opened, it adds the rows, the income block and the
 # author's selectors and packs (test_plan_post_purchases.py).
-PLAN_ROW_KEYS = (ROW_KEYS - {"umas", "win"}) | {
+PLAN_ROW_KEYS = (ROW_KEYS - {"umas", "win", "win_rates"}) | {
     "plan", "spending", "sweat", "sticker", "strategies", "range", "untitled", "visibility",
 }
 PLAN_FULL_KEYS = PLAN_ROW_KEYS | {

@@ -1,27 +1,42 @@
 """
-A Champions Meeting Finals win, shown on the player's gallery post.
+What a player shows from their CM Runs on their gallery post: a Champions
+Meeting Finals win, and their umas' win rates. Two choices, one without the
+other if they like.
 
-WHAT COUNTS. The Finals race, won by one of the player's umas, in either
+WHAT COUNTS AS A WIN. The Finals race, won by one of the player's umas, in either
 group. Not a ticket won (thousands of players win those), and nothing from a
 League of Heroes, whose final has a placement and no race. A placement of 2nd
 or 3rd beside a winner contradicts it, so that is no win either; a blank one
 does not.
 
-A WIN IS ONLY EVER SHOWN BECAUSE ITS PLAYER ASKED. CM Runs are private
+WHAT A WIN RATE COUNTS. Every race logged for that meeting, tickets and Finals
+alike, by the same team as the post's. All three umas share one number of
+races, and each has the ones she won. One race, one row (PvpRunRace):
+
+    winner is a spot    a race, and a win for the uma who stood there
+    winner is empty     a race lost to an opponent: a race, and nobody's win
+    no row              not logged, or skipped: not a race at all
+
+So a ticket won, lost, won and left there is 2 wins of 3. `winner` is the one
+fact read, as in every other win rate on the site: the Finals placement isn't.
+Sent as numbers, never a percentage: "100%" of one race would mislead.
+
+NOTHING IS EVER SHOWN BUT BY ITS PLAYER'S CHOICE. CM Runs are private
 (models/pvp_run.py), so the split is:
 
-    show()   the player's tap on a post that is up (the box in the post dialog
-             is the other way: gallery.publish_team). The result is read from
-             their own log here on the server; the browser only ever says
-             "show" or "hide".
-    sync()   what a later save of the Finals does to a win already on show: it
-             keeps it, moves it to the corrected winner, or takes it off.
-             It never adds one.
+    set_shown()   the player's tap on a post that is up (the boxes in the post
+                  dialog are the other way: gallery.publish_team). The results
+                  are read from their own log here on the server; the browser
+                  only ever says "show" or "hide".
+    sync()        what a later save of their runs does to what is already on
+                  show: keeps it, corrects it, or takes it off. It never adds
+                  a win, or win rates to a post that shows none.
 
-The post keeps its own copy (GalleryPost.winning_uma, winning_group), so no
-public page reads the private tables. "Shown" means winning_uma is set, and
-nothing else: deleting an uma from the catalogue empties it by itself and may
-leave the group behind, which means nothing on its own.
+The post keeps its own copy (GalleryPost.winning_uma and winning_group, and
+run_record), so no public page reads the private tables. A win is "shown" when
+winning_uma is set, and nothing else: deleting an uma from the catalogue
+empties it by itself and may leave the group behind, which means nothing on
+its own. Win rates are shown when run_record is not None.
 
 SAME TEAM means the same umas in the same styles, in any order. A run holds no
 support cards, so the site can't know which decks raced, and a changed card, veteran
@@ -34,10 +49,20 @@ correction made in another tab happen one after the other, and the post can't
 keep a result its owner has just taken back. So everything here that reads the
 Finals must run inside a transaction.
 
+Win rates read many runs, some of which another tab may be creating, so there
+is no row of theirs to lock. The post's own lock does the job: run_record() is
+called only while holding it, and sync() takes it on every save, whatever the
+post shows. Whichever comes second reads what the first one committed. That is
+also why a ticket's save must not touch the Finals (`finals_saved`): post
+first and Finals second is the order that can deadlock with show(). A post
+being created has no lock to take, so a ticket saved in that same instant is
+counted from the next save on.
+
 A leaf module: gallery.py and pvp_runs.py both import it, so it imports
 neither.
 """
 
+import collections
 import dataclasses
 import datetime
 
@@ -56,8 +81,13 @@ from calculatorapi.models import (
 
 
 class WinRefused(Exception):
-    """A win that can't be shown. The message is one sentence for the player,
+    """A win, or win rates, that can't be shown. The message is one sentence for the player,
     shown as is (.claude/rules/copy.md)."""
+
+
+# Each is said in two places: a League of Heroes team, and a post that is no team.
+WIN_NOT_CM = "Only a Champions Meeting team can show a Finals win."
+RATES_NOT_CM = "Only a Champions Meeting team can show win rates."
 
 
 @dataclasses.dataclass(frozen=True)
@@ -103,10 +133,45 @@ def finals_win(user, meeting_id):
     )
 
 
-def same_lineup(snapshot, win):
-    """Whether a post's frozen team is the one that won: the same umas in the
-    same styles, wherever each stands."""
-    return {(member["uma"], member["style"]) for member in snapshot} == win.lineup
+def lineup_of(snapshot):
+    """{(uma id, style)} of a post's frozen team."""
+    return frozenset((member["uma"], member["style"]) for member in snapshot)
+
+
+def same_lineup(snapshot, lineup):
+    """Whether a post's frozen team is the one that raced as `lineup`: the same
+    umas in the same styles, wherever each stands."""
+    return lineup_of(snapshot) == lineup
+
+
+def run_record(user, meeting_id, snapshot):
+    """What `user` logged for this Champions Meeting with the team in
+    `snapshot`, as the post stores it, or None when that team has no logged
+    race (or `meeting_id` is None: a League of Heroes team).
+
+        {"races": 20, "umas": [{"uma": 41, "wins": 12}, ...]}
+
+    in the team's order. A list and not {uma: wins}: JSON turns number keys
+    into text, and the stored copy would never equal a fresh one. Call it
+    while holding the post's lock (module docstring, "LOCKS").
+    """
+    if meeting_id is None:
+        return None
+    races, wins = 0, collections.Counter()
+    runs = PvpRun.objects.filter(user=user, champions_meeting_id=meeting_id).prefetch_related("runners", "races")
+    for run in runs:
+        # Spots differ between tickets, so a winning spot is read through the
+        # runners of its own ticket.
+        runners = {runner.position: runner for runner in run.runners.all()}
+        if not same_lineup(snapshot, frozenset((runner.uma_id, runner.style) for runner in runners.values())):
+            continue
+        for race in run.races.all():
+            races += 1
+            if race.winner is not None:
+                wins[runners[race.winner].uma_id] += 1
+    if not races:
+        return None
+    return {"races": races, "umas": [{"uma": member["uma"], "wins": wins[member["uma"]]} for member in snapshot]}
 
 
 def finals_begun(meeting_id):
@@ -124,12 +189,12 @@ def check_showable(win, meeting_id, snapshot):
     """WinRefused, saying why, unless `win` (finals_win's answer) may be shown
     beside the team in `snapshot`."""
     if meeting_id is None:
-        raise WinRefused("Only a Champions Meeting team can show a Finals win.")
+        raise WinRefused(WIN_NOT_CM)
     if not finals_begun(meeting_id):
         raise WinRefused("The Finals haven't started yet.")
     if win is None:
         raise WinRefused("Log your Finals win in CM Runs first.")
-    if not same_lineup(snapshot, win):
+    if not same_lineup(snapshot, win.lineup):
         raise WinRefused("You won the Finals with different umas or styles.")
 
 
@@ -137,9 +202,25 @@ def still_shown(post, win, snapshot):
     """What a post that may already show a win shows next: `win` while its
     player had one on show and it still belongs to the team in `snapshot`,
     else None. THE rule that nothing but the player adds a win."""
-    if post.winning_uma_id is None or win is None or not same_lineup(snapshot, win):
+    if post.winning_uma_id is None or win is None or not same_lineup(snapshot, win.lineup):
         return None
     return win
+
+
+def check_rates_showable(record, meeting_id):
+    """WinRefused, saying why, unless `record` (run_record's answer) may be
+    shown. No Finals to wait for: a logged race is enough."""
+    if meeting_id is None:
+        raise WinRefused(RATES_NOT_CM)
+    if record is None:
+        raise WinRefused("Log a race with these umas and styles in CM Runs first.")
+
+
+def keeps_rates(post, snapshot):
+    """Whether a post replaced by a page that doesn't ask still shows win
+    rates: only while they are on show and the team is the same. Another
+    team's rates would be a part of the log its player never chose to show."""
+    return post.run_record is not None and same_lineup(snapshot, lineup_of(post.team_snapshot))
 
 
 def win_fields(win):
@@ -151,11 +232,11 @@ def win_fields(win):
     }
 
 
-def _write(post, win):
-    """Put `win` (or None) on `post`, writing only a real change. Moves no
+def _write(post, fields):
+    """Set these columns on `post`, writing only a real change. Moves no
     date: readers still see the same team, so it is neither a bump nor an
     edit (plan_gallery.set_sticker's rule)."""
-    changed = {name: value for name, value in win_fields(win).items() if getattr(post, name) != value}
+    changed = {name: value for name, value in fields.items() if getattr(post, name) != value}
     for name, value in changed.items():
         setattr(post, name, value)
     if changed:
@@ -163,15 +244,15 @@ def _write(post, win):
     return post
 
 
-def _locked(user, post):
+def _locked(user, post, not_a_team):
     """`post` read again under its lock, once it is known to be a team of
-    `user`'s."""
+    `user`'s. `not_a_team` is the sentence for a plan or a guide."""
     if post.author_id != user.pk:
         # The view answers someone else's post as a missing one; this is the
         # backstop for any other caller.
         raise WinRefused("That post isn't yours.")
     if not post.is_team:
-        raise WinRefused("Only a Champions Meeting team can show a Finals win.")
+        raise WinRefused(not_a_team)
     return GalleryPost.objects.select_for_update().get(pk=post.pk)
 
 
@@ -180,35 +261,72 @@ def show(user, post):
     WinRefused and leaves it as it was."""
     with transaction.atomic():
         win = finals_win(user, post.champions_meeting_id)
-        post = _locked(user, post)
+        post = _locked(user, post, WIN_NOT_CM)
         check_showable(win, post.champions_meeting_id, post.team_snapshot)
-        return _write(post, win)
+        return _write(post, win_fields(win))
 
 
 def hide(user, post):
     """Take the win off `user`'s own post. Fine when none is shown."""
     with transaction.atomic():
-        return _write(_locked(user, post), None)
+        return _write(_locked(user, post, WIN_NOT_CM), win_fields(None))
 
 
-def sync(user, meeting_id):
-    """Bring a win already on show in line with the Finals just saved or
-    cleared: the same, moved to another uma or group, or gone. Never adds one.
+def show_rates(user, post):
+    """Show `user`'s win rates on their own post. Returns the post, or raises
+    WinRefused and leaves it as it was."""
+    with transaction.atomic():
+        post = _locked(user, post, RATES_NOT_CM)
+        record = run_record(user, post.champions_meeting_id, post.team_snapshot)
+        check_rates_showable(record, post.champions_meeting_id)
+        return _write(post, {"run_record": record})
 
-    Called by pvp_runs at the end of a save of the Finals, inside its
-    transaction, and never from a signal: each save deletes and recreates the
-    runners and races, so a signal would read a half-written run.
+
+def hide_rates(user, post):
+    """Take the win rates off `user`'s own post. Fine when none are shown."""
+    with transaction.atomic():
+        return _write(_locked(user, post, RATES_NOT_CM), {"run_record": None})
+
+
+def set_shown(user, post, *, show_win=None, show_win_rates=None):
+    """The author's change to a post that is up: True shows, False hides, None
+    leaves that one as it is. Both or neither: a refusal of one leaves the
+    other as it was too. The win goes first, for the lock order ("LOCKS")."""
+    with transaction.atomic():
+        if show_win is not None:
+            post = (show if show_win else hide)(user, post)
+        if show_win_rates is not None:
+            post = (show_rates if show_win_rates else hide_rates)(user, post)
+    return post
+
+
+def sync(user, meeting_id, *, finals_saved):
+    """Bring what is on show in line with the runs just saved or cleared.
+    `finals_saved`: the Finals were among them, so a win on show is kept, moved
+    to another uma or group, or taken off; no other save can change one. Win
+    rates on show are counted again after any save, and go with the last race
+    their team has. Never adds either.
+
+    Called by pvp_runs once at the end of a save, inside its transaction, and
+    never from a signal: each save deletes and recreates the runners and races,
+    so a signal would read a half-written run.
 
     Hidden posts too, so one that comes back from review doesn't come back
-    with a result its owner has taken back. One query when no win is on show,
-    which is nearly every save.
+    with a result its owner has taken back. One query when nothing is on show,
+    which is nearly every save. That query finds the post whether or not it
+    shows anything: a filter on "shows something" would miss a choice another
+    tab is making right now, and leave its numbers one race behind.
     """
     post = (
         GalleryPost.objects.select_for_update()
-        .filter(
-            author=user, kind=GalleryPostKind.PVP_TEAM, champions_meeting_id=meeting_id, winning_uma__isnull=False,
-        )
+        .filter(author=user, kind=GalleryPostKind.PVP_TEAM, champions_meeting_id=meeting_id)
         .first()
     )
-    if post is not None:
-        _write(post, still_shown(post, finals_win(user, meeting_id), post.team_snapshot))
+    if post is None:
+        return
+    fields = {}
+    if finals_saved and post.winning_uma_id is not None:
+        fields.update(win_fields(still_shown(post, finals_win(user, meeting_id), post.team_snapshot)))
+    if post.run_record is not None:
+        fields["run_record"] = run_record(user, meeting_id, post.team_snapshot)
+    _write(post, fields)

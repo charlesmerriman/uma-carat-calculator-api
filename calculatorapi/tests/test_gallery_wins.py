@@ -485,7 +485,7 @@ class ModelTests(WinFixture):
         # The group left behind is no win for a later save to bring back.
         PvpRunRunner.objects.create(run=PvpRun.objects.get(), position=0, uma=self.umas[3], style="front")
         with transaction.atomic():
-            gallery_wins.sync(self.player, self.cm.id)
+            gallery_wins.sync(self.player, self.cm.id, finals_saved=True)
         self.post_row.refresh_from_db()
         self.assertIsNone(self.post_row.winning_uma_id)
 
