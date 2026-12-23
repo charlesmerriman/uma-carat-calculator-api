@@ -167,7 +167,7 @@ Table calculatorapi_usercampaignnote as UserCampaignNote {
     anniversary_event_id
   }
 
-  Note: 'Django model: calculatorapi.UserCampaignNote. Source: calculatorapi/models/user_campaign_note.py. What a player wrote on a campaign, one per campaign per stats block. Never on a public payload. Partial unique index one_account_note_per_campaign: UNIQUE ("user_id", "anniversary_event_id") WHERE "income_profile_id" IS NULL. Partial unique index one_profile_note_per_campaign: UNIQUE ("income_profile_id", "anniversary_event_id") WHERE "income_profile_id" IS NOT NULL.'
+  Note: 'Django model: calculatorapi.UserCampaignNote. Source: calculatorapi/models/user_campaign_note.py. What a player wrote on a campaign, one per campaign per stats block. Public only on a Library post whose author ticked notes and purchases. Partial unique index one_account_note_per_campaign: UNIQUE ("user_id", "anniversary_event_id") WHERE "income_profile_id" IS NULL. Partial unique index one_profile_note_per_campaign: UNIQUE ("income_profile_id", "anniversary_event_id") WHERE "income_profile_id" IS NOT NULL.'
 }
 
 Table calculatorapi_userstepupselection as UserStepUpSelection {

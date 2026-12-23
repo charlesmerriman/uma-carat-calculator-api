@@ -793,7 +793,8 @@ A campaign has no row of the user's own to put a column on, hence a table.
   by row id, so its save is its own function rather than `replace_user_rows`.
 - **Private text.** Only its owner is ever sent it. `attach_income_profile` leaves the notes
   behind when the seed plan is another person's, even with `share_stats` and `share_notes`
-  on, and no share route or post carries them. The admin page shows whose note is on which
+  on, and no share route carries them. A Library post does only when its author ticks both
+  notes and purchases (`plan_gallery.posted_purchases`). The admin page shows whose note is on which
   campaign and never the text. It is in `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
 
 ### `UserPlannedBanner` — exactly-one check constraint
@@ -1595,7 +1596,11 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   holds both columns to Champions Meeting teams, and does not tie the group to the uma: deleting
   her from the catalogue empties `winning_uma` alone, and a leftover group means nothing. Plan columns (`0144`): `plan_snapshot` (JSON,
   the plan as posted: `{"rows": [...], "ends": [...]}` (`ends` = each row's banner end when posted)
-  plus `"income"` when the author chose to show it),
+  plus `"income"` when the author chose to show it, and `"purchases"`, `"step_up_picks"` and,
+  with notes ticked too, `"campaign_notes"` when they chose to show their selectors and packs:
+  catalogue ids, choices and note text, for campaigns not ended when posted. The purchases and
+  notes are `plans.purchase_scope()`'s; the step-up picks are the account's, whichever plan is
+  posted, as on the Selectors page),
   the sidebar's filter values `plan_spending` / `plan_sweat` (`PlanSpending`, `PlanSweat`,
   blank for "not said"), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
   `plan_guide` "Guide", `oshi` "Oshi Player", blank for none; what the post is FOR, one at
@@ -1617,7 +1622,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   what the Average Monthly Income tiles read, never a balance), the range (`range_for`: the
   newest scenario started by the plan's last banner's end), and the feed. **Two copy counts,
   never mixed**: `Plan.copy_count` is copies through a share link, `GalleryPost.copy_count`
-  copies of the post (`plans.plan_from_snapshot`, which never brings the author's income).
+  copies of the post (`plans.plan_from_snapshot`, which never brings the author's income or purchases).
   **The feed's order is remembered** for 60 seconds per sort in the `gallery` cache (ids with
   their five filter values, filtered in memory per request); it decides order only, since every
   page is fetched through `gallery.visible_posts()`, and publishing forgets it. See
