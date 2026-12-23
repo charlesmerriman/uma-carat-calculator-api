@@ -206,12 +206,12 @@ class SentenceTests(ChangesTestCase):
         self.assert_says("decks", [standard], [standard, whale], "Added Whale to the Front decks.")
         self.assert_says("decks", [standard, whale], [standard], "Removed Whale from the Front decks.")
         self.assert_says("decks", [standard], [{**standard, "label": "Budget"}],
-                         "Renamed Standard to Budget in the Front decks.")
+                         'Renamed "Standard" to "Budget" in the Front decks.')
         self.assert_says("decks", [standard], [{**standard, "style": "pace"}], "Moved Standard from Front to Pace.")
         self.assert_says(
             "decks", [standard], [deck(slot(1, self.cafe), style="pace", label="Budget")],
             "Moved Standard from Front to Pace.",
-            "Renamed Standard to Budget in the Pace decks.",
+            'Renamed "Standard" to "Budget" in the Pace decks.',
             "Changed Super Creek (Stamina) to Manhattan Cafe (Stamina) on the Pace Budget.",
         )
 

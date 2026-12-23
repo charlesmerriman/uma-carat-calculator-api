@@ -859,7 +859,8 @@ class _Wording:
     def _deck(self, change):
         what, decks = change["what"], _decks(change["style"])
         if what == "renamed":
-            return f"Renamed {change['from']} to {change['to']} in the {decks}"
+            # Quoted: a deck can be called "Fully upgraded", which reads as part of the sentence.
+            return f"Renamed \"{change['from']}\" to \"{change['to']}\" in the {decks}"
         if what == "moved":
             ends = [
                 "every style" if change[side] == EVERYONE else _style(change[side])
