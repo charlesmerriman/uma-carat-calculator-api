@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('calculatorapi', '0190_trained_uma_lookup_source'),
+        ('calculatorapi', '0191_user_campaign_note'),
     ]
 
     operations = [

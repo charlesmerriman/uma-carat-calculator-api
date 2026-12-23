@@ -599,7 +599,7 @@ numbers. Three are choices and copy everywhere. `pulls_already_made` is a fact a
 author's game account, so `copy_plan()` blanks it across accounts like `note`, and the
 guest copy's whitelist leaves it out. An excluded row also drops out of `plan_totals()`.
 
-Migration `0191` adds two more, both nullable, with null meaning what every row did before.
+Migration `0192` adds two more, both nullable, with null meaning what every row did before.
 `free_pulls_left` (how many of the banner's free pulls the player still has; null = all, 0 =
 none) is a fact, so it follows `pulls_already_made`: blanked to null across accounts, never
 in a shared plan or a post. `daily_pulls_to_use` (at most this many daily paid pulls; null =
