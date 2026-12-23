@@ -38,6 +38,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
+    pvp_guide_changelog,
     pvp_guide_document,
     pvp_guide_editing,
     pvp_guide_revisions,
@@ -106,7 +107,7 @@ def _answer(guide, request):
     fresh = pvp_guide_revisions.fresh(guide)
     return {
         "document": pvp_guide_document.serialize(fresh),
-        "guide": serialize_guide(fresh, request),
+        "guide": serialize_guide(fresh, request, changelog=pvp_guide_changelog.public_entries(fresh)),
     }
 
 

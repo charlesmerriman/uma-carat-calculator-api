@@ -18,7 +18,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import public_payload_cache, pvp_guide_cache, pvp_guides, pvp_track_skills
+from calculatorapi import public_payload_cache, pvp_guide_cache, pvp_guide_revisions, pvp_guides, pvp_track_skills
 from calculatorapi.deck_limit_breaks import split_limit_break
 from calculatorapi.models.skill import skill_families, total_costs
 from calculatorapi.models import (
@@ -27,6 +27,7 @@ from calculatorapi.models import (
     PvpDeck,
     PvpDeckSlot,
     PvpGuide,
+    PvpGuideChangelogEntry,
     PvpGuideRevision,
     PvpSkillRecommendation,
     PvpStatConfig,
@@ -223,7 +224,7 @@ class GuideEndpointTests(CalculatorTestCase):
             "style_ranking",
             "short_description", "meta_analysis", "under_construction", "team_comps",
             "stat_configs", "uma_recommendations", "skill_recommendations", "style_notes",
-            "decks", "skill_mentions", "uma_mentions", "comment_counts",
+            "decks", "changelog", "skill_mentions", "uma_mentions", "comment_counts",
         })
         self.assertNotIn("admin_comments", body)
         self.assertEqual(body["event_type"], "champions_meeting")
@@ -816,6 +817,10 @@ class GuideTabsTests(CalculatorTestCase):
         with CaptureQueriesContext(connection) as save_one:
             self.assertEqual(self.client.post(self.change_url(), data).status_code, 302)
         self._fill(2, 7)
+        # Rows written straight to the tables: record them, and forget the
+        # changelog entry that makes, so the save below has changed nothing.
+        pvp_guide_revisions.record(self.guide, None, "copy")
+        PvpGuideChangelogEntry.objects.all().delete()
         with CaptureQueriesContext(connection) as page_six:
             data = self.page_data()
         self.assertEqual(len(page_one), len(page_six))

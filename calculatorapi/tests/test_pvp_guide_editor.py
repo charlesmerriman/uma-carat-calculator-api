@@ -863,10 +863,19 @@ class QueryCountTests(CalculatorTestCase):
         other, _ = editor_client("two")
         fixture = build_guide()
         guide = fixture.guide
+        # A save to compare with, so both saves also work the changelog out.
+        pvp_guide_revisions.record(guide, None, "copy")
         document = client.get(doc_url(guide)).json()
         # The same KINDS of write on both sides (a mention to check, a deck to
-        # insert, a deck to keep), so only the row counts differ.
+        # insert, a deck to keep, an uma and a skill for the changelog to
+        # name), so only the row counts differ.
         document["short_description"] = "Take [[Groundwork]] first."
+        document["uma_recommendations"].append(
+            {"style": "end", "uma": fixture.other_uma.id, "stars": 3, "role": "", "note": ""},
+        )
+        document["skill_recommendations"].append(
+            {"style": "end", "category": "speed", "tier": 1, "skill": fixture.groundwork.id, "note": ""},
+        )
         document["decks"].append({"id": None, "style": "pace", "label": "Deck", "note": "",
                                   "slots": [{"slot": 1, "support_card": fixture.card.id}]})
         with CaptureQueriesContext(connection) as small:

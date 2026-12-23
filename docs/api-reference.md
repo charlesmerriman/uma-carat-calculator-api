@@ -907,6 +907,7 @@ may hold `==highlight==` spans the client renders red.
                  "support_card": {"id": 302, "name": "Kitasan Black", "image": "url | null",
                                   "image_borderless": "url | null", "card_type": "speed", "rarity": 3}},
                 {"slot": 1, "order": 1, "is_borrow": false, "note": "or any speed", "limit_break": null, "support_card": null}]}],
+  "changelog": [{"changed_at": "ISO8601", "lines": ["Raised [[Groundwork]] from Tier 2 to Tier 1 on Front."]}],
   "skill_mentions": {"groundwork": {"id": 88, "name": "Groundwork", "description": "string", "image": "url | null",
                                      "rarity": 2, "unique_of": null, "version": "◎ gold", "tier": 2,
                                      "is_evolved": false, "versions": []}},
@@ -923,7 +924,15 @@ Each guide uma carries `apt`, its ten aptitudes as `/pvp-catalogue` sends them (
 G..S, null when not imported). The guide draws this course's distance and the row's style
 as letters on the tile.
 
-`skill_mentions` resolves every `[[Skill name]]` written in the guide's text: `{lower-case
+`changelog` is what changed in the guide, one entry per sitting of edits, newest first, the
+last 40 (`pvp_guide_changelog.py`, `data-model.md` "The guide's changelog"). `lines` are plain
+sentences with `[[Skill]]` and `((Uma))` mentions, never empty; `changed_at` is the sitting's last
+save. A line about a skill only out in Japan is left out for a reader without the skills preview,
+and an entry with no line left isn't sent. Entries made while the guide was Private or under
+construction are never here, for staff either. `[]` for a guide with none and for a player's
+community guide.
+
+`skill_mentions` resolves every `[[Skill name]]` written in the guide's text or its changelog: `{lower-case
 name: skill object}` (the same shape as `skill` above, and the same skills: JP-only ones for
 early access alone), matched ignoring case. `[[Name (inherited)]]` names a unique's inherited
 copy; the bare name is the unique. The client renders a mention it finds here as a skill chip
@@ -931,7 +940,7 @@ and any other as its plain name. A save refuses a mention that matches no skill,
 key means the skill went stale since, or is one this reader isn't sent.
 
 `uma_mentions` does the same for every `((Uma name))` in the guide's text, the style
-ranking included: `{lower-case name: {id, name, portrait, portrait_layers}}`, matched
+ranking and the changelog included: `{lower-case name: {id, name, portrait, portrait_layers}}`, matched
 ignoring case against the trainee outfits' exact names (`Uma.trainees()`, what
 `/pvp-catalogue` offers; a nickname never matches). An outfit's own brackets sit inside:
 `((Oguri Cap (Christmas)))`. The client draws a mention it finds here as her framed
