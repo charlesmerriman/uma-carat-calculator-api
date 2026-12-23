@@ -142,7 +142,7 @@ class BannerSharePageTests(CalculatorTestCase):
         for path in ("/banner/999999", "/banner/taiki", "/banner/0", "/banner/12x"):
             html = self.page(path)
             self.assertEqual(meta(html, "property", "og:title"), "Uma Musume Carat Calculator", path)
-            self.assertEqual(meta(html, "property", "og:image"), "https://site.example/social-card.png")
+            self.assertEqual(meta(html, "property", "og:image"), "https://site.example/site-card.png")
             self.assertEqual(redirect_target(html), "https://site.example/app/timeline")
 
     def test_the_picture_is_a_versioned_branded_card(self):
@@ -223,7 +223,24 @@ class FaqSharePageTests(CalculatorTestCase):
             "Step 5 is guaranteed",
         )
         self.assertEqual(meta(html, "property", "og:url"), f"https://site.example/help/{self.item.slug}")
-        self.assertEqual(meta(html, "property", "og:image"), "https://site.example/social-card.png")
+        self.assertEqual(meta(html, "property", "og:image"), "https://site.example/site-card.png")
+
+    def test_every_link_with_no_picture_of_its_own_shows_the_same_wide_card(self):
+        """Five views name the site's card, each in its own defaults: none may
+        be left on an old file, size or card kind."""
+        for path in ("/post/nothere1", "/plan/nothere1", "/guide/nope", "/banner/0", "/help/nope"):
+            with self.subTest(path=path):
+                html = self.page(path)
+                self.assertEqual(meta(html, "property", "og:image"), "https://site.example/site-card.png")
+                self.assertEqual(meta(html, "name", "twitter:image"), "https://site.example/site-card.png")
+                self.assertEqual(meta(html, "property", "og:image:type"), "image/png")
+                self.assertEqual(meta(html, "property", "og:image:width"), "1200")
+                self.assertEqual(meta(html, "property", "og:image:height"), "630")
+                self.assertEqual(
+                    meta(html, "property", "og:image:alt"),
+                    "The Uma Carat Calculator name beside its umagon mascot.",
+                )
+                self.assertEqual(meta(html, "name", "twitter:card"), "summary_large_image")
 
     def test_people_are_sent_on_to_the_question_on_the_faq(self):
         html = self.page(f"/help/{self.item.slug}")
