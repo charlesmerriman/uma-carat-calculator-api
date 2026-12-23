@@ -3659,7 +3659,12 @@ stop where the earliest alternative's last metre is (Swinging Maestro: its first
 
 Each entry also carries its verdict (`skill_verdicts.py`; notes/course-map-plan-2.md), every
 field only when it says something: `effects` (`accel`, `speed`, `heal` for the runner,
-`debuff` for others), `fires_at` (a fixed zone's first metre), `spread` (`[first, last]` metre
+`debuff` for others), `fires_at` (a fixed zone's first metre), `instant` (`true`: it
+fires at `fires_at` or not at all on this course, so the rest of its zone is no place to
+expect it. My True Strength asks only for the late race, and its precondition can only be met
+before that. Sent only for a once-a-race skill with no `paths` whose every way of firing starts
+at that metre, with nothing unpredictable left to wait for there; absent otherwise, never
+`false`), `spread` (`[first, last]` metre
 of a random trigger), `spurt` (`{"from", "to"}` metres from the late-race start, negative
 before it, plus for an accel `odds`, the share landing well: still running 0.5 s into the late race, at most 50 m after its start, and `useful`, a ranking score: that share times the speed its acceleration adds over its duration on this course (the base stretched by distance / 1000), plus the share its speed carries into the late race times that speed, the two parts also given as `accel` and `carry` for the accels column's chips; a fixed zone gated by a clause the map can't predict, a placing or an event, counts the zone's metres before the window as chances to fire early, so its share is the window's share of the zone clipped to [zone start, window end]), `before_spurt` (a heal's share
 landing before the late-race start), `carry` (a speed skill's share that carries its speed into the late race; a target-speed-only one must fire early enough to reach its speed first; absent when no part of the trigger lies before the late-race start) and `carry_window` (the metres it must fire in for that; absent too when the whole trigger is in the late race, so the map draws no band), with `carry_speed` (the target speed it adds, m/s) and `carry_seconds` (how long it runs on this course) whenever the window exists,
