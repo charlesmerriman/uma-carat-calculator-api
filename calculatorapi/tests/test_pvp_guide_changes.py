@@ -633,7 +633,9 @@ class EntryTests(ChangesTestCase):
         self.assertEqual(self.said(before, after, edits={key: {"text": ""}})[0], automatic)
         self.assertEqual(self.said(before, after, edits={key: {"hidden": True}}), ["Updated the meta analysis."])
         everything = every_line(diff(document(**before), document(**after)), {key: {"hidden": True}}, preview=True)
-        self.assertEqual(everything[0], {"key": key, "text": automatic, "automatic": automatic, "hidden": True})
+        self.assertEqual(everything[0], {
+            "key": key, "text": automatic, "automatic": automatic, "hidden": True, "members": [key],
+        })
 
     def test_a_touched_line_stays_out_of_the_roll_up(self):
         skills = self.many_skills(9)

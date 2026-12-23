@@ -1074,9 +1074,10 @@ accounts only; players' own guides are "Community guides" above); a guide
 the caller may not edit answers the public route's `404 {"error": "Guide not found"}`,
 and the list and create routes answer `403 {"error": "Only guide editors can do that."}`
 to a signed-in non-staff account. Every write
-leaves a `PvpGuideRevision` with its author (`pvp_guide_revisions.record`). Throttles:
-`guide_editor` (1200/hour) on the document (GET and PUT), `guide_editor_action` (60/hour) on
-create and the actions.
+leaves a `PvpGuideRevision` with its author (`pvp_guide_revisions.record`), except the
+changelog's, whose trail is in its entry. Throttles:
+`guide_editor` (1200/hour) on the document (GET and PUT), `guide_editor_action` (60/hour,
+one count for all of them) on create, the actions and both changelog routes.
 
 | Route | Body | Answer |
 |---|---|---|
@@ -1088,11 +1089,36 @@ create and the actions.
 | `DELETE /pvp-guides/<id>` | | `204`; `400` for a Supporters or Public guide (make it Private first) |
 | `GET /pvp-guides/<id>/revisions` | | `[{number, saved_at, by, is_you, source, counts}]`, newest first; `by` is the author's handle (never a display name) or `null` |
 | `GET /pvp-guides/<id>/revisions/<n>` | | `{number, source, saved_at, document}` |
+| `GET /pvp-guides/<id>/changelog` | | `{entries: [entry]}` (below), newest first, the last 100 |
+| `PATCH /pvp-guides/<id>/changelog/<entry_id>` | any of `{reword: {key, text}, hide: [key], show: [key], is_hidden}`, JSON only | the entry. `400 {error, errors}`; `404 {"error": "That entry isn't there any more."}` for another guide's entry, a held one, or one whose changes came to nothing |
 | `POST /pvp-guides/<id>/actions/copy-from` | `{source, sections?, preview?}` | `{counts}` on a preview (nothing written); `{counts, document, guide}` applied |
 | `POST /pvp-guides/<id>/actions/track-greens` | `{preview?}` | `{add, already, problems}` on a preview, each skill `{id, name, version, image}`; `{added, document, guide}` applied |
 
 `preview` defaults to `true` on every action. The actions apply to the SAVED guide: the
 client flushes its autosave first and replaces its copy with the answer.
+
+**A changelog entry**, as an editor is told it (`pvp_guide_changelog.for_editor`):
+
+```json
+{ "id": 31, "changed_at": "2026-12-03T14:05:00Z", "audience": "public", "is_hidden": false,
+  "lines": [{"key": "skill:front:speed:88", "text": "Groundwork is a must now.",
+             "automatic": "Raised [[Groundwork]] from Tier 2 to Tier 1 on Front.", "hidden": false}] }
+```
+
+`audience` is `"public"` or `"internal"` (made while the guide was Private or under construction,
+never sent to a reader). A `held` entry isn't listed: its lines are worked out when the guide is
+finished again. `is_hidden` is a deleted entry and `hidden` a deleted line, both still listed here
+and never sent with the guide. `text` is what readers get, `automatic` the site's own wording.
+Nothing names who edited it.
+
+- **`reword`**: up to 300 characters on one line; blank, or the automatic wording itself, brings the
+  automatic wording back. A `[[Skill]]` or `((Uma))` that matches nothing is a 400 on `reword.text`
+  with the document's own sentence.
+- **`hide` / `show`** take the `key`s of the entry's lines as they are now. **Deleting a rolled-up line**
+  (`many:skill:front`, "Changed 9 skills on Front.") deletes each line under it, so the answer lists
+  those nine, each `hidden`, in its place; `show` with their keys brings the one line back.
+- A key the entry doesn't have (the guide was saved since) is a 400 on it, and nothing is written.
+- **The guide's version doesn't move**, so an open editor can still save. The reader's page changes at once.
 
 **The document** (`pvp_guide_document.py`), both ways:
 

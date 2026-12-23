@@ -81,6 +81,8 @@ from calculatorapi.views.game_data_versions import game_data_versions_view
 from calculatorapi.views.site_content import site_content
 from calculatorapi.views.pvp_guide import pvp_guide_detail
 from calculatorapi.views.pvp_guide_editor import (
+    pvp_guide_changelog_entry,
+    pvp_guide_changelog_list,
     pvp_guide_copy_from,
     pvp_guide_create,
     pvp_guide_document_view,
@@ -265,7 +267,8 @@ urlpatterns = [
     # A guide's comments, one thread per section (guide-comments-plan.md). → views/gallery.py
     path("pvp-guides/<str:kind>/<int:event_id>/comments", guide_comments, name="pvp-guide-comments"),
     # The site's guide editor: a guide as one document, by guide id. Editors
-    # only (pvp_guide_editing.can_edit); every write leaves a revision.
+    # only (pvp_guide_editing.can_edit); every write leaves a revision, except the
+    # changelog's, whose trail is in its entry.
     # → views/pvp_guide_editor.py
     path("pvp-guides", pvp_guide_create, name="pvp-guide-create"),
     path("pvp-guides/editable", pvp_guide_editable, name="pvp-guide-editable"),
@@ -275,6 +278,11 @@ urlpatterns = [
     path(
         "pvp-guides/<int:guide_id>/revisions/<int:number>",
         pvp_guide_revision_detail, name="pvp-guide-revision",
+    ),
+    path("pvp-guides/<int:guide_id>/changelog", pvp_guide_changelog_list, name="pvp-guide-changelog"),
+    path(
+        "pvp-guides/<int:guide_id>/changelog/<int:entry_id>",
+        pvp_guide_changelog_entry, name="pvp-guide-changelog-entry",
     ),
     path("pvp-guides/<int:guide_id>/actions/copy-from", pvp_guide_copy_from, name="pvp-guide-copy-from"),
     path(

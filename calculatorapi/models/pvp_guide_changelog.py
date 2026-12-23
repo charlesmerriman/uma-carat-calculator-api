@@ -51,7 +51,8 @@ class PvpGuideChangelogEntry(models.Model):
     # pvp_guide_changes.with_names(diff(...)), replaced on every save of the sitting.
     changes = models.JSONField(default=list, blank=True)
     # What an editor did to a line, by the line's key:
-    # {"<key>": {"text": "their wording"}} or {"<key>": {"hidden": true}}.
+    # {"<key>": {"text": "their wording", "hidden": true, "at": when}}, either or
+    # both of the first two (pvp_guide_changelog.edit_entry).
     edits = models.JSONField(default=dict, blank=True)
     # Who last touched the entry by hand. SET_NULL: the entry outlives an account.
     edited_by = models.ForeignKey(

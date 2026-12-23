@@ -16,8 +16,9 @@ token, and a token comes only from a Discord, Google or Patreon sign-in (the
 provider's own second factor; nothing on the API takes a password). It is
 held to three conditions, which the next content write route must meet too:
 one function decides from the account's own staff flag, every write leaves a
-revision with its author (pvp_guide_revisions.py), and the route touches the
-eight guide tables and nothing else.
+revision with its author (pvp_guide_revisions.py; a reworded changelog line
+changes no guide content and keeps its trail in its entry instead), and the
+route touches the guide's own tables and nothing else.
 """
 
 from django.db import IntegrityError, transaction
