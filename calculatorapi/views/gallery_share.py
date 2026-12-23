@@ -112,7 +112,7 @@ def plan_card(post):
     )
     return plan_preview.Card(
         headline=plan_preview.plan_counts(shaped, pulls, steps) if rows else "No banners in it",
-        names=plan_preview.banner_list(shaped),
+        names=plan_preview.banner_names(shaped),
         kicker="Pull Plan Library",
         tiles=tiles,
     ), shaped, pulls, steps
