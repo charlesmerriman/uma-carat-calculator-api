@@ -206,7 +206,7 @@ class LiveSlotsTests(CalculatorTestCase):
         self.assertEqual(skill_zones.live_slots(DIGNITY_TRIGGER, slots, CHUKYO), (DIGNITY_TRIGGER, slots[1:], True))
 
     def test_no_slot_left_by_precondition_can_t_fire(self):
-        # One slot (Budding Blossom) and two (Into High Gear! with no downhill).
+        # One slot (Budding Blossom) and two (Into High Gear!'s shape, from the late race on).
         self.assertEqual(skill_zones.live_slots(BLOSSOM["condition"], [BLOSSOM], NIIGATA),
                          (BLOSSOM["condition"], [BLOSSOM], False))
         # Niigata's downhill ends at 300 m; the late race starts at 667.
