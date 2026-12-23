@@ -25,7 +25,9 @@ never an id of the plan or the person), with `note` only when the author
 ticked "Include my notes". Plus, per row, the banner's end date when it was
 posted (`ends`), so a row can show the banners still ahead without working
 dates out on every request. And, only when the author ticked "Include my
-income", `income`: the fields in POSTED_INCOME_FIELDS and no others.
+income", `income`: the fields in POSTED_INCOME_FIELDS and no others; and only
+when they ticked "Include my current resources", `resources`: the fields in
+POSTED_BALANCE_FIELDS and no others.
 
 SELECTORS AND PACKS, AND THE NOTES ON THEM (the owner, 2026-12-23)
 ------------------------------------------------------------------
@@ -38,9 +40,10 @@ Only when the author ticked "Include my selectors and packs"
 
 Catalogue ids, the rows' choices and the author's words, nothing else: names
 and prices are read live by the page, so a corrected price is right on every
-old post. Never a balance, and never the webstore bonus or the "count my
-purchases" switch, which are stats. A ticked box with nothing planned freezes
-no key, so "purchases" being there means the post shows some.
+old post. Never a balance (that is its own box, below), and never the webstore
+bonus or the "count my purchases" switch, which no box posts. A ticked box with
+nothing planned freezes no key, so "purchases" being there means the post shows
+some.
 
 The purchases and notes are the stats block's the plan reads
 (plans.purchase_scope). The step-up picks are the ACCOUNT's, whichever plan is
@@ -48,16 +51,29 @@ posted: there is one set of them, and it is what the Selectors page shows the
 author with this plan open. The step-up's default ten is never stored, so it
 is never posted either: stored rows are the ones a person picked.
 
-INCOME IS NOT RESOURCES (the owner, 2026-11-20)
------------------------------------------------
-"when I said resources, I meant their income, not their literal current
-resources, as there's no reason for any person to have the exact same amount
-of carats or tickets or crystals as someone else." So a post can show what
-makes a plan affordable (ranks and income settings, which the page turns into
-"average a month" with the Calculator's own engine) and never a balance.
+INCOME AND BALANCES ARE TWO BOXES
+---------------------------------
+Income is what makes a plan affordable: ranks and income settings, which the
+page turns into "average a month" with the Calculator's own engine.
 POSTED_INCOME_FIELDS is exactly what the Calculator's Average Monthly Income
-tiles read (frontend useAverageMonthlyIncome). A test pins every GameStats
-field to one side, so a new field cannot slip onto a post unnoticed.
+tiles read (frontend useAverageMonthlyIncome).
+
+Balances are what the author holds: carats, tickets, shards and
+crystals. No post showed one until 2026-12-23 (the owner had ruled them out
+on 2026-11-20); a player asking "should I pull here?" can't be answered without
+them, so they are now a box of their own, `include_resources`, and nothing else
+posts them. In particular the income box never does. The numbers are frozen
+like the rest of a post, a copy never brings them, and "Your max" on the page
+stays the reader's own.
+
+    income box       POSTED_INCOME_FIELDS
+    resources box    POSTED_BALANCE_FIELDS
+    no box at all    every other GameStats field: the spending switches,
+                     the webstore bonus, the skipped races, the two
+                     selector tickets (no page shows them to their owner)
+
+A test pins every GameStats field to one of the three, so a new field cannot
+slip onto a post unnoticed.
 
 THE FEED: RANKED ONCE A MINUTE, FILTERED PER REQUEST
 ----------------------------------------------------
@@ -169,8 +185,7 @@ SPENDING_MEANINGS = {
 
 # The stats a post may show when its author ticks "Include my income": what
 # the Calculator's Average Monthly Income tiles read, so the page can show the
-# same five numbers from them. Everything else in GameStats is a balance (what
-# someone holds) or a spending choice, and never leaves an account this way.
+# same five numbers from them. Never a balance: those have their own box.
 POSTED_INCOME_FIELDS = (
     "club_rank",
     "team_trials_rank",
@@ -185,6 +200,21 @@ POSTED_INCOME_FIELDS = (
     "shop_support_tickets_bought",
 )
 
+# The stats a post may show when its author ticks "Include my current
+# resources": what they hold. A GameStats field in neither tuple never leaves an
+# account this way: the spending choices, and the two selector tickets, which no
+# page lets their owner see or change, so a leftover number would go out unseen.
+POSTED_BALANCE_FIELDS = (
+    "current_carat",
+    "current_paid_carat",
+    "uma_ticket",
+    "support_ticket",
+    "ssr_shards",
+    "ssr_crystals",
+    "sr_shards",
+    "sr_crystals",
+)
+
 # The keys of one posted purchase and one posted step-up pick. Whitelists: a
 # column added to either model reaches no post until it is named here.
 POSTED_PURCHASE_FIELDS = ("product", "quantity", "target_uma", "target_support")
@@ -192,7 +222,7 @@ POSTED_PICK_FIELDS = ("banner_step_up", "uma", "support", "slot", "is_target")
 
 # What readers see of the plan itself. An update that changes one of these
 # moves the "Edited" mark (publish_plan).
-_CONTENT_KEYS = ("rows", "income", "purchases", "step_up_picks", "campaign_notes")
+_CONTENT_KEYS = ("rows", "income", "resources", "purchases", "step_up_picks", "campaign_notes")
 
 _BANNER_KEYS = ("banner_uma", "banner_support", "banner_step_up")
 _BANNER_MODELS = {"banner_uma": BannerUma, "banner_support": BannerSupport, "banner_step_up": BannerStepUp}
@@ -213,6 +243,15 @@ def posted_income(target):
     (plans.stats_target's answer), in the shape the client's stats use."""
     data = stats_serializer(target).data
     return {field: data[field] for field in POSTED_INCOME_FIELDS}
+
+
+def posted_balances(target):
+    """{field: number} of the balance fields only, from a stats block
+    (plans.stats_target's answer), or None when the author holds nothing: a
+    block of zeros would be a heading over an empty box."""
+    data = stats_serializer(target).data
+    balances = {field: data[field] for field in POSTED_BALANCE_FIELDS}
+    return balances if any(value > 0 for value in balances.values()) else None
 
 
 def _banner_name(row):
@@ -313,7 +352,7 @@ def range_for(rows, emap):
     return best
 
 
-def snapshot_from_plan(plan, *, include_notes, include_income, include_purchases=False):
+def snapshot_from_plan(plan, *, include_notes, include_income, include_purchases=False, include_resources=False):
     """(snapshot, range) for posting `plan`. See the module docstring for
     what a snapshot holds. GalleryRefused when there is nothing to post or a
     note may not be posted."""
@@ -332,6 +371,10 @@ def snapshot_from_plan(plan, *, include_notes, include_income, include_purchases
     snapshot = {"rows": [dict(row) for row in data], "ends": ends}
     if include_income:
         snapshot["income"] = posted_income(plans.stats_target(plan))
+    if include_resources:
+        balances = posted_balances(plans.stats_target(plan))
+        if balances is not None:
+            snapshot["resources"] = balances
     if include_purchases:
         snapshot.update(posted_purchases(plan, emap, include_notes=include_notes))
     return snapshot, range_for(rows, emap)
@@ -432,8 +475,8 @@ def _level_fields(post, visibility, now):
 
 
 def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
-                 include_notes=False, include_income=False, include_purchases=False, confirm_public_identity=False,
-                 as_new=False, visibility=None, sticker=None):
+                 include_notes=False, include_income=False, include_purchases=False, include_resources=False,
+                 confirm_public_identity=False, as_new=False, visibility=None, sticker=None):
     """Post `plan` at a level, or update its post. Returns (post, created).
 
     A plan may have several posts (owner, 2026-11-24). `as_new=True` always
@@ -449,9 +492,10 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
     Library. _check_level holds what each level needs.
     The title (`caption`) is required for the Library only; the description
     (`strategy`, the gallery's column name) and the three filter picks are
-    optional. Notes, income and purchases go only when their flag is literally
-    True: posting them is the author's choice every time, never a share link's
-    settings. A re-post keeps the link, the comments and the votes, and moves
+    optional. Notes, income, purchases and balances (`include_resources`) go
+    only when their flag is literally True: posting them is the author's choice
+    every time, never a share link's settings. A re-post keeps the link, the
+    comments and the votes, and moves
     `content_updated_at` (the "Edited" mark) only when what readers see of the
     plan changed (_CONTENT_KEYS), so ticking a box that adds something is a
     change on its own. A hidden post stays hidden.
@@ -483,6 +527,7 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
         include_notes=include_notes is True,
         include_income=include_income is True,
         include_purchases=include_purchases is True,
+        include_resources=include_resources is True,
     )
     now = timezone.now()
     fields = {
