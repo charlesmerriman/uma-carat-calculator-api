@@ -1291,11 +1291,13 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   fact win rates read. `PvpRunRace.lost_to_uma` / `lost_to_style` name the uma that won a
   loss (`pvp_run_lost_to_only_on_loss`), the style again only from a replay; never another
   player's name, account or build.
-- **One fact can leave these tables**, when the player asks: a Champions Meeting Finals win,
-  copied onto their own gallery post (`gallery_wins.py`, "The gallery" below). Every save or
-  clear of the Finals ends in `gallery_wins.sync`, called from `pvp_runs._write_slot` and
-  `_clear_slot` inside their transaction, so the copy follows a correction. Not a signal: a
-  save recreates the runners and races, and a signal would read half of one.
+- **Two things can leave these tables**, each when the player asks: a Champions Meeting Finals
+  win, and the posted team's win rates there, copied onto their own gallery post
+  (`gallery_wins.py`, "The gallery" below). Every save or clear of a Champions Meeting's runs ends in
+  one `gallery_wins.sync`, called by `pvp_runs.write_run`, `clear_run` and `write_slots` inside
+  their transaction, so the copy follows a correction. Once per request, not per slot: a bulk
+  write would count the same runs up to 17 times. Not a signal: a save recreates the runners and
+  races, and a signal would read half of one.
 - Day and ticket limits per kind are constants (`PVP_RUN_DAYS`, `PVP_RUN_TICKETS`), checked
   in `pvp_runs.py`, not the database. The lineup obeys the team rules through
   `pvp_teams.check_lineup`.
@@ -1527,7 +1529,7 @@ not having trained her.
 `models/gallery.py`, all PRIVATE (`content_snapshot.PRIVATE_MODELS`) and on
 `public_payload_cache._IRRELEVANT_MODELS`, so a vote or a comment never rebuilds
 `/calculator-data`. The rules live in `gallery.py` (posting, votes, views, copies, comments,
-reports, erasure), `gallery_wins.py` (a Finals win on a team post), `gallery_ranking.py` (Hot / Top / New), `gallery_filters.py` (a feed's
+reports, erasure), `gallery_wins.py` (a Finals win and win rates on a team post), `gallery_ranking.py` (Hot / Top / New), `gallery_filters.py` (a feed's
 filters and the choices they offer), `gallery_moderation.py` (text
 filters, auto-hide, the moderator's decisions, the Discord alert) and `public_identity.py`
 (the one place a person is shown beside public content).
@@ -1594,7 +1596,15 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   meeting's Finals have begun; a later save of the Finals moves or removes it and never adds one, and a
   re-post with a different uma or style removes it. It moves no date. `gallery_post_win_matches_kind`
   holds both columns to Champions Meeting teams, and does not tie the group to the uma: deleting
-  her from the catalogue empties `winning_uma` alone, and a leftover group means nothing. Plan columns (`0144`): `plan_snapshot` (JSON,
+  her from the catalogue empties `winning_uma` alone, and a leftover group means nothing.
+  **Win rates** (`0194`): `run_record`, nullable JSON, `{"races": 20, "umas": [{"uma", "wins"}]}` in
+  the team's order, null = none shown. The same kind of copy, by a choice of its own: every race
+  logged for that meeting, tickets and the Finals, by a lineup with the post's umas and styles (any
+  order). A loss is a race nobody on the team won; a race not logged or skipped isn't counted; the
+  Finals placement isn't read. One logged race is enough, with no Finals to wait for. Any later
+  save of that meeting's runs counts it again, and the last race going takes it off. A re-post that
+  doesn't name `show_win_rates` keeps it for the same umas and styles only, even if the new team has
+  races of its own. No check constraint, since it is JSON. Plan columns (`0144`): `plan_snapshot` (JSON,
   the plan as posted: `{"rows": [...], "ends": [...]}` (`ends` = each row's banner end when posted)
   plus `"income"` when the author chose to show it, `"resources"` (what they held when posting)
   when they chose to show that, and `"purchases"`, `"step_up_picks"` and,

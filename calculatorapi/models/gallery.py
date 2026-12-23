@@ -40,7 +40,8 @@ A FINALS WIN, IF ITS PLAYER SHOWS IT
 Meeting Finals win, taken from the player's private CM Runs when they ask for
 it. Columns beside the snapshot, never a key inside it, so the frozen team
 stays equal to itself and nothing that copies or counts teams meets a win.
-gallery_wins.py is the only writer.
+`run_record` is the same kind of copy for a second choice, the umas' win rates.
+gallery_wins.py is the only writer of all three.
 
 THREE LEVELS, FOR A PLAN (notes/pull-plan-database-plan-3.md)
 -------------------------------------------------------------
@@ -317,6 +318,12 @@ class GalleryPost(models.Model):
     winning_group = models.CharField(
         max_length=1, choices=PvpFinalsGroup.choices, blank=True, default="", db_default=""
     )
+    # The team's win rates at this event, when they chose to show them:
+    # {"races": 20, "umas": [{"uma", "wins"}]} (gallery_wins.run_record), None
+    # when they show none. JSON for team_snapshot's reason: always read and
+    # written whole. That only a Champions Meeting team has one is the
+    # service's job and a test's, since JSON stays out of the constraints below.
+    run_record = models.JSONField(null=True, blank=True)
 
     # ── Pull plan posts ─────────────────────────────────────────────────
     # The plan as it was posted: {"rows": [...]} plus "income", "resources",

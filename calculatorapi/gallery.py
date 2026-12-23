@@ -240,8 +240,26 @@ def _logged_win(user, team, snapshot, show_win):
     return win
 
 
-def publish_team(  # pylint: disable=too-many-arguments
-    user, team, *, caption="", strategy="", confirm_public_identity=False, show_win=None
+def _logged_rates(user, team, snapshot, post, show_win_rates):
+    """The win rates publish_team shows with `snapshot` (post.run_record), or
+    None. Refused when the player asked for them and this team has no logged
+    race. `post` is the one being replaced, locked, or None: win rates are
+    counted under its lock (gallery_wins.py, "LOCKS")."""
+    kept = show_win_rates is None and post is not None and gallery_wins.keeps_rates(post, snapshot)
+    if not (show_win_rates or kept):
+        return None
+    record = gallery_wins.run_record(user, team.champions_meeting_id, snapshot)
+    # Kept ones aren't checked: with no race left they go, and the post stands.
+    if show_win_rates:
+        try:
+            gallery_wins.check_rates_showable(record, team.champions_meeting_id)
+        except gallery_wins.WinRefused as refusal:
+            raise GalleryRefused(str(refusal)) from refusal
+    return record
+
+
+def publish_team(  # pylint: disable=too-many-arguments,too-many-locals
+    user, team, *, caption="", strategy="", confirm_public_identity=False, show_win=None, show_win_rates=None
 ):
     """Post `team` to its event's gallery, or replace the post already there.
 
@@ -258,7 +276,8 @@ def publish_team(  # pylint: disable=too-many-arguments
     (gallery_wins.py): True shows it, or refuses the post when there is none
     to show with this team; False takes it off; None (a page that doesn't ask)
     adds nothing, and keeps a win on show only while it still belongs to the
-    team posted.
+    team posted. `show_win_rates` is the box beside it, and means the same for
+    the umas' win rates.
 
     A hidden post stays hidden when replaced: re-posting is not a way out of
     moderation.
@@ -297,8 +316,9 @@ def publish_team(  # pylint: disable=too-many-arguments
         )
         if show_win is not True:
             win = gallery_wins.still_shown(post, win, snapshot) if post is not None else None
-        # Not part of `same_team` below: a win is neither an edit nor a bump.
+        # Not part of `same_team` below: neither is an edit or a bump.
         fields.update(gallery_wins.win_fields(win))
+        fields["run_record"] = _logged_rates(user, team, snapshot, post, show_win_rates)
         if post is None:
             post = GalleryPost.objects.create(
                 public_id=generate_unique_post_id(),

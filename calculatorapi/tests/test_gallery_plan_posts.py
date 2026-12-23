@@ -38,7 +38,7 @@ from calculatorapi.views.gallery_share import SITE_NAME
 # pins what each holds). Opened, it adds the rows, the income block, the
 # author's balances (test_plan_post_resources.py) and their selectors and packs
 # (test_plan_post_purchases.py).
-PLAN_ROW_KEYS = (ROW_KEYS - {"umas", "win"}) | {
+PLAN_ROW_KEYS = (ROW_KEYS - {"umas", "win", "win_rates"}) | {
     "plan", "spending", "sweat", "sticker", "strategies", "range", "untitled", "visibility",
 }
 PLAN_FULL_KEYS = PLAN_ROW_KEYS | {

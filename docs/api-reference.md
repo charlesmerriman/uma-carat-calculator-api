@@ -2260,11 +2260,11 @@ for a plan post.
 
 | Route | Who | Returns |
 |---|---|---|
-| `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?, show_win?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, six cards for each one that isn't a debuffer, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error`. `show_win`: see "A Finals win on a post" below |
+| `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?, show_win?, show_win_rates?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, six cards for each one that isn't a debuffer, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error`. `show_win` and `show_win_rates`: see "A Finals win on a post" and "Win rates on a post" below |
 | `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&card=<id>&styles=front,front,late&supporters=all\|<tier name>&won=1&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas, cards, styles, supporters, won}`: the top `limit` rows (20 by default, at most 200), and what each filter offers ("The feed's filters" below) |
 | `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30. A PRIVATE plan post answers every route but its author's exactly as a missing id (`404`, same body); a link-only one answers anyone holding its address |
-| `PATCH /gallery/posts/<public_id>` `{visibility?: "private" \| "link" \| "public", confirm_public_identity?, sticker?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). `sticker` (`advice`, `plan_guide`, `oshi` or `""`) changes a plan's sticker alone or with the level, moving no date (`plan_gallery.set_sticker`); a body with neither key is refused as a level change. The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team (without `show_win`, next row) or guide post (only a plan has levels); `404` for anyone but the author |
-| `PATCH /gallery/posts/<public_id>` `{show_win: true \| false}` | a team post's author | the post in full, with their Finals win shown or taken off ("A Finals win on a post" below). Moves no date. `400` with one sentence when there is no win to show, `404` for anyone but the author, throttled as a publish (`429`) |
+| `PATCH /gallery/posts/<public_id>` `{visibility?: "private" \| "link" \| "public", confirm_public_identity?, sticker?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). `sticker` (`advice`, `plan_guide`, `oshi` or `""`) changes a plan's sticker alone or with the level, moving no date (`plan_gallery.set_sticker`); a body with neither key is refused as a level change. The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team (without a key of the next row) or guide post (only a plan has levels); `404` for anyone but the author |
+| `PATCH /gallery/posts/<public_id>` `{show_win?: true \| false, show_win_rates?: true \| false}` | a team post's author | the post in full, with their Finals win or win rates shown or taken off ("A Finals win on a post" and "Win rates on a post" below). Either key or both; with both, a refusal of one changes neither. Moves no date. `400` with one sentence when there is nothing to show, `404` for anyone but the author, throttled as a publish (`429`) |
 | `DELETE /gallery/posts/<public_id>` | author | `204`, the post with its votes, comments and reports |
 | `PUT` / `DELETE /gallery/posts/<public_id>/vote` | signed in | PUT takes `{value: "up" \| "down"}` (no body = up; a second PUT switches); answers `{score, my_vote}`, plus `split` for staff; `400` on another value, `403` on your own post |
 | `POST /gallery/posts/<public_id>/view` | anyone | always `204`; counted once per viewer per day |
@@ -2297,7 +2297,7 @@ older comments are flagged `earlier_version`.
 ```json
 { "public_id": "k3Df8aQ2", "kind": "pvp_team", "caption": "Runaway blocker", "published_at": "ISO8601",
   "content_updated_at": "ISO8601", "is_mine": false,
-  "umas": [{"uma": 41, "style": "runaway"}],
+  "umas": [{"uma": 41, "style": "runaway"}], "win": null, "win_rates": null,
   "stats": {"views": 212, "score": 14, "comments": 5},
   "my_vote": "up", "my_save": false,
   "poster": {"display_name": "MooncakeMile", "portrait": "https://...png", "portrait_layers": null,
@@ -2325,6 +2325,28 @@ player's Champions Meeting Finals win only when they ask, with `show_win` on
 - Saving or clearing the Finals through `/pvp-runs`, the bulk route included, moves a win on show
   to the corrected uma or group, or takes it off. It never adds one: a winner cleared and set again needs
   `show_win: true` again.
+
+**Win rates on a post** (`gallery_wins.py`). The same idea with a key of its own, `show_win_rates`,
+on the same two routes: `true`, `false`, or left out (`null` too, on a publish only) to keep what
+shows. Every team row and open post carries `win_rates`, null when none are shown (always null for
+a League of Heroes team):
+
+```json
+"win_rates": { "races": 20, "umas": [{"uma": 41, "wins": 12}, {"uma": 7, "wins": 3}, {"uma": 9, "wins": 0}] }
+```
+
+- `races` is how many races that team (the post's umas in the post's styles, any order) has logged at
+  that Champions Meeting, tickets and the Finals together. It is one number for all three umas.
+  A loss counts as a race; a race not logged, or skipped, doesn't. The wins can add up to less than
+  `races`, by the races lost. Numbers only, never a percentage.
+- `umas` is in the team's order, without an uma who left the catalogue. `umas` and `team` on the
+  post itself are unchanged, and a copy of the team carries none of this.
+- `true` is refused with `400 {"error"}`: "Only a Champions Meeting team can show win rates." or "Log
+  a race with these umas and styles in CM Runs first." There are no Finals to wait for. A value that isn't
+  a boolean is `400` ("Win rates can be shown or hidden.").
+- Every save or clear of that meeting's runs, the bulk route included, counts them again, and the last
+  race going takes them off. A save never puts them back.
+- A re-post without the key keeps them only for the same umas in the same styles.
 
 **The feed's filters** (`gallery_filters.py`). A team must match every one that is set;
 `count` and `has_more` follow them. An unreadable value is no filter, and a readable one

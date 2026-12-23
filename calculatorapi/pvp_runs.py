@@ -108,14 +108,18 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
     """
     check_slot(kind, day, ticket)
     event = pvp_teams.resolve_event(kind, event_id)
-    return _write_slot(user, kind, event, day, ticket, data)
+    with transaction.atomic():
+        run = _write_slot(user, kind, event, day, ticket, data)
+        _update_gallery_post(user, event, finals_saved=day is None)
+    return run
 
 
 def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
     """write_run for a slot already checked, in an event already resolved
     (`event` is resolve_event()'s {fk: event}). THE rules and the save for one
     ticket: write_run and write_slots both end here, so a ticket saved in a
-    bulk write passes exactly what a ticket saved on its own passes."""
+    bulk write passes exactly what a ticket saved on its own passes. The caller
+    ends its own transaction with _update_gallery_post."""
     is_final = day is None
     runners, races = data["runners"], data["races"]
 
@@ -173,16 +177,20 @@ def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-ma
         _follow_or_unlink(run, runners, unraced)
         # Saved even with no column changed, so updated_at says "edited now".
         run.save(update_fields=["finals_group", "placement", "note", "skipped", "team", "updated_at"])
-        _follow_shown_win(user, event, day)
     return run
 
 
-def _follow_shown_win(user, event, day):
-    """After the Finals of a Champions Meeting are saved or cleared, a win the
-    player shows on their gallery post is kept, moved or taken off to match,
-    in the same transaction. Never added (gallery_wins.sync)."""
-    if day is None and "champions_meeting" in event:
-        gallery_wins.sync(user, event["champions_meeting"].id)
+def _update_gallery_post(user, event, *, finals_saved):
+    """After runs of a Champions Meeting are saved or cleared, the win and the
+    win rates the player shows on their gallery post are brought in line, in
+    the same transaction. Nothing is ever added (gallery_wins.sync).
+
+    Once per request, after its last slot, and never from _write_slot: a bulk
+    write would count the same runs up to 17 times, could drop win rates
+    halfway through a list that puts the races back, and would hold the post's
+    lock while still waiting for a run's (gallery_wins.py, "LOCKS")."""
+    if "champions_meeting" in event:
+        gallery_wins.sync(user, event["champions_meeting"].id, finals_saved=finals_saved)
 
 
 # `team` left out of a PUT: the link stays as it is.
@@ -352,15 +360,15 @@ def clear_run(user, kind, event_id, *, day=None, ticket=None):
     the view answers 204 either way, so a double tap is harmless."""
     check_slot(kind, day, ticket)
     event = pvp_teams.resolve_event(kind, event_id)
-    _clear_slot(user, event, day, ticket)
+    with transaction.atomic():
+        _clear_slot(user, event, day, ticket)
+        _update_gallery_post(user, event, finals_saved=day is None)
 
 
 def _clear_slot(user, event, day, ticket):
     """clear_run for a slot already checked, in an event already resolved.
     Shared with write_slots, like _write_slot."""
-    with transaction.atomic():
-        PvpRun.objects.filter(**_slot_filter(user, event, day, ticket)).delete()
-        _follow_shown_win(user, event, day)
+    PvpRun.objects.filter(**_slot_filter(user, event, day, ticket)).delete()
 
 
 # ── Many slots in one request ────────────────────────────────────────────────
@@ -434,4 +442,5 @@ def write_slots(user, kind, event_id, writes):
                 raise SlotRefused(day, ticket, "That ticket isn't in this event.") from missing
             except (RunRefused, trained_umas.VeteranRefused) as refusal:
                 raise SlotRefused(day, ticket, str(refusal)) from refusal
+        _update_gallery_post(user, event, finals_saved=(None, None) in seen)
     return _event_runs(user, event)
