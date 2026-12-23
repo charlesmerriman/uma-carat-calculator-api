@@ -39,16 +39,17 @@ from calculatorapi.views.user import GameStatsSerializer
 # POSTED_BALANCE_FIELDS, so a field added there has to be added here on purpose.
 BALANCES = {
     "current_carat", "current_paid_carat", "uma_ticket", "support_ticket",
-    "uma_selector_ticket", "support_selector_ticket",
     "sr_shards", "sr_crystals", "ssr_shards", "ssr_crystals",
 }
 # Every stat that may NOT go on a post, whatever is ticked: choices about
-# spending. With POSTED_INCOME_FIELDS and BALANCES this must be the whole stats
-# block, so a new stat has to pick one of the three here.
+# spending, and the selector tickets, which their owner can't see on the site.
+# With POSTED_INCOME_FIELDS and BALANCES this must be the whole stats block, so
+# a new stat has to pick one of the three here.
 NEVER_POSTED = {
     "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
     "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
     "include_purchases_in_projection", "webstore_bonus", "skipped_race_events",
+    "uma_selector_ticket", "support_selector_ticket",
 }
 ROW_FIELDS = set(SharedPlannedBannerSerializer.Meta.fields)
 

@@ -2282,7 +2282,7 @@ runs up to, or null) and `stats.copies` on the row too (the list has a Copies co
 the author posted notes) and `income` (the eleven income settings in `user_stats_data`'s shape,
 or null; never a balance), `resources` (what the author held when they posted it, or null when
 they didn't tick that box or held nothing: `current_carat`, `current_paid_carat`, `uma_ticket`,
-`support_ticket`, `uma_selector_ticket`, `support_selector_ticket`, `ssr_shards`, `ssr_crystals`,
+`support_ticket`, `ssr_shards`, `ssr_crystals`,
 `sr_shards`, `sr_crystals`), and the three keys of the author's selectors and packs, each null
 when the post has none: `purchases` (`[{product, quantity, target_uma, target_support}]`),
 `step_up_picks` (`[{banner_step_up, uma, support, slot, is_target}]`, `is_target` the guaranteed

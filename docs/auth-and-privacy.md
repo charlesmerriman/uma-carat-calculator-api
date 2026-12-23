@@ -327,7 +327,7 @@ wrote, and `poster_block`. Four more things show **only when the author ticks th
 time they post**: their row notes (through the gallery's text filters, 1,000 characters each),
 their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
 into "average a month"), **what they hold** (`POSTED_BALANCE_FIELDS`, the owner, 2026-12-23:
-free and paid carats, tickets, selector tickets, shards and crystals, as they stood when posted),
+free and paid carats, tickets, shards and crystals, as they stood when posted),
 and their **selectors and packs** (`plan_gallery.posted_purchases`,
 the owner, 2026-12-23): what they plan to buy at campaigns that have not ended (the product, how
 many, and the card picked for a selector) and the step-up cards they picked themselves, as

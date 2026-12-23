@@ -58,8 +58,8 @@ page turns into "average a month" with the Calculator's own engine.
 POSTED_INCOME_FIELDS is exactly what the Calculator's Average Monthly Income
 tiles read (frontend useAverageMonthlyIncome).
 
-Balances are what the author holds: carats, tickets, selector tickets, shards
-and crystals. No post showed one until 2026-12-23 (the owner had ruled them out
+Balances are what the author holds: carats, tickets, shards and
+crystals. No post showed one until 2026-12-23 (the owner had ruled them out
 on 2026-11-20); a player asking "should I pull here?" can't be answered without
 them, so they are now a box of their own, `include_resources`, and nothing else
 posts them. In particular the income box never does. The numbers are frozen
@@ -69,7 +69,8 @@ stays the reader's own.
     income box       POSTED_INCOME_FIELDS
     resources box    POSTED_BALANCE_FIELDS
     no box at all    every other GameStats field: the spending switches,
-                     the webstore bonus, the skipped races
+                     the webstore bonus, the skipped races, the two
+                     selector tickets (no page shows them to their owner)
 
 A test pins every GameStats field to one of the three, so a new field cannot
 slip onto a post unnoticed.
@@ -200,15 +201,14 @@ POSTED_INCOME_FIELDS = (
 )
 
 # The stats a post may show when its author ticks "Include my current
-# resources": what they hold. A GameStats field in neither tuple is a spending
-# choice and never leaves an account this way.
+# resources": what they hold. A GameStats field in neither tuple never leaves an
+# account this way: the spending choices, and the two selector tickets, which no
+# page lets their owner see or change, so a leftover number would go out unseen.
 POSTED_BALANCE_FIELDS = (
     "current_carat",
     "current_paid_carat",
     "uma_ticket",
     "support_ticket",
-    "uma_selector_ticket",
-    "support_selector_ticket",
     "ssr_shards",
     "ssr_crystals",
     "sr_shards",
