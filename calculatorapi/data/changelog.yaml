@@ -32,6 +32,41 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: results-pictures-notes-and-filters
+  date: 2026-12-23
+  title: "Results pictures, notes on your selectors, and better filters"
+  version: "v2.39"
+  changes:
+    - added: "Introducing results pictures. Your whole Champions Meeting or League of Heroes in one image, ready to post."
+    - added: "Press Share picture on CM Runs or LoH Runs to get your win rate or points, how each uma did, and every ticket. A crown marks the uma who won your Finals, and a Group A title colors the Finals box if you've picked your league, Graded or Open, in the Finals log. League of Heroes has a short version too."
+    - added: "The Selectors page has a Share picture button as well: one card per campaign, with your picks and your step-up picks."
+    - added: "Write a note on each campaign on the Selectors page. Only you see it, unless you add your notes to a picture or a plan you post."
+    - added: "Plans you post in the Library can include your selectors and packs, and what you hold now: carats, tickets, shards and crystals. Both are off until you tick them."
+    - added: "Won your Champions Meeting Finals? Show it on your gallery post, with the uma who won. You can also show how many races each of your umas won."
+    - added: "Banner rows can track the free pulls you have left and limit your daily paid pulls. Update to today fills in both."
+    - added: "Banner odds can count the copies you already own."
+    - added: "PvP guides list what changed and when. Each guide's list starts with its next edit."
+    - added: "The PvP Gallery can be filtered by support card, running styles, supporters' teams and Finals winners, all at once. Like one uma's deck? Copy it to your own team."
+    - added: "Encyclopedia filters are out in the open and go deeper. Pick several at once, filter umas by growth and cards by effect, gold skill or release year, then share the list with a link."
+    - added: "Those same filters and a sort now help you pick cards and umas for a PvP team or a selector."
+    - added: "Search boxes find a character by her nickname."
+    - changed: "Every share picture is easier to read, with bigger text and the site's address at the bottom. Pull plans have larger art, names and pull counts, and carats below zero show in red. Long uma names fit on team pictures."
+    - changed: "Aces keep their whole ears on the Team Trials picture (early access)."
+    - changed: "Links to the site look better on Discord and X. Banner art is larger, a banner with no art shows its umas and cards, and a public PvP guide shows its top three umas."
+    - changed: "The Timeline's filter is a list of checkboxes now. Show any mix of banners, races, scenarios, campaigns and events, including some that were hidden before."
+    - changed: "Already pulled is now called Pulled so far, and changing it keeps your total the same. There's a Last pity button next to Next pity."
+    - changed: "On phones and tablets, banner lists open from the bottom of the screen with each banner's art and start date. Tablets show a banner's carats and pulls on one line. The pulls box leaves out tickets or paid pulls if you don't use them."
+    - changed: "The PvP event list is grouped by scenario, and past events run in date order. Event art shows in full on phones. A guide in early access tells you if it's still being updated."
+    - changed: "The course map's top row is tidier: strip, track, color and shape moved into its Layers menu. A skill that can only fire at one spot, like My True Strength, shows a single mark there."
+    - changed: "Team Trials (early access) shows the gold skills of cards that aren't out yet. Press one for its details."
+    - changed: "Rankings count pulls people have already made on a live banner."
+    - changed: "The Privacy Policy covers what you can now choose to share."
+    - fixed: "Pictures made on an iPhone or iPad show their art again, and take seconds instead of minutes."
+    - fixed: "Odds on a banner you've already pulled on count every exchange you've earned. At 350 pulled with 250 to go, a max limit break reads 56%, not 29%."
+    - fixed: "The course map's Skills list leaves out skills that can never fire on that course. Others no longer fire before their first requirement is met, so some start later and rank differently."
+    - fixed: "Skills that fire as the late race starts rank the same at every distance. Recovery skills that fire then no longer claim to heal in time."
+    - fixed: "Privacy links no longer end up at the bottom of a plan or team picture."
+
 - key: umadump-watch
   date: 2026-12-22
   title: "Umadump saves for you, and Team Trials over recent matches"
