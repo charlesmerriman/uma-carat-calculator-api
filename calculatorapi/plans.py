@@ -520,8 +520,9 @@ def plan_from_snapshot(snapshot, *, owner, name, known):
     `known` is plan_gallery.known_banners' answer: a row whose banner has left
     the catalogue is skipped, as the post itself stops showing it. A note
     comes along only when the author posted it. The snapshot's `income` never
-    does: a copy is a plain plan on the copier's own stats, with no income
-    profile (the owner's reading, 2026-11-20: the author's income is context
+    does, nor do its purchases, step-up picks and campaign notes: a copy is a
+    plain plan on the copier's own stats, with no income profile (the owner's
+    reading, 2026-11-20: the author's income is context
     on the post, not something a copy takes).
     """
     get_active_plan(owner)

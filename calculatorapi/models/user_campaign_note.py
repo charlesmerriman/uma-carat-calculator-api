@@ -19,8 +19,10 @@ class UserCampaignNote(models.Model):
     place that decides which ones a plan reads. CASCADE on the profile for the
     same reason too: its purchases go with it, and so do the notes about them.
 
-    PRIVATE TEXT. Served to its owner only, never through a share link, a copy
-    into another account or a post. `__str__` leaves it out because the admin
+    PRIVATE TEXT. Served to its owner only, never through a share link or a
+    copy into another account. The one way out is the author's own: a Library
+    post they tick both notes and purchases for (plan_gallery.posted_purchases).
+    `__str__` leaves it out because the admin
     and its history print `__str__`.
 
     An empty note is no row: the save deletes it (views/user_campaign_note.py).

@@ -262,12 +262,15 @@ def _team_fields(post, full, known):
 
 def _plan_fields(post, full, known):
     """A plan post's own fields. A feed row carries enough to draw the whole
-    row: its totals, the banners it leads with, whether it has notes or
-    income, and its four filter values. Opened, the post adds every row (each
-    with its note, when the author posted notes) and the income block, or
-    null. `known["plan"]` is plan_gallery.known_banners' answer, so a banner
-    taken out of the catalogue is dropped as a team's uma is. "label", never
-    "name", for the range: every gallery test forbids a "name" key."""
+    row: its totals, the banners it leads with, whether it has notes, income
+    or purchases, and its four filter values. Opened, the post adds every row
+    (each with its note, when the author posted notes), the income block, or
+    null, and the purchases, step-up picks and campaign notes, or null
+    (plan_gallery.purchases_for_display). A feed row says it has purchases
+    from the snapshot alone, so the feed never looks a product up.
+    `known["plan"]` is plan_gallery.known_banners' answer, so a banner taken
+    out of the catalogue is dropped as a team's uma is. "label", never "name",
+    for the range: every gallery test forbids a "name" key."""
     snapshot = post.plan_snapshot or {}
     rows = plan_gallery.rows_for_display(snapshot, known["plan"])
     row_count, pulls, steps = plan_gallery.summary(rows)
@@ -277,8 +280,9 @@ def _plan_fields(post, full, known):
             "pull_count": pulls,
             "step_count": steps,
             "lead": plan_gallery.lead_rows(snapshot, known["plan"]),
-            "has_notes": any(row.get("note") for row in rows),
+            "has_notes": any(row.get("note") for row in rows) or "campaign_notes" in snapshot,
             "has_income": "income" in snapshot,
+            "has_purchases": "purchases" in snapshot,
         },
         # Replaces the row's caption: an untitled link-only or private post
         # reads "Pull plan, 12 banners". `untitled` tells the author's own
@@ -296,6 +300,7 @@ def _plan_fields(post, full, known):
     if full:
         fields["rows"] = rows
         fields["income"] = snapshot.get("income")
+        fields.update(plan_gallery.purchases_for_display(snapshot, known["purchases"]))
     return fields
 
 
@@ -350,6 +355,8 @@ def serialize_posts(posts, viewer, *, full=False):
     known = {
         "team": known_ids([post for post in posts if post.is_team]),
         "plan": plan_gallery.known_banners([post.plan_snapshot for post in posts if post.is_plan]),
+        # Only an open post lists purchases.
+        "purchases": plan_gallery.known_purchases([post.plan_snapshot for post in posts if full and post.is_plan]),
         "guide": guide_gallery.known_umas([post.guide_snapshot for post in posts if post.is_guide]),
     }
     rows = []
