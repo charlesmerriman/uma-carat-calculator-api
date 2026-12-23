@@ -243,7 +243,7 @@ class BulkAllOrNothingTests(BulkFixture):
             # Refused by pvp_runs' rules.
             (self.entry(runners=self.runners(self.oguri, self.oguri_xmas)),
              "A team can't have two outfits of the same uma.", first),
-            (self.entry(placement=1), "Only the final has a group and a placement.", first),
+            (self.entry(placement=1), "Only the final has a league, a group and a placement.", first),
             (self.final(skipped=True), "Only a day's ticket can be skipped.",
              {"stage": "final", "day": None, "ticket": None}),
         ]

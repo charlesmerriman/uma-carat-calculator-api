@@ -142,6 +142,7 @@ from .pvp_run import (
     PvpLossReason,
     PvpRunStage,
     PvpFinalsGroup,
+    PvpFinalsLeague,
     PVP_RUN_RACES,
     PVP_FINAL_RACES,
     PVP_RUN_DAYS,

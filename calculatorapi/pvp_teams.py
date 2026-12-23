@@ -123,10 +123,12 @@ def replace_team(team, *, members, notes=None):
 
 
 def unraced_runs():
-    """Runs with nothing raced, skipped, placed or grouped: a lineup at most.
+    """Runs with nothing raced, skipped, placed or grouped, and no league: a lineup at most.
     Only these follow a team (models/pvp_run.py, "A RUN IS A FACT ONCE IT IS
     RACED")."""
-    return PvpRun.objects.filter(races__isnull=True, skipped=False, placement__isnull=True, finals_group="")
+    return PvpRun.objects.filter(
+        races__isnull=True, skipped=False, placement__isnull=True, finals_group="", finals_league=""
+    )
 
 
 def sync_followers(team, exclude_run=None):

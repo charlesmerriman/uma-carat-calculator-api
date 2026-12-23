@@ -969,6 +969,7 @@ Table calculatorapi_pvprun as PvpRun {
   day smallint [null, note: 'Set for a day, NULL for the final.']
   ticket smallint [null]
   finals_group varchar(1) [not null, note: 'A | B | blank; the final only.']
+  finals_league varchar(6) [not null, default: '', note: 'graded | open | blank (not said); a CM final only.']
   placement integer [null, note: 'The final only. CM: 1..3. LoH: 1..1,000,000.']
   note varchar(120) [not null]
   skipped boolean [not null, note: 'Django default: False.']
