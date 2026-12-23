@@ -55,6 +55,11 @@ THE FIELDS, each present only when it says something:
                   speed_rank); the top-level fields then summarise them, `useful`
                   and `speed_rank` the best path's
 
+The condition is skill_zones.live_slots', so an alternative may carry that
+module's own `not_before` clause (its slot's precondition can't have held
+earlier than that metre). zones_for applies it, for a way read alone too, and
+its kind (`limit`) keeps it out of every field here: a zone just starts later.
+
 THE RULES (each a test in tests/test_skill_verdicts.py):
 
 1. A fixed zone fires at its start, when its other clauses hold then. A

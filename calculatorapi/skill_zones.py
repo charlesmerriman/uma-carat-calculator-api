@@ -41,12 +41,24 @@ WHAT A SKILL COMES OUT AS
 `anywhere` (an alternative no place narrows) win over places, because then
 the skill can fire anywhere; their zones are empty.
 
-THE PRECONDITION (what must have held EARLIER in the race) is read for one
-thing: whether it can hold on this course at all. An effect slot whose
-precondition can't (blocked on a corner, at Niigata's straight 1,000 m) can't
-fire there, the same as one whose own condition can't (`live_slots`). One that
-CAN hold never moves or clips the zones, and one this module can't read, or
-that names no place, blocks nothing.
+THE PRECONDITION (what must have held EARLIER in the race) is read for two
+things (`live_slots`), each slot by its own. One this module can't read, or
+that can hold anywhere, says nothing.
+* Whether it can hold on this course at all. An effect slot whose precondition
+  can't (blocked on a corner, at Niigata's straight 1,000 m) can't fire there,
+  the same as one whose own condition can't.
+* The first metre where it can hold, since the slot can't fire before that:
+  - `fixed` and `point` stretches are clipped to start there (Blue Rose
+    Closer, whose precondition is a late-race one, on that same course).
+  - `random` stretches stay whole: the point is picked over the whole stretch
+    before the race, so a point before the limit is a miss, and sharing the
+    odds over what is left would overstate them.
+  - An alternative that names no place at all becomes one fixed zone from the
+    limit to the finish (Now We're Cruisin'!). One that names a place this
+    module couldn't read here (`is_finalcorner` on a course with no corners)
+    stays `anywhere`: we don't know where it fires, so no zone is made up.
+  - A slot with nothing left after the limit can't fire.
+  It travels as one more clause on each alternative, NOT_BEFORE below.
 
 ONCE A RACE, FIRST POINT WINS (notes/course-map-plan-2.md, section 2): a skill
 that fires once a race, whose alternatives are each a random point and nothing
@@ -56,6 +68,8 @@ points mean its first numbered corner. `zones_for(..., once_per_race=True)`
 clips the zones there; any other clause keeps the union, since a later
 alternative can fire when an earlier one's other clause fails.
 """
+
+import math
 
 from .skill_conditions import parse_condition
 
@@ -88,6 +102,19 @@ RUNNER_GATE = "running_style"
 # backstretch and `lastspurt==2` as "still going strong" (a state) from
 # Global's own descriptions; the mechanism stays for the next new variable.
 UNCONFIRMED = frozenset()
+# The site's own clause, never the game's: `not_before>=6667` means the
+# alternative can't fire in the course's first 666.7 m, because its slot's
+# precondition can't have held yet. `live_slots` adds it. Slots are joined into
+# one condition there and split into alternatives again by every reader
+# (skill_verdicts rebuilds zones from one alternative at a time), so a limit
+# that rides inside the alternative reaches them all and can't end up on
+# another slot's. Its own kind in `classify` keeps it out of the words, the
+# placings and the odds, which each pick their clauses by kind.
+NOT_BEFORE = "not_before"
+# In tenths of a metre, rounded up: the parser reads whole numbers only, and
+# zones are served to the same tenth, so a limit at the late-race start can
+# never be rounded to a metre before it.
+NOT_BEFORE_PER_METRE = 10
 # Who, when and how, never where.
 NOT_A_PLACE = frozenset({
     "order", "order_rate", "accumulatetime", "change_order_onetime", "bashin_diff_behind",
@@ -122,6 +149,7 @@ def _kinds():
         ("event", EVENT_GATES),
         ("unconfirmed", UNCONFIRMED),
         ("not-a-place", NOT_A_PLACE),
+        ("limit", frozenset({NOT_BEFORE})),
     )
 
 
@@ -349,12 +377,49 @@ def _alternative(facts, course, clauses):
                 stretch_kind = "fixed"
         elif kind in ("unconfirmed", "not-a-place") or kind is None:
             has_other = True
-        # Event gates narrow nothing and say nothing.
+        # Event gates narrow nothing and say nothing; a limit is _limited's.
     if stretch_kind is not None:
         if not stretches:
             return "never", [], None, None, False
         return "place", stretches, stretch_kind, styles, has_other
     return ("anywhere" if has_other else "passive"), [], None, styles, has_other
+
+
+def _limited(facts, clauses, read):
+    """An alternative's reading (_alternative's tuple) with its NOT_BEFORE
+    clause applied, by the module docstring's rules; as it is without one."""
+    limits = [value for variable, _, value in clauses if variable == NOT_BEFORE]
+    kind, stretches, stretch_kind, styles, _ = read
+    if not limits or kind == "never":
+        return read
+    limit = max(limits) / NOT_BEFORE_PER_METRE
+    after = [(limit, facts.distance)]
+    if kind != "place":
+        if any(classify(variable) in ("place", "unconfirmed", None) for variable, _, _ in clauses):
+            return read  # it names a place we couldn't read here, so where it fires stays unknown
+        stretches, stretch_kind = after, "fixed"
+    elif stretch_kind == "random":
+        # Whole or not at all: a stretch before the limit still takes its share of the points.
+        stretches = stretches if any(end > limit for _, end in stretches) else []
+    else:
+        stretches = _intersect(stretches, after)
+    if not stretches:
+        return "never", [], None, None, False
+    # has_other is True: a random point before the limit passes without firing,
+    # so the first point reached doesn't always win (_first_point_wins).
+    return "place", stretches, stretch_kind, styles, True
+
+
+def _live_alternatives(condition, course):
+    """The alternatives of a condition that can fire on a course, as
+    _alternative's tuples with their limits applied (an empty list when none
+    can), or None for an empty condition or one the parser can't read."""
+    parsed = parse_condition(condition) if condition else None
+    if not parsed:
+        return None
+    facts = CourseFacts(course)
+    read = [_limited(facts, clauses, _alternative(facts, course, clauses)) for clauses in parsed]
+    return [alt for alt in read if alt[0] != "never"]
 
 
 def _first_point_wins(live):
@@ -370,12 +435,9 @@ def _first_point_wins(live):
 def zones_for(condition, course, once_per_race=False):
     """A skill's condition on a course, in the module docstring's shape.
     `once_per_race`: the skill's cooldown outlasts the race (most skills)."""
-    parsed = parse_condition(condition) if condition else None
-    if not parsed:
+    live = _live_alternatives(condition, course)
+    if live is None:
         return {"kind": "anywhere", "zones": [], "styles": None}
-    facts = CourseFacts(course)
-    alternatives = [_alternative(facts, course, clauses) for clauses in parsed]
-    live = [alt for alt in alternatives if alt[0] != "never"]
     if not live:
         return never_entry()
 
@@ -403,11 +465,28 @@ def never_entry():
     return {"kind": "never", "zones": [], "styles": None}
 
 
-def _slot_can_fire(slot, course):
-    """Whether one effect slot can fire on a course: neither its condition nor
-    its precondition is `never` there. An empty or unreadable one reads
-    `anywhere` from zones_for, so it blocks nothing."""
-    return all(zones_for(slot.get(key) or "", course)["kind"] != "never" for key in ("condition", "precondition"))
+def _slot_condition(slot, condition, course):
+    """One effect slot's condition as it applies on a course, or None when the
+    slot can't fire there: its precondition or its condition has no place, or
+    every place of its condition lies before the precondition's first metre.
+
+    `condition` is the slot's own. It comes back with a NOT_BEFORE clause on
+    each alternative when the precondition has a first metre past the start,
+    and as it is otherwise. An empty or unreadable precondition says nothing,
+    and an empty or unreadable condition is never added to."""
+    earlier = _live_alternatives(slot.get("precondition"), course)
+    if earlier is not None and not earlier:
+        return None
+    # A precondition that can hold anywhere (one alternative without a place is
+    # enough) has no first metre. The start is read before zones_for rounds it:
+    # 1,333.3 for two thirds of 2,000 m would already be before the late race.
+    if earlier and all(alt[0] == "place" for alt in earlier) and condition and parse_condition(condition):
+        first = min(start for alt in earlier for start, _ in alt[1])
+        # The inner round drops float noise, so 200.00000000000003 stays 200.
+        limit = math.ceil(round(first * NOT_BEFORE_PER_METRE, 6))
+        if limit > 0:
+            condition = "@".join(f"{alternative}&{NOT_BEFORE}>={limit}" for alternative in condition.split("@"))
+    return None if zones_for(condition, course)["kind"] == "never" else condition
 
 
 def live_slots(condition, effects, course):
@@ -429,8 +508,13 @@ def live_slots(condition, effects, course):
     conditions of the rest as alternatives (`@`). The kept slots stay in the
     game's order, so where both apply slot 1 still leads, and on a mile the
     verdict reads slot 2's own value instead of the Long one. When no slot can
-    fire, or the skill has one slot (or none, an older snapshot), the stored
-    condition and effects come back as they are.
+    fire, or the skill has none (an older snapshot), the stored condition and
+    effects come back as they are.
+
+    A slot whose precondition can first hold some way into the race can't fire
+    before that metre, so each alternative of its condition comes back with a
+    NOT_BEFORE clause saying so, a one-slot skill's too. The returned condition
+    is therefore for zones_for and verdict_for, not for showing to anyone.
 
     `can_fire` is False when the skill has slots and none of them can fire.
     The caller must then use `never_entry()` and not ask zones_for: the
@@ -439,16 +523,20 @@ def live_slots(condition, effects, course):
     with no slots is True, and its condition alone decides.
     """
     slots = effects or []
-    live = [slot for slot in slots if _slot_can_fire(slot, course)]
-    if slots and not live:
-        return condition, effects, False
-    if len(slots) < 2:
+    if not slots:
         return condition, effects, True
+    # A one-slot skill's stored condition is its slot's, and stands in for a
+    # slot that carries none of its own.
+    stored = condition if len(slots) == 1 else ""
+    read = [(slot, _slot_condition(slot, slot.get("condition") or stored or "", course)) for slot in slots]
+    live = [(slot, applied) for slot, applied in read if applied is not None]
+    if not live:
+        return condition, effects, False
+    conditions = [applied for _, applied in live]
     # A slot with no condition fires anywhere, and so does the skill. Joining
     # an empty string into the `@` list would parse as a broken alternative.
-    if not all(slot.get("condition") for slot in live):
-        return "", live, True
-    return "@".join(slot["condition"] for slot in live), live, True
+    joined = "@".join(conditions) if all(conditions) else ""
+    return joined, [slot for slot, _ in live], True
 
 
 def _style_keys(live):

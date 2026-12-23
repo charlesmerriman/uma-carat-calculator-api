@@ -3644,8 +3644,13 @@ can't fire here: a course gate fails, as on another racecourse's skill, or the c
 such place, or its precondition, what must have held earlier in the race, can't hold here, as
 a mid-race corner on a course with no corners). Each effect slot is judged alone: one that
 can't fire here drops out of the entry, and a skill is `never` when none is left. A `never`
-entry has no timing fields and no `paths`. A precondition that can hold doesn't change
-`zones`. A zone's `kind` is `fixed` (fires there),
+entry has no timing fields and no `paths`. A slot can't fire before the first metre where its
+precondition can hold, so its `fixed` and `point` zones start there at the earliest (Blue Rose
+Closer needs something from the late race, so on Niigata's 1,000 m it fires from 666.7, not 0),
+and a slot that names no place gets one `fixed` zone from there to the finish. `random` zones
+stay whole, since their point is picked before the race, and a slot whose zones all end before
+that metre drops out. One whose place can't be read here stays `anywhere`. A zone's `kind` is
+`fixed` (fires there),
 `random` (at one random point in it) or `point` (one spot; `start` equals `end`). `styles` is
 the runner gate as the guide's style keys (`front`, `pace`, `late`, `end`), or `null` for
 every style. Event gates (season, weather, ground) narrow nothing. A skill that fires once a
