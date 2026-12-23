@@ -20,7 +20,7 @@ from calculatorapi.skill_verdicts import (
 )
 from calculatorapi.skill_zones import CourseFacts, zones_for
 from calculatorapi.tests.base import CalculatorTestCase
-from calculatorapi.tests.test_skill_zones import CHUKYO
+from calculatorapi.tests.test_skill_zones import CHUKYO, NIIGATA
 
 # Kyoto turf 3200 m (CM 24): two laps of corners, the second 1 to 4.
 KYOTO_3200 = RaceCourse(
@@ -615,6 +615,141 @@ class SpeedRankTests(CalculatorTestCase):
 
     def test_an_accel_gets_no_speed_rank(self):
         self.assertNotIn("speed_rank", verdict("is_lastspurt==1", ACCEL))
+
+
+def way(condition, precondition="", cooldown=5_000_000):
+    """One effect slot with its own condition and precondition (a target speed boost)."""
+    return {**slot(27, cooldown=cooldown), "condition": condition, "precondition": precondition}
+
+
+def served(slots, course=CHUKYO):
+    """A skill with these slots on a course, read as the endpoint reads it."""
+    condition, effects, can_fire = skill_zones.live_slots(slots[0]["condition"], slots, course)
+    assert can_fire
+    return verdict(condition, effects, course)
+
+
+# My True Strength, Beast Mode and Ravenous Beast, as the game has them.
+TRUE_STRENGTH = way("distance_type==4&running_style==2&phase==2", "distance_diff_top<=10&distance_rate>=60&phase==1")
+DREAM_RUN = "is_finalcorner==1&corner==0"
+HIGH_GEAR = way("slope==0@slope==1", "phase>=1&slope==2&order_rate>=50&order_rate<=80")
+
+
+class InstantTests(CalculatorTestCase):
+    """Rule 10: it fires at `fires_at` or not at all."""
+
+    def flagged(self, slots, course=CHUKYO):
+        """The firing metre of a flagged skill, None for one without the flag."""
+        entry = served(slots, course)
+        if "instant" not in entry:
+            return None
+        self.assertIs(entry["instant"], True)  # absent, never false
+        return entry["fires_at"]
+
+    def test_my_true_strength_fires_as_the_late_race_starts_or_never(self):
+        self.assertEqual(self.flagged([TRUE_STRENGTH], KYOTO_3200), 2133)
+        # The flag is all it adds: the zone still runs on to 5/6 of the race.
+        self.assertEqual(served([TRUE_STRENGTH], KYOTO_3200)["zones"],
+                         [{"start": 2133.3, "end": 2666.7, "kind": "fixed"}])
+
+    def test_rounding_doesn_t_decide_it_at_any_distance(self):
+        # The late race starts on a third of a metre on most of these.
+        for course in LateRaceRoundingTests.COURSES:
+            with self.subTest(distance=course.distance):
+                self.assertEqual(self.flagged([way("phase==2", "phase==1&order==1")], course),
+                                 round(course.distance * 2 / 3))
+                # A limit is rounded up to the next tenth, and is still the same spot.
+                self.assertIsNotNone(self.flagged([way("rotation==2", "phase>=2"), way("phase==2")], course))
+                self.assertIsNone(self.flagged([way("phase==2", "distance_rate<=67&order==1")], course))
+
+    def test_only_a_once_a_race_skill(self):
+        recovery = "phase==1&corner==0"  # Straightaway Recovery
+        self.assertEqual(self.flagged([way(recovery)]), 200)
+        self.assertIsNone(self.flagged([way(recovery, cooldown=300_000)]))
+        # Either slot can fire it again.
+        self.assertIsNone(self.flagged([way(recovery), way(recovery, cooldown=300_000)]))
+
+    def test_a_point_counts_and_a_random_stretch_doesn_t(self):
+        self.assertEqual(self.flagged([way("is_last_straight_onetime==1")]), 788)
+        self.assertIsNone(self.flagged([way("phase_random==2")]))
+        self.assertIsNone(self.flagged([way("corner_random==4")]))
+
+    def test_nothing_in_the_condition_is_left_to_chance(self):
+        self.assertEqual(self.flagged([way("running_style==1&phase==0")]), 0)  # Early Lead
+        for clause in ("order==1", "hp_per>=50", "a_new_variable==1", "lastspurt==2"):
+            with self.subTest(clause=clause):
+                self.assertIsNone(self.flagged([way(f"phase==2&{clause}")]))
+        # A fact of the race (its weather, how popular she is) has one answer throughout.
+        self.assertEqual(self.flagged([way("phase==2&weather==1&popularity>=4")]), 800)
+        # Moxie: ten seconds have passed by the uphill at 875 m. After-School
+        # Stroll: not by the downhill at 100 m.
+        self.assertEqual(self.flagged([way("running_style==1&slope==1&accumulatetime>=10")]), 875)
+        self.assertIsNone(self.flagged([way("running_style==4&slope==2&accumulatetime>=10")]))
+
+    def test_an_unpredictable_precondition_must_end_by_then(self):
+        # Blue Rose Closer and Louder! Tracen Cheer!: still open past the final corner.
+        for precondition in ("phase>=2&order<=4&change_order_onetime<0",
+                             "distance_rate>=50&order_rate_out70_continue==1&temptation_count==0"):
+            with self.subTest(precondition=precondition):
+                self.assertIsNone(self.flagged([way(DREAM_RUN, precondition)]))
+        self.assertEqual(self.flagged([way(DREAM_RUN, "corner==3&order<=4")]), 788)
+        # No place at all, or one way of meeting it (the last here) that ends too late.
+        self.assertIsNone(self.flagged([way("phase==2", "order<=4")]))
+        self.assertEqual(self.flagged([way("phase==2", "phase==1&order<=4@corner==4&order<=4")]), 800)
+        self.assertIsNone(self.flagged([way("phase==2", "phase==1&order<=4@slope==1&order<=4")]))
+        # A random point, once its whole stretch is behind and before that.
+        self.assertEqual(self.flagged([way("phase==2", "phase_random==1")]), 800)
+        self.assertIsNone(self.flagged([way("distance_rate>=50", "phase_random==1")]))
+
+    def test_a_certain_precondition_must_be_met_by_then(self):
+        self.assertEqual(self.flagged([way("rotation==2", "phase>=2")]), 800)
+        # One way of meeting it, for a favourite, is early; the other comes later.
+        self.assertIsNone(self.flagged([way("phase>=1", "popularity==1&phase==0@phase>=2")]))
+        # Ten seconds are up by the late race, not by the start.
+        self.assertEqual(self.flagged([way("phase==2", "accumulatetime>=10")]), 800)
+        self.assertIsNone(self.flagged([way("phase==0", "accumulatetime>=10")]))
+        # On the flat after ten seconds: Chukyo's is its first 100 m, too early, then from 975 m.
+        self.assertIsNone(self.flagged([way("distance_rate>=50", "slope==0&accumulatetime>=10")]))
+
+    def test_a_precondition_we_can_t_read_means_no_flag(self):
+        for precondition in ("not a condition", "a_new_variable==1", "is_finalcorner==1"):
+            with self.subTest(precondition=precondition):
+                self.assertIsNone(self.flagged([way("phase==2", precondition)], NIIGATA))
+        # Nor do we know it for a skill stored without its slots.
+        self.assertNotIn("instant", verdict("phase==2", None))
+
+    def test_every_way_of_firing_agrees_on_the_metre(self):
+        # Into High Gear!: after Chukyo's downhill comes an uphill (875 m), then
+        # the flat (975 m). On Niigata's straight only the flat is left, at 300 m.
+        self.assertIsNone(self.flagged([HIGH_GEAR]))
+        self.assertEqual(self.flagged([HIGH_GEAR], NIIGATA), 300)
+        # The same across slots, a way that can't fire here aside.
+        self.assertIsNone(self.flagged([way("phase==1"), way("phase==2")]))
+        self.assertEqual(self.flagged([way("phase==1&distance_type==4"), way("phase==2")]), 800)
+        # Slot 2 fires there too, but could still be set off later.
+        self.assertIsNone(self.flagged([way("phase==2"), way("phase==2", "phase>=1&order==1")]))
+
+    def test_every_style_agrees_on_the_metre(self):
+        self.assertIsNone(self.flagged([way("running_style==1&phase==0@running_style==4&phase==2")]))
+        self.assertEqual(self.flagged([way("running_style==1&phase==2@running_style==4&phase>=2")]), 800)
+
+    def test_ways_with_verdicts_of_their_own_get_no_flag(self):
+        entry = served([way("phase==2&popularity==1@phase==2&popularity>=4")])
+        self.assertEqual([path["fires_at"] for path in entry["paths"]], [800, 800])
+        self.assertFalse([part for part in [entry, *entry["paths"]] if "instant" in part])
+
+    def test_a_place_this_course_doesn_t_have_means_no_flag(self):
+        self.assertEqual(self.flagged([way(DREAM_RUN)]), 788)
+        # Without corners the final corner can't be read, and "not on a corner"
+        # alone puts it at the gate.
+        self.assertEqual(served([way(DREAM_RUN)], NIIGATA)["fires_at"], 0)
+        self.assertIsNone(self.flagged([way(DREAM_RUN)], NIIGATA))
+
+    def test_the_last_spurt_is_not_taken_for_the_late_race_start(self):
+        # Encroaching Shadow, and the same with the late race in its place.
+        self.assertIsNone(self.flagged([way("running_style==4&is_lastspurt==1&corner==0")]))
+        self.assertEqual(self.flagged([way("running_style==4&phase>=2&corner==0")]), 800)
+        self.assertIsNone(self.flagged([way("rotation==2", "is_lastspurt==1")]))
 
 
 class WordsTests(CalculatorTestCase):

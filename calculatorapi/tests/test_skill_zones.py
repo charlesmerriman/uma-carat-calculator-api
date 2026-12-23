@@ -174,7 +174,7 @@ BLOSSOM = slot(
 BLUE_ROSE = slot("is_finalcorner==1&corner==0", 3500, precondition="phase>=2&order<=4&change_order_onetime<0")
 # Every verdict field that says when or where a skill fires.
 TIMING_FIELDS = {"fires_at", "spread", "spurt", "speed_rank", "before_spurt", "carry", "carry_window",
-                 "carry_speed", "carry_seconds", "repeats", "paths"}
+                 "carry_speed", "carry_seconds", "repeats", "paths", "instant"}
 
 
 class LiveSlotsTests(CalculatorTestCase):
@@ -381,6 +381,15 @@ class SkillZonesEndpointTests(CalculatorTestCase):
         self.assertEqual(rose["spurt"]["from"], 0)
         # It fires in the late race, so it has nothing to carry into it.
         self.assertNotIn("carry_window", rose)
+
+    def test_a_skill_that_fires_at_one_spot_or_not_at_all_says_so(self):
+        # Dream Run, the first metre after the final corner. Blue Rose Closer
+        # asks for the same place, but may only be overtaken further on.
+        run = self.entry([slot(BLUE_ROSE["condition"], 3500)])
+        self.assertEqual((run["fires_at"], run["instant"]), (788, True))
+        self.assertNotIn("instant", self.entry([BLUE_ROSE]))
+        # Budding Blossom's precondition is over by then, but its placing can come later.
+        self.assertNotIn("instant", self.entry([BLOSSOM]))
 
     def test_the_limit_is_never_worded(self):
         # No clause of its own to need, and the limit isn't one.
