@@ -63,6 +63,9 @@ from calculatorapi.views.ledger import IncomeLedgerRowSerializer
 from calculatorapi.views.calculation_constants import CalculationConstantsSerializer
 from calculatorapi.views.user_planned_purchase import UserPlannedPurchaseSerializer
 from calculatorapi.views.user_step_up_selection import UserStepUpSelectionSerializer
+from calculatorapi.views.user_campaign_note import (
+    replace_campaign_notes, serialize_campaign_notes,
+)
 from calculatorapi.views.plan import PlanSerializer
 from calculatorapi.views.user_rows import replace_user_rows
 
@@ -297,6 +300,7 @@ USER_PAYLOAD_KEYS = frozenset({
     "active_plan_id",
     "user_planned_banner_data",
     "user_planned_purchase_data",
+    "user_campaign_note_data",
     "user_step_up_selection_data",
     "user_stats_data",
 })
@@ -308,8 +312,8 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
     appear in _build_public_payload()'s response dict with its guest value, or a
     signed-in response and a guest one would carry different keys.
 
-    Planned banners are the ACTIVE PLAN's, and so are the stats and the
-    purchases: a plan reads either the account's own or its income profile's
+    Planned banners are the ACTIVE PLAN's, and so are the stats, the
+    purchases and the campaign notes: a plan reads either the account's own or its income profile's
     (plans.stats_target, plans.purchase_scope). Step-up selections belong to
     the account and are the same whichever plan is open -- see models/plan.py
     for why the line falls there.
@@ -339,6 +343,9 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
         ),
         "user_planned_purchase_data": serialize_planned_purchases(
             plans.purchase_scope(active_plan), anniversary_emap=anniversary_emap
+        ),
+        "user_campaign_note_data": serialize_campaign_notes(
+            plans.purchase_scope(active_plan)
         ),
         "user_step_up_selection_data": UserStepUpSelectionSerializer(
             step_up_selections, many=True
@@ -679,6 +686,7 @@ class CalculatorViewSet(ViewSet):
             "active_plan_id": None,
             "user_planned_banner_data": [],
             "user_planned_purchase_data": [],
+            "user_campaign_note_data": [],
             "user_step_up_selection_data": [],
             "anniversary_event_data": AnniversaryEventSerializer(
                 anniversary_event_data, many=True,
@@ -817,6 +825,14 @@ class CalculatorViewSet(ViewSet):
             )
             if error is not None:
                 return error
+
+        # The campaign notes follow the purchases' stats block. Apart from the
+        # loop because they are matched by campaign, not by row id.
+        error = replace_campaign_notes(
+            request.data.get("user_campaign_note_data"), scope=plans.purchase_scope(plan)
+        )
+        if error is not None:
+            return error
 
         # auto_now only fires on save(), and the rows above were written through
         # their own serializers. Stamp the plan so "last edited" means its rows.

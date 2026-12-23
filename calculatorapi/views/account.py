@@ -363,8 +363,8 @@ def _delete_account(user):
     """Delete `user` and everything that is theirs. 204, or 403 for staff.
 
     WHAT GOES: the CustomUser row and, by cascade, its API token, its
-    SocialAccount rows, its oshis and every planned banner, purchase and
-    step-up selection. Signing in again with the same provider
+    SocialAccount rows, its oshis and every planned banner, purchase,
+    campaign note and step-up selection. Signing in again with the same provider
     creates a fresh, empty account — the (provider, subject_id) pair is gone,
     so nothing resolves back to this one. There is no undo and no recovery
     path: we hold no email to send anything to, by design, which is why the
