@@ -428,10 +428,14 @@ def copy_plan(source, *, owner, name, carry_notes=None):
                     # Choices about the row: they mean the same thing to anyone.
                     tickets_to_use=row.tickets_to_use,
                     paid_carat_use=row.paid_carat_use,
+                    daily_pulls_to_use=row.daily_pulls_to_use,
                     excluded_from_projection=row.excluded_from_projection,
-                    # A fact about the AUTHOR'S game account (pulls they made),
-                    # so it follows the notes' rule, never the choices'.
+                    # Facts about the AUTHOR'S game account (pulls they made,
+                    # free pulls they have left), so they stay within one
+                    # account, never the choices' rule. Free pulls blank to
+                    # None (all of them): 0 would say the copier has none left.
                     pulls_already_made=row.pulls_already_made if same_owner else 0,
+                    free_pulls_left=row.free_pulls_left if same_owner else None,
                 )
                 for row in source.banners.all()
             ]
@@ -484,7 +488,7 @@ def copy_shared_plan(source, *, owner, name):
 # a side here, in copy_plan and in that serializer (backend-models.md).
 _SNAPSHOT_ROW_FIELDS = (
     "number_of_pulls", "reserved_copies", "primary_card", "second_card", "primary_target",
-    "tickets_to_use", "paid_carat_use", "excluded_from_projection",
+    "tickets_to_use", "paid_carat_use", "daily_pulls_to_use", "excluded_from_projection",
 )
 
 

@@ -595,6 +595,12 @@ numbers. Three are choices and copy everywhere. `pulls_already_made` is a fact a
 author's game account, so `copy_plan()` blanks it across accounts like `note`, and the
 guest copy's whitelist leaves it out. An excluded row also drops out of `plan_totals()`.
 
+Migration `0191` adds two more, both nullable, with null meaning what every row did before.
+`free_pulls_left` (how many of the banner's free pulls the player still has; null = all, 0 =
+none) is a fact, so it follows `pulls_already_made`: blanked to null across accounts, never
+in a shared plan or a post. `daily_pulls_to_use` (at most this many daily paid pulls; null =
+one per day of the banner) is a choice and copies everywhere, like `tickets_to_use`.
+
 Accepted consequence: purchases are shared by every plan that reads the same stats block.
 A pack planned to fund a step-up in one plan still credits its carats while another plan
 on the same block is open. Since 2026-09-24 a plan with its own `IncomeProfile` reads that

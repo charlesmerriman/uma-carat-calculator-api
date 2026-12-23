@@ -118,6 +118,20 @@ class UserPlannedBanner(models.Model):
     #   changes owner, exactly like `note`.
     pulls_already_made = models.PositiveSmallIntegerField(default=0)
 
+    # free_pulls_left: how many of the banner's free pulls the player still
+    #   has. NULL = all of them (the banner's own number), what every row did
+    #   before it existed; 0 = none left. The client spends the smaller of this
+    #   and the banner's number. A FACT about the player's game account, like
+    #   pulls_already_made, so plans.copy_plan() blanks it (to NULL, never 0)
+    #   whenever a copy changes owner, and no share link or post carries it.
+    #   Ignored on a step-up row, which takes no free pulls.
+    free_pulls_left = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    # daily_pulls_to_use: at most this many daily paid pulls on the row. NULL =
+    #   one for each day of the banner's window; 0 = none. A CHOICE, like
+    #   tickets_to_use, so it travels with every copy. Ignored on a step-up.
+    daily_pulls_to_use = models.PositiveSmallIntegerField(null=True, blank=True)
+
     # excluded_from_projection: the row stays in the plan (greyed) but spends
     #   nothing, so a "maybe" banner can be weighed without deleting it. Income
     #   is unaffected either way: it is a pure function of each banner's end

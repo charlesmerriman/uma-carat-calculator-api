@@ -306,7 +306,7 @@ time they post**: their row notes (through the gallery's text filters, 1,000 cha
 and their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
 into "average a month"). **Never a balance**: carats, tickets, selector tickets, shards and
 crystals stay on the account (the owner, 2026-11-20). Never the plan's name, its id,
-`pulls_already_made` or the source plan. A copy of a post is a plain plan on the copier's own
+`pulls_already_made`, `free_pulls_left` or the source plan. A copy of a post is a plain plan on the copier's own
 stats. The link preview (`/post/<id>`) carries only counts and catalogue names, as a shared
 plan's does. One gate (`plan_gallery.can_use`), which every route that reaches a plan post
 asks through `gallery_access.can_open`: the detail (a 403), and votes, comments, reports,
