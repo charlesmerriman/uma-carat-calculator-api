@@ -19,13 +19,13 @@ name (gallery.check_may_publish); reading and copying need nothing.
 WHAT A POST FREEZES
 -------------------
 snapshot_from_plan(): the plan's rows through SharedPlannedBannerSerializer,
-the share link's own whitelist (catalogue ids and the row's choices; never
-pulls_already_made, never an id of the plan or the person), with `note` only
-when the author ticked "Include my notes". Plus, per row, the banner's end
-date when it was posted (`ends`), so a row can show the banners still ahead
-without working dates out on every request. And, only when the author ticked
-"Include my income", `income`: the fields in POSTED_INCOME_FIELDS and no
-others.
+the share link's own whitelist (catalogue ids and the row's choices,
+daily_pulls_to_use among them; never pulls_already_made or free_pulls_left,
+never an id of the plan or the person), with `note` only when the author
+ticked "Include my notes". Plus, per row, the banner's end date when it was
+posted (`ends`), so a row can show the banners still ahead without working
+dates out on every request. And, only when the author ticked "Include my
+income", `income`: the fields in POSTED_INCOME_FIELDS and no others.
 
 INCOME IS NOT RESOURCES (the owner, 2026-11-20)
 -----------------------------------------------

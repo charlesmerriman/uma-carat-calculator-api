@@ -224,12 +224,21 @@ Enforced server-side. Hiding the button is a suggestion; this has to be a rule.
 `DELETE /account` (`views/account.py`) exists because an account that holds no
 email has no other way to ask. It deletes the `CustomUser` (display name with it)
 and lets the models' `on_delete` rules decide the rest: the token, the
-`SocialAccount` rows, the oshis, the whole plan cascade, and their income profiles, PvP
+`SocialAccount` rows, the oshis, the whole plan cascade, their campaign notes, and their income profiles, PvP
 teams and runs, veterans, roster, Team Trials data and bell rows (gallery content first goes
 through `gallery.erase_users`, below); the `PatreonSupporter` row
 is `SET_NULL` and survives with its pointer cleared — the same treatment a
 pledge gets on an unlink, a lapse or a purge. Staff are refused (`403`); admin
 accounts are deleted in the admin, deliberately and logged. There is no undo.
+
+### A campaign note is shown to nobody but its author
+
+`UserCampaignNote.note`, the text a player writes on a campaign (Selectors page), is sent
+only on `GET /calculator-data` and the `/plans` routes, to the account that wrote it. A share
+link hands out the planned purchases of the same stats block when its owner shares their
+resources, and still never these notes, whatever `share_notes` says: that switch was offered
+for the notes on banner rows. No Library post carries them. The admin shows whose note is on
+which campaign, not the text. `tests/test_campaign_notes.py` pins each way out.
 
 ### Google's `id_token` is decoded without signature verification
 
@@ -313,7 +322,7 @@ time they post**: their row notes (through the gallery's text filters, 1,000 cha
 and their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
 into "average a month"). **Never a balance**: carats, tickets, selector tickets, shards and
 crystals stay on the account (the owner, 2026-11-20). Never the plan's name, its id,
-`pulls_already_made` or the source plan. A copy of a post is a plain plan on the copier's own
+`pulls_already_made`, `free_pulls_left` or the source plan. A copy of a post is a plain plan on the copier's own
 stats. The link preview (`/post/<id>`) carries only counts and catalogue names, as a shared
 plan's does. One gate (`plan_gallery.can_use`), which every route that reaches a plan post
 asks through `gallery_access.can_open`: the detail (a 403), and votes, comments, reports,
@@ -524,8 +533,8 @@ linked provider can sign in again and is the same account; one without (password
 before the cutover) cannot sign in at all, and its plans stay in the database but are
 unreachable. Intended to be run once in production.
 
-**It is not a deletion.** The account row stays with everything saved to it: plans, teams,
-runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
+**It is not a deletion.** The account row stays with everything saved to it: plans, campaign
+notes, teams, runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
 there and the raw game object an import stored (`TrainedUma.game_data`). `DELETE /account`
 is what removes those.
 

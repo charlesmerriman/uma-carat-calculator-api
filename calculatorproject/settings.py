@@ -386,6 +386,12 @@ UNFOLD = {
                         "permission": _requires_perm("calculatorapi.view_userplannedpurchase"),
                     },
                     {
+                        "title": _("Campaign notes"),
+                        "icon": "sticky_note_2",
+                        "link": reverse_lazy("admin:calculatorapi_usercampaignnote_changelist"),
+                        "permission": _requires_perm("calculatorapi.view_usercampaignnote"),
+                    },
+                    {
                         "title": _("Step-up selections"),
                         "icon": "star",
                         "link": reverse_lazy("admin:calculatorapi_userstepupselection_changelist"),

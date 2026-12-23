@@ -353,7 +353,7 @@ Protected. Detaches the provider. **`204`** on success.
 
 Public. Returns a single aggregated payload containing all reference data and user-specific state. The frontend calls this once on mount.
 
-For anonymous requests, all reference keys are populated as usual but the user-scoped keys are empty: `user_stats_data` and `active_plan_id` are `null`, and `user_plans` / `user_planned_banner_data` / `user_planned_purchase_data` / `user_step_up_selection_data` are `[]`. The frontend uses the `null` stats to detect guest mode and seed local defaults.
+For anonymous requests, all reference keys are populated as usual but the user-scoped keys are empty: `user_stats_data` and `active_plan_id` are `null`, and `user_plans` / `user_planned_banner_data` / `user_planned_purchase_data` / `user_campaign_note_data` / `user_step_up_selection_data` are `[]`. The frontend uses the `null` stats to detect guest mode and seed local defaults.
 
 **`user_planned_banner_data` is the ACTIVE plan's rows.** `user_plans` lists every plan the
 account holds (`Plan` shape below) and `active_plan_id` says which one the rows belong to.
@@ -407,13 +407,14 @@ in that module).
   "optional_story_event_data":   [ StoryEvent ],
   "character_nicknames":         { "1007": ["Golshi"] },
   "user_planned_purchase_data":  [ UserPlannedPurchase ],
+  "user_campaign_note_data":     [ UserCampaignNote ],
   "user_step_up_selection_data": [ UserStepUpSelection ],
   "income_ledger":               [ IncomeLedgerRow ],
   "calculation_constants":       CalculationConstants
 }
 ```
 
-`user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. Step-up selections are the account's whichever plan is open.
+`user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. So does `user_campaign_note_data`. Step-up selections are the account's whichever plan is open.
 
 `user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `legend_race_event_data`, `story_event_data`, `optional_story_event_data`, `banner_step_up_data`, `banner_timeline_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
 
@@ -424,8 +425,8 @@ them; nothing displays them.
 
 ### `PATCH /calculator-data`
 
-Protected. Upserts the user's planned banners, planned purchases and step-up card
-selections, and updates their stats, in one request. `user_stats_data` is written to the
+Protected. Upserts the user's planned banners, planned purchases, campaign notes and step-up
+card selections, and updates their stats, in one request. `user_stats_data` is written to the
 named plan's stats block: the account's own, or the plan's income profile (the body names
 the plan beside the stats, so the two cannot disagree).
 
@@ -449,7 +450,7 @@ An **absent** `plan_id` means the active plan. That exists only for a tab left o
 the deploy that introduced plans, whose bundle has never heard of them.
 
 `plan_id` scopes `user_planned_banner_data` to the plan, and `user_planned_purchase_data`
-to the stats block that plan reads (the account's own purchases, or its income profile's;
+and `user_campaign_note_data` to the stats block that plan reads (the account's own, or its income profile's;
 `plans.purchase_scope`). Selections are the account's and reconcile against all of the
 user's rows. A row's own `plan` / `income_profile` field is read-only; only the top-level
 `plan_id` decides where a row lands.
@@ -469,6 +470,14 @@ and `user_step_up_selection_data`:
 > `unique_step_up_selection_slot`. Id-less rows make the reconcile a
 > delete-all-then-create, which cannot collide. A selection's content is its identity, so
 > there is nothing to preserve across the replace.
+
+**`user_campaign_note_data` is matched by campaign, not by row id.** Send the whole list as
+`{ "anniversary_event", "note" }` rows:
+- Key absent (or `null`) → the notes are left alone, which is how an older client saves
+- A campaign left out, or sent with a blank `note` → its note is deleted; `[]` deletes all
+- A `note` is trimmed and at most 1,000 characters (longer is a `400`)
+- The same campaign twice, or a note on a campaign that does not exist, is a `400`
+- An `id` on a row is ignored
 
 The whole request is one transaction: if any section fails validation, **nothing** is
 written, including sections already applied earlier in the same request. This relies on
@@ -517,6 +526,9 @@ exits it normally, so Django would otherwise commit the accepted half.
   "user_planned_purchase_data": [
     { "id": 2, "product": 14, "quantity": 3, "target_uma": null, "target_support": null },
     { "product": 17, "quantity": 1, "target_uma": 88, "target_support": null }
+  ],
+  "user_campaign_note_data": [
+    { "anniversary_event": 4, "note": "Uma selector here, skip the packs" }
   ]
 }
 ```
@@ -552,6 +564,8 @@ value), and each one's unset value is the behaviour from before it existed:
 | `tickets_to_use` | `null` or 0..9999 | At most this many matching gacha tickets pay for the row. `null` = automatic (as many as needed, or none while `spend_tickets_on_banners` is off). A number wins over that switch. |
 | `paid_carat_use` | `null`, `"none"`, `"discount"`, `"all"` | Which paid-carat pulls the row may buy. `null` = follow `discounted_paid_pulls` / `full_price_paid_pulls`. Ignored on a step-up row. |
 | `pulls_already_made` | 0..9999, default 0 | Pulls already made on this live banner. Cost nothing; they move the 200-pull exchange for the odds. Blanked when a plan is copied to another account, and never sent in a guest copy. |
+| `free_pulls_left` | `null` or 0..9999 | How many of the banner's free pulls the player still has. `null` = all of them, 0 = none. Ignored on a step-up row. Blanked (to `null`) when a plan is copied to another account, and never sent in a guest copy or a shared plan. |
+| `daily_pulls_to_use` | `null` or 0..9999 | At most this many daily paid pulls on the row. `null` = one for each day of the banner. Ignored on a step-up row. |
 | `excluded_from_projection` | boolean, default `false` | The row spends nothing (and leaves the shared-plan totals), but stays in the plan. |
 
 For a planned purchase, **at most one** of `target_uma` / `target_support` may be set, it
@@ -683,7 +697,8 @@ preview or a crawler fetching it is harmless.
 
 `rows` are in the order the owner's planner shows them, in the same shape a guest copy takes
 (`SharedPlannedBannerSerializer`, the one whitelist): catalogue ids, counts and the row's
-choices, with `note` only under `share_notes`, and never `pulls_already_made`. The client
+choices, with `note` only under `share_notes`, and never `pulls_already_made` or
+`free_pulls_left`. The client
 resolves names and art from the `/calculator-data` catalogue it already holds. Nothing else
 leaves the account here: no stats, no plan id, no plan name, nothing about the owner. `share_stats` / `share_notes` say what a copy would bring besides the rows.
 `pull_count` sums the ordinary rows' pulls and `step_count` the step-up rows' steps (that
@@ -743,7 +758,8 @@ on the device. The source's `copy_count` goes up by one.
   "user_planned_banner_data": [
     { "number_of_pulls": 40, "reserved_copies": 1, "note": "pity here",
       "primary_card": null, "second_card": null, "primary_target": null,
-      "tickets_to_use": null, "paid_carat_use": null, "excluded_from_projection": false,
+      "tickets_to_use": null, "paid_carat_use": null, "daily_pulls_to_use": null,
+      "excluded_from_projection": false,
       "banner_uma": 31, "banner_support": null, "banner_step_up": null }
   ],
   "user_stats_data": null,
@@ -1690,7 +1706,9 @@ the largest share under the filters), and `demand` whole.
 pulls. A banner's `share` is of everyone with any banner in their active plan, each once
 (that total is never sent, nor a banner's total pulls: over its median it would give its
 planners away). Staff are left out and only active plans count; an implausible pull count
-still counts its planner but not the figures. Every banner anyone plans is sent, ended ones
+still counts its planner but not the figures. Pulls count the ones already made
+(`number_of_pulls + pulls_already_made`), so a running banner's figures don't sink as people
+pull; steps never do. Every banner anyone plans is sent, ended ones
 included (`status`). `spread` is each planner once by what they plan there, as shares of the
 planners with a sane figure, in buckets that start at each edge (the last is open). The
 edges depend on the banner's kind and sit on what people plan: uma `[0, 100, 133, 134, 200,
@@ -1744,7 +1762,7 @@ accounts, staff out, as shares of them (that total is never sent). `favourites` 
 `people`: a COUNT, the one list that sends one, by the owner's call of 2026-11-13), `ranks` (Team Trials and club rank: the share who set one, and each rank's share of
 them, no "Not set" row), `income` (the share with each income option on, and `default_on`:
 where a new account starts), `budget` (per Team Trials class, highest first: the MEDIAN
-carats held and pulls planned, a class of one never shown), `selectors` (per campaign
+carats held and pulls planned (already made ones included), a class of one never shown), `selectors` (per campaign
 selector: `buyers` of every player, `picked` of the buyers, the top five picks, each
 `{"uma": id}` or `{"card": id}` with its share of the pickers, and `status`: `on_sale` /
 `upcoming` / `past` from the campaign's derived dates, with `end_date`).
@@ -2742,13 +2760,15 @@ plan's owner; the share routes have their own.
   "plan": Plan,
   "user_stats_data": UserStats,
   "user_planned_banner_data": [ UserPlannedBanner ],
-  "user_planned_purchase_data": [ UserPlannedPurchase ]
+  "user_planned_purchase_data": [ UserPlannedPurchase ],
+  "user_campaign_note_data": [ UserCampaignNote ]
 }
 ```
 
 Every key is shaped exactly as on `GET /calculator-data`, so a switch stores them with the
 same code. `user_stats_data` is THIS plan's stats (its income profile's, or the account's)
-and `user_planned_purchase_data` the purchases of that same block.
+and `user_planned_purchase_data` and `user_campaign_note_data` are that same block's. A copy
+of another person's plan never carries their campaign notes, whatever they share.
 
 ### `UserPlannedBanner` (response)
 
@@ -2768,6 +2788,8 @@ On GET, `banner_uma`, `banner_support` and `banner_step_up` are expanded to nest
   "tickets_to_use": null,
   "paid_carat_use": null,
   "pulls_already_made": 0,
+  "free_pulls_left": null,
+  "daily_pulls_to_use": null,
   "excluded_from_projection": false,
   "banner_uma": { ... BannerUma object ... },
   "banner_support": null,
@@ -2946,6 +2968,16 @@ nested, because the client already holds the whole campaign catalogue and joins 
 Which stats block a row belongs to (`income_profile`, null for the account's own) is not
 serialized: the server sets it from the `plan_id` of the save, and a body can never name
 one.
+
+### `UserCampaignNote` (from `user_campaign_note_data`)
+
+What the user wrote on one campaign. The same two keys in a response and in a save, in
+`anniversary_event` order. There is no row id: the campaign identifies the note, and a
+campaign without one has no row.
+
+```json
+{ "anniversary_event": 4, "note": "Uma selector here, skip the packs" }
+```
 
 ### `UserStepUpSelection` (from `user_step_up_selection_data`)
 

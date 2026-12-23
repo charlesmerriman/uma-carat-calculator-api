@@ -332,7 +332,11 @@ Rows are ranked by:
 
 - **Planners** — how many distinct users have this banner in their plan (the
   primary popularity signal)
-- **Total pulls** — the sum of pulls everyone has budgeted for it
+- **Total pulls** — the sum of pulls everyone has budgeted for it: the ones still to
+  make plus the ones **already made** (`row_amount` in `analytics/banners.py`). The site
+  lowers a row's planned pulls as "Pulled so far" rises, so 250 to go after 350 made counts
+  as 600, and a row with nothing left to make still counts what was made. Every pull figure
+  here and on the Rankings page reads a row this way; a step-up row is its steps alone
 - **Avg pulls** — total pulls ÷ plan rows (how invested each planner is)
 - **Median** (`median_pulls`, the Rankings page's "typical"; not a dashboard column
   yet) — the middle planner's pulls, which a few huge budgets can't drag the way they
@@ -371,8 +375,8 @@ Planned Uma and Support banners grouped by the **month the banner ends**, which
 is when the carats leave a saving plan, for this month and the next five, then
 **Later** (everything after, and anything still undated). Ended banners are left
 out. Per month: how many banners have planners, how many people plan at least
-one (someone with two banners that month counts once), the pulls they budget
-(implausible rows ignored), and how many people plan a step-up there, counted
+one (someone with two banners that month counts once), the pulls they budget,
+already made or not (implausible rows ignored), and how many people plan a step-up there, counted
 apart because those plans are in steps.
 
 ### Implausible values

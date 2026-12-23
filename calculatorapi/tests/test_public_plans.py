@@ -204,9 +204,15 @@ class SummaryRouteTests(CalculatorTestCase):
     def test_the_owners_pull_history_never_shows(self):
         row = _row(self.plan, pulls=42)
         row.pulls_already_made = 17
+        row.free_pulls_left = 50
+        row.daily_pulls_to_use = 18
         row.save()
         _share(self.plan)
-        self.assertNotIn("pulls_already_made", self._get().data["rows"][0])
+        shown = self._get().data["rows"][0]
+        self.assertNotIn("pulls_already_made", shown)
+        self.assertNotIn("free_pulls_left", shown)
+        # The daily limit is a choice, so it does show.
+        self.assertEqual(shown["daily_pulls_to_use"], 18)
 
     def test_a_step_up_row_counts_steps_not_pulls(self):
         """number_of_pulls carries STEPS on a step-up row; the totals keep them apart."""
@@ -312,11 +318,12 @@ class GuestCopyTests(CalculatorTestCase):
             set(row),
             {"number_of_pulls", "reserved_copies", "primary_card", "second_card",
              "primary_target", "tickets_to_use", "paid_carat_use",
-             "excluded_from_projection",
+             "daily_pulls_to_use", "excluded_from_projection",
              "banner_uma", "banner_support", "banner_step_up"},
         )
-        # Never the sharer's own pull history.
+        # Never the sharer's own pull history or free pulls.
         self.assertNotIn("pulls_already_made", row)
+        self.assertNotIn("free_pulls_left", row)
         self.assertEqual(row["number_of_pulls"], 42)
         self.assertEqual(row["banner_uma"], self.row.banner_uma_id)
         # Ids only, never a nested banner.
@@ -468,7 +475,8 @@ class AccountCopyTests(CalculatorTestCase):
         # Shaped like POST /plans, so the client stores it with the same code.
         self.assertEqual(
             set(res.data),
-            {"plan", "user_stats_data", "user_planned_banner_data", "user_planned_purchase_data"},
+            {"plan", "user_stats_data", "user_planned_banner_data", "user_planned_purchase_data",
+             "user_campaign_note_data"},
         )
         [row] = res.data["user_planned_banner_data"]
         self.assertEqual(row["number_of_pulls"], 42)

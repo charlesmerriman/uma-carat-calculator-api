@@ -490,6 +490,22 @@ class CopyTests(PlanGalleryFixture):
         self.post_row.refresh_from_db()
         self.assertEqual(self.post_row.copy_count, 1)
 
+    def test_a_daily_pull_limit_is_posted_and_copied_free_pulls_left_never(self):
+        author, copier = self.member(), self.member()
+        plan = self.plan(author)
+        plan.banners.update(free_pulls_left=50, daily_pulls_to_use=18)
+        post = self.publish(author, plan)
+        self.assertEqual(post.plan_snapshot["rows"][0]["daily_pulls_to_use"], 18)
+        self.assertNotIn("free_pulls_left", post.plan_snapshot["rows"][0])
+        # A post from before the field has no such key, and copies as "no limit".
+        del post.plan_snapshot["rows"][1]["daily_pulls_to_use"]
+        post.save(update_fields=["plan_snapshot"])
+        response = self.client_for(copier).post(
+            f"/plan-gallery/posts/{post.public_id}/copy", {"name": "Borrowed"}, format="json")
+        rows = Plan.objects.get(id=response.data["plan"]["id"]).banners.order_by("id")
+        self.assertEqual(
+            [(row.free_pulls_left, row.daily_pulls_to_use) for row in rows], [(None, 18), (None, None), (None, 18)])
+
     def test_the_authors_own_copy_is_not_counted(self):
         self.client_for(self.author).post(self.url, {"name": "Again"}, format="json")
         self.post_row.refresh_from_db()
