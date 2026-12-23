@@ -77,8 +77,8 @@ class SharePageTests(GalleryFixture):
             with self.subTest(public_id=public_id):
                 html = self.page(public_id)
                 self.assertEqual(meta(html, "property", "og:title"), "Uma Musume Carat Calculator")
-                self.assertEqual(meta(html, "property", "og:image"), "https://site.example/social-card.png")
-                self.assertEqual(meta(html, "name", "twitter:card"), "summary")
+                self.assertEqual(meta(html, "property", "og:image"), "https://site.example/site-card.png")
+                self.assertEqual(meta(html, "name", "twitter:card"), "summary_large_image")
                 self.assertNotIn("SecretName", html)
 
     def image(self, query=""):

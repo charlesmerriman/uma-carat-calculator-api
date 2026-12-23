@@ -69,12 +69,12 @@ def _default_context(public_id):
         "description": SITE_DESCRIPTION,
         "share_url": _site(f"/plan/{public_id}"),
         "app_url": _site(f"/app/{public_id}"),
-        "image_url": _site("/social-card.png"),
+        "image_url": _site("/site-card.png"),
         "image_type": "image/png",
-        "image_width": 512,
-        "image_height": 512,
-        "image_alt": "The Uma Musume Carat Calculator umagon mascot.",
-        "twitter_card": "summary",
+        "image_width": 1200,
+        "image_height": 630,
+        "image_alt": "The Uma Carat Calculator name beside its umagon mascot.",
+        "twitter_card": "summary_large_image",
         "open_label": OPEN_LABEL,
     }
 

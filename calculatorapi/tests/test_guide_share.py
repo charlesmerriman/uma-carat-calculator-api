@@ -134,7 +134,7 @@ class GuideSharePageTests(CalculatorTestCase):
     def test_an_address_naming_no_event_gets_the_site_tags(self):
         for path in ("/guide/cm-999999", "/guide/nope", "/guide/cm-0x1"):
             html = self.page(path)
-            self.assertEqual(meta(html, "property", "og:image"), "https://site.example/social-card.png")
+            self.assertEqual(meta(html, "property", "og:image"), "https://site.example/site-card.png")
 
     def test_the_picture_is_versioned_by_what_it_draws(self):
         html = self.page(f"/guide/cm-{self.open_cm.id}")
