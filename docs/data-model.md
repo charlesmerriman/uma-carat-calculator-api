@@ -1584,7 +1584,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team; `is_debuffer` only when true), the
   `preview_version` hash (umas and styles; part of the preview image URL) and `source_team`
   (SET_NULL, never serialized). **One post per person per event** in the database
-  (`one_gallery_post_per_author_cm` / `_loh`). **A Finals win** (`0191`, `gallery_wins.py`,
+  (`one_gallery_post_per_author_cm` / `_loh`). **A Finals win** (`0193`, `gallery_wins.py`,
   `notes/gallery-winner-plan.md`): `winning_uma` (SET_NULL; empty = none shown) and
   `winning_group` (`A`, `B` or blank), the post's own copy of what its player logged in CM Runs,
   never read live. It counts only when one of their umas won the Finals race and the placement
