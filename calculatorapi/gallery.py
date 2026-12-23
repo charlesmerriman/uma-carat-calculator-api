@@ -21,7 +21,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, F
 from django.utils import timezone
 
-from calculatorapi import discord_messages, gallery_moderation, moderation_cards, notifications, visits
+from calculatorapi import discord_messages, gallery_moderation, gallery_wins, moderation_cards, notifications, visits
 from calculatorapi.models import (
     GalleryComment,
     GalleryCommentVote,
@@ -224,7 +224,25 @@ def check_may_publish(user):
         raise GalleryRefused("Set a display name first.")
 
 
-def publish_team(user, team, *, caption="", strategy="", confirm_public_identity=False):
+def _logged_win(user, team, snapshot, show_win):
+    """The Finals win publish_team may show with `snapshot`, or None. Refused
+    when the player asked for one (`show_win` True) and there is none to show.
+    Locks the logged Finals, so it runs inside the transaction and before the
+    post is locked (gallery_wins.py, "LOCKS")."""
+    if show_win is False:
+        return None
+    win = gallery_wins.finals_win(user, team.champions_meeting_id)
+    if show_win is True:
+        try:
+            gallery_wins.check_showable(win, team.champions_meeting_id, snapshot)
+        except gallery_wins.WinRefused as refusal:
+            raise GalleryRefused(str(refusal)) from refusal
+    return win
+
+
+def publish_team(  # pylint: disable=too-many-arguments
+    user, team, *, caption="", strategy="", confirm_public_identity=False, show_win=None
+):
     """Post `team` to its event's gallery, or replace the post already there.
 
     Returns (post, created). A replacement keeps the post's public id, so its
@@ -235,6 +253,12 @@ def publish_team(user, team, *, caption="", strategy="", confirm_public_identity
     from `published_at` (gallery_ranking.py). `confirm_public_identity` must be
     literally True: it is the person's agreement, in the dialog, to show
     their name, picture and tier.
+
+    `show_win` is the dialog's box for a Champions Meeting Finals win
+    (gallery_wins.py): True shows it, or refuses the post when there is none
+    to show with this team; False takes it off; None (a page that doesn't ask)
+    adds nothing, and keeps a win on show only while it still belongs to the
+    team posted.
 
     A hidden post stays hidden when replaced: re-posting is not a way out of
     moderation.
@@ -264,12 +288,17 @@ def publish_team(user, team, *, caption="", strategy="", confirm_public_identity
         "content_updated_at": now,
     }
     with transaction.atomic():
+        win = _logged_win(user, team, snapshot, show_win)
         # kind: the same person may have guide posts for this event too.
         post = (
             GalleryPost.objects.select_for_update()
             .filter(author=user, kind=GalleryPostKind.PVP_TEAM, **event)
             .first()
         )
+        if show_win is not True:
+            win = gallery_wins.still_shown(post, win, snapshot) if post is not None else None
+        # Not part of `same_team` below: a win is neither an edit nor a bump.
+        fields.update(gallery_wins.win_fields(win))
         if post is None:
             post = GalleryPost.objects.create(
                 public_id=generate_unique_post_id(),

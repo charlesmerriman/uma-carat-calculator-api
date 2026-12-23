@@ -15,7 +15,7 @@ views/pvp_run.py.
 
 from django.db import IntegrityError, transaction
 
-from calculatorapi import pvp_teams, trained_umas
+from calculatorapi import gallery_wins, pvp_teams, trained_umas
 from calculatorapi.models import (
     PVP_FINAL_PLACEMENTS,
     PVP_FINAL_RACES,
@@ -173,7 +173,16 @@ def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-ma
         _follow_or_unlink(run, runners, unraced)
         # Saved even with no column changed, so updated_at says "edited now".
         run.save(update_fields=["finals_group", "placement", "note", "skipped", "team", "updated_at"])
+        _follow_shown_win(user, event, day)
     return run
+
+
+def _follow_shown_win(user, event, day):
+    """After the Finals of a Champions Meeting are saved or cleared, a win the
+    player shows on their gallery post is kept, moved or taken off to match,
+    in the same transaction. Never added (gallery_wins.sync)."""
+    if day is None and "champions_meeting" in event:
+        gallery_wins.sync(user, event["champions_meeting"].id)
 
 
 # `team` left out of a PUT: the link stays as it is.
@@ -349,7 +358,9 @@ def clear_run(user, kind, event_id, *, day=None, ticket=None):
 def _clear_slot(user, event, day, ticket):
     """clear_run for a slot already checked, in an event already resolved.
     Shared with write_slots, like _write_slot."""
-    PvpRun.objects.filter(**_slot_filter(user, event, day, ticket)).delete()
+    with transaction.atomic():
+        PvpRun.objects.filter(**_slot_filter(user, event, day, ticket)).delete()
+        _follow_shown_win(user, event, day)
 
 
 # ── Many slots in one request ────────────────────────────────────────────────

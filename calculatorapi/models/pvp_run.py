@@ -23,7 +23,9 @@ PRIVATE, LIKE A TEAM
 Every row here is user data (content_snapshot.PRIVATE_MODELS) and none of it
 reaches /calculator-data (public_payload_cache._IRRELEVANT_MODELS: the CM Runs
 view auto-saves on every dropdown change, the 2026-09-23 lesson). Only the
-owner ever reads a row; any later analytics are totals across accounts.
+owner ever reads a row; any later analytics are totals across accounts. The one
+fact that can leave is a Champions Meeting Finals win, copied onto the player's
+own gallery post when they ask for it (gallery_wins.py).
 
 ONE TABLE FOR BOTH EVENT KINDS
 ------------------------------
