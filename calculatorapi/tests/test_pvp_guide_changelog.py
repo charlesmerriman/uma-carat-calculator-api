@@ -42,8 +42,12 @@ from calculatorapi.tests.test_pvp_guides import form_data, make_skill, url
 NOTE = "calculatorapi.pvp_guide_changelog"
 
 
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
 class ChangelogTestCase(CalculatorTestCase):
-    """One guide, saved the way an editor saves it, on a clock the test sets."""
+    """One guide, saved the way an editor saves it, on a clock the test sets.
+
+    Plain file storage: CI's default storage is a bucket it has no name for,
+    which cannot build the umas' picture URLs."""
 
     maxDiff = None
     visibility = "public"
@@ -295,7 +299,6 @@ class SittingTests(ChangelogTestCase):
         self.save(self.tier(self.groundwork, 3))
         self.assertEqual(self.told(), [[LOWERED]])
 
-    @override_settings(STORAGES=PLAIN_TEST_STORAGES)
     def test_a_save_on_the_admin_page_counts(self):
         admin = make_user(username="admin", is_staff=True)
         admin.is_superuser = True
@@ -402,19 +405,26 @@ class AudienceTests(ChangelogTestCase):
         saved = self.save(self.without("skill_recommendations", "skill", self.groundwork.pk))  # internal
         self.assertEqual([audience for audience, _ in self.entries()], ["internal", "held"])
 
-        reader = APIClient()
+        def body(client, path):
+            res = client.get(path)
+            self.assertEqual(res.status_code, 200)
+            return res.content
+
+        # Each with a word it does hold, so an empty or packed body can't pass.
+        reader, preview = APIClient(), f"/guide/cm-{self.cm.pk}"
         answers = {
-            "the editor's save": json.dumps(saved.json()["guide"]).encode(),
-            "a guest": reader.get(self.path).content,
-            "a guest, cached": reader.get(self.path).content,
-            "an editor": self.client.get(self.path).content,
-            "an editor, cached": self.client.get(self.path).content,
-            "the link preview": reader.get(f"/guide/cm-{self.cm.pk}").content,
-            "/calculator-data": reader.get("/calculator-data").content,
-            "/calculator-data, an editor": self.client.get("/calculator-data").content,
+            "the editor's save": (json.dumps(saved.json()["guide"]).encode(), b"Taiki Shuttle"),
+            "a guest": (body(reader, self.path), b"Taiki Shuttle"),
+            "a guest, cached": (body(reader, self.path), b"Taiki Shuttle"),
+            "an editor": (body(self.client, self.path), b"Taiki Shuttle"),
+            "an editor, cached": (body(self.client, self.path), b"Taiki Shuttle"),
+            "the link preview": (body(reader, preview), b"Aquarius Cup"),
+            "/calculator-data": (body(reader, "/calculator-data"), b"Aquarius Cup"),
+            "/calculator-data, an editor": (body(self.client, "/calculator-data"), b"Aquarius Cup"),
         }
-        for who, content in answers.items():
+        for who, (content, there) in answers.items():
             with self.subTest(who=who):
+                self.assertIn(there, content)
                 for word in (b"Air Shakur", b"Groundwork", b"Removed", b"internal", b"held"):
                     self.assertNotIn(word, content)
         # Even handed to the reader's side by mistake, the loader never has them.
@@ -437,6 +447,20 @@ class NewGuideTests(ChangelogTestCase):
         self.assertEqual(self.told(), [])
         self.save(self.tier(self.groundwork, 3))
         self.assertEqual(self.told(), [[LOWERED]])
+
+    def test_published_by_mistake_counts_as_its_first_version(self):
+        """Taking it back makes no entry, but the guide was readable, so the
+        next time it opens is compared with what was out."""
+        self.at("14:00")
+        self.visible_to("public")
+        self.at("14:01")
+        self.visible_to("private")
+        self.assertEqual(self.entries(), [("held", [])])
+        self.at("14:00", day=9)
+        self.save(self.tier(self.curve, 1))
+        self.at("14:30", day=9)
+        self.visible_to("public")
+        self.assertEqual(self.told(), [[RAISED]])
 
     def test_published_with_the_sign_up_is_still_unfinished(self):
         self.save(under_construction=True)
