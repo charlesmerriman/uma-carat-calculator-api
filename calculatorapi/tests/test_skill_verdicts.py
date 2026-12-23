@@ -484,6 +484,43 @@ class CarryOverTests(CalculatorTestCase):
         self.assertEqual((round(start), end), (740, 800))
 
 
+class LateRaceRoundingTests(CalculatorTestCase):
+    """The late race starts at two thirds of the distance, and zones are served
+    to 0.1 m. On 2,000 m that start (1,333.33) rounds down to before itself, on
+    1,600 m (1,066.67) up, and on 1,200 m it is whole. A skill opening with the
+    late race must read the same on all three."""
+
+    COURSES = [
+        RaceCourse(region="jp", game_id=1, racecourse="Test", track_id=1, surface="turf", distance=distance,
+                   direction="left", corners=[], straights=[{"start": 0, "length": distance, "front": 1}], slopes=[])
+        for distance in (1200, 1400, 1600, 2000, 2600, 3200)
+    ]
+
+    def check(self, condition, effects, expect):
+        """`expect(verdict)` on every course, a failure naming its distance."""
+        for course in self.COURSES:
+            with self.subTest(distance=course.distance):
+                expect(verdict(condition, effects, course))
+
+    def test_a_late_race_speed_skill_gets_no_carry_and_the_whole_cut(self):
+        def expect(found):
+            self.assertEqual(found["spurt"], {"from": 0, "to": 0})
+            self.assertNotIn("carry_window", found)
+            self.assertEqual(found["speed_rank"], {"useful": 0.0, "speed": 0.0, "carry": 0.0, "accelerating": 1.0})
+
+        self.check("phase>=2", SPEED, expect)
+
+    def test_a_random_late_race_trigger_carries_nothing_either(self):
+        self.check("phase_random==2", SPEED,
+                   lambda found: self.assertFalse({"carry", "carry_window"} & found.keys()))
+
+    def test_a_heal_as_the_late_race_starts_is_not_in_time(self):
+        self.check("phase>=2", HEAL, lambda found: self.assertEqual(found["before_spurt"], 0))
+
+    def test_a_trigger_truly_before_the_late_race_is_left_alone(self):
+        self.check("distance_rate>=66", SPEED, lambda found: self.assertIn("carry_window", found))
+
+
 class RepeatsTests(CalculatorTestCase):
     def test_the_corner_family_spaced_a_stretched_cooldown_apart(self):
         corner_speed = [slot(27, duration=24000, cooldown=300000)]

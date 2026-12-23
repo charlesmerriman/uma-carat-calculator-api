@@ -322,15 +322,24 @@ def is_once_per_race(effects):
     return slot.get("cooldown", ONCE_PER_RACE) >= ONCE_PER_RACE
 
 
-def _trigger(entry):
+def _trigger(entry, distance):
     """(fires_at, spread): fires_at when every zone is fixed or a point, spread
-    when any is random; (None, None) off the course or anywhere."""
+    when any is random; (None, None) off the course or anywhere.
+
+    A first metre that only its rounding took off the late-race start is put
+    back on it. Zones are served to 0.1 m, so on 2,000 m one opening with the
+    late race (1,333.33) reads 1,333.3, which is before it: the skill was given
+    a carry window, missed rule 9's cut and, for a heal, counted as in time,
+    while the same skill on 1,200 m (800.0 exactly) wasn't."""
     zones = entry["zones"] if entry["kind"] == "place" else []
     if not zones:
         return None, None
+    first, late = min(zone["start"] for zone in zones), late_race_start(distance)
+    if round(first, 1) == round(late, 1):
+        first = late
     if {zone["kind"] for zone in zones} <= {"fixed", "point"}:
-        return min(zone["start"] for zone in zones), None
-    return None, [min(zone["start"] for zone in zones), max(zone["end"] for zone in zones)]
+        return first, None
+    return None, [first, max(zone["end"] for zone in zones)]
 
 
 def _random_variable(parsed):
@@ -892,7 +901,7 @@ def _timing(parsed, kinds, effects, course, entry):  # pylint: disable=too-many-
     """The timing fields: where it fires, and against the late-race start
     (one share function over every window, so the locals are the windows)."""
     out = {}
-    fires_at, spread = _trigger(entry)
+    fires_at, spread = _trigger(entry, course.distance)
     if fires_at is None and spread is None:
         return out
     if fires_at is not None:
