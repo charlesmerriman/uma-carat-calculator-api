@@ -1210,6 +1210,34 @@ rows. Two things ride on it:
   kept plus every `publish` row (`pvp_guide_revisions.KEEP`). PRIVATE
   (`content_snapshot.PRIVATE_MODELS`) and in `_IRRELEVANT_MODELS`. A restore is a `PUT` of an
   old revision's document.
+- **`PvpGuideChangelogEntry`** (`models/pvp_guide_changelog.py`, `0195`): the guide's changelog,
+  below.
+
+#### The guide's changelog (2026-12-23)
+
+`pvp_guide_revisions.record` hands every save to `pvp_guide_changelog.note` with the guide as it
+was (the last revision's document, before it is overwritten) and as it is. An entry is **one
+sitting**: saves less than 1 hour apart, 24 hours at most, whoever makes them. Each save compares
+the guide before the sitting (`baseline`) with the guide now, so a change undone leaves no line.
+What is compared and how it reads is `pvp_guide_changes.py`.
+
+- **`audience`**: `public` compares one finished guide (not Private, not under construction) with
+  another. When a guide stops being finished, its open entry (or a new one) becomes `held` and
+  keeps its `baseline`; when it is finished again, that entry is worked out from there, dated now
+  and made public. What happens in between is `internal`, which never becomes public. A guide's
+  first finished version makes no public entry.
+- **`baseline`** is set while an entry is open and emptied when it closes, so a guide stores two at
+  most (one held, one open); a unique constraint keeps one open entry per audience.
+- **`changes`** holds facts (ids and values), never sentences: they are written for each reader.
+  **`edits`** (`{key: {"text"}}` or `{key: {"hidden": true}}`), `edited_by` and `is_hidden` are
+  what an editor did to it. When a sitting is worked out again, a rewording is dropped if its
+  line's facts changed, a deletion stays, and an edit whose line is gone goes.
+- **It never costs a save**: `note` runs in its own savepoint and a failure is logged.
+- **Only `public_entries` goes out with a guide**, in the cached body. Held and internal entries
+  are never in it. A change to an entry outside a save must call `pvp_guide_cache.invalidate()`
+  and must not raise the guide's version.
+- PRIVATE (`content_snapshot.PRIVATE_MODELS`: it names an editor) and in `_IRRELEVANT_MODELS`
+  (written on every autosave). No admin page.
 
 **Who may edit** is `pvp_guide_editing.can_edit`: an active STAFF account, nobody else
 (owner, 2026-10-21; the content-editor permission alone does not count). `GET /account`

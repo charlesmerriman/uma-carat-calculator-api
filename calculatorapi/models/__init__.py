@@ -48,6 +48,7 @@ from .pvp_guide import (
     PvpSkillCategory,
 )
 from .pvp_guide_revision import PvpGuideRevision, PvpGuideRevisionSource
+from .pvp_guide_changelog import PvpGuideChangelogAudience, PvpGuideChangelogEntry
 from .changelog_entry import ChangelogEntry
 from .changelog_change import ChangelogChange
 from .social_account import SocialAccount
