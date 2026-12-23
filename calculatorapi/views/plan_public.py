@@ -105,10 +105,12 @@ class SharedPlannedBannerSerializer(serializers.ModelSerializer):
             "primary_card",
             "second_card",
             "primary_target",
-            # The row options that are choices. NOT pulls_already_made: that
-            # is the owner's own pull history, so a guest copy starts at 0.
+            # The row options that are choices. NOT pulls_already_made or
+            # free_pulls_left: those are the owner's own game account, so a
+            # guest copy starts without them.
             "tickets_to_use",
             "paid_carat_use",
+            "daily_pulls_to_use",
             "excluded_from_projection",
             "banner_uma",
             "banner_support",

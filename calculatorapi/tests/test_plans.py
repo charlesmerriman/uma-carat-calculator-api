@@ -216,28 +216,32 @@ class CopyPlanTests(CalculatorTestCase):
         self.assertFalse(taken.banners.exclude(note="").exists())
 
     def test_row_options_copy_everywhere_but_pull_history_stays_home(self):
-        """The options are choices and cross accounts; pulls_already_made is
-        the author's own game history and follows the notes' rule."""
+        """The options are choices and cross accounts; pulls_already_made and
+        free_pulls_left are the author's own game account and stay home."""
         self.source.banners.filter(banner_uma=self.uma_banner).update(
             tickets_to_use=3, paid_carat_use="discount",
-            excluded_from_projection=True, pulls_already_made=120)
+            excluded_from_projection=True, pulls_already_made=120,
+            free_pulls_left=50, daily_pulls_to_use=18)
 
         duplicate = plans.copy_plan(self.source, owner=self.user, name="Copy")
         row = duplicate.banners.get(banner_uma=self.uma_banner)
         self.assertEqual(
             (row.tickets_to_use, row.paid_carat_use, row.excluded_from_projection,
-             row.pulls_already_made),
-            (3, "discount", True, 120),
+             row.pulls_already_made, row.free_pulls_left, row.daily_pulls_to_use),
+            (3, "discount", True, 120, 50, 18),
         )
 
         taker = make_user(username="options-taker")
         row = plans.copy_plan(self.source, owner=taker, name="Taken").banners.get(
             banner_uma=self.uma_banner)
         self.assertEqual(
-            (row.tickets_to_use, row.paid_carat_use, row.excluded_from_projection),
-            (3, "discount", True),
+            (row.tickets_to_use, row.paid_carat_use, row.excluded_from_projection,
+             row.daily_pulls_to_use),
+            (3, "discount", True, 18),
         )
         self.assertEqual(row.pulls_already_made, 0)
+        # None, not 0: the copier has every free pull, not none of them.
+        self.assertIsNone(row.free_pulls_left)
 
     def test_odds_cards_copy_everywhere(self):
         """Card ids are catalogue facts, so unlike notes they cross accounts."""
