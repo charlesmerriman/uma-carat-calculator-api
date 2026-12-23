@@ -726,9 +726,10 @@ address at `plan_share` (600/hour), counted in the `gallery` cache.
 The picture the tags point at (since 2026-10-19): a 1200x630 JPEG drawn by
 `plan_preview.py`, the brand strip, "Shared pull plan", the totals and the first banner names
 over the first banner's art, blurred and shaded. The same facts as the tags; the notes never
-go on it. The version is a hash of everything drawn plus the drawing's `LAYOUT`, so an edited
-plan gets a new address; an old version redirects to the current one, and the picture is
-served `immutable`. Drawn on request and kept in the `gallery-previews` cache, never stored.
+go on it. When three names don't fit it lists fewer and counts the rest ("and 9 more"). The
+version is a hash of everything drawn plus the drawing's `LAYOUT`, so an edited plan gets a new
+address; an old version redirects to the current one, and the picture is served `immutable`.
+Drawn on request and kept in the `gallery-previews` cache, never stored.
 **`404`** for a plan that is not shared and for an unknown id.
 
 An older `/app/<public_id>` link keeps working; it just unfurls as the plain site.
@@ -978,8 +979,9 @@ plain preview.
 A 1200x630 JPEG drawn by `guide_preview.py`: the event's own art, blurred and shaded, the
 brand strip with "CM 21", "PvP guide", the cup and the course; an open guide adds the
 ranking in the style colours ("»" for a clear gap, "›" ahead, "=" level: the card's fonts
-have no "≫") and the stats, a held-back one the dates. Versioned, redirected and cached
-exactly as the plan's picture. **`404`** for an address naming no event.
+have no "≫"), the stats and its three highest rated umas (since 2026-12-23; a tie goes to the
+style the guide ranks higher, then to its own order), a held-back one the dates and never an
+uma. Versioned, redirected and cached exactly as the plan's picture. **`404`** for an address naming no event.
 
 ### `GET /banner/<timeline_id>` (not under `/api`)
 
@@ -1007,11 +1009,11 @@ with the plain preview.
 ### `GET /banner/<timeline_id>/preview.jpg?v=<version>` (not under `/api`)
 
 A 1200x630 JPEG drawn by `banner_preview.py` (owner, 2026-11-25): the brand strip with
-"Banner Timeline", then "Timeline banner", the page's title and dates (and "Estimated from the
-JP schedule" when predicted) at the left, over the banner's art blurred and shaded, with the
-art itself sharp at the right (16:9, as banner art is). No art, or art that can't be read:
-the plain background and no box. Versioned, redirected and cached exactly as the guide's
-picture. **`404`** for an address naming no banner.
+"Banner Timeline", then the page's title and dates (and "Estimated from the JP schedule" when
+predicted) at the left, over the banner's art blurred and shaded, with the art itself sharp at
+the right (16:9, as banner art is). No art, or art that can't be read: the umas and support
+cards it features, up to five, on the plain background (since 2026-12-23). Versioned,
+redirected and cached exactly as the guide's picture. **`404`** for an address naming no banner.
 
 ### `GET /help/<slug>` (not under `/api`)
 

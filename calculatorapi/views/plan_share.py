@@ -120,7 +120,7 @@ def card(rows, pulls, steps):
     the notes."""
     return plan_preview.Card(
         headline=plan_preview.plan_counts(rows, pulls, steps) if rows else "No banners in it yet",
-        names=plan_preview.banner_list(rows),
+        names=plan_preview.banner_names(rows),
         art=_art(rows),
     )
 

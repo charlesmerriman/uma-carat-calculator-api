@@ -4,17 +4,22 @@ Pins what a preview may say, because Discord and X keep their own copy of it:
 a Public guide's facts (ranking, stats, course) and never its prose; the event
 alone for a Supporters guide, a Private one, or no guide (guide_access.py,
 guide-visibility-plan.md); the site's own tags for an address naming no event.
+Its umas are on an open guide's picture only, and never in a locked one's
+address either.
 """
 
 import datetime
 import re
 import shutil
 import tempfile
+from unittest import mock
 
+from django.core.cache import caches
 from django.test import override_settings
 from django.utils import timezone
 
-from calculatorapi.models import PvpGuide, PvpStatConfig
+from calculatorapi import guide_preview, share_card
+from calculatorapi.models import PvpGuide, PvpStatConfig, PvpUmaRecommendation, Uma
 from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase
 from calculatorapi.tests.factories import make_champions_meeting, make_league_of_heroes
 
@@ -154,6 +159,85 @@ class GuideSharePageTests(CalculatorTestCase):
         self.assertNotEqual(stale["Location"], image)
 
         self.assertEqual(self.client.get("/guide/cm-999999/preview.jpg").status_code, 404)
+
+    @staticmethod
+    def rate(guide, name, stars, style="pace", order=0):
+        """Rate an uma (one with a picture) under a style."""
+        uma, _ = Uma.objects.get_or_create(name=name, defaults={"image": "umas/missing.png"})
+        return PvpUmaRecommendation.objects.create(guide=guide, uma=uma, stars=stars, style=style, order=order)
+
+    def drawn(self, event):
+        """(the picture's address, the Card drawn at it)."""
+        image = meta(self.page(f"/guide/cm-{event.id}"), "property", "og:image")
+        caches["gallery-previews"].clear()  # or a second look finds the first one's picture
+        with mock.patch.object(guide_preview, "render", return_value=b"jpeg") as render:
+            response = self.client.get(image.replace("https://site.example", ""))
+        self.assertEqual(response.status_code, 200)
+        return image, render.call_args.args[0]
+
+    def test_an_open_guide_shows_its_three_highest_rated_umas(self):
+        """A tie goes to the style the guide puts first, then to its own
+        order; a style it doesn't rank comes last. Each uma once."""
+        guide = self.open_guide
+        # Words that name no style, as real rankings have.
+        PvpGuide.objects.filter(pk=guide.pk).update(style_ranking="C. Oguri>>Rickey>Pace>End")
+        self.rate(guide, "Front four", 4, "front", order=0)
+        self.rate(guide, "Pace four, second", 4, "pace", order=3)
+        self.rate(guide, "Pace four, first", 4, "pace", order=2)
+        self.rate(guide, "Best", 3, "pace", order=1)
+        self.rate(guide, "Best", 5, "end", order=9)
+        image, card = self.drawn(self.open_cm)
+        self.assertEqual([uma.name for uma in card.umas], ["Best", "Pace four, first", "Pace four, second"])
+        # The facts in words stay as they were.
+        html = self.page(f"/guide/cm-{self.open_cm.id}")
+        self.assertNotIn("Pace four", html)
+
+        # New art for one of them is a new picture.
+        Uma.objects.filter(name="Best").update(image="umas/new.png")
+        self.assertNotEqual(meta(self.page(f"/guide/cm-{self.open_cm.id}"), "property", "og:image"), image)
+
+    def test_a_guide_with_few_or_no_umas_still_gets_its_picture(self):
+        self.assertEqual(self.drawn(self.open_cm)[1].umas, ())
+        self.rate(self.open_guide, "Only one", 5)
+        # No picture yet: left out, and nobody takes her place.
+        Uma.objects.create(name="No picture")
+        self.rate(self.open_guide, "No picture", 4)
+        image, card = self.drawn(self.open_cm)
+        self.assertEqual([uma.name for uma in card.umas], ["Only one"])
+        caches["gallery-previews"].clear()
+        with self.assertLogs("calculatorapi", level="WARNING"):  # her file is missing: the silhouette
+            response = self.client.get(image.replace("https://site.example", ""))
+        self.assertEqual(response.status_code, 200)
+
+    def test_a_locked_guide_never_shows_or_hashes_its_umas(self):
+        for visibility in ("supporters", "private"):
+            with self.subTest(visibility=visibility):
+                self.open_guide.visibility = visibility
+                self.open_guide.save()
+                PvpUmaRecommendation.objects.all().delete()
+                before, _ = self.drawn(self.open_cm)
+                self.rate(self.open_guide, "Secret pick", 5)
+                after, card = self.drawn(self.open_cm)
+                self.assertEqual(card.umas, ())
+                # The same address: nothing about her is in the version.
+                self.assertEqual(after, before)
+                self.assertNotIn("Secret pick", self.page(f"/guide/cm-{self.open_cm.id}"))
+
+    def test_the_cup_and_the_course_stop_short_of_the_umas(self):
+        umas = tuple(Uma.objects.create(name=f"Uma {number}") for number in range(3))
+        card = guide_preview.Card(
+            strip="LoH 10", headline="League of Heroes 10 Longer Than Any",
+            course="Longchamp 2400m · Medium · Turf · Right · Outer", umas=umas,
+        )
+        with mock.patch.object(share_card, "draw_uma") as draw_uma, \
+                mock.patch.object(share_card, "draw_text", wraps=share_card.draw_text) as draw_text:
+            guide_preview.render(card)
+        umas_left = min(call.args[2] for call in draw_uma.call_args_list)
+        beside = [call for call in draw_text.call_args_list if call.args[1][1] > share_card.STRIP_HEIGHT]
+        self.assertEqual(len(beside), 3)  # "PvP guide", the cup, the course
+        for call in beside:
+            _, (left, _), text, size = call.args[:4]
+            self.assertLess(left + share_card.text_width(text, size, call.kwargs.get("weight", 600)), umas_left)
 
     def test_opening_it_writes_nothing(self):
         before = PvpGuide.objects.count(), PvpStatConfig.objects.count()
