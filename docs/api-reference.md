@@ -1076,8 +1076,8 @@ and the list and create routes answer `403 {"error": "Only guide editors can do 
 to a signed-in non-staff account. Every write
 leaves a `PvpGuideRevision` with its author (`pvp_guide_revisions.record`), except the
 changelog's, whose trail is in its entry. Throttles:
-`guide_editor` (1200/hour) on the document (GET and PUT), `guide_editor_action` (60/hour,
-one count for all of them) on create, the actions and both changelog routes.
+`guide_editor` (1200/hour) on the document (GET and PUT), `guide_editor_action` (60/hour)
+on create and the actions, `guide_editor_changelog` (300/hour) on both changelog routes.
 
 | Route | Body | Answer |
 |---|---|---|

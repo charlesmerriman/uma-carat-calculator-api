@@ -75,8 +75,13 @@ class EditorSaveThrottle(UserRateThrottle):
 
 
 class EditorActionThrottle(UserRateThrottle):
-    """Copy, track greens and the changelog panel: a few an hour."""
+    """Copy, sheet and track greens: a preview-then-apply loop, a few an hour."""
     scope = "guide_editor_action"
+
+
+class EditorChangelogThrottle(UserRateThrottle):
+    """The changelog panel: one request per line reworded or deleted."""
+    scope = "guide_editor_changelog"
 
 
 # ── Lookups ──────────────────────────────────────────────────────────────────
@@ -326,7 +331,7 @@ class _ChangelogInput(serializers.Serializer):  # pylint: disable=abstract-metho
 
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
-@throttle_classes([EditorActionThrottle])
+@throttle_classes([EditorChangelogThrottle])
 def pvp_guide_changelog_list(request, guide_id):
     guide = _editable_guide(request, guide_id)
     if guide is None:
@@ -336,7 +341,7 @@ def pvp_guide_changelog_list(request, guide_id):
 
 @api_view(["PATCH"])
 @permission_classes([permissions.IsAuthenticated])
-@throttle_classes([EditorActionThrottle])
+@throttle_classes([EditorChangelogThrottle])
 # JSON alone: a form has no way to leave a true-or-false field out, so
 # rewording a line of a deleted entry would put the entry back.
 @parser_classes([JSONParser])
