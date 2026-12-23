@@ -272,6 +272,13 @@ comments then read "Unnamed trainer"). Votes are stored per account and never sh
 list of savers, no admin page; only the saver's own `my_save` and Saved list carry them.
 Views store nothing about the viewer in the database.
 
+**A Finals win is the only thing from CM Runs that can appear on a post**, and only when its
+player asks (`gallery_wins.py`): which of their umas won that Champions Meeting's Finals, and the group.
+The request says "show" or "hide" and the server reads the result from the player's own log. The
+post keeps a copy, so no public route reads the private tables. A later save of the Finals can
+move or remove a win on show, never add one, so a result taken back in CM Runs leaves the post in the
+same save. It is on the post's rows only: not on the share page, its picture or the profile card.
+
 **A link preview carries no identity and no user text.** `/post/<id>` is built from the
 event and the uma names, and its picture is the site's brand strip with the event's name
 over the three umas with their styles (the strip since 2026-10-19). A shared plan's picture

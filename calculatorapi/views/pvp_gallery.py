@@ -16,6 +16,10 @@ The body must carry `"confirm_public_identity": true`, literally: it is the
 person's agreement, in the post dialog, that their display name, favourite uma
 picture and (if they allow it) supporter tier show beside the team. The rules
 are gallery.publish_team's; this view only shapes the request.
+
+`"show_win": true` in the same body also shows the player's Finals win from
+their private CM Runs, and false takes it off; left out, nothing is added
+(gallery_wins.py).
 """
 
 from rest_framework import permissions, status
@@ -25,6 +29,7 @@ from rest_framework.response import Response
 from calculatorapi import gallery, gallery_filters, gallery_ranking, public_identity, pvp_teams
 from calculatorapi.models import PvpTeam
 from calculatorapi.views.gallery import (
+    BAD_SHOW_WIN,
     GalleryReadThrottle,
     GalleryThrottle,
     known_ids,
@@ -62,6 +67,9 @@ def pvp_team_publish(request, team_id):
     strategy = request.data.get("strategy", "")
     if not isinstance(caption, str) or not isinstance(strategy, str):
         return Response({"error": "The caption and strategy must be text."}, status=status.HTTP_400_BAD_REQUEST)
+    show_win = request.data.get("show_win")
+    if show_win is not None and not isinstance(show_win, bool):
+        return Response(BAD_SHOW_WIN, status=status.HTTP_400_BAD_REQUEST)
     try:
         post, created = gallery.publish_team(
             request.user,
@@ -69,6 +77,7 @@ def pvp_team_publish(request, team_id):
             caption=caption,
             strategy=strategy,
             confirm_public_identity=request.data.get("confirm_public_identity"),
+            show_win=show_win,
         )
     except gallery.GalleryRefused as refusal:
         return refused(refusal)

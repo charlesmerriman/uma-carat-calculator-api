@@ -1259,6 +1259,11 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   fact win rates read. `PvpRunRace.lost_to_uma` / `lost_to_style` name the uma that won a
   loss (`pvp_run_lost_to_only_on_loss`), the style again only from a replay; never another
   player's name, account or build.
+- **One fact can leave these tables**, when the player asks: a Champions Meeting Finals win,
+  copied onto their own gallery post (`gallery_wins.py`, "The gallery" below). Every save or
+  clear of the Finals ends in `gallery_wins.sync`, called from `pvp_runs._write_slot` and
+  `_clear_slot` inside their transaction, so the copy follows a correction. Not a signal: a
+  save recreates the runners and races, and a signal would read half of one.
 - Day and ticket limits per kind are constants (`PVP_RUN_DAYS`, `PVP_RUN_TICKETS`), checked
   in `pvp_runs.py`, not the database. The lineup obeys the team rules through
   `pvp_teams.check_lineup`.
@@ -1490,7 +1495,7 @@ not having trained her.
 `models/gallery.py`, all PRIVATE (`content_snapshot.PRIVATE_MODELS`) and on
 `public_payload_cache._IRRELEVANT_MODELS`, so a vote or a comment never rebuilds
 `/calculator-data`. The rules live in `gallery.py` (posting, votes, views, copies, comments,
-reports, erasure), `gallery_ranking.py` (Hot / Top / New), `gallery_filters.py` (a feed's
+reports, erasure), `gallery_wins.py` (a Finals win on a team post), `gallery_ranking.py` (Hot / Top / New), `gallery_filters.py` (a feed's
 filters and the choices they offer), `gallery_moderation.py` (text
 filters, auto-hide, the moderator's decisions, the Discord alert) and `public_identity.py`
 (the one place a person is shown beside public content).
@@ -1548,7 +1553,16 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team; `is_debuffer` only when true), the
   `preview_version` hash (umas and styles; part of the preview image URL) and `source_team`
   (SET_NULL, never serialized). **One post per person per event** in the database
-  (`one_gallery_post_per_author_cm` / `_loh`). Plan columns (`0144`): `plan_snapshot` (JSON,
+  (`one_gallery_post_per_author_cm` / `_loh`). **A Finals win** (`0191`, `gallery_wins.py`,
+  `notes/gallery-winner-plan.md`): `winning_uma` (SET_NULL; empty = none shown) and
+  `winning_group` (`A`, `B` or blank), the post's own copy of what its player logged in CM Runs,
+  never read live. It counts only when one of their umas won the Finals race and the placement
+  isn't 2nd or 3rd, and only for the same umas in the same styles as the post (any order; decks
+  aren't compared, since a run holds none). The player adds it, on the post or when posting, once the
+  meeting's Finals have begun; a later save of the Finals moves or removes it and never adds one, and a
+  re-post with a different uma or style removes it. It moves no date. `gallery_post_win_matches_kind`
+  holds both columns to Champions Meeting teams, and does not tie the group to the uma: deleting
+  her from the catalogue empties `winning_uma` alone, and a leftover group means nothing. Plan columns (`0144`): `plan_snapshot` (JSON,
   the plan as posted: `{"rows": [...], "ends": [...]}` (`ends` = each row's banner end when posted)
   plus `"income"` when the author chose to show it),
   the sidebar's filter values `plan_spending` / `plan_sweat` (`PlanSpending`, `PlanSweat`,

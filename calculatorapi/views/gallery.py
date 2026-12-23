@@ -2,6 +2,8 @@
 Everything about ONE gallery post, whatever gallery it is in.
 
 GET    /gallery/posts/<public_id>         the post in full            (anyone)
+PATCH  /gallery/posts/<public_id>         a plan's level or sticker, or a team's
+                                          {"show_win": true|false}    (its author)
 DELETE /gallery/posts/<public_id>         take it down                (its author)
 PUT    /gallery/posts/<public_id>/vote    vote it {"value": "up"|"down"} (signed in)
 DELETE /gallery/posts/<public_id>/vote    take the vote back          (signed in)
@@ -41,6 +43,13 @@ the counts people see, and public_identity.poster_block for the author. Never
 a username, a user id, the team's name, notes or pin, a tier order, or who
 voted, viewed or reported. A test pins the exact keys.
 
+A FINALS WIN
+------------
+A team row's `win` is null, or {"group": "A" | "B" | null} when its player
+chose to show their Champions Meeting Finals win, and `won: true` marks the
+uma who won it. Both come from the post's own columns, never from CM Runs,
+which are private (gallery_wins.py).
+
 VOTES ON THE WIRE (Henry, 2026-10-26)
 -------------------------------------
 `score` is ups minus downs, never below 0 for anyone; the ranking uses the
@@ -71,7 +80,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
-    gallery, gallery_access, gallery_ranking, guide_access, guide_gallery, plan_gallery, public_identity,
+    gallery, gallery_access, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
+    public_identity,
 )
 from calculatorapi.models import (
     GalleryComment, GalleryPost, GalleryPostKind, GallerySave, GalleryVote, PvpGuide, SupportCard, Uma, VoteValue,
@@ -81,6 +91,8 @@ from calculatorapi.views.pvp_guide import EVENT_FIELD_FOR_KIND
 
 # Kind-neutral: the same routes answer for a team and for a plan.
 NOT_FOUND = {"error": "This post isn't available any more."}
+# `show_win` was sent and is not a boolean: a client's mistake, never a player's.
+BAD_SHOW_WIN = {"error": "The win can be shown or hidden."}
 
 
 class GalleryThrottle(UserRateThrottle):
@@ -216,22 +228,31 @@ def _team_fields(post, full, known):
     pair, so an uma or card that left the catalogue is dropped
     (snapshot_for_display's rule)."""
     umas, cards = known["team"]
+    # The uma who won the Finals says so, when the player shows it, in the row
+    # and in the open team; added here and never stored in the snapshot.
     team = [
-        {**member, "cards": [card for card in member["cards"] if card["support_card"] in cards]}
+        {
+            **member,
+            "cards": [card for card in member["cards"] if card["support_card"] in cards],
+            **({"won": True} if member["uma"] == post.winning_uma_id else {}),
+        }
         for member in post.team_snapshot
         if member["uma"] in umas
     ]
-    # A debuffer's row says so (the feed draws her "D"); the key is there only
-    # when true, as in the snapshot (gallery.snapshot_from_team).
+    # A debuffer's row says so (the feed draws her "D"); this key and `won` are
+    # there only when true, as in the snapshot (gallery.snapshot_from_team).
     fields = {
         "umas": [
             {
                 "uma": member["uma"],
                 "style": member["style"],
                 **({"is_debuffer": True} if member.get("is_debuffer") else {}),
+                **({"won": True} if member.get("won") else {}),
             }
             for member in team
-        ]
+        ],
+        # The group is null when the player didn't log one.
+        "win": {"group": post.winning_group or None} if post.winning_uma_id else None,
     }
     if full:
         fields["team"] = team
@@ -389,12 +410,32 @@ def post_payload(post, viewer):
 
 
 class _LevelThrottle(GalleryThrottle):
-    """A level change counts as a publish: the same scope, so the same rate
+    """A change to a post that is up (a plan's level or sticker, a team's win)
+    counts as a publish: the same scope, so the same rate
     and the same bucket as posting (views/pvp_gallery.GalleryPublishThrottle,
     which can't be imported here without a cycle). The detail view itself is
     throttled as a read, and a throttle class applies to a whole view."""
 
     scope = "gallery_publish"
+
+
+_TOO_MANY_CHANGES = {"error": "Too many changes. Try again in a while."}
+
+
+def _show_or_hide_win(request, post):
+    """The author's PATCH on a team post, {"show_win": true | false}: their
+    Finals win, shown or taken off, answered with the post in full. The result
+    itself is never in the request (gallery_wins.py)."""
+    if not _LevelThrottle().allow_request(request, None):
+        return Response(_TOO_MANY_CHANGES, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    show_win = request.data["show_win"]
+    if not isinstance(show_win, bool):
+        return Response(BAD_SHOW_WIN, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        post = (gallery_wins.show if show_win else gallery_wins.hide)(request.user, post)
+    except gallery_wins.WinRefused as refusal:
+        return Response({"error": str(refusal)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(post_payload(post, request.user))
 
 
 def _move_level(request, post):
@@ -403,7 +444,7 @@ def _move_level(request, post):
     the post in full. A body with neither key is refused as a level change
     with no level, as it always was."""
     if not _LevelThrottle().allow_request(request, None):
-        return Response({"error": "Too many changes. Try again in a while."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        return Response(_TOO_MANY_CHANGES, status=status.HTTP_429_TOO_MANY_REQUESTS)
     data = request.data
     try:
         if "sticker" in data:
@@ -426,7 +467,7 @@ def _move_level(request, post):
 def gallery_post_detail(request, public_id):
     """GET the post; its author may PATCH `visibility` (a plan's level, with
     `confirm_public_identity` when it starts showing their name) and
-    `sticker` (a plan's, "" to remove it), or DELETE
+    `sticker` (a plan's, "" to remove it), or `show_win` (a team's), or DELETE
     it (take it down)."""
     post = _post_or_404(public_id, request.user, gated=False)
     if post is None:
@@ -441,7 +482,8 @@ def gallery_post_detail(request, public_id):
         gallery.take_down(post)
         return Response(status=status.HTTP_204_NO_CONTENT)
     if request.method == "PATCH":
-        return _move_level(request, post)
+        change = _show_or_hide_win if post.is_team and "show_win" in request.data else _move_level
+        return change(request, post)
     payload = post_payload(post, request.user)
     if post.is_guide:
         # The guide itself, in the reader's own shape, drawn for this reader
