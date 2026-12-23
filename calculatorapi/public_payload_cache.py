@@ -279,6 +279,8 @@ _IRRELEVANT_MODELS = frozenset({
     "pvpteamcomp",
     # A revision is written on every autosave of the site's guide editor.
     "pvpguiderevision",
+    # So is the open entry of the guide's changelog (served inside the guide).
+    "pvpguidechangelogentry",
     # Analytics counters. These are written on EVERY visit -- leaving them out
     # of the denylist would invalidate the cache continuously and make the whole
     # thing a no-op.

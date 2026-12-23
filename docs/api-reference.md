@@ -907,6 +907,7 @@ may hold `==highlight==` spans the client renders red.
                  "support_card": {"id": 302, "name": "Kitasan Black", "image": "url | null",
                                   "image_borderless": "url | null", "card_type": "speed", "rarity": 3}},
                 {"slot": 1, "order": 1, "is_borrow": false, "note": "or any speed", "limit_break": null, "support_card": null}]}],
+  "changelog": [{"changed_at": "ISO8601", "lines": ["Raised [[Groundwork]] from Tier 2 to Tier 1 on Front."]}],
   "skill_mentions": {"groundwork": {"id": 88, "name": "Groundwork", "description": "string", "image": "url | null",
                                      "rarity": 2, "unique_of": null, "version": "◎ gold", "tier": 2,
                                      "is_evolved": false, "versions": []}},
@@ -923,7 +924,15 @@ Each guide uma carries `apt`, its ten aptitudes as `/pvp-catalogue` sends them (
 G..S, null when not imported). The guide draws this course's distance and the row's style
 as letters on the tile.
 
-`skill_mentions` resolves every `[[Skill name]]` written in the guide's text: `{lower-case
+`changelog` is what changed in the guide, one entry per sitting of edits, newest first, the
+last 40 (`pvp_guide_changelog.py`, `data-model.md` "The guide's changelog"). `lines` are plain
+sentences with `[[Skill]]` and `((Uma))` mentions, never empty; `changed_at` is the sitting's last
+save. A line about a skill only out in Japan is left out for a reader without the skills preview,
+and an entry with no line left isn't sent. Entries made while the guide was Private or under
+construction are never here, for staff either. `[]` for a guide with none and for a player's
+community guide.
+
+`skill_mentions` resolves every `[[Skill name]]` written in the guide's text or its changelog: `{lower-case
 name: skill object}` (the same shape as `skill` above, and the same skills: JP-only ones for
 early access alone), matched ignoring case. `[[Name (inherited)]]` names a unique's inherited
 copy; the bare name is the unique. The client renders a mention it finds here as a skill chip
@@ -931,7 +940,7 @@ and any other as its plain name. A save refuses a mention that matches no skill,
 key means the skill went stale since, or is one this reader isn't sent.
 
 `uma_mentions` does the same for every `((Uma name))` in the guide's text, the style
-ranking included: `{lower-case name: {id, name, portrait, portrait_layers}}`, matched
+ranking and the changelog included: `{lower-case name: {id, name, portrait, portrait_layers}}`, matched
 ignoring case against the trainee outfits' exact names (`Uma.trainees()`, what
 `/pvp-catalogue` offers; a nickname never matches). An outfit's own brackets sit inside:
 `((Oguri Cap (Christmas)))`. The client draws a mention it finds here as her framed
@@ -1065,9 +1074,10 @@ accounts only; players' own guides are "Community guides" above); a guide
 the caller may not edit answers the public route's `404 {"error": "Guide not found"}`,
 and the list and create routes answer `403 {"error": "Only guide editors can do that."}`
 to a signed-in non-staff account. Every write
-leaves a `PvpGuideRevision` with its author (`pvp_guide_revisions.record`). Throttles:
-`guide_editor` (1200/hour) on the document (GET and PUT), `guide_editor_action` (60/hour) on
-create and the actions.
+leaves a `PvpGuideRevision` with its author (`pvp_guide_revisions.record`), except the
+changelog's, whose trail is in its entry. Throttles:
+`guide_editor` (1200/hour) on the document (GET and PUT), `guide_editor_action` (60/hour)
+on create and the actions, `guide_editor_changelog` (300/hour) on both changelog routes.
 
 | Route | Body | Answer |
 |---|---|---|
@@ -1079,11 +1089,36 @@ create and the actions.
 | `DELETE /pvp-guides/<id>` | | `204`; `400` for a Supporters or Public guide (make it Private first) |
 | `GET /pvp-guides/<id>/revisions` | | `[{number, saved_at, by, is_you, source, counts}]`, newest first; `by` is the author's handle (never a display name) or `null` |
 | `GET /pvp-guides/<id>/revisions/<n>` | | `{number, source, saved_at, document}` |
+| `GET /pvp-guides/<id>/changelog` | | `{entries: [entry]}` (below), newest first, the last 100 |
+| `PATCH /pvp-guides/<id>/changelog/<entry_id>` | any of `{reword: {key, text}, hide: [key], show: [key], is_hidden}`, JSON only | the entry. `400 {error, errors}`; `404 {"error": "That entry isn't there any more."}` for another guide's entry, a held one, or one whose changes came to nothing |
 | `POST /pvp-guides/<id>/actions/copy-from` | `{source, sections?, preview?}` | `{counts}` on a preview (nothing written); `{counts, document, guide}` applied |
 | `POST /pvp-guides/<id>/actions/track-greens` | `{preview?}` | `{add, already, problems}` on a preview, each skill `{id, name, version, image}`; `{added, document, guide}` applied |
 
 `preview` defaults to `true` on every action. The actions apply to the SAVED guide: the
 client flushes its autosave first and replaces its copy with the answer.
+
+**A changelog entry**, as an editor is told it (`pvp_guide_changelog.for_editor`):
+
+```json
+{ "id": 31, "changed_at": "2026-12-03T14:05:00Z", "audience": "public", "is_hidden": false,
+  "lines": [{"key": "skill:front:speed:88", "text": "Groundwork is a must now.",
+             "automatic": "Raised [[Groundwork]] from Tier 2 to Tier 1 on Front.", "hidden": false}] }
+```
+
+`audience` is `"public"` or `"internal"` (made while the guide was Private or under construction,
+never sent to a reader). A `held` entry isn't listed: its lines are worked out when the guide is
+finished again. `is_hidden` is a deleted entry and `hidden` a deleted line, both still listed here
+and never sent with the guide. `text` is what readers get, `automatic` the site's own wording.
+Nothing names who edited it.
+
+- **`reword`**: up to 300 characters on one line; blank, or the automatic wording itself, brings the
+  automatic wording back. A `[[Skill]]` or `((Uma))` that matches nothing is a 400 on `reword.text`
+  with the document's own sentence.
+- **`hide` / `show`** take the `key`s of the entry's lines as they are now. **Deleting a rolled-up line**
+  (`many:skill:front`, "Changed 9 skills on Front.") deletes each line under it, so the answer lists
+  those nine, each `hidden`, in its place; `show` with their keys brings the one line back.
+- A key the entry doesn't have (the guide was saved since) is a 400 on it, and nothing is written.
+- **The guide's version doesn't move**, so an open editor can still save. The reader's page changes at once.
 
 **The document** (`pvp_guide_document.py`), both ways:
 

@@ -532,6 +532,8 @@ class ReadingTests(WritingFixture):
         self.assertTrue(jp["uses_translation"])
         self.assertNotIn("admin_comments", all_keys(response.data))
         self.assertNotIn("source_guide", all_keys(response.data))
+        # A player's guide keeps no saves, so it has no changelog.
+        self.assertEqual(guide["changelog"], [])
 
     def test_an_uma_that_left_the_catalogue_drops_out(self):
         public_id = self.posted()
