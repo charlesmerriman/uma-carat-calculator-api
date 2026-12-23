@@ -1295,6 +1295,12 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   player is ranked: a `PositiveIntegerField`, `0147`), for one
   event through the `PvpTeam` FK pair and XOR (`exactly_one_pvp_run_event`). The shape is
   `pvp_run_stage_shape`; it spells out `isnull=False` because a CHECK passes on NULL.
+  `finals_league` (`graded` / `open`, `0196`) is the league the final was run in, a Champions
+  Meeting only: the Finals title depends on league, group and place together. Blank = the
+  player hasn't said, and every final from before `0196` is blank (nothing was guessed). A
+  day's ticket can't have one (`pvp_run_league_final_only`, a constraint of its own so the
+  live table never went without the shape rule); a LoH's is refused by `pvp_runs.py`. A `PUT`
+  that leaves the key out keeps it, so a tab on an older build can't blank it.
   One row per slot is a PAIR of partial unique constraints per rule (one per event FK),
   since NULLs never collide. `note` (120). `skipped` (a day's ticket only, also in
   `pvp_run_stage_shape`; `0118`): the player's word that the races the ticket does not list

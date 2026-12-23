@@ -1924,7 +1924,7 @@ auto-save is idempotent; every query is scoped to the caller.
 | `GET /pvp-runs` | | every run the caller logged in every event, grouped by event (the Collection's CM history); each run names its `kind` and `event` |
 | `GET /pvp-runs/<kind>/<event_id>` | | every run the caller logged for the event, days first, then the final |
 | `PUT /pvp-runs/<kind>/<event_id>/day/<d>/ticket/<t>` | `{runners?, races?, note?, skipped?, team?}` | the run. Creates it on the first save; replaces its runners and races after. `team`: the caller's team it was filled from; left out keeps the link, `null` drops it |
-| `PUT /pvp-runs/<kind>/<event_id>/final` | `{runners?, races?, finals_group?, placement?, note?}` | the run. On LoH this is the Top 96: `{runners?, placement?, note?}`, no races |
+| `PUT /pvp-runs/<kind>/<event_id>/final` | `{runners?, races?, finals_league?, finals_group?, placement?, note?}` | the run. `finals_league`: `graded` / `open`, a Champions Meeting only; left out keeps what is stored, `""` clears it. On LoH this is the Top 96: `{runners?, placement?, note?}`, no races |
 | `DELETE` either path | | `204`, also when nothing was logged there |
 | `PUT /pvp-runs/<kind>/<event_id>/slots` | `{slots: [{stage, day?, ticket?, run}]}` | the event's runs afterwards, as the `GET` returns them. Writes or clears many slots, all or nothing (below) |
 
@@ -1932,7 +1932,7 @@ A run, out (a `PUT` body is the part the URL does not already say):
 
 ```json
 { "kind": "cm", "event": 21, "stage": "day", "day": 1, "ticket": 2,
-  "finals_group": "", "placement": null, "note": "", "skipped": false, "team": 7,
+  "finals_league": "", "finals_group": "", "placement": null, "note": "", "skipped": false, "team": 7,
   "runners": [{"position": 0, "uma": 41, "style": "front", "is_debuffer": false, "trained_uma": null}],
   "races": [{"race": 1, "winner": 0, "places": [{"position": 0, "place": 1, "loss_reason": ""}], "lost_to": null, "lost_to_style": ""},
             {"race": 2, "winner": null, "places": [], "lost_to": 61, "lost_to_style": ""}],
@@ -1961,7 +1961,8 @@ unknown kind, event, day or ticket is **`404`**. **`400 {"error": "<one
 sentence>"}`** for: more than 3 runners or two in one spot, the team rules on the lineup
 (the same uma twice, two outfits of one character, an unknown uma; shared through
 `pvp_teams.check_lineup`), more than 5 races (1 in a final) or the same race twice, a
-winner in a spot with no runner, a group or placement on a day's ticket, a placement
+winner in a spot with no runner, a league, group or placement on a day's ticket, a league or
+group on a League of Heroes, a placement
 outside 1..3 (a LoH Top 96: 1..1,000,000, since every player is ranked), a note over 120 characters, `skipped` on the final or on a ticket with all 5
 races listed. A refused `PUT` leaves the slot as it was.
 
