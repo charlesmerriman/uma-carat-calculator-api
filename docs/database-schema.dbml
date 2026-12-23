@@ -111,6 +111,8 @@ Table calculatorapi_userplannedbanner as UserPlannedBanner {
   tickets_to_use smallint [null, note: 'At most this many matching tickets pay for the row. Null = automatic (follows spend_tickets_on_banners).']
   paid_carat_use varchar(8) [null, note: 'none / discount / all; overrides the two paid-pull toggles. Null = follow them. Ignored on step-ups.']
   pulls_already_made smallint [not null, note: 'Django default: 0. Pulls already made on the live banner; move the 200-pull exchange only. Blanked on a cross-account copy.']
+  free_pulls_left smallint [null, note: 'How many of the banner\'s free pulls the player still has. Null = all of them, 0 = none. Blanked to null on a cross-account copy.']
+  daily_pulls_to_use smallint [null, note: 'At most this many daily paid pulls on the row. Null = one per day of the banner.']
   excluded_from_projection boolean [not null, note: 'Django default: False. The row spends nothing and leaves the share totals.']
 
   indexes {
@@ -150,6 +152,22 @@ Table calculatorapi_userplannedpurchase as UserPlannedPurchase {
   }
 
   Note: 'Django model: calculatorapi.UserPlannedPurchase. Source: calculatorapi/models/user_planned_purchase.py. At most one selector target may be set; neither is valid for an unchosen target or a carat pack.'
+}
+
+Table calculatorapi_usercampaignnote as UserCampaignNote {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  income_profile_id bigint [null, note: 'NULL = the account\'s own notes; set = that stats block\'s. Django on_delete: CASCADE.']
+  anniversary_event_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  note text [not null, note: 'Owner-only free text; 1,000-char cap enforced by the serializer. An empty note is no row.']
+
+  indexes {
+    user_id
+    income_profile_id
+    anniversary_event_id
+  }
+
+  Note: 'Django model: calculatorapi.UserCampaignNote. Source: calculatorapi/models/user_campaign_note.py. What a player wrote on a campaign, one per campaign per stats block. Public only on a Library post whose author ticked notes and purchases. Partial unique index one_account_note_per_campaign: UNIQUE ("user_id", "anniversary_event_id") WHERE "income_profile_id" IS NULL. Partial unique index one_profile_note_per_campaign: UNIQUE ("income_profile_id", "anniversary_event_id") WHERE "income_profile_id" IS NOT NULL.'
 }
 
 Table calculatorapi_userstepupselection as UserStepUpSelection {
@@ -951,6 +969,7 @@ Table calculatorapi_pvprun as PvpRun {
   day smallint [null, note: 'Set for a day, NULL for the final.']
   ticket smallint [null]
   finals_group varchar(1) [not null, note: 'A | B | blank; the final only.']
+  finals_league varchar(6) [not null, default: '', note: 'graded | open | blank (not said); a CM final only.']
   placement integer [null, note: 'The final only. CM: 1..3. LoH: 1..1,000,000.']
   note varchar(120) [not null]
   skipped boolean [not null, note: 'Django default: False.']
@@ -2391,6 +2410,9 @@ Ref: AttentionDismissal.dismissed_by_id > CustomUser.id
 Ref: LabScript.saved_by_id > CustomUser.id
 Ref: UserPlannedBanner.plan_id > Plan.id
 Ref: UserPlannedPurchase.income_profile_id > IncomeProfile.id
+Ref: UserCampaignNote.user_id > CustomUser.id
+Ref: UserCampaignNote.income_profile_id > IncomeProfile.id
+Ref: UserCampaignNote.anniversary_event_id > AnniversaryEvent.id
 Ref: ChampionsMeeting.course_id > RaceCourse.id
 Ref: LeagueOfHeroes.course_id > RaceCourse.id
 Ref: PvpSkillRecommendation.skill_id > Skill.id
@@ -2416,6 +2438,7 @@ TableGroup Accounts_and_Plans {
   SocialAccount
   UserPlannedBanner
   UserPlannedPurchase
+  UserCampaignNote
   UserStepUpSelection
   PvpTeam
   PvpTeamMember

@@ -389,6 +389,9 @@ erDiagram
     UserPlannedPurchase }o--|| AnniversaryEventProduct : "product"
     UserPlannedPurchase }o--o| Uma : "target_uma"
     UserPlannedPurchase }o--o| SupportCard : "target_support"
+    UserCampaignNote }o--|| CustomUser : "user"
+    UserCampaignNote }o--o| IncomeProfile : "income_profile"
+    UserCampaignNote }o--|| AnniversaryEvent : "anniversary_event"
 ```
 
 ---
@@ -546,6 +549,7 @@ An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the acti
 | Carats, tickets, selector tickets, shards, crystals, ranks | `CustomUser`, or an `IncomeProfile` the account owns | facts about the person (or about their other game account) |
 | The income toggles | same row as the balances | income side |
 | `UserPlannedPurchase` | the same stats block as the balances (`income_profile`, nullable) | money the person spends; it feeds income, so it follows the income it feeds |
+| `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
 | `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its pick only dates a step-up row's reserved copies) |
 
 So the same plan projected for two people gives two different answers, which is the point.
@@ -594,6 +598,12 @@ toggles), `pulls_already_made` (count, default 0) and `excluded_from_projection`
 numbers. Three are choices and copy everywhere. `pulls_already_made` is a fact about the
 author's game account, so `copy_plan()` blanks it across accounts like `note`, and the
 guest copy's whitelist leaves it out. An excluded row also drops out of `plan_totals()`.
+
+Migration `0192` adds two more, both nullable, with null meaning what every row did before.
+`free_pulls_left` (how many of the banner's free pulls the player still has; null = all, 0 =
+none) is a fact, so it follows `pulls_already_made`: blanked to null across accounts, never
+in a shared plan or a post. `daily_pulls_to_use` (at most this many daily paid pulls; null =
+one per day of the banner) is a choice and copies everywhere, like `tickets_to_use`.
 
 Accepted consequence: purchases are shared by every plan that reads the same stats block.
 A pack planned to fund a step-up in one plan still credits its carats while another plan
@@ -686,7 +696,7 @@ their device holds one set of stats, so taking the owner's costs them their own 
 2026-10-12; an account copy needs no such choice, its seeded profile sits beside the
 account's numbers and touches nothing). That is the
 one place the owner's full resources leave an account, and only for a plan its owner shared
-them on. The count can be
+them on (a Library post can show parts of them, each behind its own box). The count can be
 inflated by a script hitting that route; the `public_plan_copy` throttle caps the rate, not
 the intent, which is acceptable for a number that is social proof.
 
@@ -764,6 +774,28 @@ credits. `attach_income_profile` copies the purchases the plan sees today onto t
 profile (including selector picks), the same way it copies the stats, so flipping the
 toggle changes nothing on screen. A Duplicate shares the pointer and so shares the
 purchases. Step-up picks stay on the account: they change no rate.
+
+### `UserCampaignNote`: a note on a campaign, beside its purchases
+
+Migration `0191`. One row is what a player wrote about one `AnniversaryEvent` on the
+Selectors page: `user`, `income_profile` (null is the account's own), `anniversary_event`,
+`note` (1,000 characters, the banner note's `NOTE_MAX_LENGTH`, checked by the serializer).
+A campaign has no row of the user's own to put a column on, hence a table.
+
+- **It follows the stats block exactly as purchases do**: `plans.purchase_scope()` decides
+  whose notes a plan reads and saves, `attach_income_profile` copies them, the profile's
+  `CASCADE` takes them.
+- **One note per campaign per block takes two constraints**, `one_account_note_per_campaign`
+  (`user`, campaign, where the profile is null) and `one_profile_note_per_campaign`
+  (`income_profile`, campaign, where it isn't). SQL never counts two NULLs as equal, so one
+  constraint over all three columns would not hold for the account's own notes.
+- **An empty note is no row.** `views/user_campaign_note.py` matches rows by campaign, not
+  by row id, so its save is its own function rather than `replace_user_rows`.
+- **Private text.** Only its owner is ever sent it. `attach_income_profile` leaves the notes
+  behind when the seed plan is another person's, even with `share_stats` and `share_notes`
+  on, and no share route carries them. A Library post does only when its author ticks both
+  notes and purchases (`plan_gallery.posted_purchases`). The admin page shows whose note is on which
+  campaign and never the text. It is in `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
 
 ### `UserPlannedBanner` — exactly-one check constraint
 
@@ -1127,10 +1159,12 @@ erDiagram
   meant. `is_published` left the model in `0185` (Django's state only: the column stays,
   with a database default of false, for the release before it); a later release drops the
   column (`notes/guide-visibility-plan.md`, PR 3).
-- **`has_guide`, `guide_visibility`, `guide_tools_public`** on both race serializers are
-  annotations over the guide (`views.pvp_guide.annotate_has_guide`). That is why
-  `PvpGuide` is NOT in `public_payload_cache._IRRELEVANT_MODELS` while its seven children
-  are.
+- **`has_guide`, `guide_visibility`, `guide_tools_public`, `guide_under_construction`** on
+  both race serializers are annotations over the guide
+  (`views.pvp_guide.annotate_has_guide`). That is why `PvpGuide` is NOT in
+  `public_payload_cache._IRRELEVANT_MODELS` while its seven children are. The last one lets
+  the early-access card say a Supporters guide is unfinished; it is the only fact of the
+  guide's own content a refused reader is sent.
 - **`merge_duplicate_umas` / `_support_cards`** re-point the uma and card FKs here like
   any other; a re-point that would collide with one of the unique constraints is dropped,
   as the command does everywhere.
@@ -1164,17 +1198,52 @@ rows. Two things ride on it:
   `save()` on every autosave would drop the whole payload, the 2026-09-23 shape.
   A new visibility (`pvp_guide_editing.set_visibility`) invalidates by hand; it records a
   `publish` revision when the guide ends up out of draft and `unpublish` when it goes
-  back to Private.
+  back to Private. A save that flips `under_construction` on a guide out of draft
+  (`save_document`) invalidates too, on commit; every other save leaves the payload alone.
 - **`PvpGuideRevision`** (`models/pvp_guide_revision.py`): one row per save, `document`
   (the same JSON), `author` (SET_NULL; the handle is all the editor shows), `source`
   (`site`, `admin`, `sheet`, `copy`, `track_greens`, `restore`, `publish`, `unpublish`,
   `limit_breaks`), `counts`, `saved_at`; unique `(guide, number)`. Written by EVERY path that
-  writes a guide (the site, `PvpGuideAdmin.save_related`, the actions, publish,
+  writes a guide's content (the site, `PvpGuideAdmin.save_related`, the actions, publish,
   `convert_deck_limit_breaks`), so both editors share one history. Site saves by one
   author within ten minutes **coalesce** into one row; the last 40 per guide are
   kept plus every `publish` row (`pvp_guide_revisions.KEEP`). PRIVATE
   (`content_snapshot.PRIVATE_MODELS`) and in `_IRRELEVANT_MODELS`. A restore is a `PUT` of an
   old revision's document.
+- **`PvpGuideChangelogEntry`** (`models/pvp_guide_changelog.py`, `0195`): the guide's changelog,
+  below.
+
+#### The guide's changelog (2026-12-23)
+
+`pvp_guide_revisions.record` hands every save to `pvp_guide_changelog.note` with the guide as it
+was (the last revision's document, before it is overwritten) and as it is. An entry is **one
+sitting**: saves less than 1 hour apart, 24 hours at most, whoever makes them. Each save compares
+the guide before the sitting (`baseline`) with the guide now, so a change undone leaves no line.
+What is compared and how it reads is `pvp_guide_changes.py`.
+
+- **`audience`**: `public` compares one finished guide (not Private, not under construction) with
+  another. When a guide stops being finished, its open entry (or a new one) becomes `held` and
+  keeps its `baseline`; when it is finished again, that entry is worked out from there, dated now
+  and made public. What happens in between is `internal`, which never becomes public. A guide's
+  first finished version makes no public entry.
+- **`baseline`** is set while an entry is open and emptied when it closes, so a guide stores two at
+  most (one held, one open); a unique constraint keeps one open entry per audience.
+- **`changes`** holds facts (ids and values), never sentences: they are written for each reader.
+  **`edits`** (`{key: {"text", "hidden", "at"}}`, `at` being when), `edited_by` (who last) and
+  `is_hidden` (the whole entry deleted) are what an editor did to it, through
+  `PATCH /pvp-guides/<id>/changelog/<entry_id>` (`pvp_guide_changelog.edit_entry`, `api-reference.md`). When a sitting is worked out again, a rewording is dropped if its
+  line's facts changed, a deletion stays, and an edit whose line is gone goes.
+- **A deleted roll-up is stored on the lines under it**, never on its own `many:` key: a reader
+  without the skills preview may see too few of them for a roll-up, and would be shown the single
+  lines. Its rewording does stay on the `many:` key, so such a reader gets the automatic single lines.
+- **It never costs a save**: `note` runs in its own savepoint and a failure is logged.
+- **Only `public_entries` goes out with a guide**, in the cached body. Held and internal entries
+  are never in it. A change to an entry outside a save must take the guide row's lock first (an
+  autosave rewrites the same columns), call `pvp_guide_cache.invalidate()` once committed, and must
+  not raise the guide's version, or the open editor's next autosave is refused. So it leaves no
+  `PvpGuideRevision` either. A held entry that is let go is shown, even if an editor had deleted it.
+- PRIVATE (`content_snapshot.PRIVATE_MODELS`: it names an editor) and in `_IRRELEVANT_MODELS`
+  (written on every autosave). No admin page.
 
 **Who may edit** is `pvp_guide_editing.can_edit`: an active STAFF account, nobody else
 (owner, 2026-10-21; the content-editor permission alone does not count). `GET /account`
@@ -1226,6 +1295,12 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   player is ranked: a `PositiveIntegerField`, `0147`), for one
   event through the `PvpTeam` FK pair and XOR (`exactly_one_pvp_run_event`). The shape is
   `pvp_run_stage_shape`; it spells out `isnull=False` because a CHECK passes on NULL.
+  `finals_league` (`graded` / `open`, `0196`) is the league the final was run in, a Champions
+  Meeting only: the Finals title depends on league, group and place together. Blank = the
+  player hasn't said, and every final from before `0196` is blank (nothing was guessed). A
+  day's ticket can't have one (`pvp_run_league_final_only`, a constraint of its own so the
+  live table never went without the shape rule); a LoH's is refused by `pvp_runs.py`. A `PUT`
+  that leaves the key out keeps it, so a tab on an older build can't blank it.
   One row per slot is a PAIR of partial unique constraints per rule (one per event FK),
   since NULLs never collide. `note` (120). `skipped` (a day's ticket only, also in
   `pvp_run_stage_shape`; `0118`): the player's word that the races the ticket does not list
@@ -1256,6 +1331,13 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   fact win rates read. `PvpRunRace.lost_to_uma` / `lost_to_style` name the uma that won a
   loss (`pvp_run_lost_to_only_on_loss`), the style again only from a replay; never another
   player's name, account or build.
+- **Two things can leave these tables**, each when the player asks: a Champions Meeting Finals
+  win, and the posted team's win rates there, copied onto their own gallery post
+  (`gallery_wins.py`, "The gallery" below). Every save or clear of a Champions Meeting's runs ends in
+  one `gallery_wins.sync`, called by `pvp_runs.write_run`, `clear_run` and `write_slots` inside
+  their transaction, so the copy follows a correction. Once per request, not per slot: a bulk
+  write would count the same runs up to 17 times. Not a signal: a save recreates the runners and
+  races, and a signal would read half of one.
 - Day and ticket limits per kind are constants (`PVP_RUN_DAYS`, `PVP_RUN_TICKETS`), checked
   in `pvp_runs.py`, not the database. The lineup obeys the team rules through
   `pvp_teams.check_lineup`.
@@ -1487,7 +1569,8 @@ not having trained her.
 `models/gallery.py`, all PRIVATE (`content_snapshot.PRIVATE_MODELS`) and on
 `public_payload_cache._IRRELEVANT_MODELS`, so a vote or a comment never rebuilds
 `/calculator-data`. The rules live in `gallery.py` (posting, votes, views, copies, comments,
-reports, erasure), `gallery_ranking.py` (Hot / Top / New), `gallery_moderation.py` (text
+reports, erasure), `gallery_wins.py` (a Finals win and win rates on a team post), `gallery_ranking.py` (Hot / Top / New), `gallery_filters.py` (a feed's
+filters and the choices they offer), `gallery_moderation.py` (text
 filters, auto-hide, the moderator's decisions, the Discord alert) and `public_identity.py`
 (the one place a person is shown beside public content).
 
@@ -1544,9 +1627,31 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team; `is_debuffer` only when true), the
   `preview_version` hash (umas and styles; part of the preview image URL) and `source_team`
   (SET_NULL, never serialized). **One post per person per event** in the database
-  (`one_gallery_post_per_author_cm` / `_loh`). Plan columns (`0144`): `plan_snapshot` (JSON,
+  (`one_gallery_post_per_author_cm` / `_loh`). **A Finals win** (`0193`, `gallery_wins.py`,
+  `notes/gallery-winner-plan.md`): `winning_uma` (SET_NULL; empty = none shown) and
+  `winning_group` (`A`, `B` or blank), the post's own copy of what its player logged in CM Runs,
+  never read live. It counts only when one of their umas won the Finals race and the placement
+  isn't 2nd or 3rd, and only for the same umas in the same styles as the post (any order; decks
+  aren't compared, since a run holds none). The player adds it, on the post or when posting, once the
+  meeting's Finals have begun; a later save of the Finals moves or removes it and never adds one, and a
+  re-post with a different uma or style removes it. It moves no date. `gallery_post_win_matches_kind`
+  holds both columns to Champions Meeting teams, and does not tie the group to the uma: deleting
+  her from the catalogue empties `winning_uma` alone, and a leftover group means nothing.
+  **Win rates** (`0194`): `run_record`, nullable JSON, `{"races": 20, "umas": [{"uma", "wins"}]}` in
+  the team's order, null = none shown. The same kind of copy, by a choice of its own: every race
+  logged for that meeting, tickets and the Finals, by a lineup with the post's umas and styles (any
+  order). A loss is a race nobody on the team won; a race not logged or skipped isn't counted; the
+  Finals placement isn't read. One logged race is enough, with no Finals to wait for. Any later
+  save of that meeting's runs counts it again, and the last race going takes it off. A re-post that
+  doesn't name `show_win_rates` keeps it for the same umas and styles only, even if the new team has
+  races of its own. No check constraint, since it is JSON. Plan columns (`0144`): `plan_snapshot` (JSON,
   the plan as posted: `{"rows": [...], "ends": [...]}` (`ends` = each row's banner end when posted)
-  plus `"income"` when the author chose to show it),
+  plus `"income"` when the author chose to show it, `"resources"` (what they held when posting)
+  when they chose to show that, and `"purchases"`, `"step_up_picks"` and,
+  with notes ticked too, `"campaign_notes"` when they chose to show their selectors and packs:
+  catalogue ids, choices and note text, for campaigns not ended when posted. The purchases and
+  notes are `plans.purchase_scope()`'s; the step-up picks are the account's, whichever plan is
+  posted, as on the Selectors page),
   the sidebar's filter values `plan_spending` / `plan_sweat` (`PlanSpending`, `PlanSweat`,
   blank for "not said"), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
   `plan_guide` "Guide", `oshi` "Oshi Player", blank for none; what the post is FOR, one at
@@ -1565,10 +1670,11 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   rules are `plan_gallery.py`: posting (`publish_plan`, at most `PLAN_POST_CAP` = 5 plan
   posts per person in the Library and `PLAN_POST_TOTAL_CAP` = 10 at every level),
   `set_visibility` (joining the Library restarts `published_at` once: `listed_at`, filled for the posts before it by `0160`), the income whitelist (`POSTED_INCOME_FIELDS`,
-  what the Average Monthly Income tiles read, never a balance), the range (`range_for`: the
+  what the Average Monthly Income tiles read, never a balance), the balance whitelist
+  (`POSTED_BALANCE_FIELDS`, posted only with its own box ticked), the range (`range_for`: the
   newest scenario started by the plan's last banner's end), and the feed. **Two copy counts,
   never mixed**: `Plan.copy_count` is copies through a share link, `GalleryPost.copy_count`
-  copies of the post (`plans.plan_from_snapshot`, which never brings the author's income).
+  copies of the post (`plans.plan_from_snapshot`, which never brings the author's income, balances or purchases).
   **The feed's order is remembered** for 60 seconds per sort in the `gallery` cache (ids with
   their five filter values, filtered in memory per request); it decides order only, since every
   page is fetched through `gallery.visible_posts()`, and publishing forgets it. See
@@ -1988,7 +2094,7 @@ use it, and a kind in use can't be deleted (`EventKind.delete()` raises `Protect
 | `other_rewards` | JSON, `[{"label", "amount"}]`: what the planner never counts. Kept for the record |
 | `in_income` | Whether the planner counts the row's rewards as income ("counts in the planner"). Default off |
 | `sheet_key` | Which Carat Data Sheet row made it, from the one-time import; unique when set, blank on every other row |
-| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind, or has a picture (its own or its kind's) and its kind's `pictures_show` is on. Yes and no are an editor's choice |
+| `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind, or has a picture (its own or its kind's) and its kind's `pictures_show` is on. Yes and no are an editor's choice. What only the automatic rule hides, a reader can switch on by its kind in the Timeline's filter (`optional_story_event_data`); a No never leaves the server |
 | `jp_link`, `global_link`, `extra_links`, `editor_notes` | `SourceNotes`, as on banner windows: for the team, never public |
 
 **A mission row's `game_id` is the game's campaign id** (PR 10, `calculatorapi/campaign_import.py`):

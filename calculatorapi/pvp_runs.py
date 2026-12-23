@@ -15,7 +15,7 @@ views/pvp_run.py.
 
 from django.db import IntegrityError, transaction
 
-from calculatorapi import pvp_teams, trained_umas
+from calculatorapi import gallery_wins, pvp_teams, trained_umas
 from calculatorapi.models import (
     PVP_FINAL_PLACEMENTS,
     PVP_FINAL_RACES,
@@ -94,7 +94,7 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
     view's validated body: runners, races, finals_group, placement, note,
     skipped, and `team` when the client names the team it filled the ticket
     from (left out: the link stays as it is, so an older client's race saves
-    never drop it; null: no team).
+    never drop it; null: no team). `finals_league` left out is kept the same way.
 
     The link lasts while the ticket holds that team's lineup (models/pvp_run.py).
     A veteran picked on an unraced ticket that otherwise holds its team goes
@@ -108,14 +108,18 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
     """
     check_slot(kind, day, ticket)
     event = pvp_teams.resolve_event(kind, event_id)
-    return _write_slot(user, kind, event, day, ticket, data)
+    with transaction.atomic():
+        run = _write_slot(user, kind, event, day, ticket, data)
+        _update_gallery_post(user, event, finals_saved=day is None)
+    return run
 
 
 def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
     """write_run for a slot already checked, in an event already resolved
     (`event` is resolve_event()'s {fk: event}). THE rules and the save for one
     ticket: write_run and write_slots both end here, so a ticket saved in a
-    bulk write passes exactly what a ticket saved on its own passes."""
+    bulk write passes exactly what a ticket saved on its own passes. The caller
+    ends its own transaction with _update_gallery_post."""
     is_final = day is None
     runners, races = data["runners"], data["races"]
 
@@ -125,11 +129,13 @@ def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-ma
     lost_to = _lost_to_umas(races)
     umas = pvp_teams.check_lineup([runner["uma"] for runner in runners])
     veterans = trained_umas.check_links(user, runners)
-    if not is_final and (data.get("finals_group") or data.get("placement") is not None):
-        raise RunRefused("Only the final has a group and a placement.")
+    if not is_final and (
+        data.get("finals_group") or data.get("finals_league") or data.get("placement") is not None
+    ):
+        raise RunRefused("Only the final has a league, a group and a placement.")
     placement = data.get("placement")
     if is_final and kind == "loh":
-        if races or data.get("finals_group"):
+        if races or data.get("finals_group") or data.get("finals_league"):
             raise RunRefused("A League of Heroes placement keeps your team, the placement and a note.")
         if placement is not None and not 1 <= placement <= PVP_LOH_MAX_PLACEMENT:
             raise RunRefused(f"A League of Heroes placement is 1st to {PVP_LOH_MAX_PLACEMENT:,}th.")
@@ -166,14 +172,37 @@ def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-ma
         )
         _write_races(run, races, stored, lost_to, positions)
         run.finals_group = data.get("finals_group", "")
+        # Left out = kept, so a tab opened before the league existed can't
+        # blank it with its next save. An explicit "" clears it.
+        if "finals_league" in data:
+            run.finals_league = data["finals_league"]
         run.placement = placement
         run.note = data.get("note", "")
         run.skipped = skipped
-        unraced = not races and not skipped and placement is None and not run.finals_group
+        # The run's league, not the body's: a kept one counts as logged too.
+        # The same rule as pvp_teams.unraced_runs.
+        unraced = (
+            not races and not skipped and placement is None and not run.finals_group and not run.finals_league
+        )
         _follow_or_unlink(run, runners, unraced)
         # Saved even with no column changed, so updated_at says "edited now".
-        run.save(update_fields=["finals_group", "placement", "note", "skipped", "team", "updated_at"])
+        run.save(update_fields=[
+            "finals_group", "finals_league", "placement", "note", "skipped", "team", "updated_at",
+        ])
     return run
+
+
+def _update_gallery_post(user, event, *, finals_saved):
+    """After runs of a Champions Meeting are saved or cleared, the win and the
+    win rates the player shows on their gallery post are brought in line, in
+    the same transaction. Nothing is ever added (gallery_wins.sync).
+
+    Once per request, after its last slot, and never from _write_slot: a bulk
+    write would count the same runs up to 17 times, could drop win rates
+    halfway through a list that puts the races back, and would hold the post's
+    lock while still waiting for a run's (gallery_wins.py, "LOCKS")."""
+    if "champions_meeting" in event:
+        gallery_wins.sync(user, event["champions_meeting"].id, finals_saved=finals_saved)
 
 
 # `team` left out of a PUT: the link stays as it is.
@@ -343,7 +372,9 @@ def clear_run(user, kind, event_id, *, day=None, ticket=None):
     the view answers 204 either way, so a double tap is harmless."""
     check_slot(kind, day, ticket)
     event = pvp_teams.resolve_event(kind, event_id)
-    _clear_slot(user, event, day, ticket)
+    with transaction.atomic():
+        _clear_slot(user, event, day, ticket)
+        _update_gallery_post(user, event, finals_saved=day is None)
 
 
 def _clear_slot(user, event, day, ticket):
@@ -423,4 +454,5 @@ def write_slots(user, kind, event_id, writes):
                 raise SlotRefused(day, ticket, "That ticket isn't in this event.") from missing
             except (RunRefused, trained_umas.VeteranRefused) as refusal:
                 raise SlotRefused(day, ticket, str(refusal)) from refusal
+        _update_gallery_post(user, event, finals_saved=(None, None) in seen)
     return _event_runs(user, event)

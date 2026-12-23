@@ -24,8 +24,8 @@ GENERATION_KEY = "course-zones:generation"
 # v4: `paths`, the chain bound and the backstretch (the skill pass);
 # v5: `placing` (course-map-feedback-plan.md, lane A); v6: a speed skill's
 # `speed_kind` and `spurt.speed_useful` (lane B); v7: `effect_words`, and an
-# accel's part of `useful` stretched by the course's length.
-ZONES_KEY = "course-zones:v7:{generation}:{course_id}"
+# accel's part of `useful` stretched by the course's length; v8: `instant`.
+ZONES_KEY = "course-zones:v8:{generation}:{course_id}"
 CACHE_TTL_SECONDS = 1800
 
 _RELEVANT_MODELS = frozenset({"racecourse", "skill"})

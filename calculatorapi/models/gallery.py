@@ -34,6 +34,15 @@ another). What stops that being gamed now: the post says "Edited" whenever
 earlier version", and the ranking ages a post from `published_at`, so a
 re-post is never a bump (gallery_ranking.py).
 
+A FINALS WIN, IF ITS PLAYER SHOWS IT
+------------------------------------
+`winning_uma` and `winning_group` are the post's own copy of a Champions
+Meeting Finals win, taken from the player's private CM Runs when they ask for
+it. Columns beside the snapshot, never a key inside it, so the frozen team
+stays equal to itself and nothing that copies or counts teams meets a win.
+`run_record` is the same kind of copy for a second choice, the umas' win rates.
+gallery_wins.py is the only writer of all three.
+
 THREE LEVELS, FOR A PLAN (notes/pull-plan-database-plan-3.md)
 -------------------------------------------------------------
 `visibility` says who may read a post: `public` (listed in its gallery, the
@@ -69,8 +78,10 @@ from .league_of_heroes import LeagueOfHeroes
 from .plan import Plan
 from .pvp_community_guide import PvpCommunityGuide
 from .pvp_guide import PvpStyle
+from .pvp_run import PvpFinalsGroup
 from .pvp_team import PvpTeam
 from .scenario import Scenario
+from .uma import Uma
 
 # The one line of public text a post carries. The team's own name stays
 # private: a post never shows it.
@@ -289,11 +300,36 @@ class GalleryPost(models.Model):
         related_name="gallery_posts",
     )
 
+    # The uma who won the player's Finals, when they chose to show it
+    # (gallery_wins.py); empty means no win is shown. The uma and never her
+    # spot in the snapshot: an uma who leaves the catalogue is dropped from the
+    # row, and a spot could then point at the wrong one. SET_NULL for the same
+    # reason: the post stays up, with no win on it.
+    winning_uma = models.ForeignKey(
+        Uma,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    # Which Finals she won, blank when the player didn't say. Means nothing
+    # while winning_uma is empty. `db_default` for inserts from the app still
+    # running during `migrate`.
+    winning_group = models.CharField(
+        max_length=1, choices=PvpFinalsGroup.choices, blank=True, default="", db_default=""
+    )
+    # The team's win rates at this event, when they chose to show them:
+    # {"races": 20, "umas": [{"uma", "wins"}]} (gallery_wins.run_record), None
+    # when they show none. JSON for team_snapshot's reason: always read and
+    # written whole. That only a Champions Meeting team has one is the
+    # service's job and a test's, since JSON stays out of the constraints below.
+    run_record = models.JSONField(null=True, blank=True)
+
     # ── Pull plan posts ─────────────────────────────────────────────────
-    # The plan as it was posted: {"rows": [...]} plus "income" when the author
-    # chose to show it (notes/pull-plan-database-plan.md, Design 1). A copy on
-    # the post rather than a hidden Plan row, so nothing that lists a person's
-    # plans has to learn to skip it. Empty on a team post.
+    # The plan as it was posted: {"rows": [...]} plus "income", "resources",
+    # "purchases" and the rest the author chose to show (plan_gallery.py's
+    # docstring). A copy on the post rather than a hidden Plan row, so nothing
+    # that lists a person's plans has to learn to skip it. Empty on a team post.
     plan_snapshot = models.JSONField(default=dict, blank=True)
     # The four things the Community plans sidebar filters on. Three the author
     # picks, all optional; blank means "not said", and such a post shows only
@@ -395,6 +431,15 @@ class GalleryPost(models.Model):
             models.CheckConstraint(
                 condition=Q(kind=GalleryPostKind.PVP_GUIDE) | Q(source_guide__isnull=True),
                 name="gallery_post_guide_matches_kind",
+            ),
+            # Only a Champions Meeting team shows a win: a League of Heroes
+            # final has no race to win. The group is NOT tied to the uma:
+            # deleting her from the catalogue empties winning_uma by itself,
+            # and a rule about the group left behind would refuse the delete.
+            models.CheckConstraint(
+                condition=Q(kind=GalleryPostKind.PVP_TEAM, champions_meeting__isnull=False)
+                | Q(winning_uma__isnull=True, winning_group=""),
+                name="gallery_post_win_matches_kind",
             ),
             models.CheckConstraint(
                 condition=_hidden_is_explained(),

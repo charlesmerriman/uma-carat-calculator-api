@@ -14,6 +14,7 @@ THE FIELDS, each present only when it says something:
                   to whom, from its ability types (skill_text.py's table)
     fires_at      a fixed zone's first metre: it fires there when its other
                   clauses hold then
+    instant       true: it fires at `fires_at` or not at all here (rule 10)
     spread        [first, last]: the metres a random trigger can land on
     spurt         {"from", "to"[, "odds"][, "useful"]}: an accel or speed
                   skill's trigger in metres from the late-race start (negative
@@ -54,6 +55,11 @@ THE FIELDS, each present only when it says something:
                   before_spurt, carry, carry_window, needs, placing, unreadable,
                   speed_rank); the top-level fields then summarise them, `useful`
                   and `speed_rank` the best path's
+
+The condition is skill_zones.live_slots', so an alternative may carry that
+module's own `not_before` clause (its slot's precondition can't have held
+earlier than that metre). zones_for applies it, for a way read alone too, and
+its kind (`limit`) keeps it out of every field here: a zone just starts later.
 
 THE RULES (each a test in tests/test_skill_verdicts.py):
 
@@ -107,7 +113,17 @@ THE RULES (each a test in tests/test_skill_verdicts.py):
    prized edge (the owner on Uma Stan; GameTora's race mechanics: "Any active
    speed-raising skill buffs will also prevent this mode from activating").
    Ease of firing (fewer `needs`) is the client's tie-break, no weight here.
+10. `instant`: a fixed zone says where a skill's condition can hold, and most
+   skills with one may fire anywhere in it. Some can't: My True Strength asks
+   only for the late race, and what must come first (close to the lead, 60% in)
+   can only happen before it, so she fires as the late race starts or never.
+   The flag needs every clause of the condition settled at `fires_at`, every
+   way of firing to start there, and every precondition decided by then
+   (_is_instant). Anything less certain gets no flag: a bar drawn too wide is
+   vague, a single mark in the wrong place is false.
 """
+# One subject, and a third of it is the rules above.
+# pylint: disable=too-many-lines
 
 import functools
 import math
@@ -115,7 +131,7 @@ import re
 
 from .skill_conditions import parse_condition
 from .skill_text import ONCE_PER_RACE, SKILL_COUNTS, ability_text, bounds, describe_condition
-from .skill_zones import PHASE_STARTS, CourseFacts, classify, zones_for
+from .skill_zones import NOT_BEFORE_PER_METRE, PHASE_STARTS, CourseFacts, classify, place_clause, zones_for
 
 # ── A teammate's answers (2026-11-03, messages 1567150957861671044,
 # 1567167972005388289 and 1567219956226199664; notes/course-map-plan-2.md,
@@ -317,15 +333,24 @@ def is_once_per_race(effects):
     return slot.get("cooldown", ONCE_PER_RACE) >= ONCE_PER_RACE
 
 
-def _trigger(entry):
+def _trigger(entry, distance):
     """(fires_at, spread): fires_at when every zone is fixed or a point, spread
-    when any is random; (None, None) off the course or anywhere."""
+    when any is random; (None, None) off the course or anywhere.
+
+    A first metre that only its rounding took off the late-race start is put
+    back on it. Zones are served to 0.1 m, so on 2,000 m one opening with the
+    late race (1,333.33) reads 1,333.3, which is before it: the skill was given
+    a carry window, missed rule 9's cut and, for a heal, counted as in time,
+    while the same skill on 1,200 m (800.0 exactly) wasn't."""
     zones = entry["zones"] if entry["kind"] == "place" else []
     if not zones:
         return None, None
+    first, late = min(zone["start"] for zone in zones), late_race_start(distance)
+    if round(first, 1) == round(late, 1):
+        first = late
     if {zone["kind"] for zone in zones} <= {"fixed", "point"}:
-        return min(zone["start"] for zone in zones), None
-    return None, [min(zone["start"] for zone in zones), max(zone["end"] for zone in zones)]
+        return first, None
+    return None, [first, max(zone["end"] for zone in zones)]
 
 
 def _random_variable(parsed):
@@ -495,6 +520,11 @@ def _share(entry, fires_at, variable, facts, window, gap=None):  # pylint: disab
     return share_between(entry, variable, facts, low, high, gap) if variable else None
 
 
+def _as_condition(clauses):
+    """One parsed alternative written back as a condition, to read it alone."""
+    return "&".join(f"{variable}{op}{value}" for variable, op, value in clauses)
+
+
 def is_settled(variable, op, value, zone_start, distance, styles):  # pylint: disable=too-many-arguments,too-many-positional-arguments
     """Whether a not-a-place clause holds for certain by a zone's start."""
     if variable in SETTLED or variable.startswith(SETTLED_FAMILIES):
@@ -512,6 +542,90 @@ def is_gated(parsed, zone_start, distance, styles):
         classify(variable) == "not-a-place" and not is_settled(variable, op, value, zone_start, distance, styles)
         for clauses in parsed for variable, op, value in clauses
     )
+
+
+# Two metres this close are one place (rule 10). Zones are rounded to a tenth
+# and a NOT_BEFORE limit is rounded up to one, so the same spot can read 1,333.3
+# in one zone and 1,333.4 in another. Places that really differ on a course are
+# further apart: its corners are whole metres and its phases are sixths.
+SAME_METRE = 1 / NOT_BEFORE_PER_METRE + 1e-6
+
+
+def _is_certain(clauses, facts, metre, styles):
+    """Whether nothing in an alternative is left to chance at `metre`, where its
+    places hold: each clause is true there for certain, or was false all along."""
+    for variable, op, value in clauses:
+        kind = classify(variable)
+        if kind == "place":
+            if variable == "is_lastspurt":
+                # skill_zones reads it as the late-race start, but a runner
+                # short of HP may start her spurt later. Nobody has confirmed it.
+                return False
+            read = place_clause(facts, variable, op, value)
+            if read is None or read[1] == "random":
+                return False  # a place we can't read here, or a point nobody knows
+        elif kind == "not-a-place":
+            if not is_settled(variable, op, value, metre, facts.distance, styles):
+                return False
+        elif kind not in ("course", "runner", "event", "limit"):
+            return False  # unconfirmed, or a variable we have never seen
+    return True  # the gates (course, style, weather) are the same all race
+
+
+def _precondition_decided(precondition, course, facts, metre, styles):
+    """Whether a slot's precondition has been met by `metre` or never will be.
+
+    Once met it stays met, so it's enough that it can't FIRST be met later:
+    - every place where it can hold ends by then (My True Strength's mid-race
+      one), whatever else it asks for; or
+    - it holds for certain somewhere up to then, in each of its alternatives."""
+    if not precondition:
+        return True
+    parsed = parse_condition(precondition)
+    if not parsed:
+        return False
+    ways = []
+    for clauses in parsed:
+        alone = zones_for(_as_condition(clauses), course)
+        if alone["kind"] == "never":
+            continue
+        # One that names no place can hold from the gate to the finish.
+        zones = alone["zones"] or [{"start": 0, "end": facts.distance}]
+        ways.append((clauses, [(zone["start"], zone["end"]) for zone in zones]))
+    if all(end <= metre + SAME_METRE for _, stretches in ways for _, end in stretches):
+        return True
+    # A stretch behind the runner is judged at its last metre, since a timer
+    # that only runs out after it wasn't met in it.
+    return all(
+        any(start <= metre + SAME_METRE and _is_certain(clauses, facts, min(end, metre), styles)
+            for start, end in stretches)
+        for clauses, stretches in ways
+    )
+
+
+def _is_instant(parsed, effects, course, entry):
+    """Rule 10: whether a skill fires at `fires_at` or not at all here."""
+    fires_at, _ = _trigger(entry, course.distance)
+    # Without slots (an older snapshot) we can't know what must come first.
+    if fires_at is None or not effects or not all(is_once_per_race([slot]) for slot in effects):
+        return False
+    styles = entry.get("styles")
+    # _timing's own reading, so the flag and the rank can't disagree.
+    if is_gated(parsed, fires_at, course.distance, styles):
+        return False
+    facts = CourseFacts(course)
+    for clauses in parsed:
+        # `entry` has the ways merged, which hides one that starts later or
+        # belongs to another style. Each is read alone, and all must agree.
+        alone = zones_for(_as_condition(clauses), course)
+        if alone["kind"] == "never":
+            continue
+        if alone["kind"] != "place" or not _is_certain(clauses, facts, fires_at, alone["styles"]):
+            return False
+        if abs(min(zone["start"] for zone in alone["zones"]) - fires_at) > SAME_METRE:
+            return False
+    # With one metre for every way, it doesn't matter which slot a way is from.
+    return all(_precondition_decided(slot.get("precondition"), course, facts, fires_at, styles) for slot in effects)
 
 
 def _gated_share(entry, low, high):
@@ -601,8 +715,7 @@ def placing_for(parsed, course=None):
     bands = []
     for clauses in parsed:
         if course is not None and len(parsed) > 1:
-            alone = "&".join(f"{variable}{op}{value}" for variable, op, value in clauses)
-            if zones_for(alone, course)["kind"] == "never":
+            if zones_for(_as_condition(clauses), course)["kind"] == "never":
                 continue
         placing = _placing_of(clauses)
         if placing is None:
@@ -775,7 +888,7 @@ def repeats_for(parsed, effects, facts, styles=None):
     return count
 
 
-def verdict_for(condition, effects, course, entry, context):
+def verdict_for(condition, effects, course, entry, context):  # pylint: disable=too-many-branches
     """The verdict fields for one skill on one course (the module docstring).
     `entry` is its zones_for result; `context` a skill_text.TextContext."""
     out = {}
@@ -809,12 +922,18 @@ def verdict_for(condition, effects, course, entry, context):
     if any(classify(variable) == "unconfirmed" for clauses in parsed for variable, _, _ in clauses):
         out["unreadable"] = True
         return out
-    paths = _paths(parsed, kinds, effects, course, context)
+    # A skill that can't fire here gets no paths. _paths reads zones off the
+    # condition again, which can have places here when only the precondition
+    # rules the skill out (skill_zones.live_slots). _timing reads `entry`, so
+    # it already says nothing for a `never` one.
+    paths = _paths(parsed, kinds, effects, course, context) if entry["kind"] != "never" else None
     if paths is not None:
         out["paths"] = paths
         out.update(_summary(paths, course))
         return out
     out.update(_timing(parsed, kinds, effects, course, entry))
+    if _is_instant(parsed, effects, course, entry):
+        out["instant"] = True
     if "speed" in kinds and entry["kind"] == "anywhere":
         # Rule 9: no place, so no share to cut (Uma Stan: near 3 runners
         # after 5 s, which for most of the field is the early race).
@@ -830,8 +949,7 @@ def _paths(parsed, kinds, effects, course, context):
         return None
     paths = []
     for clauses in parsed:
-        alone = "&".join(f"{variable}{op}{value}" for variable, op, value in clauses)
-        entry = zones_for(alone, course)
+        entry = zones_for(_as_condition(clauses), course)
         if entry["kind"] == "never":
             continue
         path = {"zones": entry["zones"]}
@@ -883,7 +1001,7 @@ def _timing(parsed, kinds, effects, course, entry):  # pylint: disable=too-many-
     """The timing fields: where it fires, and against the late-race start
     (one share function over every window, so the locals are the windows)."""
     out = {}
-    fires_at, spread = _trigger(entry)
+    fires_at, spread = _trigger(entry, course.distance)
     if fires_at is None and spread is None:
         return out
     if fires_at is not None:

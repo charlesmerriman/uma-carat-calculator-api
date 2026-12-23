@@ -13,12 +13,14 @@ import re
 import shutil
 import tempfile
 from html import unescape
+from unittest import mock
 
 from PIL import Image
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 
+from calculatorapi import banner_preview, share_card
 from calculatorapi.models import (
     BannerTimeline, FaqCategory, FaqItem, SupportCard, SupportsOnSupportBanner, Uma, UmasOnUmaBanner,
 )
@@ -142,7 +144,7 @@ class BannerSharePageTests(CalculatorTestCase):
         for path in ("/banner/999999", "/banner/taiki", "/banner/0", "/banner/12x"):
             html = self.page(path)
             self.assertEqual(meta(html, "property", "og:title"), "Uma Musume Carat Calculator", path)
-            self.assertEqual(meta(html, "property", "og:image"), "https://site.example/social-card.png")
+            self.assertEqual(meta(html, "property", "og:image"), "https://site.example/site-card.png")
             self.assertEqual(redirect_target(html), "https://site.example/app/timeline")
 
     def test_the_picture_is_a_versioned_branded_card(self):
@@ -171,6 +173,72 @@ class BannerSharePageTests(CalculatorTestCase):
         with self.assertLogs("calculatorapi", level="WARNING"):
             response = self.client.get(f"/banner/{self.banner.id}/preview.jpg")
         self.assertEqual(response.status_code, 200)
+
+    def drawn(self, banner):
+        """What the banner's picture draws: ([uma], [support card], words)."""
+        with mock.patch.object(share_card, "draw_uma", wraps=share_card.draw_uma) as umas, \
+                mock.patch.object(share_card, "draw_card", wraps=share_card.draw_card) as cards, \
+                mock.patch.object(share_card, "draw_text", wraps=share_card.draw_text) as words:
+            self.assertEqual(self.client.get(f"/banner/{banner.id}/preview.jpg").status_code, 200)
+        return (
+            [call.args[1].name for call in umas.call_args_list],
+            [call.args[1].name for call in cards.call_args_list],
+            [call.args[2] for call in words.call_args_list],
+        )
+
+    def give_pictures(self):
+        """A picture for everyone the banner features."""
+        for index, uma in enumerate(Uma.objects.filter(name__in=("Taiki Shuttle (Camping)", "Yamanin Zephyr"))):
+            uma.image = SimpleUploadedFile(f"uma{index}.png", png(64, 64), content_type="image/png")
+            uma.save()
+        for index, card in enumerate(SupportCard.objects.all()):
+            card.image = SimpleUploadedFile(f"card{index}.png", png(48, 64), content_type="image/png")
+            card.save()
+
+    def test_a_banner_with_art_shows_it_and_nobody_else(self):
+        self.give_pictures()
+        with mock.patch.object(share_card, "read_picture", wraps=share_card.read_picture) as read:
+            umas, cards, words = self.drawn(self.banner)
+        self.assertEqual((umas, cards), ([], []))
+        # One read of the art, for the backdrop and the sharp picture both.
+        self.assertEqual(read.call_count, 1)
+        # The strip says "Banner Timeline"; the label that repeated it is gone.
+        self.assertNotIn("Timeline banner", words)
+
+    def test_a_banner_with_no_art_shows_who_it_features(self):
+        self.give_pictures()
+        self.banner.image = None
+        self.banner.save()
+        umas, cards, _ = self.drawn(self.banner)
+        self.assertEqual(umas, ["Taiki Shuttle (Camping)", "Yamanin Zephyr"])
+        self.assertEqual(cards, ["TM Opera O"])  # never the placeholder
+
+        # Five at most, and only what the row has room for.
+        uma_banner = self.banner.uma_banners.first()
+        for name in ("Kitasan Black", "Oguri Cap", "Gold Ship", "Vodka"):
+            uma = Uma.objects.create(name=name, image=Uma.objects.get(name="Yamanin Zephyr").image.name)
+            UmasOnUmaBanner.objects.create(banner_uma=uma_banner, uma=uma)
+        umas, cards, _ = self.drawn(self.banner)
+        self.assertEqual(len(umas), banner_preview.FACES_SHOWN)
+        self.assertEqual(cards, [])
+
+    def test_new_art_for_someone_it_features_is_a_new_picture(self):
+        self.give_pictures()
+        self.banner.image = None
+        self.banner.save()
+        path = meta(self.page(f"/banner/{self.banner.id}"), "property", "og:image").removeprefix("https://site.example")
+        self.assertEqual(self.client.get(path).status_code, 200)
+        Uma.objects.filter(name="Yamanin Zephyr").update(image_borderless="umas_borderless/new.png")
+        self.assertEqual(self.client.get(path).status_code, 302)
+
+    def test_a_long_title_shrinks_beside_the_art_before_its_count_is_cut(self):
+        title = "Matikanetannhauser (Sports Festival), Sakura Bakushin O (Sports Festival) and 2 more"
+        size, lines = share_card.wrap_shrinking(
+            title, banner_preview.HEADLINE_SIZES_BESIDE_ART, banner_preview.TEXT_WIDTH_BESIDE_ART,
+            banner_preview.HEADLINE_LINES_BESIDE_ART, weight=700,
+        )
+        self.assertLess(size, banner_preview.HEADLINE_SIZES_BESIDE_ART[0])
+        self.assertEqual(" ".join(lines), title)
 
     def test_opening_it_writes_nothing(self):
         before = BannerTimeline.objects.count(), SupportCard.objects.count()
@@ -223,7 +291,24 @@ class FaqSharePageTests(CalculatorTestCase):
             "Step 5 is guaranteed",
         )
         self.assertEqual(meta(html, "property", "og:url"), f"https://site.example/help/{self.item.slug}")
-        self.assertEqual(meta(html, "property", "og:image"), "https://site.example/social-card.png")
+        self.assertEqual(meta(html, "property", "og:image"), "https://site.example/site-card.png")
+
+    def test_every_link_with_no_picture_of_its_own_shows_the_same_wide_card(self):
+        """Five views name the site's card, each in its own defaults: none may
+        be left on an old file, size or card kind."""
+        for path in ("/post/nothere1", "/plan/nothere1", "/guide/nope", "/banner/0", "/help/nope"):
+            with self.subTest(path=path):
+                html = self.page(path)
+                self.assertEqual(meta(html, "property", "og:image"), "https://site.example/site-card.png")
+                self.assertEqual(meta(html, "name", "twitter:image"), "https://site.example/site-card.png")
+                self.assertEqual(meta(html, "property", "og:image:type"), "image/png")
+                self.assertEqual(meta(html, "property", "og:image:width"), "1200")
+                self.assertEqual(meta(html, "property", "og:image:height"), "630")
+                self.assertEqual(
+                    meta(html, "property", "og:image:alt"),
+                    "The Uma Carat Calculator name beside its umagon mascot.",
+                )
+                self.assertEqual(meta(html, "name", "twitter:card"), "summary_large_image")
 
     def test_people_are_sent_on_to_the_question_on_the_faq(self):
         html = self.page(f"/help/{self.item.slug}")

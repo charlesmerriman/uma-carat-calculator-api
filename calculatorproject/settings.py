@@ -386,6 +386,12 @@ UNFOLD = {
                         "permission": _requires_perm("calculatorapi.view_userplannedpurchase"),
                     },
                     {
+                        "title": _("Campaign notes"),
+                        "icon": "sticky_note_2",
+                        "link": reverse_lazy("admin:calculatorapi_usercampaignnote_changelist"),
+                        "permission": _requires_perm("calculatorapi.view_usercampaignnote"),
+                    },
+                    {
                         "title": _("Step-up selections"),
                         "icon": "star",
                         "link": reverse_lazy("admin:calculatorapi_userstepupselection_changelist"),
@@ -552,6 +558,9 @@ REST_FRAMEWORK = {
         # Copy from a guide, load from the sheet, fill track greens: a
         # preview-then-apply loop, a handful per guide.
         "guide_editor_action": "60/hour",
+        # The guide's changelog panel: every reworded or deleted line is one
+        # request, so tidying a long entry must not use up the budget above.
+        "guide_editor_changelog": "300/hour",
         # Admin mode (views/site_admin.py): saves, deletes and batches, each
         # one a click with a Save button (nothing autosaves), so a person
         # never nears it; and list actions and picture uploads, rarer still.

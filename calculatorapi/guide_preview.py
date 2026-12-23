@@ -6,10 +6,12 @@ WHAT IT SHOWS (owner, 2026-10-24, guide-visuals-plan-2.md release D)
 --------------------------------------------------------------------
 The event's own art as the backdrop, blurred and shaded, the brand strip with
 "CM 21" at its end, then "PvP guide", the cup's name and the course. An open
-guide adds its style ranking (each style in its colour) and its stat targets;
-a Supporters or Private one (guide_access.open_to_everyone) or an event with
-no guide adds the dates instead, so the picture never shows what is kept for
-supporters.
+guide adds its style ranking (each style in its colour), its stat targets and,
+since 2026-12-23, its three highest rated umas at the right; a Supporters or
+Private one (guide_access.open_to_everyone) or an event with no guide adds the
+dates instead, so the picture never shows what is kept for supporters. Its umas
+are the guide's advice too: a locked guide's Card holds none, so neither the
+picture nor its version can give one away.
 
 guide_share.py decides what goes on it, as a Card: the guide's own facts,
 never its prose, and nothing about who wrote it.
@@ -38,38 +40,36 @@ from calculatorapi import share_card
 from calculatorapi.share_card import HEIGHT, MARGIN, STRIP_HEIGHT, WIDTH
 
 # Which drawing this is; part of Card.version. Raise it when the drawing changes.
-LAYOUT = "1"
+# 2: an open guide's top umas (2026-12-23).
+LAYOUT = "2"
 CACHE_SECONDS = 7 * 24 * 60 * 60
 
 KICKER_SIZE = 30
-HEADLINE_SIZE = 66
-COURSE_SIZE = 32
+# The cup and the course step down in size before either is cut: beside the
+# umas they have half the card.
+HEADLINE_SIZES = range(66, 43, -2)
+COURSE_SIZES = range(32, 25, -1)
 RANKING_SIZE = 46
 STAT_LABEL_SIZE = 28
 STAT_VALUE_SIZE = 36
 WHEN_SIZE = 32
 TEXT_WIDTH = WIDTH - MARGIN * 2
+# An open guide's top umas, against the right margin beside the cup's name.
+UMA_SIZE = 158
+UMA_GAP = 14
+UMAS_GAP_LEFT = 32
 # The backdrop as a shared plan's (plan_preview.py): blurred, then shaded
 # nearly solid behind the words at the left.
 ART_BLUR = 5
 SHADE_COLOUR = (12, 14, 20)
 SHADE_LEFT, SHADE_RIGHT = 242, 175
 
-# Hakuraku's running-style colours, the dark-theme values the site uses
-# (frontend/src/index.css, --color-style-*).
-STYLE_COLOURS = {
-    "runaway": (178, 102, 255),
-    "front": (94, 152, 231),
-    "pace": (164, 219, 34),
-    "late": (253, 222, 52),
-    "end": (255, 178, 49),
-}
 # The guide's marks as the picture draws them (see the module docstring).
 PICTURE_MARKS = {">>": "»", ">": "›", ">=": "=", "=": "="}
 
 
 @dataclass(frozen=True)
-class Card:
+class Card:  # pylint: disable=too-many-instance-attributes
     """What a guide's picture says. Built by views/guide_share.card()."""
 
     strip: str  # "CM 21"
@@ -79,13 +79,18 @@ class Card:
     ranking: tuple = ()
     # (("Speed", "1600"), ...): empty for a locked guide.
     stats: tuple = ()
+    # (Uma, ...), best first: ALWAYS empty for a locked guide.
+    umas: tuple = ()
     when: str = ""  # "2026/10/31 through 2026/11/6", on a locked guide's card
     art: object = None  # the event's image FieldFile, or None
 
     @property
     def version(self):
         art_name = getattr(self.art, "name", "") or ""
-        drawn = repr((LAYOUT, self.strip, self.headline, self.course, self.ranking, self.stats, self.when, art_name))
+        umas = tuple(share_card.uma_art(uma) for uma in self.umas)
+        drawn = repr((
+            LAYOUT, self.strip, self.headline, self.course, self.ranking, self.stats, umas, self.when, art_name,
+        ))
         return hashlib.sha1(drawn.encode()).hexdigest()[:10]
 
 
@@ -107,7 +112,8 @@ def _draw_ranking(draw, y, ranking):
     for mark, word, style in ranking:
         if mark:
             x += share_card.draw_text(draw, (x, y), f" {PICTURE_MARKS.get(mark, mark)} ", size, share_card.MUTED)
-        x += share_card.draw_text(draw, (x, y), word, size, STYLE_COLOURS.get(style, share_card.INK), weight=700)
+        colour = share_card.STYLE_COLOURS.get(style, share_card.INK)
+        x += share_card.draw_text(draw, (x, y), word, size, colour, weight=700)
     return size
 
 
@@ -135,35 +141,52 @@ def _draw_stats(draw, y, stats):
     return value_size
 
 
-def render(card):
+def _umas_width(umas):
+    return len(umas) * (UMA_SIZE + UMA_GAP) - UMA_GAP if umas else 0
+
+
+def _draw_umas(image, umas, top):
+    left = WIDTH - MARGIN - _umas_width(umas)
+    for uma in umas:
+        share_card.draw_uma(image, uma, left, top, UMA_SIZE)
+        left += UMA_SIZE + UMA_GAP
+
+
+def render(card):  # pylint: disable=too-many-locals
     """JPEG bytes for a guide's card. Pure: no cache, no request."""
-    art = share_card.cover(card.art, ART_BLUR) if card.art is not None else None
+    art = share_card.read_picture(card.art)
     if art is None:
         image = share_card.background()
     else:
-        image = art
+        image = share_card.cover(art, ART_BLUR)
         share_card.shade(image, SHADE_COLOUR, SHADE_LEFT, SHADE_RIGHT)
     share_card.brand_strip(image, right=card.strip)
     draw = ImageDraw.Draw(image)
 
-    headline = share_card.fit(card.headline, HEADLINE_SIZE, TEXT_WIDTH, weight=700)
-    course = share_card.fit(card.course, COURSE_SIZE, TEXT_WIDTH) if card.course else ""
+    # The cup and the course stop short of the umas; everything under them has
+    # the whole width.
+    beside = TEXT_WIDTH - _umas_width(card.umas) - UMAS_GAP_LEFT if card.umas else TEXT_WIDTH
+    headline_size, headline = share_card.wrap_shrinking(card.headline, HEADLINE_SIZES, beside, 1, weight=700)
+    course_size, course = share_card.wrap_shrinking(card.course, COURSE_SIZES, beside, 1)
     # The block's height, so it can sit centred in the room under the strip.
-    height = KICKER_SIZE + 22 + round(HEADLINE_SIZE * 1.12)
-    height += 10 + COURSE_SIZE if course else 0
+    title_height = KICKER_SIZE + 22 + round(headline_size * 1.12)
+    title_height += 10 + course_size if card.course else 0
+    height = title_height
     height += 40 + RANKING_SIZE if card.ranking else 0
     height += 30 + STAT_VALUE_SIZE if card.stats else 0
     height += 30 + WHEN_SIZE if card.when else 0
     y = STRIP_HEIGHT + (HEIGHT - STRIP_HEIGHT - height) // 2
 
+    # Level with the three lines beside them, whatever stands below those.
+    _draw_umas(image, card.umas, y + (title_height - UMA_SIZE) // 2)
     share_card.draw_text(draw, (MARGIN, y), "PvP guide", KICKER_SIZE, share_card.MUTED)
     y += KICKER_SIZE + 22
-    share_card.draw_text(draw, (MARGIN, y), headline, HEADLINE_SIZE, share_card.INK, weight=700)
-    y += round(HEADLINE_SIZE * 1.12)
-    if course:
+    share_card.draw_text(draw, (MARGIN, y), headline[0], headline_size, share_card.INK, weight=700)
+    y += round(headline_size * 1.12)
+    if card.course:
         y += 10
-        share_card.draw_text(draw, (MARGIN, y), course, COURSE_SIZE, share_card.MUTED, weight=500)
-        y += COURSE_SIZE
+        share_card.draw_text(draw, (MARGIN, y), course[0], course_size, share_card.MUTED, weight=500)
+        y += course_size
     if card.ranking:
         y += 40
         y += _draw_ranking(draw, y, card.ranking)

@@ -19,7 +19,7 @@ from calculatorapi import course_zones_cache
 from calculatorapi.models import RaceCourse, Skill
 from calculatorapi.skill_text import context_from_database
 from calculatorapi.skill_verdicts import is_once_per_race, verdict_for
-from calculatorapi.skill_zones import live_slots, zones_for
+from calculatorapi.skill_zones import live_slots, never_entry, zones_for
 
 
 class RaceCourseSerializer(serializers.ModelSerializer):
@@ -82,10 +82,13 @@ def race_course_skill_zones(request, course_id):  # pylint: disable=unused-argum
         context = context_from_database()
         zones = {}
         for skill_id, stored, all_effects in Skill.objects.on_global().values_list("id", "condition", "effects"):
-            # Every effect slot whose condition can fire here, not slot 1's
-            # alone (skill_zones.live_slots: a Long-only slot 1 hid slot 2).
-            condition, effects = live_slots(stored, all_effects, course)
-            entry = zones_for(condition, course, once_per_race=is_once_per_race(effects))
+            # Every effect slot that can fire here, not slot 1's alone
+            # (skill_zones.live_slots: a Long-only slot 1 hid slot 2).
+            condition, effects, can_fire = live_slots(stored, all_effects, course)
+            # When none can, the condition isn't asked: it may have a place
+            # here while the precondition can't ever hold.
+            entry = (zones_for(condition, course, once_per_race=is_once_per_race(effects))
+                     if can_fire else never_entry())
             entry.update(verdict_for(condition, effects, course, entry, context))
             zones[str(skill_id)] = entry
         cached = json.dumps(zones, separators=(",", ":")).encode()

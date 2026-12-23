@@ -23,7 +23,10 @@ PRIVATE, LIKE A TEAM
 Every row here is user data (content_snapshot.PRIVATE_MODELS) and none of it
 reaches /calculator-data (public_payload_cache._IRRELEVANT_MODELS: the CM Runs
 view auto-saves on every dropdown change, the 2026-09-23 lesson). Only the
-owner ever reads a row; any later analytics are totals across accounts.
+owner ever reads a row; any later analytics are totals across accounts. Two
+things can leave, each copied onto the player's own gallery post when they ask
+for it: a Champions Meeting Finals win, and how many races each uma of the
+posted team won there (gallery_wins.py).
 
 ONE TABLE FOR BOTH EVENT KINDS
 ------------------------------
@@ -88,6 +91,14 @@ class PvpFinalsGroup(models.TextChoices):
     B = "B", "Group B"
 
 
+class PvpFinalsLeague(models.TextChoices):
+    """Which league of the Champions Meeting the player entered. The Finals
+    title a player earns depends on league, group and place together, so the
+    group and the place alone can't say which one it was."""
+    GRADED = "graded", "Graded League"
+    OPEN = "open", "Open League"
+
+
 class PvpRun(models.Model):
     """One ticket of one day, or the final, for one event."""
 
@@ -114,6 +125,13 @@ class PvpRun(models.Model):
     # remembering the group, or the other way round.
     finals_group = models.CharField(
         max_length=1, choices=PvpFinalsGroup.choices, blank=True, default=""
+    )
+    # A Champions Meeting final only (pvp_runs.py refuses it on a LoH's).
+    # Blank means the player hasn't said, every final from before the column
+    # included: it is never guessed. db_default as well as default, because
+    # the old server still inserts rows, without this column, while a deploy runs.
+    finals_league = models.CharField(
+        max_length=6, choices=PvpFinalsLeague.choices, blank=True, default="", db_default=""
     )
     # 1..3 on a CM final, 1..PVP_LOH_MAX_PLACEMENT on a LoH one: past a small
     # integer's 32,767, so a PositiveIntegerField.
@@ -162,6 +180,12 @@ class PvpRun(models.Model):
                     | Q(stage=PvpRunStage.FINAL, day__isnull=True, ticket__isnull=True, skipped=False)
                 ),
                 name="pvp_run_stage_shape",
+            ),
+            # Only a final has a league. A rule of its own, so adding it never
+            # dropped the one above from a live table.
+            models.CheckConstraint(
+                condition=Q(stage=PvpRunStage.FINAL) | Q(finals_league=""),
+                name="pvp_run_league_final_only",
             ),
             models.UniqueConstraint(
                 fields=["user", "champions_meeting", "day", "ticket"],

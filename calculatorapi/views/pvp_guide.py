@@ -35,7 +35,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 
-from calculatorapi import guide_access, pvp_guide_cache, pvp_guide_editing, skill_text
+from calculatorapi import guide_access, pvp_guide_cache, pvp_guide_changelog, pvp_guide_editing, skill_text
 from calculatorapi.pvp_guides import guide_queryset
 from calculatorapi.global_release import released_cards, released_umas
 from calculatorapi.models import (
@@ -84,6 +84,11 @@ def annotate_has_guide(queryset):
       Private one, so a draft's existence never reaches the payload).
     - `guide_tools_public`: whether My team and the Gallery open to everyone
       with it (only ever on a Public guide).
+    - `guide_under_construction`: whether its editors marked it unfinished.
+      A reader refused a Supporters guide is told so on the early-access card,
+      so nobody pledges for a guide and then finds it half written. False for
+      no guide and for a Private one, like the rest. The editor's switch drops
+      the cached payload when it moves (pvp_guide_editing.save_document).
 
     The page decides what a reader without early access may open from these
     (frontend hooks/usePvpAccess.ts). Subqueries on the one guide row, so no
@@ -96,6 +101,7 @@ def annotate_has_guide(queryset):
         has_guide=Exists(guide),
         guide_visibility=Subquery(guide.values("visibility")[:1]),
         guide_tools_public=Subquery(guide.values("tools_public")[:1]),
+        guide_under_construction=Subquery(guide.values("under_construction")[:1]),
     )
 
 
@@ -407,15 +413,15 @@ def _guide_texts(guide):
         yield row.note
 
 
-def _mentioned_skills(guide, skills=None):
-    """{lower-case name as written: skill} for every [[name]] in the guide.
+def _mentioned_skills(texts, skills=None):
+    """{lower-case name as written: skill} for every [[name]] in the guide's `texts`.
 
     Matched the way the save check matches (Skill.objects.shown().resolve_names:
     global's name, the translation, or an old name kept as an alias), so a guide
     that wrote a fan name keeps linking after global names the skill, and a
     mention that has since gone stale drops out and renders as plain text.
     """
-    names = {name for text in _guide_texts(guide) for name in find_skill_mentions(text)}
+    names = {name for text in texts for name in find_skill_mentions(text)}
     skills = Skill.objects.shown() if skills is None else skills
     return skills.select_related("evolves_from").resolve_names(names)
 
@@ -431,12 +437,12 @@ class _UmaMentionSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "portrait", "portrait_layers")
 
 
-def _mentioned_umas(guide, context):
-    """{lower-case name: uma} for every ((Name)) in the guide's text, matched
+def _mentioned_umas(texts, context):
+    """{lower-case name: uma} for every ((Name)) in the guide's `texts`, matched
     the way the save check matches (a trainee outfit's exact name, ignoring
     case). One that has since gone (an outfit renamed) drops out and the
     page shows the plain name."""
-    names = {name.casefold() for text in _guide_texts(guide) for name in find_uma_mentions(text)}
+    names = {name.casefold() for text in texts for name in find_uma_mentions(text)}
     if not names:
         return {}
     found = {}
@@ -528,14 +534,16 @@ def _sources(skill_ids):
     return found
 
 
-def serialize_guide(guide, request=None, *, comment_counts=True):
+def serialize_guide(guide, request=None, *, comment_counts=True, changelog=()):
     """The response body for one guide. `request` makes image URLs absolute.
 
     `guide` is a PvpGuide from guide_queryset(), or anything that reads like
     one: a player's posted guide is drawn through here from an in-memory
     stand-in (guide_gallery._standin), so it reads exactly as the site's guide
     does. `comment_counts=False` leaves the per-section counts out (a guide
-    post has one thread, the post's)."""
+    post has one thread, the post's). `changelog` is the guide's
+    pvp_guide_changelog.public_entries, and nothing else: this body is cached
+    and shared. A player's guide has none."""
     # The shelved skills work (pvp_guide_editing.sees_skills_preview): anyone
     # but a guide editor gets the guide as before it, global skills only, so a
     # JP-only skill an editor has added never reaches a player yet.
@@ -544,7 +552,11 @@ def serialize_guide(guide, request=None, *, comment_counts=True):
         (row for row in guide.skill_recommendations.all() if preview or row.skill.is_on_global),
         key=_skill_key,
     )
-    mentioned = _mentioned_skills(guide, None if preview else Skill.objects.on_global())
+    told = pvp_guide_changelog.for_reader(changelog, preview=preview)
+    # The changelog's lines are read for mentions with the guide's own texts,
+    # so a skill or an uma the guide no longer has still draws as a chip there.
+    texts = [*_guide_texts(guide), *(line for entry in told for line in entry["lines"])]
+    mentioned = _mentioned_skills(texts, None if preview else Skill.objects.on_global())
     skills = [row.skill for row in skill_rows] + list(mentioned.values())
     skill_ids = [skill.id for skill in skills]
     context = {
@@ -596,10 +608,14 @@ def serialize_guide(guide, request=None, *, comment_counts=True):
             _StyleNoteSerializer, sorted(guide.style_notes.all(), key=_by_style)
         ),
         "decks": many(_DeckSerializer, sorted(guide.decks.all(), key=_ordered_key)),
-        # {lower-case name: skill} for every [[name]] in the guide's text.
+        # What changed in the guide, a sitting of edits at a time, newest first:
+        # [{"changed_at", "lines"}].
+        "changelog": told,
+        # {lower-case name: skill} for every [[name]] in the guide's text and
+        # its changelog.
         "skill_mentions": mentions,
         # {lower-case name: uma} for every ((name)) in it, the style ranking included.
-        "uma_mentions": _mentioned_umas(guide, context),
+        "uma_mentions": _mentioned_umas(texts, context),
         # {section: visible comments}, "" for the whole guide, so the tabs can
         # show counts without fetching every thread (views/gallery.py).
         "comment_counts": _comment_counts(guide) if comment_counts else {},
@@ -678,6 +694,8 @@ def _cacheable_body(guide_id, request):
     guide = guide_queryset().filter(pk=guide_id).first()
     if guide is None:
         return None
-    body = serialize_guide(guide, request, comment_counts=False)
+    body = serialize_guide(
+        guide, request, comment_counts=False, changelog=pvp_guide_changelog.public_entries(guide),
+    )
     del body["comment_counts"]
     return JSONRenderer().render(body)

@@ -6,7 +6,7 @@ are code assets, not media: nothing here goes to the Space.
 ## uma-frame.png
 
 The site's silver uma frame, `frontend/src/assets/uma-frame.svg`, as a 762 x 762
-transparent PNG (the SVG's own viewBox). `gallery_preview.py` draws it between
+transparent PNG (the SVG's own viewBox). `share_card.draw_uma` draws it between
 an uma's layered base and foreground, the order the site uses
 (notes/layered-uma-art-plan.md). Pillow can't draw SVG and the API has no SVG
 rasteriser, so the frame is rasterised once and checked in.
@@ -28,4 +28,5 @@ python -c "from PIL import Image; Image.open('tall.png').crop((0, 0, 762, 762)).
 Check the result has all four sides: `Image.open('uma-frame.png').getbbox()` is
 `(0, 0, 762, 762)`.
 
-Then raise `LAYOUT` in `gallery_preview.py`, so crawlers fetch the new picture.
+Then raise `LAYOUT` in every module that calls `draw_uma` (`gallery_preview.py`,
+`guide_preview.py`, `banner_preview.py`), so crawlers fetch the new pictures.

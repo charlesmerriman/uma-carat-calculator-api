@@ -224,12 +224,22 @@ Enforced server-side. Hiding the button is a suggestion; this has to be a rule.
 `DELETE /account` (`views/account.py`) exists because an account that holds no
 email has no other way to ask. It deletes the `CustomUser` (display name with it)
 and lets the models' `on_delete` rules decide the rest: the token, the
-`SocialAccount` rows, the oshis, the whole plan cascade, and their income profiles, PvP
+`SocialAccount` rows, the oshis, the whole plan cascade, their campaign notes, and their income profiles, PvP
 teams and runs, veterans, roster, Team Trials data and bell rows (gallery content first goes
 through `gallery.erase_users`, below); the `PatreonSupporter` row
 is `SET_NULL` and survives with its pointer cleared — the same treatment a
 pledge gets on an unlink, a lapse or a purge. Staff are refused (`403`); admin
 accounts are deleted in the admin, deliberately and logged. There is no undo.
+
+### A campaign note is shown to nobody but its author, unless they post it
+
+`UserCampaignNote.note`, the text a player writes on a campaign (Selectors page), is sent
+only on `GET /calculator-data` and the `/plans` routes, to the account that wrote it. A share
+link hands out the planned purchases of the same stats block when its owner shares their
+resources, and still never these notes, whatever `share_notes` says: that switch was offered
+for the notes on banner rows. The one way out is a Library post whose author ticks both the
+notes box and the selectors box, every time they post (below). The admin shows whose note is on
+which campaign, not the text. `tests/test_campaign_notes.py` pins each way out.
 
 ### Google's `id_token` is decoded without signature verification
 
@@ -272,6 +282,18 @@ comments then read "Unnamed trainer"). Votes are stored per account and never sh
 list of savers, no admin page; only the saver's own `my_save` and Saved list carry them.
 Views store nothing about the viewer in the database.
 
+**Two things from CM Runs can appear on a post, and only when its player asks**
+(`gallery_wins.py`), each by its own choice, for a Champions Meeting only: **a Finals win** (which
+of their umas won, and the group) and **win rates** (how many races the posted umas ran in those
+styles at that event, and how many each won). Never a ticket, a day, a place, a note, a veteran or
+who beat them. The request says "show" or "hide" and the server reads the rest from the player's own
+log. The post keeps a copy, so no public route reads the private tables. A later save of their runs
+can correct or remove what is on show, never add it, so a result taken back in CM Runs leaves the
+post in the same save, and deleting the runs takes the win rates with them. They are on the post's
+rows only: not on the share page, its picture, the profile card or a copy of the team. Both are
+columns on the post, so deleting the post, the account or a purge (`gallery.erase_users`) removes
+them with nothing of their own to clean up.
+
 **A link preview carries no identity and no user text.** `/post/<id>` is built from the
 event and the uma names, and its picture is the site's brand strip with the event's name
 over the three umas with their styles (the strip since 2026-10-19). A shared plan's picture
@@ -301,13 +323,24 @@ A plan post (`plan_gallery.py`, `notes/pull-plan-database-plan.md`) is the secon
 person can show beside their name, and posting it is its own opt-in: none of a person's
 share links posts anything, and a share link's `share_notes` / `share_stats` never tick a
 post's boxes. A post always shows the plan's banners and pulls, the title and words its author
-wrote, and `poster_block`. Two more things show **only when the author ticks them, every
+wrote, and `poster_block`. Four more things show **only when the author ticks them, every
 time they post**: their row notes (through the gallery's text filters, 1,000 characters each),
-and their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
-into "average a month"). **Never a balance**: carats, tickets, selector tickets, shards and
-crystals stay on the account (the owner, 2026-11-20). Never the plan's name, its id,
-`pulls_already_made` or the source plan. A copy of a post is a plain plan on the copier's own
-stats. The link preview (`/post/<id>`) carries only counts and catalogue names, as a shared
+their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
+into "average a month"), **what they hold** (`POSTED_BALANCE_FIELDS`, the owner, 2026-12-23:
+free and paid carats, tickets, shards and crystals, as they stood when posted),
+and their **selectors and packs** (`plan_gallery.posted_purchases`,
+the owner, 2026-12-23): what they plan to buy at campaigns that have not ended (the product, how
+many, and the card picked for a selector) and the step-up cards they picked themselves, as
+catalogue ids. With notes ticked as well, their notes on those campaigns, through the same
+filters. **A balance goes on a post only through its own box** (`include_resources`, counted only
+when literally `true`): until 2026-12-23 no post showed one, the income box still never does, and
+only a post sent in full carries the numbers: the open post, and a person's own, saved and upvoted
+lists, which send whole posts and only ones that person may open. A Library row has a flag
+(`has_resources`); the profile card, the link preview, a moderation card and a copy have nothing. Never the spending switches, the
+webstore bonus or the "count my purchases" switch, whatever is ticked; a test pins every
+`GameStats` field to income, balances or never. Never the plan's name, its id,
+`pulls_already_made`, `free_pulls_left` or the source plan. A copy of a post is a plain plan on the copier's own
+stats, with none of the author's income, balances, purchases, step-up picks or campaign notes. The link preview (`/post/<id>`) carries only counts and catalogue names, as a shared
 plan's does. One gate (`plan_gallery.can_use`), which every route that reaches a plan post
 asks through `gallery_access.can_open`: the detail (a 403), and votes, comments, reports,
 views and the profile cards (the same 404 as a missing post). It was early access first and
@@ -369,13 +402,19 @@ must match, is three conditions:
    or Patreon sign-in, behind the provider's own second factor; nothing on the API takes
    a password.
 2. **Every write leaves a revision with its author** (`PvpGuideRevision`), which is the
-   "admin history row" the old `POST /login` tokens lacked.
-3. **The route touches its own tables and nothing else**: the eight guide tables, no
+   "admin history row" the old `POST /login` tokens lacked. **One write leaves none**:
+   rewording or deleting a line of a guide's changelog changes no guide content, and a
+   revision would raise the version and refuse the open editor's next save. Its trail is in
+   the entry (`PvpGuideChangelogEntry`): who last edited it (`edited_by`), the time on each line
+   that is reworded or deleted, and the automatic wording, which an edit never overwrites.
+   Deleting a whole entry keeps who, not when.
+3. **The route touches its own tables and nothing else**: the eight guide tables, their
+   revisions and the changelog, no
    account, no PII, no other content.
 
 Supporters writing guides of their own is a separate gallery feature with its own rules
 (next section); it does not widen this function. The revision list shows authors by
-handle, never by display name.
+handle, never by display name; the changelog names no editor at all.
 
 ### The second content write route: Admin mode (`/site-admin/`)
 
@@ -517,8 +556,8 @@ linked provider can sign in again and is the same account; one without (password
 before the cutover) cannot sign in at all, and its plans stay in the database but are
 unreachable. Intended to be run once in production.
 
-**It is not a deletion.** The account row stays with everything saved to it: plans, teams,
-runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
+**It is not a deletion.** The account row stays with everything saved to it: plans, campaign
+notes, teams, runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
 there and the raw game object an import stored (`TrainedUma.game_data`). `DELETE /account`
 is what removes those.
 

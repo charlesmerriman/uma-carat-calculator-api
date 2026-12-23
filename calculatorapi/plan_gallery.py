@@ -19,24 +19,61 @@ name (gallery.check_may_publish); reading and copying need nothing.
 WHAT A POST FREEZES
 -------------------
 snapshot_from_plan(): the plan's rows through SharedPlannedBannerSerializer,
-the share link's own whitelist (catalogue ids and the row's choices; never
-pulls_already_made, never an id of the plan or the person), with `note` only
-when the author ticked "Include my notes". Plus, per row, the banner's end
-date when it was posted (`ends`), so a row can show the banners still ahead
-without working dates out on every request. And, only when the author ticked
-"Include my income", `income`: the fields in POSTED_INCOME_FIELDS and no
-others.
+the share link's own whitelist (catalogue ids and the row's choices,
+daily_pulls_to_use among them; never pulls_already_made or free_pulls_left,
+never an id of the plan or the person), with `note` only when the author
+ticked "Include my notes". Plus, per row, the banner's end date when it was
+posted (`ends`), so a row can show the banners still ahead without working
+dates out on every request. And, only when the author ticked "Include my
+income", `income`: the fields in POSTED_INCOME_FIELDS and no others; and only
+when they ticked "Include my current resources", `resources`: the fields in
+POSTED_BALANCE_FIELDS and no others.
 
-INCOME IS NOT RESOURCES (the owner, 2026-11-20)
------------------------------------------------
-"when I said resources, I meant their income, not their literal current
-resources, as there's no reason for any person to have the exact same amount
-of carats or tickets or crystals as someone else." So a post can show what
-makes a plan affordable (ranks and income settings, which the page turns into
-"average a month" with the Calculator's own engine) and never a balance.
+SELECTORS AND PACKS, AND THE NOTES ON THEM (the owner, 2026-12-23)
+------------------------------------------------------------------
+Only when the author ticked "Include my selectors and packs"
+(posted_purchases), and only for campaigns that have not ended:
+
+    "purchases":     [{product, quantity, target_uma, target_support}]
+    "step_up_picks": [{banner_step_up, uma, support, slot, is_target}]
+    "campaign_notes": [{anniversary_event, note}]   notes ticked as well
+
+Catalogue ids, the rows' choices and the author's words, nothing else: names
+and prices are read live by the page, so a corrected price is right on every
+old post. Never a balance (that is its own box, below), and never the webstore
+bonus or the "count my purchases" switch, which no box posts. A ticked box with
+nothing planned freezes no key, so "purchases" being there means the post shows
+some.
+
+The purchases and notes are the stats block's the plan reads
+(plans.purchase_scope). The step-up picks are the ACCOUNT's, whichever plan is
+posted: there is one set of them, and it is what the Selectors page shows the
+author with this plan open. The step-up's default ten is never stored, so it
+is never posted either: stored rows are the ones a person picked.
+
+INCOME AND BALANCES ARE TWO BOXES
+---------------------------------
+Income is what makes a plan affordable: ranks and income settings, which the
+page turns into "average a month" with the Calculator's own engine.
 POSTED_INCOME_FIELDS is exactly what the Calculator's Average Monthly Income
-tiles read (frontend useAverageMonthlyIncome). A test pins every GameStats
-field to one side, so a new field cannot slip onto a post unnoticed.
+tiles read (frontend useAverageMonthlyIncome).
+
+Balances are what the author holds: carats, tickets, shards and
+crystals. No post showed one until 2026-12-23 (the owner had ruled them out
+on 2026-11-20); a player asking "should I pull here?" can't be answered without
+them, so they are now a box of their own, `include_resources`, and nothing else
+posts them. In particular the income box never does. The numbers are frozen
+like the rest of a post, a copy never brings them, and "Your max" on the page
+stays the reader's own.
+
+    income box       POSTED_INCOME_FIELDS
+    resources box    POSTED_BALANCE_FIELDS
+    no box at all    every other GameStats field: the spending switches,
+                     the webstore bonus, the skipped races, the two
+                     selector tickets (no page shows them to their owner)
+
+A test pins every GameStats field to one of the three, so a new field cannot
+slip onto a post unnoticed.
 
 THE FEED: RANKED ONCE A MINUTE, FILTERED PER REQUEST
 ----------------------------------------------------
@@ -79,6 +116,8 @@ from calculatorapi.models import (
     GALLERY_CAPTION_MAX_LENGTH,
     GALLERY_STRATEGY_MAX_LENGTH,
     PLAN_STRATEGIES,
+    AnniversaryEvent,
+    AnniversaryEventProduct,
     BannerStepUp,
     BannerSupport,
     BannerTimeline,
@@ -91,9 +130,19 @@ from calculatorapi.models import (
     PlanSticker,
     PlanSweat,
     Scenario,
+    SupportCard,
+    Uma,
+    UserCampaignNote,
+    UserPlannedPurchase,
+    UserStepUpSelection,
 )
 from calculatorapi.models.pvp_guide import PvpStyle
-from calculatorapi.predictions import build_effective_date_maps, planned_effective_start, scenario_effective_dates
+from calculatorapi.predictions import (
+    build_anniversary_event_date_map,
+    build_effective_date_maps,
+    planned_effective_start,
+    scenario_effective_dates,
+)
 from calculatorapi.views.income_profile import stats_serializer
 from calculatorapi.views.plan_public import SharedPlannedBannerSerializer, rows_in_order
 
@@ -136,8 +185,7 @@ SPENDING_MEANINGS = {
 
 # The stats a post may show when its author ticks "Include my income": what
 # the Calculator's Average Monthly Income tiles read, so the page can show the
-# same five numbers from them. Everything else in GameStats is a balance (what
-# someone holds) or a spending choice, and never leaves an account this way.
+# same five numbers from them. Never a balance: those have their own box.
 POSTED_INCOME_FIELDS = (
     "club_rank",
     "team_trials_rank",
@@ -151,6 +199,30 @@ POSTED_INCOME_FIELDS = (
     "shop_uma_tickets_bought",
     "shop_support_tickets_bought",
 )
+
+# The stats a post may show when its author ticks "Include my current
+# resources": what they hold. A GameStats field in neither tuple never leaves an
+# account this way: the spending choices, and the two selector tickets, which no
+# page lets their owner see or change, so a leftover number would go out unseen.
+POSTED_BALANCE_FIELDS = (
+    "current_carat",
+    "current_paid_carat",
+    "uma_ticket",
+    "support_ticket",
+    "ssr_shards",
+    "ssr_crystals",
+    "sr_shards",
+    "sr_crystals",
+)
+
+# The keys of one posted purchase and one posted step-up pick. Whitelists: a
+# column added to either model reaches no post until it is named here.
+POSTED_PURCHASE_FIELDS = ("product", "quantity", "target_uma", "target_support")
+POSTED_PICK_FIELDS = ("banner_step_up", "uma", "support", "slot", "is_target")
+
+# What readers see of the plan itself. An update that changes one of these
+# moves the "Edited" mark (publish_plan).
+_CONTENT_KEYS = ("rows", "income", "resources", "purchases", "step_up_picks", "campaign_notes")
 
 _BANNER_KEYS = ("banner_uma", "banner_support", "banner_step_up")
 _BANNER_MODELS = {"banner_uma": BannerUma, "banner_support": BannerSupport, "banner_step_up": BannerStepUp}
@@ -173,28 +245,90 @@ def posted_income(target):
     return {field: data[field] for field in POSTED_INCOME_FIELDS}
 
 
+def posted_balances(target):
+    """{field: number} of the balance fields only, from a stats block
+    (plans.stats_target's answer), or None when the author holds nothing: a
+    block of zeros would be a heading over an empty box."""
+    data = stats_serializer(target).data
+    balances = {field: data[field] for field in POSTED_BALANCE_FIELDS}
+    return balances if any(value > 0 for value in balances.values()) else None
+
+
 def _banner_name(row):
     banner = row.banner_target
     return banner.name if banner is not None else "a banner"
 
 
-def _check_notes(rows):
-    """GalleryRefused naming the banner, for the first note that may not be
-    posted. Nothing is cut short for the author: they fix it or untick."""
-    for row in rows:
-        note = row.note.strip()
+def _check_notes(notes):
+    """GalleryRefused naming the banner or campaign, for the first of these
+    (name, note) pairs that may not be posted. Nothing is cut short for the
+    author: they fix it or untick."""
+    for name, text in notes:
+        note = text.strip()
         if not note:
             continue
         if len(note) > PLAN_NOTE_MAX_LENGTH:
             raise gallery.GalleryRefused(
-                f"Keep the note on {_banner_name(row)} to {PLAN_NOTE_MAX_LENGTH:,} characters.", field="notes"
+                f"Keep the note on {name} to {PLAN_NOTE_MAX_LENGTH:,} characters.", field="notes"
             )
         try:
             gallery_moderation.check_text(note)
         except gallery_moderation.TextRefused as refusal:
-            raise gallery.GalleryRefused(
-                f"Check the note on {_banner_name(row)}. {refusal}", field="notes"
-            ) from refusal
+            raise gallery.GalleryRefused(f"Check the note on {name}. {refusal}", field="notes") from refusal
+
+
+def posted_purchases(plan, emap, *, include_notes):
+    """The snapshot keys "Include my selectors and packs" adds (the module
+    docstring has their shapes), or {} when nothing is planned.
+
+    A campaign shows when it has not ended and has a purchase or a step-up
+    the author picked cards for: what the Selectors page's own picture draws
+    (frontend selectorsPictureLayout.ts). One with no end date counts as not
+    ended, as on that page. A note is posted, and checked, only for a campaign
+    that shows, so a link in an old note never blocks a post it isn't on.
+
+    `emap` is the BannerTimeline date map the caller already built. Each list
+    has a fixed order, so posting the same things twice compares as equal.
+    """
+    scope = plans.purchase_scope(plan)
+    purchases = list(
+        UserPlannedPurchase.objects.filter(**scope, quantity__gt=0)
+        .order_by("product_id", "id")
+        .values(*POSTED_PURCHASE_FIELDS, event=F("product__anniversary_event"))
+    )
+    picks = list(
+        UserStepUpSelection.objects.filter(user=scope["user"])
+        .order_by("banner_step_up_id", "slot")
+        .values(*POSTED_PICK_FIELDS, event=F("banner_step_up__anniversary_event"))
+    )
+    events = AnniversaryEvent.objects.filter(
+        id__in={row["event"] for row in purchases + picks}
+    ).prefetch_related("banner_links").in_bulk()
+    dates = build_anniversary_event_date_map(events.values(), emap)
+    now = timezone.now()
+    shown = {
+        event_id for event_id, entry in dates.items() if entry["end_date"] is None or entry["end_date"] > now
+    }
+    if not shown:
+        return {}
+    posted = {
+        "purchases": [
+            {field: row[field] for field in POSTED_PURCHASE_FIELDS} for row in purchases if row["event"] in shown
+        ],
+        "step_up_picks": [
+            {field: row[field] for field in POSTED_PICK_FIELDS} for row in picks if row["event"] in shown
+        ],
+    }
+    if include_notes:
+        notes = list(
+            UserCampaignNote.objects.filter(**scope, anniversary_event__in=shown).order_by("anniversary_event_id")
+        )
+        _check_notes([(events[row.anniversary_event_id].name, row.note) for row in notes])
+        if notes:
+            posted["campaign_notes"] = [
+                {"anniversary_event": row.anniversary_event_id, "note": row.note} for row in notes
+            ]
+    return posted
 
 
 def range_for(rows, emap):
@@ -218,7 +352,7 @@ def range_for(rows, emap):
     return best
 
 
-def snapshot_from_plan(plan, *, include_notes, include_income):
+def snapshot_from_plan(plan, *, include_notes, include_income, include_purchases=False, include_resources=False):
     """(snapshot, range) for posting `plan`. See the module docstring for
     what a snapshot holds. GalleryRefused when there is nothing to post or a
     note may not be posted."""
@@ -227,7 +361,7 @@ def snapshot_from_plan(plan, *, include_notes, include_income):
     if not any(not row.excluded_from_projection for row in rows):
         raise gallery.GalleryRefused("Add a banner to this plan before posting it.")
     if include_notes:
-        _check_notes(rows)
+        _check_notes([(_banner_name(row), row.note) for row in rows])
     data = SharedPlannedBannerSerializer(rows, many=True, context={"share_notes": include_notes}).data
     ends = []
     for row in rows:
@@ -237,6 +371,12 @@ def snapshot_from_plan(plan, *, include_notes, include_income):
     snapshot = {"rows": [dict(row) for row in data], "ends": ends}
     if include_income:
         snapshot["income"] = posted_income(plans.stats_target(plan))
+    if include_resources:
+        balances = posted_balances(plans.stats_target(plan))
+        if balances is not None:
+            snapshot["resources"] = balances
+    if include_purchases:
+        snapshot.update(posted_purchases(plan, emap, include_notes=include_notes))
     return snapshot, range_for(rows, emap)
 
 
@@ -335,8 +475,8 @@ def _level_fields(post, visibility, now):
 
 
 def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
-                 include_notes=False, include_income=False, confirm_public_identity=False, as_new=False,
-                 visibility=None, sticker=None):
+                 include_notes=False, include_income=False, include_purchases=False, include_resources=False,
+                 confirm_public_identity=False, as_new=False, visibility=None, sticker=None):
     """Post `plan` at a level, or update its post. Returns (post, created).
 
     A plan may have several posts (owner, 2026-11-24). `as_new=True` always
@@ -352,11 +492,13 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
     Library. _check_level holds what each level needs.
     The title (`caption`) is required for the Library only; the description
     (`strategy`, the gallery's column name) and the three filter picks are
-    optional. Notes and income go only when their flag is literally True:
-    posting them is the author's choice every time, never a share link's
-    settings. A re-post keeps the link, the comments and the votes, and moves
+    optional. Notes, income, purchases and balances (`include_resources`) go
+    only when their flag is literally True: posting them is the author's choice
+    every time, never a share link's settings. A re-post keeps the link, the
+    comments and the votes, and moves
     `content_updated_at` (the "Edited" mark) only when what readers see of the
-    plan changed: its rows or its income. A hidden post stays hidden.
+    plan changed (_CONTENT_KEYS), so ticking a box that adds something is a
+    change on its own. A hidden post stays hidden.
 
     `sticker` (PlanSticker, "" for none) left out keeps an updated post's
     sticker, the way a left-out level does: a client from before stickers
@@ -381,7 +523,11 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
     if sticker is not None:
         sticker = clean_sticker(sticker)
     snapshot, plan_range = snapshot_from_plan(
-        plan, include_notes=include_notes is True, include_income=include_income is True
+        plan,
+        include_notes=include_notes is True,
+        include_income=include_income is True,
+        include_purchases=include_purchases is True,
+        include_resources=include_resources is True,
     )
     now = timezone.now()
     fields = {
@@ -430,7 +576,7 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
             created = True
         else:
             before = post.plan_snapshot or {}
-            if before.get("rows") == snapshot["rows"] and before.get("income") == snapshot.get("income"):
+            if all(before.get(key) == snapshot.get(key) for key in _CONTENT_KEYS):
                 del fields["content_updated_at"]
             fields.update(_level_fields(post, visibility, now))
             for name, value in fields.items():
@@ -548,6 +694,66 @@ def rows_for_display(snapshot, known):
     """The snapshot's rows whose banner is still in the catalogue, in order.
     A banner taken out of the catalogue is dropped, as a team's uma is."""
     return [row for row in snapshot.get("rows", []) if _is_known(row, known)]
+
+
+def known_purchases(snapshots):
+    """What these snapshots' purchases and step-up picks name that is still in
+    the catalogue: {product id: campaign id}, {step-up id: campaign id}, and
+    the uma and support ids. Four queries for a whole page at most, none when
+    no post on it shows purchases. A campaign needs no query of its own:
+    deleting one takes its products and step-ups with it."""
+    products, step_ups, umas, supports = set(), set(), set(), set()
+    for snapshot in snapshots:
+        for row in snapshot.get("purchases", []):
+            products.add(row["product"])
+            umas.add(row["target_uma"])
+            supports.add(row["target_support"])
+        for row in snapshot.get("step_up_picks", []):
+            step_ups.add(row["banner_step_up"])
+            umas.add(row["uma"])
+            supports.add(row["support"])
+
+    def campaigns(model, ids):
+        return dict(model.objects.filter(id__in=ids).values_list("id", "anniversary_event_id")) if ids else {}
+
+    def existing(model, ids):
+        ids.discard(None)
+        return set(model.objects.filter(id__in=ids).values_list("id", flat=True)) if ids else set()
+
+    return {
+        "products": campaigns(AnniversaryEventProduct, products),
+        "step_ups": campaigns(BannerStepUp, step_ups),
+        "umas": existing(Uma, umas),
+        "supports": existing(SupportCard, supports),
+    }
+
+
+def purchases_for_display(snapshot, known):
+    """The three purchase keys of an open post, each null when the post has
+    none. `known` is known_purchases' answer. A product or step-up that left
+    the catalogue is dropped, and so is a step-up pick whose card did; a
+    selector whose card left is shown with nothing picked. A note goes with
+    its campaign: it shows only while something else of that campaign does."""
+    if "purchases" not in snapshot:
+        return {"purchases": None, "step_up_picks": None, "campaign_notes": None}
+    umas, supports = known["umas"], known["supports"]
+    purchases = [
+        {
+            **row,
+            "target_uma": row["target_uma"] if row["target_uma"] in umas else None,
+            "target_support": row["target_support"] if row["target_support"] in supports else None,
+        }
+        for row in snapshot["purchases"]
+        if row["product"] in known["products"]
+    ]
+    picks = [
+        row for row in snapshot["step_up_picks"]
+        if row["banner_step_up"] in known["step_ups"] and (row["uma"] in umas or row["support"] in supports)
+    ]
+    shown = {known["products"][row["product"]] for row in purchases}
+    shown |= {known["step_ups"][row["banner_step_up"]] for row in picks}
+    notes = [row for row in snapshot.get("campaign_notes", []) if row["anniversary_event"] in shown]
+    return {"purchases": purchases, "step_up_picks": picks, "campaign_notes": notes or None}
 
 
 def summary(rows):

@@ -16,7 +16,8 @@ A run on the wire (catalogue ids only; the client draws them from
 GET /pvp-catalogue):
 
     {kind: "cm" | "loh", event, stage: "day" | "final", day, ticket,
-     finals_group: "" | "A" | "B", placement: null | 1..3 (LoH: 1..1,000,000), note, skipped, team,
+     finals_group: "" | "A" | "B", finals_league: "" | "graded" | "open" (a CM final only),
+     placement: null | 1..3 (LoH: 1..1,000,000), note, skipped, team,
      runners: [{position, uma, style, is_debuffer, trained_uma}],
      races: [{race, winner, places: [{position, place, loss_reason}], lost_to, lost_to_style}],
      updated_at}
@@ -31,7 +32,8 @@ a CM, 1st to 12th in a LoH (PVP_RACE_RUNNERS; a LoH's points come from them,
 on the client); `lost_to` is the uma that won a loss, or null. A race in a PUT that
 leaves either key out KEEPS what is stored for it, so a tab still on an older
 build never wipes places another device logged (notes/cm-runs-plan-2.md, "Ship
-between events": this is what lets them ship during an event).
+between events": this is what lets them ship during an event). `finals_league`
+left out is kept for the same reason; "" clears it.
 
 An unknown kind, event, day or ticket is a 404; a refused write is a 400 with
 {"error": "<one sentence for the player>"}, shown as a toast.
@@ -63,6 +65,7 @@ from calculatorapi.models import (
     PVP_RUN_RACES,
     PVP_TEAM_SIZE,
     PvpFinalsGroup,
+    PvpFinalsLeague,
     PvpRunStage,
 )
 from calculatorapi.views.pvp_team import _MEMBER_STYLES, _first_error
@@ -105,6 +108,10 @@ class _RunInput(serializers.Serializer):  # pylint: disable=abstract-method
     races = _RaceInput(many=True, required=False, default=list)
     finals_group = serializers.ChoiceField(
         choices=PvpFinalsGroup.choices, allow_blank=True, required=False, default=""
+    )
+    # Left out = kept as stored (no default, so the key stays absent).
+    finals_league = serializers.ChoiceField(
+        choices=PvpFinalsLeague.choices, allow_blank=True, required=False
     )
     placement = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
     note = serializers.CharField(
@@ -173,6 +180,7 @@ def serialize_run(run):
         "day": run.day,
         "ticket": run.ticket,
         "finals_group": run.finals_group,
+        "finals_league": run.finals_league,
         "placement": run.placement,
         "note": run.note,
         "skipped": run.skipped,

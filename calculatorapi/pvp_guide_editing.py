@@ -16,8 +16,9 @@ token, and a token comes only from a Discord, Google or Patreon sign-in (the
 provider's own second factor; nothing on the API takes a password). It is
 held to three conditions, which the next content write route must meet too:
 one function decides from the account's own staff flag, every write leaves a
-revision with its author (pvp_guide_revisions.py), and the route touches the
-eight guide tables and nothing else.
+revision with its author (pvp_guide_revisions.py; a reworded changelog line
+changes no guide content and keeps its trail in its entry instead), and the
+route touches the guide's own tables and nothing else.
 """
 
 from django.db import IntegrityError, transaction
@@ -101,7 +102,15 @@ def create_guide(user, *, kind, event_id, scenario_id=None, copy_from=None):
 
 def save_document(guide, user, data, source=PvpGuideRevisionSource.SITE):
     """Write a validated document and record it. The caller has checked the
-    version and run pvp_guide_document.errors()."""
+    version and run pvp_guide_document.errors().
+
+    A save leaves the public payload alone (write() uses update(), so an
+    autosave never drops it), with ONE exception: `under_construction` is on
+    both race arrays (guide_under_construction), so the save that flips it on
+    a guide out of draft invalidates by hand. On commit, because the caller
+    holds a transaction and a payload rebuilt before it ends would be cached
+    with the old answer."""
+    flipped = guide.is_out_of_draft and guide.under_construction != data["under_construction"]
     try:
         with transaction.atomic():
             pvp_guide_document.write(guide, data)
@@ -110,6 +119,8 @@ def save_document(guide, user, data, source=PvpGuideRevisionSource.SITE):
         # list above does not know yet. One sentence, never a 500.
         raise GuideRefused("The guide couldn't be saved as it is. Check the rows and try again.") from exc
     pvp_guide_revisions.record(guide, user, source)
+    if flipped:
+        transaction.on_commit(public_payload_cache.invalidate)
 
 
 def set_visibility(guide, user, visibility, tools_public=False):
@@ -117,10 +128,10 @@ def set_visibility(guide, user, visibility, tools_public=False):
     everyone with it (owner, 2026-11-02, guide-visibility-plan.md).
 
     The switch is refused on anything but Public, never quietly dropped, so a
-    client that sends it there learns its mistake. The one write the public
-    payload cares about (has_guide, guide_visibility and guide_tools_public
-    on both race arrays), so it invalidates by hand: update() raises no
-    signal.
+    client that sends it there learns its mistake. The public payload cares
+    about this write (has_guide, guide_visibility and guide_tools_public on
+    both race arrays), so it invalidates by hand: update() raises no signal.
+    The other such write is a flipped "under construction" (save_document).
 
     The revision says PUBLISH when the guide ends up out of draft and
     UNPUBLISH when it goes back to Private, so "changed since it was

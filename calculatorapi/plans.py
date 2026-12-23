@@ -22,6 +22,7 @@ from calculatorapi.models import (
     Plan,
     UserPlannedBanner,
     UserPlannedPurchase,
+    UserCampaignNote,
 )
 from calculatorapi.public_ids import generate_public_id
 
@@ -227,7 +228,8 @@ def purchase_scope(plan):
     plan's purchases follow its stats, never its rows, and this is the only
     place that decides, so a plan can never read one block's purchases and
     write another's. Every read and reconcile of `user_planned_purchase_data`
-    goes through here.
+    goes through here, and so do the campaign notes (UserCampaignNote), which
+    are written beside the purchases and follow the same block.
     """
     return {"user": plan.user, "income_profile": plan.income_profile}
 
@@ -246,6 +248,9 @@ def attach_income_profile(plan, *, seed_from=None):
     stats block (models/user_planned_purchase.py), and turning the toggle on
     must not change what is on screen. Without the copy the Selectors page
     would empty and the projection would move the moment it was flipped.
+    The campaign notes are copied beside them, but only within one account:
+    they are private text, so another person's plan never seeds them, whatever
+    its owner shares.
 
     `seed_from` is another PLAN whose block (its stats AND its purchases,
     through stats_target() and purchase_scope()) seeds the new profile
@@ -264,6 +269,9 @@ def attach_income_profile(plan, *, seed_from=None):
     # reads today, and after an attach to that same plan it would be the new,
     # empty profile.
     purchases = list(UserPlannedPurchase.objects.filter(**purchase_scope(seed_plan)))
+    notes = []
+    if seed_plan.user_id == plan.user_id:
+        notes = list(UserCampaignNote.objects.filter(**purchase_scope(seed_plan)))
     with transaction.atomic():
         profile = IncomeProfile.objects.create(user=plan.user, **values)
         UserPlannedPurchase.objects.bulk_create(
@@ -279,6 +287,17 @@ def attach_income_profile(plan, *, seed_from=None):
                 for row in purchases
             ]
         )
+        UserCampaignNote.objects.bulk_create(
+            [
+                UserCampaignNote(
+                    user=plan.user,
+                    income_profile=profile,
+                    anniversary_event_id=row.anniversary_event_id,
+                    note=row.note,
+                )
+                for row in notes
+            ]
+        )
         plan.income_profile = profile
         plan.save(update_fields=["income_profile", "updated_at"])
     return plan
@@ -287,7 +306,8 @@ def attach_income_profile(plan, *, seed_from=None):
 def detach_income_profile(plan):
     """Send `plan` back to its owner's own stats. The profile is deleted only
     if no other plan still points at it (a Duplicate shares the pointer), and
-    its purchases go with it (CASCADE, see models/user_planned_purchase.py)."""
+    its purchases and campaign notes go with it (CASCADE, see
+    models/user_planned_purchase.py)."""
     profile = plan.income_profile
     if profile is None:
         return plan
@@ -428,10 +448,14 @@ def copy_plan(source, *, owner, name, carry_notes=None):
                     # Choices about the row: they mean the same thing to anyone.
                     tickets_to_use=row.tickets_to_use,
                     paid_carat_use=row.paid_carat_use,
+                    daily_pulls_to_use=row.daily_pulls_to_use,
                     excluded_from_projection=row.excluded_from_projection,
-                    # A fact about the AUTHOR'S game account (pulls they made),
-                    # so it follows the notes' rule, never the choices'.
+                    # Facts about the AUTHOR'S game account (pulls they made,
+                    # free pulls they have left), so they stay within one
+                    # account, never the choices' rule. Free pulls blank to
+                    # None (all of them): 0 would say the copier has none left.
                     pulls_already_made=row.pulls_already_made if same_owner else 0,
+                    free_pulls_left=row.free_pulls_left if same_owner else None,
                 )
                 for row in source.banners.all()
             ]
@@ -484,7 +508,7 @@ def copy_shared_plan(source, *, owner, name):
 # a side here, in copy_plan and in that serializer (backend-models.md).
 _SNAPSHOT_ROW_FIELDS = (
     "number_of_pulls", "reserved_copies", "primary_card", "second_card", "primary_target",
-    "tickets_to_use", "paid_carat_use", "excluded_from_projection",
+    "tickets_to_use", "paid_carat_use", "daily_pulls_to_use", "excluded_from_projection",
 )
 
 
@@ -495,8 +519,9 @@ def plan_from_snapshot(snapshot, *, owner, name, known):
 
     `known` is plan_gallery.known_banners' answer: a row whose banner has left
     the catalogue is skipped, as the post itself stops showing it. A note
-    comes along only when the author posted it. The snapshot's `income` never
-    does: a copy is a plain plan on the copier's own stats, with no income
+    comes along only when the author posted it. The snapshot's `income` and
+    `resources` never do, nor do its purchases, step-up picks and campaign
+    notes: a copy is a plain plan on the copier's own stats, with no income
     profile (the owner's reading, 2026-11-20: the author's income is context
     on the post, not something a copy takes).
     """

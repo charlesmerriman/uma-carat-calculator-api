@@ -21,8 +21,8 @@ NOTE_MAX_LENGTH = 1000
 # two-card target can ask for (the client's MAX_COPIES).
 MAX_TARGET_COPIES = 5
 
-# The ceiling on a row's two option counts (tickets_to_use, pulls_already_made).
-# A sanity bound, not a game rule.
+# The ceiling on a row's option counts (tickets_to_use, pulls_already_made,
+# free_pulls_left, daily_pulls_to_use). A sanity bound, not a game rule.
 MAX_ROW_COUNT = 9999
 
 
@@ -67,6 +67,13 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
     pulls_already_made = serializers.IntegerField(
         min_value=0, max_value=MAX_ROW_COUNT, required=False
     )
+    # Null and 0 differ on both: null is the banner's full number, 0 is none.
+    free_pulls_left = serializers.IntegerField(
+        min_value=0, max_value=MAX_ROW_COUNT, required=False, allow_null=True
+    )
+    daily_pulls_to_use = serializers.IntegerField(
+        min_value=0, max_value=MAX_ROW_COUNT, required=False, allow_null=True
+    )
 
     class Meta:
         model = UserPlannedBanner
@@ -89,6 +96,8 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
             "tickets_to_use",
             "paid_carat_use",
             "pulls_already_made",
+            "free_pulls_left",
+            "daily_pulls_to_use",
             "excluded_from_projection",
             "banner_uma",
             "banner_support",

@@ -320,6 +320,35 @@ class DocumentRoundTripTests(CalculatorTestCase):
         self.client.put(doc_url(self.guide), put_body(document), format="json")
         self.assertIsNotNone(public_payload_cache.read(), "an autosave dropped the payload")
 
+    def test_flipping_under_construction_drops_the_public_payload(self):
+        # The one thing a save can change on the payload: the early-access card
+        # reads guide_under_construction from the race arrays.
+        guest = APIClient()
+
+        def flag():
+            return guest.get("/calculator-data").json()["champions_meeting_data"][0]["guide_under_construction"]
+
+        def save(**changes):
+            document = self.client.get(doc_url(self.guide)).json()
+            with self.captureOnCommitCallbacks(execute=True):
+                res = self.client.put(doc_url(self.guide), put_body(document, **changes), format="json")
+            self.assertEqual(res.status_code, 200, res.content)
+
+        PvpGuide.objects.filter(pk=self.guide.pk).update(visibility="supporters")
+        self.assertIs(flag(), False)
+        save(under_construction=True)
+        self.assertIsNone(public_payload_cache.read(), "the flag moved and the payload stayed")
+        self.assertIs(flag(), True)
+        # Autosaves while it stays on leave the payload alone.
+        save(short_description="More words.")
+        self.assertIsNotNone(public_payload_cache.read(), "an autosave dropped the payload")
+        save(under_construction=False)
+        self.assertIs(flag(), False)
+        # A Private guide is not on the payload, so its switch drops nothing.
+        PvpGuide.objects.filter(pk=self.guide.pk).update(visibility="private")
+        save(under_construction=True)
+        self.assertIsNotNone(public_payload_cache.read(), "a draft's switch dropped the payload")
+
     def test_the_editable_list(self):
         loh = make_league_of_heroes(name="LoH 3", loh_number=3)
         res = self.client.get("/pvp-guides/editable")
@@ -834,10 +863,19 @@ class QueryCountTests(CalculatorTestCase):
         other, _ = editor_client("two")
         fixture = build_guide()
         guide = fixture.guide
+        # A save to compare with, so both saves also work the changelog out.
+        pvp_guide_revisions.record(guide, None, "copy")
         document = client.get(doc_url(guide)).json()
         # The same KINDS of write on both sides (a mention to check, a deck to
-        # insert, a deck to keep), so only the row counts differ.
+        # insert, a deck to keep, an uma and a skill for the changelog to
+        # name), so only the row counts differ.
         document["short_description"] = "Take [[Groundwork]] first."
+        document["uma_recommendations"].append(
+            {"style": "end", "uma": fixture.other_uma.id, "stars": 3, "role": "", "note": ""},
+        )
+        document["skill_recommendations"].append(
+            {"style": "end", "category": "speed", "tier": 1, "skill": fixture.groundwork.id, "note": ""},
+        )
         document["decks"].append({"id": None, "style": "pace", "label": "Deck", "note": "",
                                   "slots": [{"slot": 1, "support_card": fixture.card.id}]})
         with CaptureQueriesContext(connection) as small:

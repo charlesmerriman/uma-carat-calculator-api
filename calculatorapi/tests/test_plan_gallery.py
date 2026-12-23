@@ -34,16 +34,22 @@ from calculatorapi.views.plan_public import SharedPlannedBannerSerializer
 from calculatorapi.views.user_planned_banner import NOTE_MAX_LENGTH
 from calculatorapi.views.user import GameStatsSerializer
 
-# Every stat that may NOT go on a post, whatever is ticked: balances (what a
-# person holds) and choices about spending. With POSTED_INCOME_FIELDS this
-# must be the whole stats block, so a new stat has to pick a side here.
-NEVER_POSTED = {
+# What a person holds: on a post only with "Include my current resources"
+# ticked (test_plan_post_resources.py). Written out here, not read from
+# POSTED_BALANCE_FIELDS, so a field added there has to be added here on purpose.
+BALANCES = {
     "current_carat", "current_paid_carat", "uma_ticket", "support_ticket",
-    "uma_selector_ticket", "support_selector_ticket",
     "sr_shards", "sr_crystals", "ssr_shards", "ssr_crystals",
+}
+# Every stat that may NOT go on a post, whatever is ticked: choices about
+# spending, and the selector tickets, which their owner can't see on the site.
+# With POSTED_INCOME_FIELDS and BALANCES this must be the whole stats block, so
+# a new stat has to pick one of the three here.
+NEVER_POSTED = {
     "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
     "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
     "include_purchases_in_projection", "webstore_bonus", "skipped_race_events",
+    "uma_selector_ticket", "support_selector_ticket",
 }
 ROW_FIELDS = set(SharedPlannedBannerSerializer.Meta.fields)
 
@@ -122,8 +128,11 @@ class SnapshotTests(PlanGalleryFixture):
         self.assertNotIn("income", post.plan_snapshot)
 
     def test_income_is_the_whitelist_and_every_stat_picks_a_side(self):
-        self.assertEqual(set(GameStatsSerializer.Meta.fields), set(plan_gallery.POSTED_INCOME_FIELDS) | NEVER_POSTED)
-        self.assertFalse(set(plan_gallery.POSTED_INCOME_FIELDS) & NEVER_POSTED)
+        income = set(plan_gallery.POSTED_INCOME_FIELDS)
+        self.assertEqual(set(plan_gallery.POSTED_BALANCE_FIELDS), BALANCES)
+        self.assertEqual(set(GameStatsSerializer.Meta.fields), income | BALANCES | NEVER_POSTED)
+        # On one side only: the three add up with nothing counted twice.
+        self.assertEqual(len(GameStatsSerializer.Meta.fields), len(income) + len(BALANCES) + len(NEVER_POSTED))
         user = self.member()
         user.current_carat = 126500
         user.daily_carat = True
@@ -368,7 +377,8 @@ class FeedTests(PlanGalleryFixture):
         self.assertEqual(row["stats"]["copies"], 0)
         self.assertNotIn("rows", row)
         self.assertNotIn("income", row)
-        self.assertFalse(all_keys(response.data) & (FORBIDDEN | NEVER_POSTED | {"source_plan", "plan_snapshot"}))
+        hidden = FORBIDDEN | BALANCES | NEVER_POSTED | {"source_plan", "plan_snapshot"}
+        self.assertFalse(all_keys(response.data) & hidden)
 
     def test_the_open_post_adds_rows_and_income_never_a_balance(self):
         user = self.member()
@@ -378,7 +388,8 @@ class FeedTests(PlanGalleryFixture):
         response = self.client_for(self.member()).get(f"/gallery/posts/{post.public_id}")
         self.assertEqual(len(response.data["rows"]), 3)
         self.assertEqual(set(response.data["income"]), set(plan_gallery.POSTED_INCOME_FIELDS))
-        self.assertFalse(all_keys(response.data) & NEVER_POSTED)
+        self.assertIsNone(response.data["resources"])
+        self.assertFalse(all_keys(response.data) & (BALANCES | NEVER_POSTED))
         self.assertNotIn("126500", response.content.decode())
 
     def test_lead_banners_are_the_ones_still_ahead(self):
@@ -489,6 +500,22 @@ class CopyTests(PlanGalleryFixture):
         self.assertEqual(rows[0].note, "Stop at one")
         self.post_row.refresh_from_db()
         self.assertEqual(self.post_row.copy_count, 1)
+
+    def test_a_daily_pull_limit_is_posted_and_copied_free_pulls_left_never(self):
+        author, copier = self.member(), self.member()
+        plan = self.plan(author)
+        plan.banners.update(free_pulls_left=50, daily_pulls_to_use=18)
+        post = self.publish(author, plan)
+        self.assertEqual(post.plan_snapshot["rows"][0]["daily_pulls_to_use"], 18)
+        self.assertNotIn("free_pulls_left", post.plan_snapshot["rows"][0])
+        # A post from before the field has no such key, and copies as "no limit".
+        del post.plan_snapshot["rows"][1]["daily_pulls_to_use"]
+        post.save(update_fields=["plan_snapshot"])
+        response = self.client_for(copier).post(
+            f"/plan-gallery/posts/{post.public_id}/copy", {"name": "Borrowed"}, format="json")
+        rows = Plan.objects.get(id=response.data["plan"]["id"]).banners.order_by("id")
+        self.assertEqual(
+            [(row.free_pulls_left, row.daily_pulls_to_use) for row in rows], [(None, 18), (None, None), (None, 18)])
 
     def test_the_authors_own_copy_is_not_counted(self):
         self.client_for(self.author).post(self.url, {"name": "Again"}, format="json")

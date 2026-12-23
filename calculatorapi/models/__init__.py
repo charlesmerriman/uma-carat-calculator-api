@@ -48,6 +48,7 @@ from .pvp_guide import (
     PvpSkillCategory,
 )
 from .pvp_guide_revision import PvpGuideRevision, PvpGuideRevisionSource
+from .pvp_guide_changelog import PvpGuideChangelogAudience, PvpGuideChangelogEntry
 from .changelog_entry import ChangelogEntry
 from .changelog_change import ChangelogChange
 from .social_account import SocialAccount
@@ -56,6 +57,7 @@ from .anniversary_event import AnniversaryEvent
 from .anniversary_event_banner import AnniversaryEventBanner
 from .anniversary_event_product import AnniversaryEventProduct
 from .user_planned_purchase import UserPlannedPurchase
+from .user_campaign_note import UserCampaignNote
 from .user_step_up_selection import UserStepUpSelection, SELECTION_SLOTS
 from .site_visit import (
     DailyVisit,
@@ -140,6 +142,7 @@ from .pvp_run import (
     PvpLossReason,
     PvpRunStage,
     PvpFinalsGroup,
+    PvpFinalsLeague,
     PVP_RUN_RACES,
     PVP_FINAL_RACES,
     PVP_RUN_DAYS,

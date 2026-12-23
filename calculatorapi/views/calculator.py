@@ -56,13 +56,16 @@ from calculatorapi.views.banner_timeline import BannerTimelineForViewingSerializ
 from calculatorapi.views.anniversary_event import AnniversaryEventSerializer
 from calculatorapi.views.scenario import ScenarioSerializer
 from calculatorapi.views.story_event import StoryEventSerializer, story_event_queryset
-from calculatorapi.timeline_visibility import banner_placements
+from calculatorapi.timeline_visibility import banner_placements, optional_events
 from calculatorapi.views.legend_race_event import legend_race_event_payload, legend_race_event_queryset
 from calculatorapi.views.daily_legend_race import DailyLegendRaceReleaseSerializer
 from calculatorapi.views.ledger import IncomeLedgerRowSerializer
 from calculatorapi.views.calculation_constants import CalculationConstantsSerializer
 from calculatorapi.views.user_planned_purchase import UserPlannedPurchaseSerializer
 from calculatorapi.views.user_step_up_selection import UserStepUpSelectionSerializer
+from calculatorapi.views.user_campaign_note import (
+    replace_campaign_notes, serialize_campaign_notes,
+)
 from calculatorapi.views.plan import PlanSerializer
 from calculatorapi.views.user_rows import replace_user_rows
 
@@ -297,6 +300,7 @@ USER_PAYLOAD_KEYS = frozenset({
     "active_plan_id",
     "user_planned_banner_data",
     "user_planned_purchase_data",
+    "user_campaign_note_data",
     "user_step_up_selection_data",
     "user_stats_data",
 })
@@ -308,8 +312,8 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
     appear in _build_public_payload()'s response dict with its guest value, or a
     signed-in response and a guest one would carry different keys.
 
-    Planned banners are the ACTIVE PLAN's, and so are the stats and the
-    purchases: a plan reads either the account's own or its income profile's
+    Planned banners are the ACTIVE PLAN's, and so are the stats, the
+    purchases and the campaign notes: a plan reads either the account's own or its income profile's
     (plans.stats_target, plans.purchase_scope). Step-up selections belong to
     the account and are the same whichever plan is open -- see models/plan.py
     for why the line falls there.
@@ -339,6 +343,9 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
         ),
         "user_planned_purchase_data": serialize_planned_purchases(
             plans.purchase_scope(active_plan), anniversary_emap=anniversary_emap
+        ),
+        "user_campaign_note_data": serialize_campaign_notes(
+            plans.purchase_scope(active_plan)
         ),
         "user_step_up_selection_data": UserStepUpSelectionSerializer(
             step_up_selections, many=True
@@ -568,14 +575,20 @@ class CalculatorViewSet(ViewSet):
         # (resolve_event_dates), and each sits under the banner running at its
         # start when it has no banner of its own. One that cannot be placed is
         # not sent: the Timeline draws events under banner cards only.
-        story_event_data = list(story_event_queryset())
-        story_event_emap = resolve_event_dates(story_event_data)
-        story_event_placements = banner_placements(story_event_data, story_event_emap, emap)
-        story_event_data = sorted(
-            (event for event in story_event_data if event.id in story_event_placements),
-            key=lambda ev: effective_sort_key(story_event_emap.get(ev.id)),
-        )
         event_kinds = {kind.slug: kind for kind in EventKind.objects.all()}
+
+        def story_event_rows(events):
+            events = list(events)
+            dates = resolve_event_dates(events)
+            placements = banner_placements(events, dates, emap)
+            placed = sorted(
+                (event for event in events if event.id in placements),
+                key=lambda ev: effective_sort_key(dates.get(ev.id)),
+            )
+            return StoryEventSerializer(
+                placed, many=True,
+                context={"effective_dates": dates, "placements": placements, "kinds": event_kinds},
+            ).data
 
         # Legend Race events: their place is the Legend Races page, never the
         # Timeline (notes/carat-data-sheet-plan.md, PR 7).
@@ -673,6 +686,7 @@ class CalculatorViewSet(ViewSet):
             "active_plan_id": None,
             "user_planned_banner_data": [],
             "user_planned_purchase_data": [],
+            "user_campaign_note_data": [],
             "user_step_up_selection_data": [],
             "anniversary_event_data": AnniversaryEventSerializer(
                 anniversary_event_data, many=True,
@@ -687,11 +701,10 @@ class CalculatorViewSet(ViewSet):
                 context={"effective_dates": daily_legend_race_emap}
             ).data,
             "legend_race_event_data": legend_race_event_data,
-            "story_event_data": StoryEventSerializer(
-                story_event_data, many=True,
-                context={"effective_dates": story_event_emap, "placements": story_event_placements,
-                         "kinds": event_kinds}
-            ).data,
+            "story_event_data": story_event_rows(story_event_queryset()),
+            # The events a reader can switch on, kind by kind, in the
+            # Timeline's filter (timeline_visibility.optional_events).
+            "optional_story_event_data": story_event_rows(story_event_queryset(optional_events())),
             "champions_meeting_data": ChampionsMeetingSerializer(
                 champions_meeting_data, many=True, context={"effective_dates": cm_emap}
             ).data,
@@ -812,6 +825,14 @@ class CalculatorViewSet(ViewSet):
             )
             if error is not None:
                 return error
+
+        # The campaign notes follow the purchases' stats block. Apart from the
+        # loop because they are matched by campaign, not by row id.
+        error = replace_campaign_notes(
+            request.data.get("user_campaign_note_data"), scope=plans.purchase_scope(plan)
+        )
+        if error is not None:
+            return error
 
         # auto_now only fires on save(), and the rows above were written through
         # their own serializers. Stamp the plan so "last edited" means its rows.

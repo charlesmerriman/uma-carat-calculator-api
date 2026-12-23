@@ -357,6 +357,21 @@ class PullPlansTests(CalculatorTestCase):
         # d 4, t1 5, t2 10, t3 15.
         self.assertEqual(rows["step_up"]["spread"]["shares"], [0.25, 0.25, 0, 0.25, 0, 0.25])
 
+    def test_pulls_already_made_count_and_never_on_a_step_up(self):
+        """A plan keeps its figures while it is pulled: 50 left after 150 made is
+        still a plan of 200, and so is 0 left after 200."""
+        support = make_support_banner(name="Kitasan Black")
+        for name, planned, made in (("s1", 200, 0), ("s2", 50, 150), ("s3", 0, 200)):
+            UserPlannedBanner.objects.create(
+                user=make_user(name), banner_support=support, number_of_pulls=planned, pulls_already_made=made)
+        # No screen offers "Pulled so far" on a step-up, but a body can carry it.
+        UserPlannedBanner.objects.filter(banner_step_up=self.step_up).update(pulls_already_made=200)
+        rows = {row["type"]: row for row in self.editor.get(self.URL).json()["banners"]}
+        self.assertEqual((rows["support"]["median"], rows["support"]["average"]), (200, 200))
+        self.assertEqual(rows["support"]["spread"]["shares"], [0, 1.0, 0, 0, 0, 0])
+        self.assertEqual(rows["step_up"]["median"], 4)
+        self.assertEqual(rows["step_up"]["spread"]["shares"], [1.0, 0, 0, 0, 0, 0])
+
     def test_also_planning_lists_the_other_banners_never_the_banner_itself(self):
         support = make_support_banner(name="Kitasan Black")
         for name in ("a", "b"):
@@ -604,6 +619,19 @@ class PlayersRankingsTests(CalculatorTestCase):
         # An even count: the median of 10k, 20k, 30k and 40k is 25k. Pulls among the
         # three who plan any: 200. Class 5's one person is never shown.
         self.assertEqual(budget, [{"name": "Class 6", "carats": 25_000, "pulls": 200}])
+
+    def test_budget_by_class_counts_pulls_already_made(self):
+        rank = TeamTrialsRank.objects.create(name="Class 6", income_amount=900)
+        banner = make_uma_banner(name="Gentildonna")
+        # 300 either way; the third has finished; the fourth's total is over the cap.
+        for name, planned, made in (("a", 300, 0), ("b", 100, 200), ("c", 0, 300), ("d", 1900, 200)):
+            user = make_user(name)
+            user.team_trials_rank = rank
+            user.save(update_fields=["team_trials_rank"])
+            UserPlannedBanner.objects.create(
+                user=user, banner_uma=banner, number_of_pulls=planned, pulls_already_made=made)
+        client, _ = auth_client(make_user("staff", is_staff=True))
+        self.assertEqual(client.get(self.URL).json()["budget"][0]["pulls"], 300)
 
     def test_income_options_say_where_a_new_account_starts(self):
         client, _ = auth_client(make_user("staff", is_staff=True))

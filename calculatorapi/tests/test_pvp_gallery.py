@@ -27,7 +27,7 @@ from calculatorapi.views.gallery import GalleryCopyThrottle, GalleryReadThrottle
 from calculatorapi.views.pvp_gallery import GALLERY_LIMIT_MAX, GALLERY_PAGE_SIZE, GalleryPublishThrottle
 
 ROW_KEYS = {
-    "public_id", "kind", "caption", "published_at", "content_updated_at", "is_mine", "umas",
+    "public_id", "kind", "caption", "published_at", "content_updated_at", "is_mine", "umas", "win", "win_rates",
     "stats", "my_vote", "my_save", "poster",
 }
 # `strategy` only in full: the feed's rows never carry the long text.
@@ -130,7 +130,9 @@ class FeedTests(RouteFixture):
         self.post(self.person(CLASSIC, display_name="Turf"), )
         response = self.feed()
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.data), {"count", "sort", "limit", "has_more", "results", "umas"})
+        self.assertEqual(set(response.data), {
+            "count", "sort", "limit", "has_more", "results", "umas", "cards", "styles", "supporters", "won",
+        })
         row = response.data["results"][0]
         self.assertEqual(set(row), ROW_KEYS)
         self.assertEqual(row["kind"], "pvp_team")
@@ -138,6 +140,9 @@ class FeedTests(RouteFixture):
         self.assertEqual(row["poster"]["gallery_style"], "sr")
         self.assertEqual(set(row["stats"]), {"views", "score", "comments"})
         self.assertEqual(set(row["umas"][0]), {"uma", "style"})
+        # No win is shown unless its player asked (test_gallery_wins.py).
+        self.assertIsNone(row["win"])
+        self.assertIsNone(row["win_rates"])
         self.assertFalse(all_keys(response.data) & FORBIDDEN)
 
     def test_a_debuffers_row_says_so(self):

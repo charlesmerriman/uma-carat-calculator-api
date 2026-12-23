@@ -34,8 +34,9 @@ banner's pulls because anyone holding the link could already copy them. The
 shape is the one the device store keeps (catalogue ids and counts, no row id,
 no user, no plan), each `note` only when the owner turned share_notes on.
 
-The guest copy is the only place the owner's resources leave an account: the
-stats block and its planned purchases, only when the owner turned share_stats
+The guest copy is the only place the owner's WHOLE stats block leaves an account
+(a Library post can show parts of it, each behind its own box, plan_gallery.py):
+the block and its planned purchases, only when the owner turned share_stats
 on AND the guest asked for them (`include_stats`). A guest's device holds one set of
 resources, so taking the owner's replaces their own; that has to be the
 guest's choice, never a side effect of the owner's. A signed-in copy never sends any of that back, it
@@ -105,10 +106,12 @@ class SharedPlannedBannerSerializer(serializers.ModelSerializer):
             "primary_card",
             "second_card",
             "primary_target",
-            # The row options that are choices. NOT pulls_already_made: that
-            # is the owner's own pull history, so a guest copy starts at 0.
+            # The row options that are choices. NOT pulls_already_made or
+            # free_pulls_left: those are the owner's own game account, so a
+            # guest copy starts without them.
             "tickets_to_use",
             "paid_carat_use",
+            "daily_pulls_to_use",
             "excluded_from_projection",
             "banner_uma",
             "banner_support",

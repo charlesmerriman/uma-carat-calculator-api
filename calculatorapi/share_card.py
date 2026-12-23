@@ -1,8 +1,9 @@
 """
 The drawing kit for link-preview pictures: the large-card size Discord and X
-use, the site's dark background, the brand strip along the top, and text in
-the site's own face. Used by gallery_preview.py (a gallery post's team) and
-plan_preview.py (a shared plan).
+use, the site's dark background, the brand strip along the top, text in the
+site's own face, and an uma in the site's frame. Used by gallery_preview.py (a
+gallery post's team), plan_preview.py (a shared plan), guide_preview.py (a PvP
+guide) and banner_preview.py (a Timeline banner).
 
 THE BRAND STRIP (owner, 2026-10-19, design polish item 26b)
 -----------------------------------------------------------
@@ -18,6 +19,20 @@ DejaVu Sans Bold for the few characters catalogue names use that it does not
 (★ in the ★3 step-ups, ♡ in some support banners). Which font draws a
 character is decided from Outfit's published ranges, OUTFIT_RANGES: Pillow
 has no per-glyph fallback, and a missing glyph draws a blank box.
+
+EACH UMA AS THE SITE DRAWS HER (draw_uma)
+-----------------------------------------
+In the site's silver frame, with her layered art when she has it
+(notes/layered-uma-art-plan.md; the owner, 2026-11-18: the link previews get
+it in the same release as the site). Base, then the frame, then the foreground,
+which reaches a sixth of the tile above it and 16/360 of it each side, the way
+FramedUma draws it. Without layered art she is her portrait inside the same
+frame. The frame is a PNG copy of the site's SVG (images/README.md); silver,
+never the rainbow: a public picture has no viewer whose favorites it could
+mark.
+
+Every picture file is read from storage once per drawing: a read is a request
+to the bucket, and it costs far more than drawing what it returns.
 """
 
 import io
@@ -39,6 +54,17 @@ BACKGROUND_BOTTOM = (17, 24, 39)
 BRAND = (230, 210, 138)  # --color-brand, #E6D28A
 INK = (243, 244, 246)
 MUTED = (163, 170, 184)
+EMPTY = (55, 65, 81)  # gray-700: the site's tile for a missing picture
+SILHOUETTE_COLOUR = (75, 85, 99)
+# Hakuraku's running-style colours, the dark-theme values the site uses
+# (frontend/src/index.css, --color-style-*).
+STYLE_COLOURS = {
+    "runaway": (178, 102, 255),
+    "front": (94, 152, 231),
+    "pace": (164, 219, 34),
+    "late": (253, 222, 52),
+    "end": (255, 178, 49),
+}
 
 # The strip: a darker band the full width of the card.
 STRIP_HEIGHT = 84
@@ -49,6 +75,7 @@ WORDMARK_SIZE = 34
 FONTS = Path(__file__).resolve().parent / "fonts"
 OUTFIT = FONTS / "Outfit-latin-wght.woff2"
 FALLBACK = FONTS / "DejaVuSans-Bold-symbols.ttf"
+UMA_FRAME = Path(__file__).resolve().parent / "images" / "uma-frame.png"
 
 # The code points Outfit's Latin file covers, from the fontsource package's
 # unicode.json ("latin"). Anything else is drawn with FALLBACK.
@@ -125,24 +152,55 @@ def fit(text, size, max_width, weight=600):
     return cut + "…"
 
 
-def wrap(text, size, max_width, max_lines, weight=600):
-    """`text` broken into at most `max_lines` lines that fit `max_width`, the
-    last one ellipsized if the text runs past it."""
+def _lines(text, size, max_width, weight):
+    """`text` broken at words into as many lines as it needs. A single word
+    wider than `max_width` keeps a line of its own and runs past it."""
     lines, current = [], ""
-    words = text.split(" ")
-    for index, word in enumerate(words):
+    for word in text.split(" "):
         candidate = f"{current} {word}".strip()
-        if text_width(candidate, size, weight) <= max_width or not current:
+        if current and text_width(candidate, size, weight) > max_width:
+            lines.append(current)
+            current = word
+        else:
             current = candidate
-            continue
-        lines.append(current)
-        current = word
-        if len(lines) == max_lines - 1:
-            rest = " ".join([current, *words[index + 1:]])
-            lines.append(fit(rest, size, max_width, weight))
-            return lines
-    lines.append(current)
-    return [fit(line, size, max_width, weight) for line in lines[:max_lines]]
+    return [*lines, current]
+
+
+def whole_lines(text, size, max_width, max_lines, weight=600):
+    """`text` in at most `max_lines` lines with nothing cut, or None when it
+    doesn't fit: how a caller tries less text, or a smaller size, first."""
+    lines = _lines(text, size, max_width, weight)
+    if len(lines) > max_lines or any(text_width(line, size, weight) > max_width for line in lines):
+        return None
+    return lines
+
+
+def wrap(text, size, max_width, max_lines, weight=600, tail=""):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    """`text` broken into at most `max_lines` lines that fit `max_width`, the
+    last one ellipsized if the text runs past it. `tail` (" and 8 more") ends
+    the text and is never what gets cut: the ellipsis goes before it."""
+    whole = whole_lines(text + tail, size, max_width, max_lines, weight)
+    if whole is not None:
+        return whole
+    lines = _lines(text, size, max_width, weight)
+    # The last line takes all that is left, so fit() sees that there is more.
+    # Fewer lines than allowed is one word too wide for the room.
+    final = min(max_lines, len(lines)) - 1
+    room = max_width - (text_width(tail, size, weight) if tail else 0)
+    return [
+        *(fit(line, size, max_width, weight) for line in lines[:final]),
+        fit(" ".join(lines[final:]), size, room, weight) + tail,
+    ]
+
+
+def wrap_shrinking(text, sizes, max_width, max_lines, weight=600):
+    """(size, lines) at the first of `sizes` (largest first) where nothing is
+    cut, else at the last of them with an ellipsis."""
+    for size in sizes:
+        lines = whole_lines(text, size, max_width, max_lines, weight)
+        if lines is not None:
+            return size, lines
+    return sizes[-1], wrap(text, sizes[-1], max_width, max_lines, weight)
 
 
 def background():
@@ -175,47 +233,137 @@ def brand_strip(image, right=""):
         draw_text(draw, (WIDTH - MARGIN - label_width, top + 6), label, 26, MUTED, weight=500)
 
 
-def cover(art, blur):
-    """An uploaded picture (a FieldFile) scaled to cover the card, cropped to
-    its centre and blurred by `blur`, for a backdrop; None when it can't be
-    read. Used by plan_preview.py (a banner's art), guide_preview.py (an
-    event's) and banner_preview.py (the banner's own)."""
+def read_picture(art):
+    """An uploaded picture (a FieldFile) from storage, or None when there is
+    none or it can't be read."""
+    if not art:
+        return None
     try:
         with art.open("rb") as handle:
             picture = Image.open(io.BytesIO(handle.read()))
             picture.load()
     except Exception as error:  # pylint: disable=broad-exception-caught
         # Any storage or decoding failure: a crawler must never get a 500.
+        # One line, not a traceback: the cause is in the message.
         logger.warning("Preview art %s could not be read: %r", getattr(art, "name", art), error)
         return None
-    picture = picture.convert("RGB")
-    scale = max(WIDTH / picture.width, HEIGHT / picture.height)
-    size = (round(picture.width * scale), round(picture.height * scale))
-    picture = picture.resize(size, Image.Resampling.LANCZOS)
-    left, top = (size[0] - WIDTH) // 2, (size[1] - HEIGHT) // 2
-    return picture.crop((left, top, left + WIDTH, top + HEIGHT)).filter(ImageFilter.GaussianBlur(blur))
+    return picture
 
 
-def tile(art, width, height):
-    """An uploaded picture (a FieldFile) scaled to cover a width x height box
-    and cropped to its centre, unblurred; None when it can't be read. A
-    Community plan's preview draws its first banners as a row of these
-    (plan_preview.py), and a banner's preview its art beside the words
-    (banner_preview.py)."""
-    try:
-        with art.open("rb") as handle:
-            picture = Image.open(io.BytesIO(handle.read()))
-            picture.load()
-    except Exception as error:  # pylint: disable=broad-exception-caught
-        # As cover(): a crawler must never get a 500 for one unreadable file.
-        logger.warning("Preview art %s could not be read: %r", getattr(art, "name", art), error)
-        return None
+def tile(picture, width, height):
+    """A picture scaled to cover a width x height box and cropped to its
+    centre, unblurred: a Community plan's banners (plan_preview.py), a
+    banner's own art (banner_preview.py), a support card (draw_card)."""
     picture = picture.convert("RGB")
     scale = max(width / picture.width, height / picture.height)
     size = (round(picture.width * scale), round(picture.height * scale))
     picture = picture.resize(size, Image.Resampling.LANCZOS)
     left, top = (size[0] - width) // 2, (size[1] - height) // 2
     return picture.crop((left, top, left + width, top + height))
+
+
+def cover(picture, blur):
+    """A picture filling the whole card, blurred by `blur`, for a backdrop: a
+    plan's first banner, a guide's event, a banner's own art."""
+    return tile(picture, WIDTH, HEIGHT).filter(ImageFilter.GaussianBlur(blur))
+
+
+@lru_cache(maxsize=4)
+def _uma_frame(size):
+    """The site's silver frame at a tile's size, read once per process and
+    size: one size per picture that draws umas."""
+    return Image.open(UMA_FRAME).convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+
+
+def _silhouette(size):
+    """The grey head and shoulders the site draws for a missing picture."""
+    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    head, centre = size // 4, size // 2
+    draw.ellipse([centre - head, size // 6, centre + head, size // 6 + 2 * head], fill=SILHOUETTE_COLOUR)
+    draw.ellipse([size // 8, size // 2 + head // 2, size - size // 8, size + size // 3], fill=SILHOUETTE_COLOUR)
+    return image
+
+
+def _foreground_size(size):
+    """The layered foreground's canvas, the export's 392x420 scaled to the
+    tile: the frame's 360 box plus 60 above and 16 each side."""
+    return round(size * 392 / 360), round(size * 420 / 360)
+
+
+def uma_headroom(size):
+    """How far a layered uma's ears may reach above a tile of `size`. Leave it
+    for every uma, layered or not, so a picture doesn't shift when her art
+    arrives."""
+    return _foreground_size(size)[1] - size
+
+
+def draw_uma(image, uma, left, top, size):
+    """The uma as the site's framed tile, `size` square with its corner at
+    (left, top); a layered one's foreground reaches past it (uma_headroom).
+
+    Half a layered pair, or a pair that can't be read, falls back to the
+    portrait: the two layers only line up together. An uma with no readable
+    picture, or None, is the silhouette in the frame.
+    """
+    base = foreground = None
+    if uma is not None and uma.portrait_layers:
+        base = read_picture(uma.image_layer_base)
+        foreground = read_picture(uma.image_layer_foreground) if base else None
+    if foreground is None:
+        base = read_picture(uma.portrait) if uma is not None else None
+    if base is None:
+        square = _silhouette(size)
+    else:
+        base = base.convert("RGBA")
+        base.thumbnail((size, size), Image.Resampling.LANCZOS)
+        square = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        square.alpha_composite(base, ((size - base.width) // 2, (size - base.height) // 2))
+    square.alpha_composite(_uma_frame(size))
+    image.paste(square, (left, top), square)
+    if foreground is not None:
+        width, height = _foreground_size(size)
+        foreground = foreground.convert("RGBA").resize((width, height), Image.Resampling.LANCZOS)
+        image.paste(foreground, (left - (width - size) // 2, top - (height - size)), foreground)
+
+
+def uma_art(uma):
+    """What draw_uma reads for her, for a Card's version: new art is a new picture."""
+    return (uma.pk, str(uma.image_layer_base or ""), str(uma.image_layer_foreground or ""), str(uma.portrait or ""))
+
+
+def _smooth(width, height, draw_shape):
+    """A mask drawn four times too big and shrunk: Pillow's own shapes have
+    jagged edges."""
+    mask = Image.new("L", (width * 4, height * 4), 0)
+    draw_shape(ImageDraw.Draw(mask), (0, 0, width * 4 - 1, height * 4 - 1))
+    return mask.resize((width, height), Image.Resampling.LANCZOS)
+
+
+def card_width(height):
+    """A support card is 3:4 everywhere on the site."""
+    return round(height * 3 / 4)
+
+
+def draw_card(image, card, left, top, height):
+    """A support card `height` tall with its corner at (left, top). Its
+    bordered `image`, which already carries the rarity frame and the type icon
+    the site's FramedCard draws in layers; a grey card when it can't be read."""
+    width = card_width(height)
+    picture = read_picture(card.image)
+    face = tile(picture, width, height) if picture else Image.new("RGB", (width, height), EMPTY)
+    # The corner of the site's empty card, 6% of the width.
+    corner = round(width * 4 * 0.06)
+    image.paste(face, (left, top), _smooth(
+        width, height, lambda draw, box: draw.rounded_rectangle(box, radius=corner, fill=255),
+    ))
+
+
+def draw_dot(image, colour, left, top, size):
+    """A round dot, a running style's colour beside its name."""
+    image.paste(colour, (left, top, left + size, top + size), _smooth(
+        size, size, lambda draw, box: draw.ellipse(box, fill=255),
+    ))
 
 
 def shade(image, colour, left, right):

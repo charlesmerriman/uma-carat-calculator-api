@@ -911,6 +911,8 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         self.assertIsNone(row['tickets_to_use'])
         self.assertIsNone(row['paid_carat_use'])
         self.assertEqual(row['pulls_already_made'], 0)
+        self.assertIsNone(row['free_pulls_left'])
+        self.assertIsNone(row['daily_pulls_to_use'])
         self.assertFalse(row['excluded_from_projection'])
 
     def test_round_trip(self):
@@ -918,6 +920,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             'banner_uma': self.banner.id, 'number_of_pulls': 50,
             'tickets_to_use': 0, 'paid_carat_use': 'none',
             'pulls_already_made': 140, 'excluded_from_projection': True,
+            'free_pulls_left': 0, 'daily_pulls_to_use': 0,
         })
         self.assertEqual(res.status_code, 200)
         planned = UserPlannedBanner.objects.get(user=self.user)
@@ -926,6 +929,16 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         self.assertEqual(planned.paid_carat_use, 'none')
         self.assertEqual(planned.pulls_already_made, 140)
         self.assertTrue(planned.excluded_from_projection)
+        # The same for these two: 0 is none, NULL is the banner's full number.
+        self.assertEqual((planned.free_pulls_left, planned.daily_pulls_to_use), (0, 0))
+
+        res = self._patch({
+            'id': planned.id, 'banner_uma': self.banner.id,
+            'free_pulls_left': None, 'daily_pulls_to_use': None,
+        })
+        self.assertEqual(res.status_code, 200)
+        planned.refresh_from_db()
+        self.assertEqual((planned.free_pulls_left, planned.daily_pulls_to_use), (None, None))
 
     def test_a_body_without_them_keeps_what_is_stored(self):
         """A cached bundle from before the options must not wipe them."""
@@ -933,7 +946,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             user=self.user, plan=plans.get_active_plan(self.user),
             banner_uma=self.banner, number_of_pulls=50,
             tickets_to_use=4, paid_carat_use='all', pulls_already_made=10,
-            excluded_from_projection=True,
+            excluded_from_projection=True, free_pulls_left=50, daily_pulls_to_use=18,
         )
         res = self._patch({
             'id': planned.id, 'banner_uma': self.banner.id, 'number_of_pulls': 60,
@@ -943,8 +956,9 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         self.assertEqual(planned.number_of_pulls, 60)
         self.assertEqual(
             (planned.tickets_to_use, planned.paid_carat_use,
-             planned.pulls_already_made, planned.excluded_from_projection),
-            (4, 'all', 10, True),
+             planned.pulls_already_made, planned.excluded_from_projection,
+             planned.free_pulls_left, planned.daily_pulls_to_use),
+            (4, 'all', 10, True, 50, 18),
         )
 
     def test_out_of_range_values_are_a_400(self):
@@ -952,6 +966,10 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             {'tickets_to_use': -1},
             {'tickets_to_use': 10000},
             {'pulls_already_made': -5},
+            {'free_pulls_left': -1},
+            {'free_pulls_left': 10000},
+            {'daily_pulls_to_use': -1},
+            {'daily_pulls_to_use': 10000},
             {'paid_carat_use': 'some'},
         ]
         for extra in bad_rows:
@@ -999,6 +1017,8 @@ class UnchangedRowsTests(CalculatorTestCase):
             'tickets_to_use': row.tickets_to_use,
             'paid_carat_use': row.paid_carat_use,
             'pulls_already_made': row.pulls_already_made,
+            'free_pulls_left': row.free_pulls_left,
+            'daily_pulls_to_use': row.daily_pulls_to_use,
             'excluded_from_projection': row.excluded_from_projection,
             **changes,
         }
