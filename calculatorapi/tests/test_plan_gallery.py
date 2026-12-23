@@ -376,7 +376,8 @@ class FeedTests(PlanGalleryFixture):
         self.assertEqual(row["stats"]["copies"], 0)
         self.assertNotIn("rows", row)
         self.assertNotIn("income", row)
-        self.assertFalse(all_keys(response.data) & (FORBIDDEN | BALANCES | NEVER_POSTED | {"source_plan", "plan_snapshot"}))
+        hidden = FORBIDDEN | BALANCES | NEVER_POSTED | {"source_plan", "plan_snapshot"}
+        self.assertFalse(all_keys(response.data) & hidden)
 
     def test_the_open_post_adds_rows_and_income_never_a_balance(self):
         user = self.member()
