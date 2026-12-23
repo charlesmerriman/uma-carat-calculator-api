@@ -43,6 +43,16 @@ class FilterFixture(GalleryFixture):
     def card_counts(self, **params):
         return {row["support_card"]: row["count"] for row in self.feed(**params).data["cards"]}
 
+    def uma_counts(self, **params):
+        return {row["uma"]: row["count"] for row in self.feed(**params).data["umas"]}
+
+    def publish_win(self, winner, user=None, **kwargs):
+        """A post that shows `winner` won the Finals. Written straight to the
+        post: how a win gets there is test_gallery_wins.py's."""
+        post = self.publish(user or self.person(), **kwargs)
+        GalleryPost.objects.filter(pk=post.pk).update(winning_uma=winner, winning_group="A")
+        return post
+
     def style_counts(self, **params):
         return {(row["style"], row["at_least"]): row["count"] for row in self.feed(**params).data["styles"]}
 
@@ -169,6 +179,129 @@ class SupporterFilterTests(FilterFixture):
         self.assertFalse(all_keys(self.feed().data) & FORBIDDEN)
 
 
+class WonFilterTests(FilterFixture):
+    """Three teams of Maruzensky, Oguri Cap and Gold Ship: one Maruzensky won,
+    one Oguri Cap won, one showing no win."""
+
+    def setUp(self):
+        super().setUp()
+        self.maruzensky, self.oguri, self.gold_ship = self.umas[:3]
+        self.by_maruzensky = self.publish_win(
+            self.maruzensky, self.person(SENIOR), styles=("front", "pace", "late"),
+        ).public_id
+        self.by_oguri = self.publish_win(
+            self.oguri, self.person(JUNIOR), styles=("front", "front", "end"),
+            cards=[*self.cards[:5], self.cards[6]],
+        ).public_id
+        self.no_win = self.publish(self.person(CLASSIC), styles=("end", "end", "end")).public_id
+
+    def test_alone_it_finds_every_winning_team(self):
+        self.assertEqual(self.found(won="1"), {self.by_maruzensky, self.by_oguri})
+
+    def test_with_an_uma_she_is_the_one_who_won(self):
+        self.assertEqual(self.found(won="1", uma=self.maruzensky.id), {self.by_maruzensky})
+        self.assertEqual(self.found(won="1", uma=self.oguri.id), {self.by_oguri})
+        # On both winning teams, and won with neither.
+        self.assertEqual(self.found(won="1", uma=self.gold_ship.id), set())
+
+    def test_the_umas_offered_are_the_winners(self):
+        wins = {self.maruzensky.id: 1, self.oguri.id: 1}
+        self.assertEqual(self.uma_counts(won="1"), wins)
+        # Whoever is picked, so she can be changed for another winner.
+        for uma in (self.maruzensky, self.gold_ship):
+            self.assertEqual(self.uma_counts(won="1", uma=uma.id), wins)
+        # Off, everyone on a team is offered as before.
+        self.assertEqual(self.uma_counts(), {uma.id: 3 for uma in self.umas[:3]})
+
+    def test_the_other_choices_are_counted_over_the_winning_teams(self):
+        data = self.feed(won="1").data
+        self.assertEqual({row["support_card"]: row["count"] for row in data["cards"]}, {
+            **{card.id: 2 for card in self.cards[:5]}, self.cards[5].id: 1, self.cards[6].id: 1,
+        })
+        self.assertEqual(self.style_counts(won="1"), {
+            ("front", 1): 2, ("front", 2): 1, ("pace", 1): 1, ("late", 1): 1, ("end", 1): 1,
+        })
+        self.assertEqual({row["tier_name"] for row in data["supporters"]["tiers"]}, {SENIOR, JUNIOR})
+        # With an uma, over the ones she won. The whole team still counts.
+        self.assertEqual(
+            self.style_counts(won="1", uma=self.maruzensky.id), {("front", 1): 1, ("pace", 1): 1, ("late", 1): 1},
+        )
+
+    def test_the_count_is_what_turning_it_on_finds(self):
+        for params, count in (
+            ({}, 2),
+            ({"uma": self.maruzensky.id}, 1),
+            ({"uma": self.gold_ship.id}, 0),
+            ({"card": self.cards[6].id}, 1),
+            ({"uma": self.maruzensky.id, "card": self.cards[6].id}, 0),
+            ({"styles": "front,front"}, 1),
+            ({"styles": "end,end"}, 0),
+            ({"supporters": "all"}, 2),
+            ({"supporters": SENIOR}, 1),
+            ({"supporters": CLASSIC}, 0),
+        ):
+            with self.subTest(params=params):
+                self.assertEqual(self.feed(**params).data["won"], count)
+                on = self.feed(**params, won="1").data
+                self.assertEqual((on["won"], on["count"]), (count, count))
+
+    def test_every_choice_offered_finds_its_count(self):
+        for base in ({}, {"uma": self.maruzensky.id}, {"styles": "front"}, {"supporters": "all"}):
+            base = {**base, "won": "1"}
+            data = self.feed(**base).data
+            offered = [
+                *(({"uma": row["uma"]}, row["count"]) for row in data["umas"]),
+                *(({"card": row["support_card"]}, row["count"]) for row in data["cards"]),
+                *(({"styles": ",".join([row["style"]] * row["at_least"])}, row["count"])
+                  for row in data["styles"] if "styles" not in base),
+                *(({"supporters": row["tier_name"]}, row["count"]) for row in data["supporters"]["tiers"]),
+            ]
+            self.assertTrue(offered)
+            for choice, count in offered:
+                with self.subTest(base=base, choice=choice):
+                    self.assertEqual(len(self.found(**{**base, **choice})), count)
+
+    def test_any_other_value_is_no_filter(self):
+        everything = self.feed().data
+        for value in ("0", "", "true", "2", "11", " 1", "yes"):
+            with self.subTest(value=value):
+                self.assertEqual(self.feed(won=value).data, everything)
+
+    def test_a_winner_gone_from_the_catalogue_is_no_win(self):
+        gone = self.maruzensky.id
+        self.maruzensky.delete()
+        self.assertEqual(self.found(won="1"), {self.by_oguri})
+        self.assertEqual(self.found(won="1", uma=gone), set())
+        self.assertEqual(self.uma_counts(won="1"), {self.oguri.id: 1})
+        self.assertEqual(self.feed().data["won"], 1)
+
+    def test_a_hidden_posts_win_is_not_counted(self):
+        GalleryPost.objects.filter(public_id=self.by_oguri).update(
+            is_hidden=True, hidden_reason=GalleryHiddenReason.REPORTS,
+        )
+        self.assertEqual(self.feed().data["won"], 1)
+        self.assertEqual(self.uma_counts(won="1"), {self.maruzensky.id: 1})
+
+    def test_a_league_of_heroes_answers_none(self):
+        loh = make_league_of_heroes()
+        user = self.person()
+        gallery.publish_team(
+            user, self.team(user, event={"league_of_heroes": loh}), confirm_public_identity=True,
+        )
+        for params, count in (({}, 1), ({"won": "1"}, 0)):
+            data = APIClient().get(f"/pvp-gallery/loh/{loh.id}", params).data
+            self.assertEqual((data["count"], data["won"]), (count, 0))
+
+    def test_the_answer_has_the_same_keys_on_and_off(self):
+        keys = {
+            "count", "sort", "limit", "has_more", "results", "umas", "cards", "styles", "supporters", "won",
+        }
+        for params in ({}, {"won": "1"}, {"won": "1", "uma": self.gold_ship.id}):
+            data = self.feed(**params).data
+            self.assertEqual(set(data), keys)
+            self.assertFalse(all_keys(data) & FORBIDDEN)
+
+
 class CombinedFilterTests(FilterFixture):
 
     def test_every_filter_must_match(self):
@@ -272,10 +405,11 @@ class QueryCountTests(FilterFixture):
         reader, _ = auth_client(self.person())
         every_filter = {
             "uma": self.umas[0].id, "card": self.cards[0].id, "styles": "front,front", "supporters": SENIOR,
+            "won": "1",
         }
         for more in (2, 8):
             for _ in range(more):
-                self.publish(self.person(SENIOR))
+                self.publish_win(self.umas[0], self.person(SENIOR))
                 self.publish(self.person())
             for params in ({}, every_filter):
                 with self.subTest(more=more, params=params):

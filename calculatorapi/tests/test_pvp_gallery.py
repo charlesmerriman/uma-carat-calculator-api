@@ -131,7 +131,7 @@ class FeedTests(RouteFixture):
         response = self.feed()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(response.data), {
-            "count", "sort", "limit", "has_more", "results", "umas", "cards", "styles", "supporters",
+            "count", "sort", "limit", "has_more", "results", "umas", "cards", "styles", "supporters", "won",
         })
         row = response.data["results"][0]
         self.assertEqual(set(row), ROW_KEYS)
