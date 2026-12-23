@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from calculatorapi.admin_dashboard import dashboard_callback
 from calculatorapi.analytics import build_analytics_report, get_report, report_tables
-from calculatorapi.analytics.common import REPORT_SHAPE
+from calculatorapi.analytics.common import REPORT_SHAPE, SANE_MAX_PULLS
 from calculatorapi.analytics.snapshots import NOT_STORED, ensure_today
 from calculatorapi.analytics.tables import KINDS, csv_cell, page_cell
 from calculatorapi.models import (
@@ -388,6 +388,49 @@ class AnalyticsOutlierTests(CalculatorTestCase):
             .first().number_of_pulls,
             999_999_999,
         )
+
+
+class AnalyticsPullsAlreadyMadeTests(CalculatorTestCase):
+    """A row counts the pulls already made as well as those still to make."""
+
+    @classmethod
+    def setUpTestData(cls):
+        now = timezone.now()
+        cls.banner = make_uma_banner(make_timeline(
+            global_start_date=now - datetime.timedelta(days=5), global_end_date=now + datetime.timedelta(days=5)))
+        cls.step_up = make_step_up_banner()
+
+    def _report(self, *rows, banner=None):
+        """The report with one person per (still to make, already made) pair."""
+        target = banner or {'banner_uma': self.banner}
+        for index, (planned, made) in enumerate(rows):
+            UserPlannedBanner.objects.create(
+                user=make_user(f'puller-{index}'), number_of_pulls=planned, pulls_already_made=made, **target)
+        return build_analytics_report()
+
+    def test_a_plan_of_600_reads_600_however_far_along_it_is(self):
+        # Not started, 350 in, and finished: nothing planned, everything made.
+        report = self._report((600, 0), (250, 350), (0, 600))
+        row = report['popular_uma_banners'][0]
+        self.assertEqual(
+            (row['planners'], row['total_pulls'], row['avg_pulls'], row['median_pulls'], row['excluded']),
+            (3, 1800, 600, 600, 0))
+        self.assertEqual(sum(month['total_pulls'] for month in report['demand_calendar']), 1800)
+
+    def test_the_sane_cap_is_on_the_whole_budget(self):
+        """2,000 is the cap for one banner, so a row can't slip under it, or
+        out from under it, by being partly pulled."""
+        row = self._report((SANE_MAX_PULLS - 100, 100), (SANE_MAX_PULLS - 100, 101))['popular_uma_banners'][0]
+        self.assertEqual((row['planners'], row['total_pulls'], row['excluded']), (2, SANE_MAX_PULLS, 1))
+
+    def test_the_largest_number_the_column_holds_is_ignored_not_an_error(self):
+        row = self._report((2_147_483_647, 9999))['popular_uma_banners'][0]
+        self.assertEqual((row['planners'], row['total_pulls'], row['excluded']), (1, 0, 1))
+
+    def test_steps_never_gain_pulls(self):
+        report = self._report((5, 350), banner={'banner_step_up': self.step_up})
+        row = report['step_up_popularity'][0]
+        self.assertEqual((row['total_steps'], row['median_steps'], row['excluded']), (5, 5, 0))
 
 
 class AnalyticsReportCacheTests(CalculatorTestCase):

@@ -1690,7 +1690,9 @@ the largest share under the filters), and `demand` whole.
 pulls. A banner's `share` is of everyone with any banner in their active plan, each once
 (that total is never sent, nor a banner's total pulls: over its median it would give its
 planners away). Staff are left out and only active plans count; an implausible pull count
-still counts its planner but not the figures. Every banner anyone plans is sent, ended ones
+still counts its planner but not the figures. Pulls count the ones already made
+(`number_of_pulls + pulls_already_made`), so a running banner's figures don't sink as people
+pull; steps never do. Every banner anyone plans is sent, ended ones
 included (`status`). `spread` is each planner once by what they plan there, as shares of the
 planners with a sane figure, in buckets that start at each edge (the last is open). The
 edges depend on the banner's kind and sit on what people plan: uma `[0, 100, 133, 134, 200,
@@ -1744,7 +1746,7 @@ accounts, staff out, as shares of them (that total is never sent). `favourites` 
 `people`: a COUNT, the one list that sends one, by the owner's call of 2026-11-13), `ranks` (Team Trials and club rank: the share who set one, and each rank's share of
 them, no "Not set" row), `income` (the share with each income option on, and `default_on`:
 where a new account starts), `budget` (per Team Trials class, highest first: the MEDIAN
-carats held and pulls planned, a class of one never shown), `selectors` (per campaign
+carats held and pulls planned (already made ones included), a class of one never shown), `selectors` (per campaign
 selector: `buyers` of every player, `picked` of the buyers, the top five picks, each
 `{"uma": id}` or `{"card": id}` with its share of the pickers, and `status`: `on_sale` /
 `upcoming` / `past` from the campaign's derived dates, with `end_date`).
