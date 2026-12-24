@@ -1,8 +1,8 @@
 """
 Comment flair: a look some accounts' comments wear, for everyone who reads them.
 
-Today there is one, the web developer's, and it is a joke: the site draws it as
-loudly as it can (frontend components/pvp/gallery/LoudComment.tsx).
+Today there is one, the web developer's, and it is a joke: the site puts the
+comment in a hazard-taped frame (frontend components/pvp/gallery/LoudComment.tsx).
 
 WHO HAS IT IS A DJANGO GROUP, not a field and not a name in this file
 --------------------------------------------------------------------
