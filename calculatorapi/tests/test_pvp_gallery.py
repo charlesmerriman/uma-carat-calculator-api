@@ -6,11 +6,12 @@ routes apply them and send exactly the fields they should.
 """
 
 from django.conf import settings
+from django.contrib.auth.models import Group
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import gallery
+from calculatorapi import comment_flair, gallery
 from calculatorapi.models import (
     BlockedTerm,
     CustomUser,
@@ -426,7 +427,7 @@ class CommentRouteTests(RouteFixture):
     def test_thread_shape(self):
         top = self.comment(self.commenter, "Nice").data
         self.assertEqual(set(top), {"id", "state", "body", "created_at", "edited", "earlier_version",
-                                    "is_author", "is_mine", "poster", "score", "my_vote", "replies"})
+                                    "is_author", "is_mine", "poster", "flair", "score", "my_vote", "replies"})
         reply = self.comment(self.author, "Thanks", top["id"]).data
         self.assertTrue(reply["is_author"])
         thread = APIClient().get(self.url).data
@@ -434,6 +435,64 @@ class CommentRouteTests(RouteFixture):
         self.assertEqual(thread["results"][0]["replies"][0]["body"], "Thanks")
         self.assertEqual(thread["results"][0]["replies"][0]["poster"]["gallery_style"], "ssr")
         self.assertFalse(all_keys(thread) & FORBIDDEN)
+
+    def title(self, user, title):
+        user.groups.add(Group.objects.get_or_create(name=f"Comment title: {title}")[0])
+
+    def test_a_title_marks_its_groups_comments_and_nobody_elses(self):
+        self.title(self.commenter, "Web Developer")
+        # Neither staff nor any other group is a title.
+        self.author.is_staff = True
+        self.author.save(update_fields=["is_staff"])
+        self.author.groups.add(Group.objects.create(name="Content editors"))
+
+        top = self.comment(self.author, "Ordinary").data
+        self.assertIsNone(top["flair"])
+        reply = self.comment(self.commenter, "Taped", top["id"]).data
+        taped = {"title": "Web Developer", "look": comment_flair.HAZARD_TAPE}
+        self.assertEqual(reply["flair"], taped)
+        edited = self.client_for(self.commenter).patch(
+            f"/gallery/comments/{reply['id']}", {"body": "Edited"}, format="json"
+        )
+        self.assertEqual(edited.data["flair"], taped)
+
+        # Everyone sees it, a guest included, and only the title is sent.
+        response = APIClient().get(self.url)
+        row = response.data["results"][0]
+        self.assertIsNone(row["flair"])
+        self.assertEqual(row["replies"][0]["flair"], taped)
+        self.assertNotIn(b"Comment title", response.content)
+        self.assertNotIn(b"Content editors", response.content)
+
+        # Out of the group, the next read is an ordinary comment.
+        self.commenter.groups.clear()
+        self.assertIsNone(APIClient().get(self.url).data["results"][0]["replies"][0]["flair"])
+
+    def test_any_other_title_is_words_alone(self):
+        self.title(self.commenter, "PvP Advisor")
+        self.title(self.author, "Zookeeper")
+        self.title(self.author, "Archivist")
+        self.title(self.author, "")
+        self.assertEqual(self.comment(self.commenter, "Hi").data["flair"], {"title": "PvP Advisor", "look": None})
+        # Two titles: the first by name. A group with no words after the prefix is none.
+        self.assertEqual(self.comment(self.author, "Hi").data["flair"], {"title": "Archivist", "look": None})
+
+    def test_a_deleted_comment_wears_no_flair(self):
+        self.title(self.commenter, "Web Developer")
+        top = self.comment(self.commenter, "Oops").data
+        self.comment(self.author, "Too late", top["id"])
+        self.client_for(self.commenter).delete(f"/gallery/comments/{top['id']}")
+        row = APIClient().get(self.url).data["results"][0]
+        self.assertEqual(row["state"], "deleted")
+        self.assertIsNone(row["flair"])
+
+    def test_nobody_can_give_themselves_a_title(self):
+        group = Group.objects.create(name="Comment title: Web Developer")
+        self.client_for(self.commenter).patch(
+            "/account", {"groups": [group.pk], "flair": {"title": "Web Developer"}}, format="json"
+        )
+        self.assertFalse(self.commenter.groups.exists())
+        self.assertIsNone(self.comment(self.commenter, "Nice try").data["flair"])
 
     def test_guests_read_but_cannot_write(self):
         self.assertEqual(APIClient().get(self.url).status_code, 200)
