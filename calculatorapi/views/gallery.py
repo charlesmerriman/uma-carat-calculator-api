@@ -722,7 +722,7 @@ def _serialize_comment(comment, state, post, viewer, blocks, flairs, votes=None)
         "is_author": shown and post is not None and comment.author_id == post.author_id,
         "is_mine": viewer is not None and viewer.is_authenticated and comment.author_id == viewer.pk,
         "poster": blocks.get(comment.author_id) if shown else None,
-        # The look this author's comments wear, or null (comment_flair.py).
+        # The author's title and look, or null (comment_flair.py).
         "flair": flairs.get(comment.author_id) if shown else None,
         # Thumbs up and down: the score, the viewer's vote. Never who.
         **vote_fields(ups, downs, mine.get(comment.pk) if shown else None, viewer),
