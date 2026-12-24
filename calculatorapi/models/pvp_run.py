@@ -23,7 +23,10 @@ PRIVATE, LIKE A TEAM
 Every row here is user data (content_snapshot.PRIVATE_MODELS) and none of it
 reaches /calculator-data (public_payload_cache._IRRELEVANT_MODELS: the CM Runs
 view auto-saves on every dropdown change, the 2026-09-23 lesson). Only the
-owner ever reads a row; any later analytics are totals across accounts.
+owner ever reads a row; any later analytics are totals across accounts. Two
+things can leave, each copied onto the player's own gallery post when they ask
+for it: a Champions Meeting Finals win, and how many races each uma of the
+posted team won there (gallery_wins.py).
 
 ONE TABLE FOR BOTH EVENT KINDS
 ------------------------------
@@ -49,7 +52,7 @@ PVP_FINAL_RACES = 1
 
 # Runners in one race, per event kind, so a place is 1st to this. CM: three
 # trainers with three umas each (notes/cm-runs-plan-2.md). LoH: your three, the
-# opponent's three and six NPCs (Daptrius, 2026-11-25; notes/loh-places-plan.md).
+# opponent's three and six NPCs (a tester, 2026-11-25; notes/loh-places-plan.md).
 # The database checks only the largest (PvpRunRacePlace can't see its run's
 # kind); pvp_runs._check_places holds each kind to its own.
 PVP_RACE_RUNNERS = {"cm": 9, "loh": 12}
@@ -58,7 +61,7 @@ PVP_MAX_RACE_RUNNERS = max(PVP_RACE_RUNNERS.values())
 # The highest day and ticket number per event kind ("cm" / "loh"), checked by
 # pvp_runs.py rather than the database so a game change is one line here.
 # CM: Round 1 is days 1-2 and Round 2 days 3-4, four attempts a day (GameTora,
-# Henry, 2026-10-26). LoH: five tickets a day for six days (Daptrius). A LoH
+# Henry, 2026-10-26). LoH: five tickets a day for six days (a tester). A LoH
 # ticket can be saved, up to ten at once, so its `day` only groups the 30
 # tickets: it says nothing about when one ran, and the client never shows it.
 PVP_RUN_DAYS = {"cm": 4, "loh": 6}
@@ -66,10 +69,10 @@ PVP_RUN_TICKETS = {"cm": 4, "loh": 5}
 
 # A Champions Meeting final is three trainers, placed 1st to 3rd. LoH ends in
 # the Top 96: two 48-player brackets. The player picks one of the teams they
-# registered on days 1-6, then only watches (Daptrius, 2026-10-30), so its
+# registered on days 1-6, then only watches (a tester, 2026-10-30), so its
 # "final" row holds a lineup, a placement and a note, no race. Every player is
 # ranked, not only the Top 96, so the placement goes up to a ceiling no ranking
-# will reach (Daptrius, 2026-11-25), which also keeps a typo out.
+# will reach (a tester, 2026-11-25), which also keeps a typo out.
 PVP_FINAL_PLACEMENTS = 3
 PVP_LOH_MAX_PLACEMENT = 1_000_000
 
@@ -86,6 +89,14 @@ class PvpFinalsGroup(models.TextChoices):
     so a placement means nothing without it."""
     A = "A", "Group A"
     B = "B", "Group B"
+
+
+class PvpFinalsLeague(models.TextChoices):
+    """Which league of the Champions Meeting the player entered. The Finals
+    title a player earns depends on league, group and place together, so the
+    group and the place alone can't say which one it was."""
+    GRADED = "graded", "Graded League"
+    OPEN = "open", "Open League"
 
 
 class PvpRun(models.Model):
@@ -114,6 +125,13 @@ class PvpRun(models.Model):
     # remembering the group, or the other way round.
     finals_group = models.CharField(
         max_length=1, choices=PvpFinalsGroup.choices, blank=True, default=""
+    )
+    # A Champions Meeting final only (pvp_runs.py refuses it on a LoH's).
+    # Blank means the player hasn't said, every final from before the column
+    # included: it is never guessed. db_default as well as default, because
+    # the old server still inserts rows, without this column, while a deploy runs.
+    finals_league = models.CharField(
+        max_length=6, choices=PvpFinalsLeague.choices, blank=True, default="", db_default=""
     )
     # 1..3 on a CM final, 1..PVP_LOH_MAX_PLACEMENT on a LoH one: past a small
     # integer's 32,767, so a PositiveIntegerField.
@@ -162,6 +180,12 @@ class PvpRun(models.Model):
                     | Q(stage=PvpRunStage.FINAL, day__isnull=True, ticket__isnull=True, skipped=False)
                 ),
                 name="pvp_run_stage_shape",
+            ),
+            # Only a final has a league. A rule of its own, so adding it never
+            # dropped the one above from a live table.
+            models.CheckConstraint(
+                condition=Q(stage=PvpRunStage.FINAL) | Q(finals_league=""),
+                name="pvp_run_league_final_only",
             ),
             models.UniqueConstraint(
                 fields=["user", "champions_meeting", "day", "ticket"],

@@ -10,7 +10,7 @@ Discord's and X's crawlers run no JavaScript, and the static site serves
 every banner unfurled as the plain Timeline. An ingress rule in
 backend/.do/app.yaml sends /banner to this app. A Timeline banner card's
 "Copy link" copies this address; an older /app/timeline?focus=banner-<id>
-link still works, with the plain preview (Daptrius's request, board post
+link still works, with the plain preview (a teammate's request, board post
 1574926713618432050).
 
 WHAT THE PREVIEW SAYS
@@ -27,7 +27,8 @@ Catalogue data only, all of it already public on the Timeline:
 - the picture is a branded card (banner_preview.py, owner 2026-11-25): the
   brand strip, the same title and dates, and the banner's art, sharp at the
   right and blurred behind, in the family of the plan's and the guide's
-  pictures. A banner with no art gets the card on the plain background.
+  pictures. A banner with no art shows the umas and cards it features instead,
+  on the plain background (2026-12-23).
 
 An address that names no banner gets the site's own tags, a 200 like /post,
 /plan and /guide (owner, 2026-11-25), and a person is still sent on to the
@@ -84,12 +85,12 @@ def _default_context(ref):
         "description": SITE_DESCRIPTION,
         "share_url": _site(f"/banner/{ref}"),
         "app_url": _site("/app/timeline"),
-        "image_url": _site("/social-card.png"),
+        "image_url": _site("/site-card.png"),
         "image_type": "image/png",
-        "image_width": 512,
-        "image_height": 512,
-        "image_alt": "The Uma Musume Carat Calculator umagon mascot.",
-        "twitter_card": "summary",
+        "image_width": 1200,
+        "image_height": 630,
+        "image_alt": "The Uma Carat Calculator name beside its umagon mascot.",
+        "twitter_card": "summary_large_image",
         "open_label": OPEN_LABEL,
     }
 
@@ -117,21 +118,30 @@ def dates_sentence(entry):
     return f"{when}, estimated from the JP schedule" if when and entry.get("is_predicted") else when
 
 
-def featured_names(banner):
-    """Everyone the banner features, umas first, then support cards, each
-    name once, in the order the Timeline card lists them (the API's: by
-    junction row). Placeholder cards left out. Catalogue `name` only, never
-    a translated column (UmaTL's text stays on the site, backend-models.md)."""
-    names = []
+def featured(banner):
+    """([Uma], [SupportCard]) the banner features, each once, in the order the
+    Timeline card lists them (the API's: by junction row). Placeholder cards
+    left out."""
+    umas, cards = {}, {}
     for uma_banner in banner.uma_banners.all():
-        names.extend(link.uma.name for link in uma_banner.umasonumabanner_set.all())
+        umas.update((link.uma_id, link.uma) for link in uma_banner.umasonumabanner_set.all())
     for support_banner in banner.support_banners.all():
         # The SSRs and any SR drawn as a picture, as the Timeline card draws
         # them; the SR and R rate-ups listed under it stay out of the preview.
         ssrs, others = split_rate_ups(support_banner.supportsonsupportbanner_set.all())
         drawn = ssrs + [link for link, display in others if display == TimelineDisplay.PICTURE]
-        names.extend(link.support_card.name for link in drawn if not link.support_card.is_placeholder)
-    return list(dict.fromkeys(names))
+        cards.update(
+            (link.support_card_id, link.support_card) for link in drawn if not link.support_card.is_placeholder
+        )
+    return list(umas.values()), list(cards.values())
+
+
+def featured_names(banner):
+    """Everyone the banner features, umas first, then support cards, each name
+    once (a card is often named after an uma beside it). Catalogue `name` only,
+    never a translated column (UmaTL's text stays on the site, backend-models.md)."""
+    umas, cards = featured(banner)
+    return list(dict.fromkeys(each.name for each in (*umas, *cards)))
 
 
 def _and_list(names):
@@ -185,11 +195,16 @@ def _facts(banner):
     entry = build_effective_date_maps()[BannerTimeline].get(banner.id)
     names = featured_names(banner)
     title = featured_title(names) or banner.name
+    umas, cards = featured(banner)
     card = banner_preview.Card(
         headline=title,
         when=when_text(entry),
         estimated=bool(entry and entry.get("is_predicted")),
         art=banner.image or None,
+        # One with no picture yet is left out: the headline names her, and a
+        # grey tile would say nothing more.
+        umas=tuple(uma for uma in umas if uma.portrait_layers or uma.portrait),
+        cards=tuple(support for support in cards if support.image),
     )
     return title, entry, names, card
 

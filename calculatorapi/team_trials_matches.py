@@ -54,8 +54,8 @@ class MatchRefused(Exception):
 
 def _newest(user):
     """The account's newest MATCHES_LISTED matches, newest first: the one
-    window both the list and the skill tally read, so a skill's "of" can
-    never be more than the runner's match count on the page."""
+    list both the matches route and the skill tally read, so a skill's "of"
+    can never be more than the runner's match count on the page."""
     return TeamTrialsMatch.objects.filter(user=user).order_by("-played_at")[:MATCHES_LISTED]
 
 
@@ -66,15 +66,26 @@ def owned(user):
     return list(_newest(user).prefetch_related(Prefetch("runners", queryset=runners)))
 
 
-def skill_tally(user):
+def skill_tally(user, since=None):
     """How often each veteran's skills fired, by veteran and race, over the
     same newest matches as `owned` (add-on "Fired in 4 of 6",
     notes/team-trials-plan-2.md). One query, whatever the count.
 
-    Returns [{import_key, race, skills: [[id, fired, of], ...]}]: `of` is the
+    `since` (a date) keeps the matches whose week_start is that day or later,
+    WITHIN those newest matches and never past them: the page narrows its own
+    averages to recent weeks by the same rule (notes/team-trials-plan-4.md,
+    U5), and the two must be over the same matches. A week that has not
+    started holds none.
+
+    Returns [{import_key, card, race, skills: [[id, fired, of], ...]}]: `of` is the
     matches she carried the skill in, `fired` how many of those it fired in.
     Skills in the order she carries them in her newest match (the game lists
     her unique first); the page orders them for showing.
+
+    A VETERAN IS HER NUMBER AND HER OUTFIT (`card`). The numbers are small and
+    each game account counts from the start, and an account whose Collection was
+    replaced by another's keeps its matches: by number alone, the old account's
+    games would count for the new one's veteran.
 
     A MATCH WITH NO REPLAY IS LEFT OUT. The page sends `fired: []` for every
     runner when a file's replay could not be read, and nothing else marks it,
@@ -87,25 +98,30 @@ def skill_tally(user):
     skills 10 and 20; skill 10 fired in two, skill 20 in one, and the third
     match had no replay: [[10, 2, 2], [20, 1, 2]].
     """
+    if since is not None and since > team_trials_weeks.week_start():
+        return []
+    runners = TeamTrialsMatchRunner.objects.filter(match__in=_newest(user).values("id"))
+    if since is not None:
+        # Outside the slice above, so the 500 are counted first, then narrowed.
+        runners = runners.filter(match__played_at__gte=team_trials_weeks.opens_at(since))
     rows = (
-        TeamTrialsMatchRunner.objects.filter(match__in=_newest(user).values("id"))
-        .order_by("-match__played_at", "race", "position")
-        .values_list("match_id", "import_key", "race", "skills", "fired")
+        runners.order_by("-match__played_at", "race", "position")
+        .values_list("match_id", "import_key", "card", "race", "skills", "fired")
     )
     by_match = {}
-    for match_id, import_key, race, skills, fired in rows:
-        by_match.setdefault(match_id, []).append((import_key, race, skills, fired))
+    for match_id, *runner in rows:
+        by_match.setdefault(match_id, []).append(runner)
 
     tally = {}
     for runners in by_match.values():
-        if not any(fired for _, _, _, fired in runners):
+        if not any(fired for *_, fired in runners):
             continue
-        for import_key, race, skills, fired in runners:
-            if import_key is None:
+        for *veteran, skills, fired in runners:
+            if veteran[0] is None:
                 continue
             fired = set(fired)
             # {skill id: [fired, of]}; a dict keeps the first-seen order (her newest match's).
-            counts = tally.setdefault((import_key, race), {})
+            counts = tally.setdefault(tuple(veteran), {})
             for skill_id, _level in skills:
                 count = counts.setdefault(skill_id, [0, 0])
                 count[1] += 1
@@ -113,8 +129,11 @@ def skill_tally(user):
                     count[0] += 1
 
     return [
-        {"import_key": import_key, "race": race, "skills": [[skill_id, *count] for skill_id, count in counts.items()]}
-        for (import_key, race), counts in tally.items()
+        {
+            "import_key": import_key, "card": card, "race": race,
+            "skills": [[skill_id, *count] for skill_id, count in counts.items()],
+        }
+        for (import_key, card, race), counts in tally.items()
     ]
 
 
@@ -155,13 +174,22 @@ def _weeks_of(matches, now):
 
 def _links(user, matches):
     """The site's rows for the runners' game ids, one query each:
-    ({card: Uma}, {import_key: TrainedUma id}), the veterans the caller's own."""
+    ({card: Uma}, {import_key: TrainedUma id}), the veterans the caller's own.
+
+    Only a veteran from the player's file has an import_key, so one added by
+    Partner ID is never linked here: a match gives the game's id alone, which
+    may be the same number as somebody else's veteran (trained_umas._identity).
+
+    Two veterans can share a number: the current one, and one kept for a logged
+    run from a game account imported before (trained_umas._pick_held). dict() keeps
+    the last it is given, so the flagged come first and the current one wins."""
     runners = [runner for match in matches for runner in match["runners"]]
     cards = {runner["card"] for runner in runners}
     keys = {runner["import_key"] for runner in runners if runner["import_key"] is not None}
     umas = {uma.game_id: uma for uma in Uma.trainees().filter(game_id__in=cards)}
     veterans = dict(
-        TrainedUma.objects.filter(user=user, import_key__in=keys).values_list("import_key", "id")
+        TrainedUma.objects.filter(user=user, import_key__in=keys)
+        .order_by("-missing_from_import", "id").values_list("import_key", "id")
     ) if keys else {}
     return umas, veterans
 

@@ -5,7 +5,8 @@ from django.test import override_settings
 from rest_framework.test import APIClient
 
 from calculatorapi import public_payload_cache
-from calculatorapi.models import PvpRun, PvpRunRace, PvpRunRunner
+from calculatorapi.models import PvpRun, PvpRunRace, PvpRunRunner, PvpTeam
+from calculatorapi.pvp_teams import unraced_runs
 from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import (
     auth_client,
@@ -65,6 +66,13 @@ class ModelConstraintTests(PvpRunFixture):
             PvpRun.objects.create(
                 user=self.user, champions_meeting=self.cm, stage="day", day=1, ticket=1, placement=1
             )
+
+    def test_only_a_final_has_a_league(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            PvpRun.objects.create(
+                user=self.user, champions_meeting=self.cm, stage="day", day=1, ticket=1, finals_league="open"
+            )
+        PvpRun.objects.create(user=self.user, champions_meeting=self.cm, stage="final", finals_league="open")
 
     def test_a_final_cannot_be_skipped(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -146,7 +154,7 @@ class WriteTests(PvpRunFixture):
         response = self.put(url, placement=42)
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(len(response.json()["runners"]), 3)
-        # Every LoH player is ranked, Top 96 or not (Daptrius, 2026-11-25).
+        # Every LoH player is ranked, Top 96 or not (a tester, 2026-11-25).
         response = self.client.put(url, {"placement": 1_000_000}, format="json")
         self.assertEqual((response.status_code, response.json()["placement"]), (200, 1_000_000))
         response = self.client.put(url, {"placement": 1_000_001}, format="json")
@@ -161,6 +169,88 @@ class WriteTests(PvpRunFixture):
 
     def test_guests_cannot_save(self):
         self.assertEqual(self.put(self.ticket_url(), client=APIClient()).status_code, 401)
+
+
+class LeagueTests(PvpRunFixture):
+    """The league a Champions Meeting final was run in."""
+
+    def league(self):
+        return PvpRun.objects.get(stage="final").finals_league
+
+    def test_it_is_saved_and_read_back(self):
+        for league in ("graded", "open"):
+            response = self.put(self.final_url(), finals_league=league)
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()["finals_league"], league)
+            listed = self.client.get(f"/pvp-runs/cm/{self.cm.id}").json()
+            self.assertEqual([run["finals_league"] for run in listed], [league])
+
+    def test_a_final_that_never_said_reads_blank(self):
+        self.assertEqual(self.put(self.final_url(), placement=1).json()["finals_league"], "")
+
+    def test_a_put_without_the_key_keeps_it(self):
+        # A tab opened before the league existed saves the rest of the final.
+        self.put(self.final_url(), finals_league="open")
+        response = self.put(self.final_url(), finals_group="A", placement=2)
+        self.assertEqual(response.json()["finals_league"], "open")
+        bulk = self.client.put(
+            f"/pvp-runs/cm/{self.cm.id}/slots",
+            {"slots": [{"stage": "final", "run": {"placement": 3}}]},
+            format="json",
+        )
+        self.assertEqual(bulk.status_code, 200, bulk.content)
+        self.assertEqual((bulk.json()[0]["placement"], bulk.json()[0]["finals_league"]), (3, "open"))
+
+    def test_an_explicit_blank_clears_it(self):
+        self.put(self.final_url(), finals_league="open")
+        self.assertEqual(self.put(self.final_url(), finals_league="").json()["finals_league"], "")
+        self.assertEqual(self.league(), "")
+
+    def test_a_days_ticket_and_a_loh_refuse_it(self):
+        loh = self.final_url(kind="loh", event=self.loh.id)
+        for url in (self.ticket_url(), loh):
+            response = self.put(url, finals_league="open")
+            self.assertEqual(response.status_code, 400, response.content)
+            self.assertIn("error", response.json())
+        self.assertFalse(PvpRun.objects.exists())
+        # The site sends every key, so a blank one is fine on both.
+        for url in (self.ticket_url(), loh):
+            self.assertEqual(self.put(url, finals_league="").status_code, 200)
+
+    def test_anything_else_is_refused(self):
+        for junk in ("Open League", "OPEN", "x", 1, None, ["open"]):
+            response = self.put(self.final_url(), finals_league=junk)
+            self.assertEqual(response.status_code, 400, f"{junk!r} was taken")
+        self.assertFalse(PvpRun.objects.exists())
+
+    def test_a_league_alone_counts_as_logged(self):
+        """A final with only its league said keeps its lineup when the team it
+        was filled from changes, like one with only its group said. Without
+        either it follows the team."""
+        for league, follows in (("open", False), ("", True)):
+            with self.subTest(league=league):
+                PvpRun.objects.all().delete()
+                PvpTeam.objects.all().delete()
+                member = {"position": 0, "uma": self.oguri.id, "style": "front", "cards": []}
+                body = {"kind": "cm", "event": self.cm.id, "members": [member]}
+                team = self.client.post("/pvp-teams", body, format="json").json()
+                saved = self.put(
+                    self.final_url(), runners=self.runners(self.oguri), team=team["id"], finals_league=league
+                )
+                self.assertEqual(saved.json()["team"], team["id"], saved.content)
+                changed = {"members": [{**member, "uma": self.gold_ship.id}]}
+                self.assertEqual(
+                    self.client.put(f"/pvp-teams/{team['id']}", changed, format="json").status_code, 200
+                )
+                ran = PvpRunRunner.objects.get().uma_id
+                self.assertEqual(ran, self.gold_ship.id if follows else self.oguri.id)
+
+    def test_a_kept_league_counts_as_logged_too(self):
+        """An older tab's save, which has no league key, must not make the
+        final look empty again to the team it came from."""
+        self.put(self.final_url(), finals_league="open")
+        self.put(self.final_url(), note="rain")
+        self.assertFalse(unraced_runs().exists())
 
 
 class SkipTests(PvpRunFixture):

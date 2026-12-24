@@ -1,7 +1,8 @@
 # Fonts for the link-preview pictures
 
 Drawn by `calculatorapi/share_card.py` into the pictures Discord and X show for a
-gallery post (`/post/<id>/preview.jpg`) and a shared plan (`/plan/<id>/preview.jpg`).
+gallery post (`/post/<id>/preview.jpg`), a shared plan (`/plan/<id>/preview.jpg`), a PvP
+guide (`/guide/<ref>/preview.jpg`) and a banner (`/banner/<id>/preview.jpg`).
 Server-side only: nothing here is served to a browser.
 
 | File | What | Licence |

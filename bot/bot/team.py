@@ -38,17 +38,17 @@ from bot.api import SiteUnavailable
 
 logger = logging.getLogger(__name__)
 
-TYPE_TAGS = ("Bug", "Feature", "Polish", "Data fix", "Chore", "Brainstorm")
+TYPE_TAGS = ("Bug", "Feature", "Polish", "Data fix")
 PRIORITY_TAGS = ("High", "Normal", "Low")
-AREA_TAGS = ("Planner", "Timeline", "PvP & gallery", "Account", "Admin", "Bot", "General")
+AREA_TAGS = ("Planner", "Timeline", "PvP & gallery", "Team Trials", "Encyclopedia", "Account", "Admin", "General")
 STATUS_TAGS = ("Planned", "In progress", "Done", "Won't do")
 FEEDBACK_STATUS_TAGS = ("Under review", "Planned", "Done", "Won't do")
 # A public post's type, as the team board names it. A question that reaches
-# the board is something to think about, hence Brainstorm.
-FEEDBACK_TO_TEAM_TYPE = {"Bug": "Bug", "Suggestion": "Feature", "Data correction": "Data fix", "Question": "Brainstorm"}
-# A public post's area, as the team board names it. Only PvP has a team area of
-# its own; Encyclopedia (and an untagged post) falls to complete_tags' General.
-FEEDBACK_TO_TEAM_AREA = {"PvP": "PvP & gallery"}
+# the board is usually asking for something, hence Feature.
+FEEDBACK_TO_TEAM_TYPE = {"Bug": "Bug", "Suggestion": "Feature", "Data correction": "Data fix", "Question": "Feature"}
+# A public post's area, as the team board names it. An untagged post falls to
+# complete_tags' General.
+FEEDBACK_TO_TEAM_AREA = {"PvP": "PvP & gallery", "Encyclopedia": "Encyclopedia"}
 
 MAX_TAGS = 5  # Discord's limit per post
 TITLE_LIMIT = 100

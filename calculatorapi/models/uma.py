@@ -66,7 +66,7 @@ def _game_int(help_text, choices=None):
     )
 
 
-# The game's id ranges, by what kind of row an uma is (Daptrius, 2026-11-10).
+# The game's id ranges, by what kind of row an uma is (a teammate, 2026-11-10).
 # Only a TRAINEE can be trained and raced, so only a trainee belongs in a
 # PvP picker; the other two exist for their pictures (a favourite, an account
 # picture, later a contributor's avatar):
@@ -141,7 +141,7 @@ class Uma(models.Model):
         verbose_name="borderless image",
         help_text="The same art without the rarity border. Optional.",
     )
-    # The layered art (notes/layered-uma-art-plan.md): Daptrius's base portrait,
+    # The layered art (notes/layered-uma-art-plan.md): the exported base portrait,
     # then the site's own frame, then a foreground holding whatever sticks out
     # past the frame (ears, hair, hats). Two more assets beside the borderless
     # one, which stays for the frameless places. The site draws them only as a

@@ -6,7 +6,7 @@ WHY A PAGE OF ITS OWN
 ---------------------
 A question is linked as /faq#<slug>, and the #fragment never leaves the
 browser: Discord's and X's crawlers fetch /faq and get the one page's tags,
-the same generic blurb for every question (Daptrius's request, board post
+the same generic blurb for every question (a teammate's request, board post
 1574926713618432050). Only a path can name the question to a server.
 
 WHY /help AND NOT /faq/<slug>
@@ -103,12 +103,12 @@ def _default_context():
         "description": FAQ_DESCRIPTION,
         "share_url": _site("/faq"),
         "app_url": _site("/faq"),
-        "image_url": _site("/social-card.png"),
+        "image_url": _site("/site-card.png"),
         "image_type": "image/png",
-        "image_width": 512,
-        "image_height": 512,
-        "image_alt": "The Uma Musume Carat Calculator umagon mascot.",
-        "twitter_card": "summary",
+        "image_width": 1200,
+        "image_height": 630,
+        "image_alt": "The Uma Carat Calculator name beside its umagon mascot.",
+        "twitter_card": "summary_large_image",
         "open_label": OPEN_LABEL,
     }
 

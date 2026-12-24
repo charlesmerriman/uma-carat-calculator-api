@@ -10,12 +10,14 @@ from unittest import mock
 from django.test import override_settings
 from PIL import Image
 
-from calculatorapi import gallery_preview
+from calculatorapi import gallery_preview, share_card
 from calculatorapi.models import GalleryHiddenReason, GalleryPost, Uma
 from calculatorapi.tests.base import PLAIN_TEST_STORAGES
 from calculatorapi.tests.test_gallery import GalleryFixture
 
 MEDIA = tempfile.mkdtemp(prefix="gallery-share-tests-")
+# The middle of a full team's first portrait, which starts at the margin.
+FIRST_CENTRE = share_card.MARGIN + gallery_preview.PORTRAIT // 2
 
 
 def meta(html, attribute, name):
@@ -77,8 +79,8 @@ class SharePageTests(GalleryFixture):
             with self.subTest(public_id=public_id):
                 html = self.page(public_id)
                 self.assertEqual(meta(html, "property", "og:title"), "Uma Musume Carat Calculator")
-                self.assertEqual(meta(html, "property", "og:image"), "https://site.example/social-card.png")
-                self.assertEqual(meta(html, "name", "twitter:card"), "summary")
+                self.assertEqual(meta(html, "property", "og:image"), "https://site.example/site-card.png")
+                self.assertEqual(meta(html, "name", "twitter:card"), "summary_large_image")
                 self.assertNotIn("SecretName", html)
 
     def image(self, query=""):
@@ -96,8 +98,7 @@ class SharePageTests(GalleryFixture):
         os.makedirs(os.path.join(MEDIA, "umas"), exist_ok=True)
         Image.new("RGBA", (200, 200), (255, 0, 0, 255)).save(os.path.join(MEDIA, "umas", "100401.png"))
         picture = Image.open(io.BytesIO(self.image().content)).convert("RGB")
-        column = gallery_preview.WIDTH // 3
-        middle = (column // 2, gallery_preview.PORTRAIT_TOP + gallery_preview.PORTRAIT // 2)
+        middle = (FIRST_CENTRE, gallery_preview.PORTRAIT_TOP + gallery_preview.PORTRAIT // 2)
         red, green, blue = picture.getpixel(middle)
         self.assertGreater(red, 200)
         self.assertLess(green + blue, 80)
@@ -116,7 +117,7 @@ class SharePageTests(GalleryFixture):
         uma.save()
 
         picture = Image.open(io.BytesIO(gallery_preview.render(self.post_row.team_snapshot))).convert("RGB")
-        centre = gallery_preview.WIDTH // 3 // 2
+        centre = FIRST_CENTRE
         middle = picture.getpixel((centre, gallery_preview.PORTRAIT_TOP + gallery_preview.PORTRAIT // 2))
         above = picture.getpixel((centre, gallery_preview.PORTRAIT_TOP - gallery_preview.HEADROOM // 2))
         edge = picture.getpixel((centre, gallery_preview.PORTRAIT_TOP + 2))
@@ -169,3 +170,34 @@ class SharePageTests(GalleryFixture):
         shutil.rmtree(os.path.join(MEDIA, "umas"), ignore_errors=True)
         jpeg = gallery_preview.render(self.post_row.team_snapshot)
         self.assertEqual(Image.open(io.BytesIO(jpeg)).size, (1200, 630))
+
+    def drawn_at(self, snapshot):
+        """The left edge of each portrait render() draws."""
+        with mock.patch.object(share_card, "draw_uma", wraps=share_card.draw_uma) as draw:
+            gallery_preview.render(snapshot)
+        return [call.args[2] for call in draw.call_args_list]
+
+    def test_the_team_stands_on_the_margins(self):
+        team = self.post_row.team_snapshot
+        lefts = self.drawn_at(team)
+        self.assertEqual(lefts[0], share_card.MARGIN)
+        self.assertEqual(lefts[-1] + gallery_preview.PORTRAIT, share_card.WIDTH - share_card.MARGIN)
+
+        # Umas gone from the catalogue: the rest stand together in the middle.
+        for count in (2, 1):
+            with self.subTest(count=count):
+                Uma.objects.filter(pk=team[count]["uma"]).delete()
+                lefts = self.drawn_at(team)
+                self.assertEqual(len(lefts), count)
+                right = share_card.WIDTH - (lefts[-1] + gallery_preview.PORTRAIT)
+                self.assertLessEqual(abs(lefts[0] - right), 1)
+
+    def test_each_style_has_its_colour_dot_and_an_odd_one_none(self):
+        team = [dict(member) for member in self.post_row.team_snapshot]
+        team[0]["style"], team[1]["style"], team[2]["style"] = "runaway", "late", "mystery"
+        with mock.patch.object(share_card, "draw_dot", wraps=share_card.draw_dot) as dot:
+            gallery_preview.render(team)
+        self.assertEqual(
+            [call.args[1] for call in dot.call_args_list],
+            [share_card.STYLE_COLOURS["runaway"], share_card.STYLE_COLOURS["late"]],
+        )

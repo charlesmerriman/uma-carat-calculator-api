@@ -18,7 +18,7 @@ and named at its line. The wording pass of 2026-11-18 added the JP-only
 skills' variables the same way, from the JP CLIENT's own descriptions (the
 game's Japanese text, read by Claude; never UmaTL's translation, whose terms
 forbid use with generative models), each named at its line too; those are the
-readings to put to Daptrius if one looks wrong. Adding one is adding a line
+readings to put to the team if one looks wrong. Adding one is adding a line
 here, with the skills that confirm it named in the commit.
 
 THE SHAPE, per effect slot (a skill has one or two):
@@ -40,14 +40,14 @@ recovery are the value ÷ 10,000 (m/s, m/s², stat points, share of max
 endurance). A duration and a cooldown are the game's base values: it scales
 both by the race's length ÷ 1,000 m.
 
-THE WORDING (Daptrius's list and Henry, for the Encyclopedia, 2026-11-12):
+THE WORDING (the team's list and Henry, for the Encyclopedia, 2026-11-12):
 a flat stat reads "+40 Power", number first; NO UNIT is shown but seconds
 (Henry, 2026-10-23: "Velocity +0.35", never "+0.35 m/s"); and a duration,
 like a cooldown that can repeat, is stated against the race's length, because
 the game scales both by length ÷ 1,000 m (a 30 s cooldown is 60 s on a
-2,000 m race, a 2.4 s effect lasts 4.8 s there). Daptrius confirmed the
-cooldown wording on 2026-11-12 and that "activation time and cooldown scale
-the same" on 2026-11-13 (board, "Dedicated pages for umas, support cards and
+2,000 m race, a 2.4 s effect lasts 4.8 s there). A teammate confirmed the
+cooldown wording on 2026-11-12 and that a duration and a cooldown scale
+alike on 2026-11-13 (board, "Dedicated pages for umas, support cards and
 skills").
 """
 
@@ -79,9 +79,9 @@ ALL_RUNNERS = 10
 
 # variable == 1 (or another fixed value) reads as one fixed phrase.
 FLAGS = {
-    # A skill whose later part waits for an earlier one (Daptrius, board,
-    # 2026-11-17). The value names the part waited for: 2 is "after Part 2
-    # fires" (Daptrius, 2026-12-01), first used by JP's 100751, whose three
+    # A skill whose later part waits for an earlier one (team board,
+    # 2026-11-17). The value names the part waited for: 2 waits for Part 2
+    # (a teammate, 2026-12-01), first used by JP's 100751, whose three
     # parts fire in sequence.
     ("is_activate_other_skill_detail", 1): "After Part 1 fires",
     ("is_activate_other_skill_detail", 2): "After Part 2 fires",
@@ -536,7 +536,7 @@ def pass_text(variable, clauses):  # pylint: disable=too-many-return-statements,
     return None
 
 
-def counted_text(variable, clauses):  # pylint: disable=too-many-return-statements
+def counted_text(variable, clauses):  # pylint: disable=too-many-return-statements,too-many-branches
     """The variables read as a count or a threshold: timers, skills used,
     runners around; then stats and ranks (standing_text)."""
     low, high, equal, not_equal = bounds(clauses)
@@ -553,6 +553,11 @@ def counted_text(variable, clauses):  # pylint: disable=too-many-return-statemen
         return f"Having used {high} or fewer {SKILL_COUNTS[variable]}"  # 110151, the other branch of "at least 7"
     if variable == "activate_count_all_team" and only_low:
         return f"After your team uses {low} or more skills"  # 1300061 チームでスキルを6回以上発動すると
+    # Green skills activated this race (team board, 2026-12-17; 熱烈峻厳). Kept out of
+    # SKILL_COUNTS on purpose: that map also feeds the course map's chain_for, and green
+    # skills have no place on the course to chain from.
+    if variable == "activate_count_param_skill" and only_low:
+        return f"With {low} or more green skills activated"
     if variable == "fan_count" and only_low:
         return f"With {number(low)} or more fans"  # 120061 ファンが146,738人以上なら
     if variable == "succession_skill_count" and only_low:
@@ -837,7 +842,7 @@ def describe(skill, context=None):
     lot = getattr(skill, "activate_lot", None)
     return {
         "wit_check": None if lot is None else bool(lot),
-        # How a skill with several slots fires (Daptrius, board, 2026-11-17).
+        # How a skill with several slots fires (team board, 2026-11-17).
         # Usually the game checks each slot in order and fires the FIRST whose
         # conditions hold: alternatives, which a page calls Trigger 1, 2. A
         # skill whose later slot waits on `is_activate_other_skill_detail`
@@ -855,7 +860,7 @@ def raw_conditions(skill):
     """
     The game's own condition strings, one {"after", "when"} per effect slot, in
     the same order as describe()'s `slots`: the skill page's Detailed view
-    shows them beside the reworded clauses (Daptrius's list, item 8). Only
+    shows them beside the reworded clauses (the team's list, item 8). Only
     the skill page sends them; the guide payload, which also reads describe(),
     stays as it is.
     """

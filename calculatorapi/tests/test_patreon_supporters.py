@@ -6,12 +6,15 @@ from io import StringIO
 from django.db import IntegrityError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from calculatorapi.admin_patreon_import import apply_patreon_import, parse_patreon_csv
-from calculatorapi.models import PatreonTier, PatreonSupporter
+from calculatorapi.models import PatreonTier, PatreonSupporter, Uma, UserOshi
+from calculatorapi.models.patreon_supporter import NAMED_ON_SUPPORTER_LIST
 from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import make_ranks, make_user
 
@@ -57,7 +60,7 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         """An active supporter linked to an account called `name` ("" for none).
 
         The account's switches (show_name_on_supporters, publishing_blocked)
-        come out of `flags`; the rest (is_active, is_public, patron_since) go
+        come out of `flags`; the rest (is_active, patron_since) go
         to the supporter row.
         """
         user = make_user(username)
@@ -74,20 +77,20 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         return [row["display_name"] for row in self.client.get("/supporters").data["supporters"]]
 
     def test_a_linked_supporter_is_named_by_their_site_name(self):
-        # Their Patreon name was ticked public; the site name wins anyway.
-        self._linked("egg", "Egg", patreon_name="egg_irl", is_public=True)
+        # They have a Patreon name too; the site name wins.
+        self._linked("egg", "Egg", patreon_name="egg_irl")
         self.assertEqual(self._names(), ["Egg"])
 
     def test_a_site_name_shows_by_default_without_any_tick(self):
-        self._linked("tylina", "Tylina", is_public=False)
+        self._linked("tylina", "Tylina")
         self.assertEqual(self._names(), ["Tylina"])
 
     def test_a_patreon_name_is_never_shown(self):
-        """Not linked, or linked with no site name: counted, ticked or not.
+        """Not linked, or linked with no site name: counted.
         The Patreon name is often a billing name (Henry, 2026-12-11)."""
         PatreonSupporter.objects.create(
-            display_name="Jonathan Reyes", tier=self.junior, is_public=True, is_active=True)
-        self._linked("fox", "", patreon_name="Fox", is_public=True)
+            display_name="Jonathan Reyes", tier=self.junior, is_active=True)
+        self._linked("fox", "", patreon_name="Fox")
         response = self.client.get("/supporters")
         self.assertEqual(response.data["supporters"], [])
         self.assertEqual(response.data["anonymous_count"], 2)
@@ -95,7 +98,7 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         self.assertNotIn(b"Fox", response.content)
 
     def test_the_persons_switch_takes_them_off_the_list(self):
-        self._linked("nora", "Nora", show_name_on_supporters=False, is_public=True)
+        self._linked("nora", "Nora", show_name_on_supporters=False)
         response = self.client.get("/supporters")
         self.assertEqual(response.data["supporters"], [])
         self.assertEqual(response.data["anonymous_count"], 1)
@@ -123,7 +126,8 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         self._linked("handle_x", "Rhondal", patron_since=datetime.date(2025, 1, 1))
         response = self.client.get("/supporters")
         row = response.data["supporters"][0]
-        self.assertEqual(set(row), {"id", "display_name", "tier_name", "tier_order"})
+        self.assertEqual(set(row), {
+            "id", "display_name", "tier_name", "tier_order", "portrait", "portrait_layers"})
         # Nothing about the account but the name it chose: not its handle.
         self.assertNotIn(b"handle_x", response.content)
 
@@ -163,6 +167,140 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         PatreonSupporter.objects.create(display_name="Rhondal")
         with self.assertRaises(IntegrityError):
             PatreonSupporter.objects.create(display_name="rhondal")
+
+
+# Picture URLs go through default_storage, which is Spaces unless told
+# otherwise; CI has no bucket, so a URL test would pass locally and fail there.
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class ChampionSupporterPictureTests(CalculatorTestCase):
+    """GET /supporters: the Champion Class picture beside the name, and only there.
+
+    The tiers carry the prod orders (Champion 0, Senior 1, Classic 2,
+    Junior 3), so "Senior gets nothing" tests the real boundary.
+    """
+
+    def setUp(self):
+        self.client = APIClient()
+        self.champion = PatreonTier.objects.create(name="Champion Class", order=0)
+        self.senior = PatreonTier.objects.create(name="Senior Class", order=1)
+        self.junior = PatreonTier.objects.create(name="Junior Class", order=3)
+        # One uma with plain art, one with the layered pair as well.
+        self.plain = Uma.objects.create(name="Oguri Cap", game_id=100601, image="umas/100601.png")
+        self.layered = Uma.objects.create(
+            name="Special Week", game_id=100101, image="umas/100101.png",
+            image_layer_base="umas_layered/base/100101-Special-Week.webp",
+            image_layer_foreground="umas_layered/foreground/100101-Special-Week.webp",
+        )
+        self._count = 0
+
+    def _supporter(self, tier, name=None, *, uma=None, **flags):
+        """An active supporter on `tier`, linked to an account named `name`
+        whose first favourite is `uma` (none if None). Account switches come
+        out of `flags`; the rest go to the supporter row."""
+        self._count += 1
+        user = make_user(f"handle_{self._count}")
+        user.display_name = f"Trainer{self._count}" if name is None else name
+        for field in ("show_name_on_supporters", "publishing_blocked"):
+            if field in flags:
+                setattr(user, field, flags.pop(field))
+        user.save()
+        if uma is not None:
+            UserOshi.objects.create(user=user, uma=uma, position=0)
+        return PatreonSupporter.objects.create(
+            display_name=f"patreon-{self._count}", tier=tier,
+            patreon_user_id=f"id-{self._count}", linked_user=user, **flags)
+
+    def _rows(self):
+        response = self.client.get("/supporters")
+        self.assertEqual(response.status_code, 200)
+        return {row["display_name"]: row for row in response.data["supporters"]}
+
+    def test_a_champion_row_carries_the_picture_and_its_layers(self):
+        self._supporter(self.champion, "Champ", uma=self.layered)
+        self._supporter(self.champion, "Plain", uma=self.plain)
+        rows = self._rows()
+        self.assertTrue(rows["Champ"]["portrait"].endswith("umas/100101.png"))
+        self.assertEqual(set(rows["Champ"]["portrait_layers"]), {"base", "foreground"})
+        self.assertTrue(rows["Plain"]["portrait"].endswith("umas/100601.png"))
+        self.assertIsNone(rows["Plain"]["portrait_layers"])
+
+    def test_senior_and_below_get_nulls(self):
+        """Senior Class (order 1) has every other perk Champion has, not this."""
+        self._supporter(self.senior, "Senior", uma=self.layered)
+        self._supporter(self.junior, "Junior", uma=self.plain)
+        for row in self._rows().values():
+            self.assertIsNone(row["portrait"])
+            self.assertIsNone(row["portrait_layers"])
+
+    def test_a_champion_with_no_favourite_art_gets_null(self):
+        self._supporter(self.champion, "NoPick")
+        artless = Uma.objects.create(name="Gold Ship", game_id=100701)
+        self._supporter(self.champion, "NoArt", uma=artless)
+        for row in self._rows().values():
+            self.assertIsNone(row["portrait"])
+            self.assertIsNone(row["portrait_layers"])
+
+    def test_a_named_row_with_no_tier_is_a_200_with_nulls(self):
+        """The list names an untiered row; the picture check must not trip on
+        its missing tier (a 500 here takes the home page's list down)."""
+        self._supporter(None, "Untiered", uma=self.plain)
+        row = self._rows()["Untiered"]
+        self.assertIsNone(row["portrait"])
+        self.assertIsNone(row["portrait_layers"])
+
+    def test_a_hidden_champion_is_absent_and_counted_as_before(self):
+        """The picture rides on being named; every brake on the name still
+        holds, and the anonymous count is unchanged."""
+        self._supporter(self.champion, "Shown", uma=self.plain)
+        self._supporter(self.champion, "Switched", uma=self.plain, show_name_on_supporters=False)
+        self._supporter(self.champion, "Blocked", uma=self.plain, publishing_blocked=True)
+        self._supporter(self.champion, "", uma=self.plain)
+        self._supporter(self.champion, "Lapsed", uma=self.plain, is_active=False)
+        response = self.client.get("/supporters")
+        self.assertEqual([row["display_name"] for row in response.data["supporters"]], ["Shown"])
+        # Switched, Blocked and the blank name; a lapse is neither named nor counted.
+        self.assertEqual(response.data["anonymous_count"], 3)
+        # Only the one shown picture reaches the page (all five chose the same uma).
+        self.assertEqual(response.content.count(b"umas/100601.png"), 1)
+
+    def test_the_row_carries_nothing_else_from_the_public_block(self):
+        """No look key, no badge state, no user id: the picture and nothing more."""
+        supporter = self._supporter(self.champion, "Champ", uma=self.layered)
+        supporter.email = "champ@example.com"
+        supporter.save()
+        response = self.client.get("/supporters")
+        row = response.data["supporters"][0]
+        self.assertEqual(set(row), {
+            "id", "display_name", "tier_name", "tier_order", "portrait", "portrait_layers"})
+        self.assertEqual(row["id"], supporter.pk)
+        self.assertNotIn(b"champ@example.com", response.content)
+        self.assertNotIn(b"handle_", response.content)
+        self.assertNotIn(b"gallery_style", response.content)
+
+    def test_query_count_is_flat_in_the_number_of_champions(self):
+        """Pictures are built for all Champions at once, never per row. Every
+        Champion has a favourite with art, so a per-row query would fire."""
+        self._supporter(self.champion, uma=self.layered)
+        self.client.get("/supporters")  # warm-up: first-request lookups
+
+        with CaptureQueriesContext(connection) as one:
+            self.client.get("/supporters")
+        for _ in range(4):
+            self._supporter(self.champion, uma=self.layered)
+        with CaptureQueriesContext(connection) as five:
+            response = self.client.get("/supporters")
+
+        self.assertEqual(len(response.data["supporters"]), 5)
+        self.assertTrue(all(row["portrait"] for row in response.data["supporters"]))
+        self.assertEqual(len(five), len(one))
+
+    def test_no_champion_costs_no_picture_queries(self):
+        self._supporter(self.senior, uma=self.plain)
+        self.client.get("/supporters")
+        with CaptureQueriesContext(connection) as queries:
+            self.client.get("/supporters")
+        # The tier list, the named rows, the anonymous count.
+        self.assertEqual(len(queries), 3)
 
 
 class PatreonCsvImportTests(CalculatorTestCase):
@@ -254,18 +392,8 @@ class PatreonCsvImportTests(CalculatorTestCase):
         upload = patreon_csv(
             ("Jonathan Reyes", "j@example.com", "", "Active patron", "Junior Class"))
         apply_patreon_import(parse_patreon_csv(upload))
-        self.assertFalse(PatreonSupporter.objects.get(display_name="Jonathan Reyes").is_public)
-
-    def test_reimport_preserves_an_editors_publish_decision(self):
-        tier = PatreonTier.objects.create(name="Junior Class", order=10)
-        PatreonSupporter.objects.create(
-            display_name="Rhondal", tier=tier, is_public=True, is_active=True)
-
-        upload = patreon_csv(("Rhondal", "r@example.com", "", "Active patron", "Junior Class"))
-        apply_patreon_import(parse_patreon_csv(upload))
-
-        self.assertTrue(PatreonSupporter.objects.get(display_name="Rhondal").is_public)
-        self.assertEqual(PatreonSupporter.objects.count(), 1)
+        self.assertTrue(PatreonSupporter.objects.filter(display_name="Jonathan Reyes").exists())
+        self.assertFalse(PatreonSupporter.objects.filter(NAMED_ON_SUPPORTER_LIST).exists())
 
     def test_matching_is_case_insensitive_so_reimport_does_not_duplicate(self):
         PatreonSupporter.objects.create(display_name="rhondal")
@@ -368,7 +496,8 @@ class PatreonImportAdminViewTests(CalculatorTestCase):
 
         self.assertEqual(response.status_code, 200)
         supporter = PatreonSupporter.objects.get(display_name="Rhondal")
-        self.assertFalse(supporter.is_public)
+        self.assertFalse(
+            PatreonSupporter.objects.filter(NAMED_ON_SUPPORTER_LIST, pk=supporter.pk).exists())
         self.assertEqual(supporter.tier.name, "Junior Class")
 
     def test_preview_checkbox_writes_nothing(self):

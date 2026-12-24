@@ -15,7 +15,7 @@ views/pvp_run.py.
 
 from django.db import IntegrityError, transaction
 
-from calculatorapi import pvp_teams, trained_umas
+from calculatorapi import gallery_wins, pvp_teams, trained_umas
 from calculatorapi.models import (
     PVP_FINAL_PLACEMENTS,
     PVP_FINAL_RACES,
@@ -51,6 +51,10 @@ def check_slot(kind, day=None, ticket=None):
         raise NoSuchSlot()
     if day is None and ticket is None:
         return
+    # Half a slot (a day with no ticket) can only come from a bulk write's
+    # body: the single routes' URLs always carry both.
+    if day is None or ticket is None:
+        raise NoSuchSlot()
     if not 1 <= day <= PVP_RUN_DAYS[kind] or not 1 <= ticket <= PVP_RUN_TICKETS[kind]:
         raise NoSuchSlot()
 
@@ -65,7 +69,11 @@ def _slot_filter(user, event, day, ticket):
 def runs_for_event(user, kind, event_id):
     """Every run `user` logged for the event, with runners and races, in two
     prefetches. TeamRefused for an event that does not exist."""
-    event = pvp_teams.resolve_event(kind, event_id)
+    return _event_runs(user, pvp_teams.resolve_event(kind, event_id))
+
+
+def _event_runs(user, event):
+    """runs_for_event for an event already resolved ({fk: event})."""
     return PvpRun.objects.filter(user=user, **event).prefetch_related("runners", "races__places")
 
 
@@ -81,17 +89,17 @@ puts the events in date order from /calculator-data)."""
     )
 
 
-def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: disable=too-many-arguments,too-many-locals
+def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: disable=too-many-arguments
     """Write one slot whole, creating the row on the first save. `data` is the
     view's validated body: runners, races, finals_group, placement, note,
     skipped, and `team` when the client names the team it filled the ticket
     from (left out: the link stays as it is, so an older client's race saves
-    never drop it; null: no team).
+    never drop it; null: no team). `finals_league` left out is kept the same way.
 
     The link lasts while the ticket holds that team's lineup (models/pvp_run.py).
     A veteran picked on an unraced ticket that otherwise holds its team goes
-    back to the team, and from there to its other unraced tickets (Daptrius,
-    2026-11-05: "a change made in Runs should affect that Team"). Any other
+    back to the team, and from there to its other unraced tickets (a tester,
+    2026-11-05: an edit made in Runs should reach that team). Any other
     difference means the ticket no longer holds the team, so the link goes.
 
     Delete-then-create for the runners and races, in one transaction, like
@@ -100,6 +108,18 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
     """
     check_slot(kind, day, ticket)
     event = pvp_teams.resolve_event(kind, event_id)
+    with transaction.atomic():
+        run = _write_slot(user, kind, event, day, ticket, data)
+        _update_gallery_post(user, event, finals_saved=day is None)
+    return run
+
+
+def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-many-arguments,too-many-positional-arguments,too-many-locals
+    """write_run for a slot already checked, in an event already resolved
+    (`event` is resolve_event()'s {fk: event}). THE rules and the save for one
+    ticket: write_run and write_slots both end here, so a ticket saved in a
+    bulk write passes exactly what a ticket saved on its own passes. The caller
+    ends its own transaction with _update_gallery_post."""
     is_final = day is None
     runners, races = data["runners"], data["races"]
 
@@ -109,11 +129,13 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
     lost_to = _lost_to_umas(races)
     umas = pvp_teams.check_lineup([runner["uma"] for runner in runners])
     veterans = trained_umas.check_links(user, runners)
-    if not is_final and (data.get("finals_group") or data.get("placement") is not None):
-        raise RunRefused("Only the final has a group and a placement.")
+    if not is_final and (
+        data.get("finals_group") or data.get("finals_league") or data.get("placement") is not None
+    ):
+        raise RunRefused("Only the final has a league, a group and a placement.")
     placement = data.get("placement")
     if is_final and kind == "loh":
-        if races or data.get("finals_group"):
+        if races or data.get("finals_group") or data.get("finals_league"):
             raise RunRefused("A League of Heroes placement keeps your team, the placement and a note.")
         if placement is not None and not 1 <= placement <= PVP_LOH_MAX_PLACEMENT:
             raise RunRefused(f"A League of Heroes placement is 1st to {PVP_LOH_MAX_PLACEMENT:,}th.")
@@ -150,14 +172,37 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
         )
         _write_races(run, races, stored, lost_to, positions)
         run.finals_group = data.get("finals_group", "")
+        # Left out = kept, so a tab opened before the league existed can't
+        # blank it with its next save. An explicit "" clears it.
+        if "finals_league" in data:
+            run.finals_league = data["finals_league"]
         run.placement = placement
         run.note = data.get("note", "")
         run.skipped = skipped
-        unraced = not races and not skipped and placement is None and not run.finals_group
+        # The run's league, not the body's: a kept one counts as logged too.
+        # The same rule as pvp_teams.unraced_runs.
+        unraced = (
+            not races and not skipped and placement is None and not run.finals_group and not run.finals_league
+        )
         _follow_or_unlink(run, runners, unraced)
         # Saved even with no column changed, so updated_at says "edited now".
-        run.save(update_fields=["finals_group", "placement", "note", "skipped", "team", "updated_at"])
+        run.save(update_fields=[
+            "finals_group", "finals_league", "placement", "note", "skipped", "team", "updated_at",
+        ])
     return run
+
+
+def _update_gallery_post(user, event, *, finals_saved):
+    """After runs of a Champions Meeting are saved or cleared, the win and the
+    win rates the player shows on their gallery post are brought in line, in
+    the same transaction. Nothing is ever added (gallery_wins.sync).
+
+    Once per request, after its last slot, and never from _write_slot: a bulk
+    write would count the same runs up to 17 times, could drop win rates
+    halfway through a list that puts the races back, and would hold the post's
+    lock while still waiting for a run's (gallery_wins.py, "LOCKS")."""
+    if "champions_meeting" in event:
+        gallery_wins.sync(user, event["champions_meeting"].id, finals_saved=finals_saved)
 
 
 # `team` left out of a PUT: the link stays as it is.
@@ -327,4 +372,87 @@ def clear_run(user, kind, event_id, *, day=None, ticket=None):
     the view answers 204 either way, so a double tap is harmless."""
     check_slot(kind, day, ticket)
     event = pvp_teams.resolve_event(kind, event_id)
+    with transaction.atomic():
+        _clear_slot(user, event, day, ticket)
+        _update_gallery_post(user, event, finals_saved=day is None)
+
+
+def _clear_slot(user, event, day, ticket):
+    """clear_run for a slot already checked, in an event already resolved.
+    Shared with write_slots, like _write_slot."""
     PvpRun.objects.filter(**_slot_filter(user, event, day, ticket)).delete()
+
+
+# ── Many slots in one request ────────────────────────────────────────────────
+
+# The most slots one bulk write takes. The largest event is a League of Heroes:
+# 30 tickets and the Top 96, so 31 slots (a Champions Meeting has 17). 40 leaves
+# room to spare, and a request past it is not something the site sends. The
+# view refuses a longer list before reading any of it (views/pvp_run.py,
+# _BulkInput); tests/test_pvp_runs_bulk.py checks the cap still covers every
+# kind of event if PVP_RUN_DAYS or PVP_RUN_TICKETS grow.
+BULK_SLOT_CAP = 40
+
+
+class SlotRefused(Exception):
+    """One slot of a bulk write was refused, so none of them was saved. Carries
+    which slot (`day` and `ticket`, both None for the final) and the sentence
+    the single route would have answered for it."""
+
+    def __init__(self, day, ticket, message):
+        super().__init__(message)
+        self.day = day
+        self.ticket = ticket
+
+
+def write_slots(user, kind, event_id, writes):
+    """Write or clear many slots of one event, ALL OR NOTHING: what "Use Team 1
+    for all of them", its Undo and the replay import's Save send, in place of
+    one request per ticket (30 in a League of Heroes; calculatorapi/rate_limit.py
+    says why that mattered).
+
+    `writes` is a list of (day, ticket, data), applied in order. `data` is the
+    same validated body write_run takes, or None to clear the slot; `day` and
+    `ticket` are both None for the final. Returns the event's runs afterwards,
+    as runs_for_event does.
+
+    Nothing about a ticket is decided here. Each one goes through _write_slot
+    or _clear_slot, the same code the single routes run, one after another, so
+    the result is what the same PUTs and DELETEs sent one by one would leave
+    (a veteran picked on one ticket still reaches its team and that team's
+    other unraced tickets, for example). The two things a list adds are the
+    outer transaction and the rule that a slot appears once.
+
+    The outer transaction is what makes it all or nothing: the first refusal
+    is raised as SlotRefused, and an exception leaving `transaction.atomic()`
+    rolls back every ticket written before it. So the `except` that turns a
+    refusal into an answer must sit OUTSIDE this function (views/pvp_run.py);
+    catching one in here and carrying on would commit half a list.
+
+    NoSuchSlot for a kind the site doesn't have, TeamRefused for an event that
+    doesn't exist: the URL's mistakes, as on the single routes.
+    """
+    if kind not in PVP_RUN_DAYS:
+        raise NoSuchSlot()
+    event = pvp_teams.resolve_event(kind, event_id)
+    seen = set()
+    with transaction.atomic():
+        for day, ticket, data in writes:
+            try:
+                check_slot(kind, day, ticket)
+                # Sent one by one, a slot named twice would be written twice
+                # and keep the second. In one list it is a mistake, and
+                # refusing it is what keeps the cap a real bound on the work.
+                if (day, ticket) in seen:
+                    raise RunRefused("The same ticket is in there twice.")
+                seen.add((day, ticket))
+                if data is None:
+                    _clear_slot(user, event, day, ticket)
+                else:
+                    _write_slot(user, kind, event, day, ticket, data)
+            except NoSuchSlot as missing:
+                raise SlotRefused(day, ticket, "That ticket isn't in this event.") from missing
+            except (RunRefused, trained_umas.VeteranRefused) as refusal:
+                raise SlotRefused(day, ticket, str(refusal)) from refusal
+        _update_gallery_post(user, event, finals_saved=(None, None) in seen)
+    return _event_runs(user, event)

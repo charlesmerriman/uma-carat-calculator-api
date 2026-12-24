@@ -12,7 +12,7 @@ def slot(*abilities):
 
 class SkillTypeTests(SimpleTestCase):
     def test_a_green_is_typed_by_the_stat_it_raises(self):
-        """Daptrius, 2026-11-12: the greens split into their sub-types, one icon family per stat."""
+        """Team board, 2026-11-12: the greens split into their sub-types, one icon family per stat."""
         self.assertEqual(
             [skill_type(icon) for icon in (10011, 10021, 10031, 10041, 10051, 10061)],
             ["stat_speed", "stat_stamina", "stat_power", "stat_guts", "stat_wit", "stat_several"],

@@ -7,8 +7,8 @@ holding two to four races (LegendRaceEntry). Its dates are the event's
 (predictions.legend_race_dates), never stored. It shows on the Legend Races
 page, and on the Timeline as ONE row under the banner running when it starts
 (`banner_timeline`, worked out from its date: the sheet links no banner), so an
-event is never split across banners (the owner, 2026-12-01; Daptrius,
-2026-11-30: "grouped together, so one banner has all of them listed").
+event is never split across banners (the owner, 2026-12-01; a teammate,
+2026-11-30: keep them together, so one banner lists them all).
 
 Not DailyLegendRaceRelease: those are the permanent daily races, a different
 thing on the same page.

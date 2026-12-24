@@ -18,6 +18,7 @@ from calculatorapi.views import (
 from calculatorapi.admin_pvp import PictureAutocompleteJsonView
 from calculatorapi.views.admin_images import admin_image_library
 from calculatorapi.views.analytics import analytics_dashboard
+from calculatorapi.views.partner_lookup_check import partner_lookup_check
 from calculatorapi.views.user import user_logout
 from calculatorapi.views.account import account_detail
 from calculatorapi.views.site_admin import (
@@ -80,6 +81,8 @@ from calculatorapi.views.game_data_versions import game_data_versions_view
 from calculatorapi.views.site_content import site_content
 from calculatorapi.views.pvp_guide import pvp_guide_detail
 from calculatorapi.views.pvp_guide_editor import (
+    pvp_guide_changelog_entry,
+    pvp_guide_changelog_list,
     pvp_guide_copy_from,
     pvp_guide_create,
     pvp_guide_document_view,
@@ -96,6 +99,7 @@ from calculatorapi.views.rankings import (
 )
 from calculatorapi.views.skills import skill_detail, skill_list
 from calculatorapi.views.team_trials import (
+    team_trials_affinity_view,
     team_trials_lineup_detail, team_trials_lineup_list, team_trials_match_detail, team_trials_match_list,
     team_trials_match_skills,
     team_trials_planned_runner_detail, team_trials_planned_runner_order,
@@ -105,8 +109,13 @@ from calculatorapi.views.encyclopedia import (
     encyclopedia_card, encyclopedia_card_effects, encyclopedia_index, encyclopedia_uma,
 )
 from calculatorapi.views.pvp_team import pvp_team_detail, pvp_team_list
-from calculatorapi.views.pvp_run import pvp_run_final, pvp_run_history, pvp_run_list, pvp_run_ticket
-from calculatorapi.views.trained_uma import trained_uma_detail, trained_uma_import, trained_uma_list
+from calculatorapi.views.pvp_run import (
+    pvp_run_final, pvp_run_history, pvp_run_list, pvp_run_slots, pvp_run_ticket,
+)
+from calculatorapi.views.partner_lookup import partner_lookup_detail, partner_lookup_list
+from calculatorapi.views.trained_uma import (
+    trained_uma_detail, trained_uma_details, trained_uma_import, trained_uma_list, trained_uma_lookup,
+)
 from calculatorapi.views.roster import roster_clear, roster_detail, roster_import
 from calculatorapi.views.gallery import (
     gallery_comment_detail,
@@ -258,7 +267,8 @@ urlpatterns = [
     # A guide's comments, one thread per section (guide-comments-plan.md). → views/gallery.py
     path("pvp-guides/<str:kind>/<int:event_id>/comments", guide_comments, name="pvp-guide-comments"),
     # The site's guide editor: a guide as one document, by guide id. Editors
-    # only (pvp_guide_editing.can_edit); every write leaves a revision.
+    # only (pvp_guide_editing.can_edit); every write leaves a revision, except the
+    # changelog's, whose trail is in its entry.
     # → views/pvp_guide_editor.py
     path("pvp-guides", pvp_guide_create, name="pvp-guide-create"),
     path("pvp-guides/editable", pvp_guide_editable, name="pvp-guide-editable"),
@@ -268,6 +278,11 @@ urlpatterns = [
     path(
         "pvp-guides/<int:guide_id>/revisions/<int:number>",
         pvp_guide_revision_detail, name="pvp-guide-revision",
+    ),
+    path("pvp-guides/<int:guide_id>/changelog", pvp_guide_changelog_list, name="pvp-guide-changelog"),
+    path(
+        "pvp-guides/<int:guide_id>/changelog/<int:entry_id>",
+        pvp_guide_changelog_entry, name="pvp-guide-changelog-entry",
     ),
     path("pvp-guides/<int:guide_id>/actions/copy-from", pvp_guide_copy_from, name="pvp-guide-copy-from"),
     path(
@@ -334,6 +349,7 @@ urlpatterns = [
     # → views/team_trials.py
     path("team-trials/rules", team_trials_rules_view, name="team-trials-rules"),
     path("team-trials/sparks", team_trials_sparks_view, name="team-trials-sparks"),
+    path("team-trials/affinity", team_trials_affinity_view, name="team-trials-affinity"),
     # A player's two Team Trials lineups (current and goal), each saved whole.
     path("team-trials/lineups", team_trials_lineup_list, name="team-trials-lineup-list"),
     path("team-trials/lineups/<str:kind>", team_trials_lineup_detail, name="team-trials-lineup-detail"),
@@ -376,11 +392,22 @@ urlpatterns = [
         pvp_run_ticket, name="pvp-run-ticket",
     ),
     path("pvp-runs/<str:kind>/<int:event_id>/final", pvp_run_final, name="pvp-run-final"),
+    # Many slots in one request, all or nothing ("Use Team 1 for all of them").
+    path("pvp-runs/<str:kind>/<int:event_id>/slots", pvp_run_slots, name="pvp-run-slots"),
     # A signed-in player's veterans (the Collection page), and the import of a
     # game export. Account only. → views/trained_uma.py
     path("trained-umas", trained_uma_list, name="trained-uma-list"),
     path("trained-umas/import", trained_uma_import, name="trained-uma-import"),
+    # Keeps one veteran found by her Partner ID; it never does the lookup.
+    path("trained-umas/lookup", trained_uma_lookup, name="trained-uma-lookup"),
+    # Many veterans in one request (?ids=1,2,3). A word, so it can never be
+    # taken for the <int> id below.
+    path("trained-umas/details", trained_uma_details, name="trained-uma-details"),
     path("trained-umas/<int:veteran_id>", trained_uma_detail, name="trained-uma-detail"),
+    # A Partner ID lookup: asked for, then polled. Early access. A <str>, never
+    # <int>: a Partner ID can start with 0. → views/partner_lookup.py
+    path("partner-lookups", partner_lookup_list, name="partner-lookup-list"),
+    path("partner-lookups/<str:partner_id>", partner_lookup_detail, name="partner-lookup-detail"),
     # What a signed-in player owns (the Collection's Umas and Support cards),
     # and the import of a game export. Account only. → views/roster.py
     path("roster", roster_detail, name="roster"),
@@ -466,6 +493,13 @@ urlpatterns = [
         "admin/image-library/",
         admin.site.admin_view(admin_image_library),
         name="admin-image-library",
+    ),
+    # One Partner ID lookup, to try the client on the real server. Same
+    # placement rule, and staff-only the same way.
+    path(
+        "admin/partner-lookup-check/",
+        admin.site.admin_view(partner_lookup_check),
+        name="admin-partner-lookup-check",
     ),
     # The admin's autocomplete JSON, with each result's picture added so the
     # uma, card and skill pickers can show one (calculatorapi/admin_pvp.py).

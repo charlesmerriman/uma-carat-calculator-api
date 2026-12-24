@@ -6,6 +6,11 @@ resolution, so it sees these exactly like real ones, and a 404 costs no database
 work. The limits are shrunk to 5 a minute and 8 in ten minutes so a test needs
 a handful of requests, and the module's clock is replaced so a test can walk
 through a window or a block without waiting.
+
+An account and an address each have their own limits
+(RATE_LIMIT_ACCOUNT_WINDOWS, RATE_LIMIT_ADDRESS_WINDOWS). Most tests give both
+the same small numbers, so they read the same whichever key they exercise;
+PerKindLimitTests gives them different ones on purpose.
 """
 
 import logging
@@ -29,7 +34,8 @@ T0 = 1_800_000_000
 LIMITS = {
     "RATE_LIMIT_ACCOUNT_MODE": "enforce",
     "RATE_LIMIT_ADDRESS_MODE": "enforce",
-    "RATE_LIMIT_WINDOWS": ((60, 5), (600, 8)),
+    "RATE_LIMIT_ACCOUNT_WINDOWS": ((60, 5), (600, 8)),
+    "RATE_LIMIT_ADDRESS_WINDOWS": ((60, 5), (600, 8)),
     "RATE_LIMIT_BLOCK_SECONDS": 600,
     "RATE_LIMIT_BUILD_KEY": "",
 }
@@ -181,6 +187,90 @@ class ModeTests(RateLimitTestCase):
         with self.assertRaises(ImproperlyConfigured):
             rate_limit.RateLimitMiddleware(lambda request: None)
 
+    @override_settings(RATE_LIMIT_ACCOUNT_WINDOWS=())
+    def test_a_kind_with_no_rules_stops_the_middleware_loading(self):
+        # Caught at boot like a bad mode, not as a crash on the first request.
+        with self.assertRaises(ImproperlyConfigured):
+            rate_limit.RateLimitMiddleware(lambda request: None)
+
+
+class PerKindLimitTests(RateLimitTestCase):
+    """The account and the address are held to their OWN limits.
+
+    Every request here carries both a token and an address, so it is counted
+    twice: once on the account key, once on the address key. Which key trips
+    first then depends only on which kind's limit is lower, which is what
+    lets the account be tighter than the address in production (an address
+    may be a whole dorm; an account is one person)."""
+
+    # The account's minute limit is 3, the address's is 6.
+    TIGHT_ACCOUNT = {
+        "RATE_LIMIT_ACCOUNT_WINDOWS": ((60, 3), (600, 100)),
+        "RATE_LIMIT_ADDRESS_WINDOWS": ((60, 6), (600, 100)),
+    }
+    # The other way round.
+    TIGHT_ADDRESS = {
+        "RATE_LIMIT_ACCOUNT_WINDOWS": ((60, 6), (600, 100)),
+        "RATE_LIMIT_ADDRESS_WINDOWS": ((60, 3), (600, 100)),
+    }
+
+    @override_settings(**TIGHT_ACCOUNT)
+    def test_an_account_trips_at_its_own_limit_and_leaves_the_address_alone(self):
+        with self.assertLogs("calculatorapi.rate_limit", level="WARNING") as logs:
+            statuses = self.hits(4, token="abc", address="203.0.113.7")
+        # The fourth is past the ACCOUNT's 3, though only four of the
+        # address's 6 are used.
+        self.assertEqual(statuses, [404, 404, 404, 429])
+        text = "\n".join(logs.output)
+        # The line names the limit that was crossed: the account's.
+        self.assertIn("blocked an account for 600 s after 4 requests in 60 s (limit 3)", text)
+        self.assertNotIn("an address", text)
+        # The address isn't blocked: someone else on it gets its fifth and
+        # sixth requests, and is refused only on the address's own seventh.
+        self.assertEqual(self.hits(3, token="xyz", address="203.0.113.7"), [404, 404, 429])
+
+    @override_settings(**TIGHT_ADDRESS)
+    def test_an_address_trips_at_its_own_limit_and_leaves_the_account_alone(self):
+        with self.assertLogs("calculatorapi.rate_limit", level="WARNING") as logs:
+            statuses = self.hits(4, token="abc", address="203.0.113.7")
+        # The same four requests, refused this time by the ADDRESS's 3.
+        self.assertEqual(statuses, [404, 404, 404, 429])
+        text = "\n".join(logs.output)
+        self.assertIn("blocked an address for 600 s after 4 requests in 60 s (limit 3)", text)
+        self.assertNotIn("an account", text)
+        # The account isn't blocked: from another address it still has the
+        # rest of its own 6 (four are used), and is refused on its seventh.
+        self.assertEqual(self.hits(3, token="abc", address="198.51.100.4"), [404, 404, 429])
+
+    @override_settings(
+        RATE_LIMIT_ACCOUNT_WINDOWS=((60, 100), (600, 4)),
+        RATE_LIMIT_ADDRESS_WINDOWS=((60, 100), (600, 8)),
+    )
+    def test_the_ten_minute_rule_is_per_kind_too(self):
+        with self.assertLogs("calculatorapi.rate_limit", level="WARNING") as logs:
+            statuses = self.hits(5, token="abc", address="203.0.113.7")
+        self.assertEqual(statuses, [404] * 4 + [429])
+        self.assertIn("blocked an account for 600 s after 5 requests in 600 s (limit 4)", "\n".join(logs.output))
+
+    @override_settings(RATE_LIMIT_ADDRESS_MODE="observe", **TIGHT_ADDRESS)
+    def test_an_observed_kind_logs_its_own_limit(self):
+        # Production today: the address only observes. Its would-block line
+        # must print the address's limit, not the account's.
+        with self.assertLogs("calculatorapi.rate_limit", level="WARNING") as logs:
+            statuses = self.hits(5, token="abc", address="203.0.113.7")
+        self.assertEqual(statuses, [404] * 5)
+        self.assertIn("would block an address for 600 s after 4 requests in 60 s (limit 3)", "\n".join(logs.output))
+
+    @override_settings(**TIGHT_ACCOUNT)
+    def test_the_summary_reports_each_kind_under_its_own_rules(self):
+        self.hits(4, token="abc", address="203.0.113.7")
+        self.now = T0 + 600
+        with self.assertLogs("calculatorapi.rate_limit", level="WARNING") as logs:
+            self.hit()
+        (line,) = [line for line in logs.output if "rate limit summary" in line]
+        self.assertIn("1 accounts, 1 addresses", line)
+        self.assertIn("blocks: 1 account, 0 address", line)
+
 
 class BuildKeyTests(RateLimitTestCase):
     @override_settings(RATE_LIMIT_BUILD_KEY="build-secret")
@@ -266,3 +356,12 @@ class PlacementTests(CalculatorTestCase):
     def test_a_test_run_starts_with_the_limit_off(self):
         self.assertEqual(settings.RATE_LIMIT_ACCOUNT_MODE, "off")
         self.assertEqual(settings.RATE_LIMIT_ADDRESS_MODE, "off")
+
+    def test_both_kinds_use_the_window_lengths_the_summary_counts_on(self):
+        # Summary.saw_count calls a key new on its first request in its
+        # LONGEST window, which is only "new in this summary" while that
+        # window is as long as the summary's own period. So the LIMITS may
+        # differ per kind and be retuned freely; the window lengths may not.
+        # This class has no override, so these are the real settings.
+        for windows in (settings.RATE_LIMIT_ACCOUNT_WINDOWS, settings.RATE_LIMIT_ADDRESS_WINDOWS):
+            self.assertEqual(max(seconds for seconds, _ in windows), rate_limit.SUMMARY_SECONDS)

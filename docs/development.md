@@ -23,8 +23,9 @@ registered in that provider's console.
 
 ## Local content
 
-A fresh database starts empty. Nothing ever loads content INTO production: it is authored
-in the admin, and `loaddata` upserts by primary key, so a seeding script is one stray run
+A fresh database starts empty. No content snapshot is ever loaded INTO production: content is
+authored in the admin and Admin mode (the deploy's `import_game_data` writes only what the
+game's own files say), and `loaddata` upserts by primary key, so a seeding script is one stray run
 (or one wrong `DATABASE_URL`) away from overwriting live edits with a stale snapshot. The
 JSON in `calculatorapi/fixtures/` is a one-way export that nothing loads.
 
@@ -61,18 +62,20 @@ Sign-in there is real: signed in, a save writes to the live database under your 
 python manage.py test --parallel                                     # the whole suite
 python manage.py test calculatorapi.tests.test_ledger                # one module
 python manage.py test calculatorapi.tests.test_ledger.LedgerTests    # one class
-pylint calculatorapi/ calculatorproject/
+pylint calculatorapi/ calculatorproject/ partner_lookup/
 ```
 
-CI runs both on every push to `develop` and `master`, the tests in four shards. The tests live in `calculatorapi/tests/`, one module per feature
-area. Every test starts with an empty cache (`CalculatorTestCase` in `tests/base.py`), so no
+CI runs both on every push to `develop` and `master`, never on a pull request, with the tests in
+four shards. The tests live in `calculatorapi/tests/`, one module per feature area. The Discord
+bot worker has its own: `python -m unittest discover -s tests -t .` from `bot/`, a third CI job.
+Every test starts with an empty cache (`CalculatorTestCase` in `tests/base.py`), so no
 result depends on which tests ran before it.
 
 ## Management commands
 
 **Event pictures** (`notes/carat-data-sheet-plan.md` PR 9): `scripts/data/event_art.csv` lists
-which of Daptrius's Drive files becomes which picture (`scripts/build_event_art_list.py`
-builds it from a listing of his `Output/Event Images` folder). `python
+which of a teammate's Drive files becomes which picture (`scripts/build_event_art_list.py`
+builds it from a listing of the Drive's `Output/Event Images` folder). `python
 scripts/upload_event_art.py` reports; `--upload` fetches each file, converts it to WebP and
 puts it in the Space, skipping names already there: it writes to the production bucket, so
 it runs by hand on the owner's go. `link_event_art` (on every deploy, after the other art
@@ -91,19 +94,20 @@ admin, Admin mode and the Lab. Git history has them.
 | `create_content_editor_group` | Creates or refreshes the "Content editors" permission group. Runs on every deploy after `migrate`; locally run it by hand, after `migrate` |
 | `pull_prod_content` | Local only. Replaces the local content tables with a fresh snapshot of production's; see "Local content" |
 | `load_content_snapshot` | Local only. Loads a snapshot file kept with `pull_prod_content --keep` |
-| `seed_anniversary_campaigns` | Creates or refreshes the anniversary campaigns from the source sheet. Idempotent |
+| `seed_anniversary_campaigns` | Local only (refuses anything but SQLite). Adds any missing anniversary campaigns, parts and products; never changes or deletes one that exists |
 | `sync_patreon_supporters` | Syncs supporters from the Patreon API; the daily Action reaches the same reconcile over HTTP |
 | `set_patreon_tier_order` | Sets supporter tier order from `NAME=ORDER` pairs |
 | `seed_plan_gallery_demo` | Local only (refuses anything but SQLite). Ten fake accounts post plans to Community plans, with votes and comments; `--clear` removes them. Needs upcoming banners, so run it after `pull_prod_content` |
+| `seed_gallery_demo` | Local only (refuses anything but SQLite). Twelve fake accounts post teams to the PvP gallery for the event the PvP page opens on, with votes, views and comments; `--clear` removes them |
 | `prune_visitor_hashes` | Deletes visitor de-duplication hashes older than the retention window (90 days, never below 45). Runs on every deploy |
 | `snapshot_analytics` | Keeps today's copy of the admin analytics report unless one exists (the admin also keeps one on its first rebuild each day). Runs on every deploy; never fails it |
-| `purge_user_pii` | Blanks email, name and password on every non-staff account. **Irreversible**, so run it with `--dry-run` first |
-| `import_game_data` | Fills the game-data columns on Uma and SupportCard and creates or updates every Skill and Spark from `scripts/data/master_snapshot/`, then the JP-only skills, evolutions, JP outfits' and cards' links and JP-only cards' types from `jp_snapshot/` UmaTL's English from `umatl/`, and GameTora's skill names from `gametora/` as search-only aliases (global always wins; `--global-only` skips all three). Runs on every deploy with `--no-input`, after `migrate`; by hand, `--dry-run` first; `--gametora skills.json` adds the detailed descriptions |
-| `import_game_data` also creates every `StoryEvent` and its free cards from `story_events.json` in both snapshot folders (Global's events with English names, JP's for the ones still to come), matching each to its banner by start date. It never touches what editors own (logo, working name, a card's mark and note, a banner set by hand, rewards once changed): `calculatorapi/story_event_import.py` |
+| `purge_user_pii` | On every non-staff account: blanks the email, name, display name and password, deletes the API token (everyone is signed out), erases their gallery content (posts, comments, votes, saves, guide drafts) and clears their supporter link. Plans and linked sign-in providers stay, so an account with a provider linked can sign in again; one without can't. `--include-patreon` also blanks supporters' emails. **Irreversible**, so run it with `--dry-run` first |
+| `import_game_data` | Fills the game-data columns on Uma and SupportCard and creates or updates every Skill and Spark from `scripts/data/master_snapshot/`, then the JP-only skills, evolutions, JP outfits' and cards' links and JP-only cards' types from `jp_snapshot/`, UmaTL's English from `umatl/`, and GameTora's skill names from `gametora/` as search-only aliases (global always wins; `--global-only` skips all three). Runs on every deploy with `--no-input`, after `migrate`; by hand, `--dry-run` first; `--gametora skills.json` adds the detailed descriptions |
+| `import_game_data` also creates every `StoryEvent` and its free cards from `story_events.json` in both snapshot folders (Global's events with English names, JP's for the ones still to come), matching each to its banner by start date. It never touches what editors own (logo, working name, a card's mark and note, a banner set by hand, rewards once changed): `calculatorapi/story_event_import.py`. The other events that give free cards (main story chapters, anniversary missions, fan events) come from `free_card_events.json` the same way: `calculatorapi/free_card_event_import.py` |
 | `import_game_data` also adds each support gacha's SR and R rate-ups (`support_gachas.json`, both folders) to the site's banner with the same day and SSRs, as `auto` links the Timeline lists at once. It never removes a link or touches an SSR or an editor's choices, and reports the gachas it couldn't place: `calculatorapi/rate_up_import.py` |
 | `import_game_data` also reads `support_events.json` in both snapshot folders, written by `scripts/convert_jp_support_events.py` from a JP server capture (the mdb has no clean table for support card event skills) |
-| `link_skill_images` | Points every Skill without an image at `skills/<icon_id>.png` in the Space, after `scripts/fetch_skill_icons.py --upload` put the files there |
-| `link_borderless_art --kind umas\|cards` | Points every Uma (six-digit ids, `umas_borderless/`) or SupportCard (five-digit ids, `support_cards_borderless/`) without a borderless image at the file whose name starts with its `game_id`, after `scripts/upload_borderless_umas.py <export.zip> --upload` or `scripts/upload_borderless_cards.py <the Data zips> --upload` put the files there. Never touches a hand pick; reports files with no row and rows with no file; `--dry-run` first. `--kind cards` runs on every deploy (a Space it can't list skips the link, never the deploy). `link_borderless_umas` is the older name for `--kind umas`. **`--kind layers`** sets `Uma.image_layer_base` and `image_layer_foreground` together from `umas_layered/base/` and `umas_layered/foreground/`, only for a full pair and only when both are empty, after `scripts/upload_layered_umas.py <the Characters export> --upload` (lossless WebP; the 392x420 foregrounds); it runs on every deploy too. **`--kind trained`** sets `Uma.trained_icon` (Team Trials' horseshoe portrait) from `umas_trained/`, whose files keep the game's names, `trained_chr_icon_<character>_<dress>_<variant>.png` (or `.webp`; the `__<number>` the Drive export adds before the dot may stay), uploaded by hand from Daptrius's Drive (no upload script). The dress is the outfit's race dress at her top star, read from the snapshots' `cards.json` (`race_dress_id`), never the card id; `_02` (gold) where there is one, else `_01` (silver), `_03` never. Only blanks are filled, so a silver link stays when a gold file arrives later; runs on every deploy too |
+| `link_skill_images` | Points every Skill without an image at `skills/<icon_id>.png` in the Space, after `scripts/fetch_skill_icons.py --upload` put the files there. Runs on every deploy |
+| `link_borderless_art --kind umas\|cards` | Points every Uma (six-digit ids, `umas_borderless/`) or SupportCard (five-digit ids, `support_cards_borderless/`) without a borderless image at the file whose name starts with its `game_id`, after `scripts/upload_borderless_umas.py <export.zip> --upload` or `scripts/upload_borderless_cards.py <the Data zips> --upload` put the files there. Never touches a hand pick; reports files with no row and rows with no file; `--dry-run` first. `--kind cards` runs on every deploy (a Space it can't list skips the link, never the deploy). `link_borderless_umas` is the older name for `--kind umas`. **`--kind layers`** sets `Uma.image_layer_base` and `image_layer_foreground` together from `umas_layered/base/` and `umas_layered/foreground/`, only for a full pair and only when both are empty, after `scripts/upload_layered_umas.py <the Characters export> --upload` (lossless WebP; the 392x420 foregrounds); it runs on every deploy too. **`--kind trained`** sets `Uma.trained_icon` (Team Trials' horseshoe portrait) from `umas_trained/`, whose files keep the game's names, `trained_chr_icon_<character>_<dress>_<variant>.png` (or `.webp`; the `__<number>` the Drive export adds before the dot may stay), uploaded by hand from a teammate's Drive (no upload script). The dress is the outfit's race dress at her top star, read from the snapshots' `cards.json` (`race_dress_id`), never the card id; `_02` (gold) where there is one, else `_01` (silver), `_03` never. Only blanks are filled, so a silver link stays when a gold file arrives later; runs on every deploy too |
 | `merge_duplicate_support_cards` | The same merge for support cards (it subclasses the uma command): folds "Daiichi Ruby (Rerun)", which has no `game_id` and so can never be reached by the import, into the card with the same image id. `--dry-run` first |
 | `merge_duplicate_umas` | Folds a `(Rerun)` copy of an uma into the original by image id, re-pointing every row that referenced it. Run before any migration that makes uma ids unique; `--dry-run` first |
 
@@ -111,10 +115,14 @@ admin, Admin mode and the Lab. Git history has them.
 never a deploy step:
 
 - `scripts/build_course_bundle.py <Data-*.zip ...> --out <scratch>/course_bundle_jp.json`
-  turns Daptrius's Drive zips into the bundle an editor uploads on Race courses ("Import
+  turns a teammate's Drive zips into the bundle an editor uploads on Race courses ("Import
   courses"). It reads the zips directly (the unzipped folders miss files), takes English
   racecourse names from the Global client's `master.mdb`, and prints what it cleaned up; run
   `--report-only` first. `--out` must be outside the workspace.
+- `scripts/extract_master_snapshot.py --region jp` also writes `jp_snapshot/race_links.json`
+  (each CM's and LoH's course), which "Link courses" reads. A JP snapshot refresh is what
+  brings a new event's course.
+
 **Refreshing the Global snapshot needs no game install.** The game's CDN serves the same
 `master.mdb` the client downloads. `pip install -r requirements-dev.txt` (it carries `lz4`),
 then, from `backend/`:
@@ -135,8 +143,9 @@ live in the admin, and outfits and cards already wait for their release dates. T
 can't say which version is live; whoever marks it decides. Writing `characters.json` also refreshes `calculatorapi/data/character_colours.json`,
 which belongs in the same commit.
 
-The global extract also writes `team_trials.json`, Team Trials' rule tables. Nothing imports
-it: the API serves the file as it is (`GET /team-trials/rules`), so a change to it is live on
+The global extract also writes `team_trials.json`, Team Trials' rule tables, and
+`affinity.json`, the game's affinity tables. Nothing imports them: the API serves each file as
+it is (`GET /team-trials/rules`, `GET /team-trials/affinity`), so a change to either is live on
 the next deploy (`docs/data-model.md`, "Team Trials rules").
 
 **The daily masterdata check does this by itself** (`.github/workflows/masterdata-check.yml`,
@@ -163,14 +172,10 @@ unreachable; the log's `::error::` line says which.
 `master.mdb`, reports it to #calc-ops, and opens a JP snapshot PR (`data/jp-masterdata-...`)
 with UmaTL's slice refreshed whenever the build differs from `jp_snapshot/meta.json`. No
 Mark live for JP. Skill icons the game leaves blank are kept from the committed snapshot;
-the PR names any new skill still without one, to fill from Daptrius's
+the PR names any new skill still without one, to fill from a teammate's
 `skill_data_processed.csv` (`--skill-icons`) before merging. If uma.moe or the JP CDN fails,
 Global's part still runs and the run ends red with `::error::JP skipped`. By hand:
 `python scripts/cdn_masterdata.py jp-check`.
-
-- `scripts/extract_master_snapshot.py --region jp` also writes `jp_snapshot/race_links.json`
-  (each CM's and LoH's course), which "Link courses" reads. A JP snapshot refresh is what
-  brings a new event's course.
 
 Five more are one-off data repairs, kept for the record: `classify_banner_categories`,
 `backfill_race_prep_supports`, `fix_support_card_variants`, `repair_launch_banner` and
@@ -180,7 +185,10 @@ one revision per guide; `--dry-run` first, run on prod on the owner's go).
 ## Deployment
 
 App Platform builds on every push to `master`: `pip install -r requirements.txt` and
-`collectstatic`, then `migrate`, `sync_changelog` and gunicorn on start. `develop` is where
+`collectstatic`, then on start, in this order: `migrate`, `create_content_editor_group`,
+`sync_changelog`, `import_game_data --no-input`, `link_skill_images`, `link_borderless_art` for
+`cards`, `layers` and `trained`, `link_event_art`, `prune_visitor_hashes`, `snapshot_analytics`
+and gunicorn. The same push rebuilds the Discord bot worker from `bot/`. `develop` is where
 work integrates; `master` only moves by merging it.
 
 [`.do/app.yaml`](../.do/app.yaml) is a reference copy of the app spec with its secrets blanked.
@@ -198,7 +206,12 @@ this file, which would overwrite every secret with an empty string.
 | `FRONTEND_URL` | The OAuth redirect URI is derived from it and must match each provider console exactly |
 | `GOOGLE_OAUTH_*`, `DISCORD_OAUTH_*`, `PATREON_OAUTH_*` | The sign-in apps |
 | `PATREON_CLIENT_*`, `PATREON_SYNC_SECRET` | The creator app and the shared secret behind the supporters sync |
+| `GAME_DATA_SYNC_SECRET` | The shared secret behind the daily masterdata check; blank turns its route off |
+| `ADMIN_REQUIRE_OTP`, `SITE_ADMIN_ENABLED` | Off switches: `False` drops the admin's second factor, or turns Admin mode off. Both on when unset |
+| `DISCORD_*`, `BOT_API_SECRET` | The Discord bot's token, its channels and the worker's key. Blank: nothing is posted |
 | `DO_SPACES_*` | Media storage |
 | `API_PUBLIC_PREFIX` | The path the API is served under (`/api` in production), so the docs page's "Try it out" calls the API |
-| `RATE_LIMIT_ACCOUNT_MODE`, `RATE_LIMIT_ADDRESS_MODE` | The per-visitor request limit (`calculatorapi/rate_limit.py`): `enforce`, `observe` (log only) or `off`. Defaults `enforce` and `observe`; anything else fails the boot |
+| `RATE_LIMIT_ACCOUNT_MODE`, `RATE_LIMIT_ADDRESS_MODE` | The per-visitor request limit (`calculatorapi/rate_limit.py`): `enforce`, `observe` (log only) or `off`. Defaults `enforce` and `observe`; anything else fails the boot. The limits themselves are not environment variables: `RATE_LIMIT_ACCOUNT_WINDOWS` and `RATE_LIMIT_ADDRESS_WINDOWS` in `settings.py`, one line per kind |
+| `PARTNER_LOOKUP_ENABLED` | Partner ID lookups (`partner_lookup/`). Only `True` turns them on. **Never on a developer's machine**: the game allows one login per account, so a second one breaks the live site's. Off, the routes answer `available: false` and `503`, and the site hides the box |
+| `PARTNER_LOOKUP_STEAM_REFRESH_TOKEN`, `PARTNER_LOOKUP_ACCOUNT` | The two logins of the site's own game account (`partner_lookup/account.py`). Either one blank or wrong: lookups stay off, the log says which, and Oguri Bot posts it in `#calc-ops`. The token runs out; the bot warns 30 days before |
 | `RATE_LIMIT_BUILD_KEY` | Requests with a matching `X-Build-Key` skip the limit: the web build's prerender, which fetches every Encyclopedia page. Same value as the static site's `PRERENDER_API_KEY` |

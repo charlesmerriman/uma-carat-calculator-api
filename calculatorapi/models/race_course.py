@@ -2,7 +2,7 @@
 A racecourse layout from the game's own files: the record the course map draws.
 
 One row is one of the game's course sets (`race_course_set`: a racecourse, a
-surface, a distance and a variant such as Kyoto's inner course), as Daptrius's
+surface, a distance and a variant such as Kyoto's inner course), as a teammate's
 scraper read it from the client's course parameters. Everything the map shows
 that is not stored here (the phases, the sections, the elevation profile) is
 derived from these metres at render time, so there is one place a course can be
@@ -25,7 +25,7 @@ their front type, slopes the raw value (percent times 10,000: 20000 is a 2%
 climb). The import cleans only what it can prove wrong: a part running past the
 finish is cut at the line, a straight is paired with the next end in race order
 (the scraper's pairing broke three records), and corner 90 on course 10613 is
-dropped (Daptrius: not a real corner). Each clean-up is written to `flags`.
+dropped (a teammate: not a real corner). Each clean-up is written to `flags`.
 
 `source_data` keeps the scraper's whole record, admin-only and never serialized,
 so a later layer that needs a field nobody modelled (track width, a JP-era flag)

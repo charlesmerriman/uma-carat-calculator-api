@@ -202,6 +202,7 @@ class ConditionTextTests(CalculatorTestCase):
             "activate_count_middle==7": "After using exactly 7 skills mid-race",
             "activate_count_all<=6": "Having used 6 or fewer skills",
             "activate_count_all_team>=6": "After your team uses 6 or more skills",
+            "activate_count_param_skill>=7": "With 7 or more green skills activated",
             "fan_count>=146738": "With 146,738 or more fans",
             "succession_skill_count>=3": "Holding 3 or more inherited skills",
             "overtake_target_no_order_up_time>=2": "On another runner's heels for 2 s or more without passing",

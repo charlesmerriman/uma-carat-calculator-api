@@ -214,10 +214,22 @@ class PlanPutTests(PlanFixture):
         self.refused("An uma can't be her own parent.", parents=[{"position": 1, "uma": self.oguri_xmas.id}])
         self.refused("An uma can't be her own parent.", parents=[{"position": 2, "uma": self.oguri.id}])
 
-    def test_two_parents_of_one_character_are_allowed(self):
-        self.plan(parents=[{"position": 1, "uma": self.maruzensky.id}, {"position": 2, "uma": self.maru_summer.id}])
+    def test_refused_two_parents_of_one_character(self):
+        self.refused("The two parents can't be the same uma.",
+                     parents=[{"position": 1, "uma": self.maruzensky.id}, {"position": 2, "uma": self.maru_summer.id}])
+        self.refused("The two parents can't be the same uma.", uma=self.gold_ship,
+                     parents=[{"position": 1, "uma": self.oguri.id}, {"position": 2, "uma": self.oguri.id}])
+        # The other parent's veteran counts as her outfit.
+        self.refused("The two parents can't be the same uma.", uma=self.gold_ship,
+                     parents=[{"position": 1, "uma": self.oguri.id, "trained_uma": self.vet_oguri.id},
+                              {"position": 2, "uma": self.oguri_xmas.id}])
+
+    def test_two_parents_of_different_characters_are_allowed(self):
+        self.plan(parents=[{"position": 1, "uma": self.maruzensky.id}, {"position": 2, "uma": self.gold_ship.id}])
+        # No game id, so no character id: each is matched by herself alone.
         self.plan(uma=self.gold_ship,
-                  parents=[{"position": 1, "uma": self.oguri.id}, {"position": 2, "uma": self.oguri.id}])
+                  parents=[{"position": 1, "uma": make_uma("Unlisted A", None).id},
+                           {"position": 2, "uma": make_uma("Unlisted B", None).id}])
 
     def test_refused_parents_the_game_would_not_take(self):
         same_place = [{"position": 1, "uma": self.gold_ship.id}, {"position": 1, "uma": self.maruzensky.id}]
@@ -364,6 +376,46 @@ class LineupPlanTests(PlanFixture):
                             "That plan isn't on your list any more.")
 
 
+# ── A plan's note ───────────────────────────────────────────────────────────
+
+class PlanNoteTests(PlanFixture):
+    """The player's own note on a planned uma (notes/team-trials-plan-3.md, T13)."""
+
+    def test_a_note_is_saved_read_back_and_replaced(self):
+        key = self.plan(note="Wit build.\nNeeds Groundwork.")
+        self.assertEqual(self.stored(key).note, "Wit build.\nNeeds Groundwork.")
+        listed = self.client.get("/team-trials/lineups").json()["planned_runners"]
+        self.assertEqual(listed[0]["note"], "Wit build.\nNeeds Groundwork.")
+        # The second PUT is a replace: its note is written too.
+        _, res = self.put_plan(key, note="Speed build")
+        self.assertEqual((res.status_code, res.json()["note"]), (200, "Speed build"))
+        self.assertEqual(self.stored(key).note, "Speed build")
+
+    def test_a_new_plan_without_one_starts_blank(self):
+        _, res = self.put_plan()
+        self.assertEqual(res.json()["note"], "")
+
+    def test_a_save_without_the_key_keeps_it_and_an_empty_one_clears_it(self):
+        key = self.plan(note="Keep me")
+        # A page older than the field sends the plan whole, minus the note.
+        _, res = self.put_plan(key, target_score=20000)
+        self.assertEqual((res.json()["note"], res.json()["target_score"]), ("Keep me", 20000))
+        self.put_plan(key, note="")
+        self.assertEqual(self.stored(key).note, "")
+
+    def test_a_note_is_capped(self):
+        self.refused("Ensure this field has no more than 1000 characters.", note="x" * 1001)
+        self.assertEqual(self.put_plan(note="x" * 1000)[1].status_code, 201)
+
+    def test_another_account_cannot_touch_it(self):
+        key = self.plan(note="private")
+        rival, _ = auth_client(make_user("rival", is_staff=True))
+        # The same key from another account is that account's own new plan.
+        rival.put(f"{PLANS}/{key}", self.body(note="mine"), format="json")
+        self.assertEqual(TeamTrialsPlannedRunner.objects.get(user=self.user).note, "private")
+        self.assertEqual(rival.get("/team-trials/lineups").json()["planned_runners"][0]["note"], "mine")
+
+
 # ── The lineup save, from a tab loaded before plans ──────────────────────────
 
 class OldTabTests(PlanFixture):
@@ -429,6 +481,11 @@ class OldTabTests(PlanFixture):
         self.saved({"mile": [self.old_slot(self.oguri, self.vet_oguri, target_score=20000)]})
         slot = self.slot_of(self.oguri)
         self.assertEqual((slot.retrain, slot.planned_runner, slot.target_score), (True, None, 20000))
+
+    def test_an_old_tabs_lineup_save_keeps_the_plans_note(self):
+        key = self.link(self.gold_ship, note="Late surger build")
+        self.saved({"mile": [self.old_slot(self.gold_ship)]})
+        self.assertEqual(self.stored(key).note, "Late surger build")
 
     def test_the_other_lineups_link_is_not_borrowed(self):
         key = str(self.plan(uma=self.gold_ship))

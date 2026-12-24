@@ -29,6 +29,17 @@ PatreonSupporterSerializer's explicit fields play for the supporter email.
 `tier_name` and `gallery_style` are both null when the person turned
 `show_supporter_badge` off, and both null without a live pledge (a lapse
 takes them away on the next request, like every benefit).
+
+THE SECOND PUBLIC PLACE: THE SUPPORTER LIST, CHAMPION CLASS ONLY
+-----------------------------------------------------------------
+The picture is also public on GET /supporters, beside the name the list
+already shows, for a supporter whose tier clears
+benefits.SUPPORTER_LIST_PICTURE (Champion Class) and nobody else. Being named
+there is the existing opt-in (NAMED_ON_SUPPORTER_LIST and the person's
+`show_name_on_supporters` switch); the view picks the rows, and
+supporter_list_portraits() below builds the picture from the same blocks, so
+the list can never show a different uma from the gallery. It takes the
+picture and nothing else from a block: the list carries its own name and tier.
 """
 
 from calculatorapi import benefits
@@ -98,15 +109,45 @@ def favorite_umas(user):
     ]
 
 
+# What to select_related from a user before shown_tier(), so that asking it of
+# a whole event's posters is no query at all.
+SHOWN_TIER_JOIN = "patreon_supporter__tier"
+
+
+def shown_tier(user):
+    """(tier name, look key) as this person's block shows them, or (None, None).
+
+    For the PvP Gallery's supporter filter, which asks it of every poster of an
+    event: it must match exactly the posts whose chip says a tier, so it goes
+    through _tier_fields like the block itself. Load the user with
+    SHOWN_TIER_JOIN, or this is a query per person.
+    """
+    supporter = getattr(user, "patreon_supporter", None)
+    # The conditions of benefits.entitled_supporter, on a loaded row.
+    if supporter is not None and not (supporter.is_active and supporter.tier):
+        supporter = None
+    fields = _tier_fields(user, supporter)
+    return fields["tier_name"], fields["gallery_style"]
+
+
+def _tier_fields(user, supporter):
+    """The two keys of a block that say somebody supports the site, both None
+    with the badge off or no live pledge. `supporter` is an ENTITLED row or
+    None."""
+    shows_badge = user.show_supporter_badge and supporter is not None
+    return {
+        "tier_name": supporter.tier.name if shows_badge else None,
+        "gallery_style": benefits.gallery_style_for(supporter) if shows_badge else None,
+    }
+
+
 def _block(user, supporter, oshis):
     slots = benefits.oshi_slots_for(supporter, is_staff=user.is_staff)
-    shows_badge = user.show_supporter_badge and supporter is not None
     return {
         "display_name": user.display_name,
         "portrait": current_avatar_url(oshis, slots),
         "portrait_layers": current_avatar_layers(oshis, slots),
-        "tier_name": supporter.tier.name if shows_badge else None,
-        "gallery_style": benefits.gallery_style_for(supporter) if shows_badge else None,
+        **_tier_fields(user, supporter),
     }
 
 
@@ -138,4 +179,20 @@ def poster_blocks(users):
     return {
         user_id: _block(user, supporters.get(user_id), oshis[user_id])
         for user_id, user in people.items()
+    }
+
+
+def supporter_list_portraits(users):
+    """{user id: {"portrait", "portrait_layers"}} for the supporter list.
+
+    The caller (views/patreon_supporters.py) passes only the people the list
+    names AND who clear benefits.SUPPORTER_LIST_PICTURE; this decides only
+    what the picture is. Two queries for any number of people (poster_blocks),
+    none for nobody. The two keys are copied out by name, so the block's
+    display name, tier name and look never reach the list from here. Both
+    values are None for someone with no favourite that has art.
+    """
+    return {
+        user_id: {"portrait": block["portrait"], "portrait_layers": block["portrait_layers"]}
+        for user_id, block in poster_blocks(users).items()
     }

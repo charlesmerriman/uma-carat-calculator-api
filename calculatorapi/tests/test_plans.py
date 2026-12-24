@@ -102,6 +102,69 @@ class ActivePlanTests(CalculatorTestCase):
         self.assertTrue(second.is_active)
 
 
+class PlansWithActiveTests(CalculatorTestCase):
+    """plans.plans_with_active: the list and the active plan from one read,
+    with every promise get_active_plan makes."""
+
+    def setUp(self):
+        self.user = make_user()
+
+    def test_a_first_visit_creates_the_main_plan_and_lists_it(self):
+        user_plans, active = plans.plans_with_active(self.user)
+
+        self.assertEqual([plan.name for plan in user_plans], [DEFAULT_PLAN_NAME])
+        self.assertTrue(active.is_active)
+        self.assertIs(active, user_plans[0])
+        self.assertEqual(Plan.objects.filter(user=self.user).count(), 1)
+
+    def test_the_active_plan_is_picked_out_of_the_list_oldest_first(self):
+        main = plans.get_active_plan(self.user)
+        second = Plan.objects.create(user=self.user, name="Second")
+        plans.set_active_plan(second)
+        Plan.objects.create(user=make_user(username="other"), name="Theirs", is_active=True)
+
+        user_plans, active = plans.plans_with_active(self.user)
+
+        self.assertEqual([plan.id for plan in user_plans], [main.id, second.id])
+        self.assertEqual(active.id, second.id)
+        self.assertEqual(active.id, plans.get_active_plan(self.user).id)
+
+    def test_plans_with_none_active_are_repaired_and_the_list_shows_it(self):
+        oldest = Plan.objects.create(user=self.user, name="First")
+        Plan.objects.create(user=self.user, name="Second")
+
+        user_plans, active = plans.plans_with_active(self.user)
+
+        self.assertEqual(active.id, oldest.id)
+        self.assertEqual([plan.is_active for plan in user_plans], [True, False])
+
+    def test_rows_written_without_a_plan_are_adopted(self):
+        active = plans.get_active_plan(self.user)
+        orphan = UserPlannedBanner.objects.create(
+            user=self.user, banner_uma=make_uma_banner(), number_of_pulls=7,
+        )
+
+        plans.plans_with_active(self.user)
+
+        orphan.refresh_from_db()
+        self.assertEqual(orphan.plan_id, active.id)
+
+    def test_it_is_three_queries_and_the_profile_and_posts_cost_none_after(self):
+        main = plans.get_active_plan(self.user)
+        main.income_profile = IncomeProfile.objects.create(user=self.user)
+        main.save(update_fields=["income_profile"])
+        Plan.objects.create(user=self.user, name="Second")
+
+        # The plans (with their profiles), their gallery posts, and the
+        # transitional planless-row UPDATE.
+        with self.assertNumQueries(3):
+            user_plans, active = plans.plans_with_active(self.user)
+        with self.assertNumQueries(0):
+            self.assertEqual(active.income_profile.user_id, self.user.id)
+            for plan in user_plans:
+                list(plan.gallery_posts.all())
+
+
 class CopyPlanTests(CalculatorTestCase):
     """plans.copy_plan: what publishing and taking a plan will both be built on."""
 
@@ -153,28 +216,32 @@ class CopyPlanTests(CalculatorTestCase):
         self.assertFalse(taken.banners.exclude(note="").exists())
 
     def test_row_options_copy_everywhere_but_pull_history_stays_home(self):
-        """The options are choices and cross accounts; pulls_already_made is
-        the author's own game history and follows the notes' rule."""
+        """The options are choices and cross accounts; pulls_already_made and
+        free_pulls_left are the author's own game account and stay home."""
         self.source.banners.filter(banner_uma=self.uma_banner).update(
             tickets_to_use=3, paid_carat_use="discount",
-            excluded_from_projection=True, pulls_already_made=120)
+            excluded_from_projection=True, pulls_already_made=120,
+            free_pulls_left=50, daily_pulls_to_use=18)
 
         duplicate = plans.copy_plan(self.source, owner=self.user, name="Copy")
         row = duplicate.banners.get(banner_uma=self.uma_banner)
         self.assertEqual(
             (row.tickets_to_use, row.paid_carat_use, row.excluded_from_projection,
-             row.pulls_already_made),
-            (3, "discount", True, 120),
+             row.pulls_already_made, row.free_pulls_left, row.daily_pulls_to_use),
+            (3, "discount", True, 120, 50, 18),
         )
 
         taker = make_user(username="options-taker")
         row = plans.copy_plan(self.source, owner=taker, name="Taken").banners.get(
             banner_uma=self.uma_banner)
         self.assertEqual(
-            (row.tickets_to_use, row.paid_carat_use, row.excluded_from_projection),
-            (3, "discount", True),
+            (row.tickets_to_use, row.paid_carat_use, row.excluded_from_projection,
+             row.daily_pulls_to_use),
+            (3, "discount", True, 18),
         )
         self.assertEqual(row.pulls_already_made, 0)
+        # None, not 0: the copier has every free pull, not none of them.
+        self.assertIsNone(row.free_pulls_left)
 
     def test_odds_cards_copy_everywhere(self):
         """Card ids are catalogue facts, so unlike notes they cross accounts."""

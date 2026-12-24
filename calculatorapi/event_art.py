@@ -13,7 +13,7 @@ One listing of each folder, then by name:
 
 ADD-ONLY, like link_borderless_art: a row that has a picture keeps it, so a
 hand pick in the admin survives every run. The one swap: a race still on its
-own name logo moves to the banner with the uma once one arrives (Daptrius,
+own name logo moves to the banner with the uma once one arrives (a teammate,
 2026-12-01: the banner where there is one). A file of another name is never
 touched. Runs on every deploy (.do/app.yaml) and at the end of a sheet
 import's apply.

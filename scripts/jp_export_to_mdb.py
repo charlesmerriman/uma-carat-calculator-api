@@ -32,11 +32,11 @@ in tables the extractor never reads as INTEGER. A column the file doesn't
 know stops the rebuild ("has columns the schema doesn't"), so nothing is
 guessed silently.
 
-SKILL ICONS: skill_data_processed.csv (Daptrius, 2026-11-14). The JP
+SKILL ICONS: skill_data_processed.csv (a teammate, 2026-11-14). The JP
 skill_data leaves icon_id at 0 on some released skills (176 in the 2026-10-26
 export, 197 in the snapshot of 2026-11-02), and the game draws them some
-other way. Daptrius's skill_data_processed.csv is the same table with those
-icons filled in; he said it will come with every export from now on. When an
+other way. The teammate's skill_data_processed.csv is the same table with those
+icons filled in, and every export is to carry it from now on. When an
 export holds one (in masterdata_tables/ or at the top of the folder), it is
 loaded AS skill_data, and the catalogue's skill_data count is checked against
 it like any table. On 2026-11-14 it differed from that day's skill_data only

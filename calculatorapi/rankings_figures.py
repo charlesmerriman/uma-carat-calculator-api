@@ -21,14 +21,14 @@ from collections import Counter, defaultdict
 
 from django.utils import timezone
 
-from calculatorapi.analytics.banners import STREAM_CHUNK, active_rows
+from calculatorapi.analytics.banners import STREAM_CHUNK, active_rows, row_amount
 from calculatorapi.analytics.common import SANE_MAX_PULLS, SANE_MAX_STEPS
 from calculatorapi.models import AnniversaryEvent, AnniversaryEventProduct, BannerTimeline
 from calculatorapi.predictions import anniversary_event_effective_dates, build_effective_date_maps
 
 # Each bucket starts at its edge and runs to the next one; the last is open
 # ("600 and up"). The edges sit on the numbers people actually plan, which
-# differ by banner kind (Daptrius's read of the live spreads, 2026-11-03):
+# differ by banner kind (a teammate's read of the live spreads, 2026-11-03):
 #   * an uma banner clusters at 133 and at 200 (the spark), so each of those
 #     is a bucket ONE wide ("133", "200") with the ranges around them;
 #   * a support banner clusters at 200, 400 and 600 (one, two and three
@@ -59,8 +59,8 @@ class PlanFigures:
     planned banner, as a tally that analytics.banners.fold() feeds one person
     at a time (the one pass over the active rows; notes/rankings-speed-plan.md).
 
-    SPREAD: each planner once per banner, by what they plan on it (pulls, or
-    steps for a step-up), in buckets from EDGES by the banner's kind. A row over
+    SPREAD: each planner once per banner, by what they plan on it (pulls,
+    those already made included, or steps for a step-up), in buckets from EDGES by the banner's kind. A row over
     the sane cap is left out here as it is from the average: its planner
     really plans the banner, but not a billion pulls. So a spread can sum to
     fewer than the row's `planners`, by the row's `excluded`.
@@ -122,13 +122,26 @@ def _median(values):
     return round(statistics.median(values)) if values else None
 
 
+def _pulls_by_person():
+    """{user id: the pulls of their sane uma and support rows, active plan}."""
+    pulls = defaultdict(int)
+    rows = active_rows().filter(banner_step_up__isnull=True).values_list(
+        "user_id", "number_of_pulls", "pulls_already_made")
+    # Streamed (iterator), so the ~300,000 rows never sit in memory at once.
+    for user_id, planned, made in rows.iterator(chunk_size=STREAM_CHUNK):
+        amount = row_amount(planned, made)
+        if amount <= SANE_MAX_PULLS:
+            pulls[user_id] += amount
+    return pulls
+
+
 def budget_by_class(engaged):
     """Per Team Trials class, highest first: {"name", "people", "carats",
     "pulls"} among `engaged` (non-staff people who use the calculator) with a
     class set. `carats` is the median carats held (`current_carat`, the
     account's own stats block); `pulls` the median pulls planned in the active
-    plan, among the class's people who plan any (step-up steps aren't pulls,
-    so they're out). Typical figures, never one person's: a median of a class
+    plan, those already made included (row_amount), among the class's people
+    who plan any (step-up steps aren't pulls, so they're out). Typical figures, never one person's: a median of a class
     with one person IS that person, so a class needs more than one."""
     people = defaultdict(list)
     for user_id, rank_name, income, carats in engaged.filter(team_trials_rank__isnull=False).values_list(
@@ -136,22 +149,18 @@ def budget_by_class(engaged):
     ):
         people[(income, rank_name)].append((user_id, carats))
 
-    pulls = defaultdict(int)
-    sane_pulls = active_rows().filter(banner_step_up__isnull=True, number_of_pulls__lte=SANE_MAX_PULLS)
-    # Streamed (iterator), so the ~300,000 rows never sit in memory at once.
-    for user_id, count in sane_pulls.values_list("user_id", "number_of_pulls").iterator(chunk_size=STREAM_CHUNK):
-        pulls[user_id] += count
+    pulls = _pulls_by_person()
 
     rows = []
     for (_income, name), members in sorted(people.items(), key=lambda item: (-(item[0][0] or 0), item[0][1])):
         if len(members) < 2:
             continue
-        planned = [pulls[user_id] for user_id, _ in members if pulls[user_id] > 0]
+        budgets = [pulls[user_id] for user_id, _ in members if pulls[user_id] > 0]
         rows.append({
             "name": name,
             "people": len(members),
             "carats": _median([carats for _, carats in members]),
-            "pulls": _median(planned),
+            "pulls": _median(budgets),
         })
     return rows
 

@@ -1,3 +1,4 @@
+from django.utils.functional import cached_property
 from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
 from rest_framework import serializers
@@ -25,9 +26,35 @@ class BannerTimelineSerializer(RelativeOffsetMixin, EffectiveDateMixin, serializ
         )
 
 
-def serialize_rate_ups(banner, context, with_recommendation=False):
+class RateUpCardsMixin:  # pylint: disable=too-few-public-methods
+    """For a serializer that draws a support banner's cards: ONE
+    SupportCardSerializer for all of them, in `card_serializer`.
+
+    Until 2026-12-18 serialize_rate_ups built a new SupportCardSerializer for
+    every card. A ModelSerializer works out its fields the first time they are
+    read (a walk over the model, a field object per column), so that was one
+    field build per card: 56 of them for ten planned support rows on a
+    signed-in GET /calculator-data, and one per card on the Timeline in every
+    catalogue rebuild. One serializer, asked for `to_representation(card)` per
+    card, builds its fields once; it is how DRF's own `many=True` works.
+
+    The serializer keeps nothing about the card it last drew (first_jp_date
+    comes from `context`), so sharing it changes no output. It lives on the
+    serializer that owns it: one response long, never shared between requests.
+    Lazy, because `self.context` is read from the root serializer, which a
+    nested or `many=True` serializer only has once it is attached.
+    """
+
+    @cached_property
+    def card_serializer(self):
+        return SupportCardSerializer(context=self.context)
+
+
+def serialize_rate_ups(banner, card_serializer, with_recommendation=False):
     """(support_cards, other_rate_ups) for one support banner: the SSRs, and its
     SR and R rate-ups with their resolved `display` (calculatorapi/banner_rate_ups.py).
+
+    `card_serializer` is the calling serializer's shared one (RateUpCardsMixin).
 
     BARE .all() ON PURPOSE -- do not "optimise" this to
     .select_related('support_card'). Calling select_related() on a related
@@ -38,10 +65,11 @@ def serialize_rate_ups(banner, context, with_recommendation=False):
     ssrs, others = split_rate_ups(banner.supportsonsupportbanner_set.all())
 
     def card(link):
-        # Context is forwarded so the nested card can resolve first_jp_date
-        # from the request-wide map; a plain call doesn't inherit it the way a
-        # declared nested field would.
-        data = SupportCardSerializer(link.support_card, context=context).data
+        # to_representation returns a NEW dict on every call, so adding a key
+        # to it here never reaches another banner's copy of the same card.
+        # The serializer carries the caller's context, which is where the
+        # nested card resolves first_jp_date from the request-wide map.
+        data = card_serializer.to_representation(link.support_card)
         if with_recommendation:
             data["recommendation"] = link.recommendation
         return data
@@ -51,16 +79,16 @@ def serialize_rate_ups(banner, context, with_recommendation=False):
     return support_cards, other_rate_ups
 
 
-def cached_rate_ups(banner, context, with_recommendation=False):
+def cached_rate_ups(banner, card_serializer, with_recommendation=False):
     """serialize_rate_ups, once per banner object, for the two fields that read it."""
     cached = getattr(banner, "_rate_up_split", None)
     if cached is None:
-        cached = serialize_rate_ups(banner, context, with_recommendation)
+        cached = serialize_rate_ups(banner, card_serializer, with_recommendation)
         banner._rate_up_split = cached  # pylint: disable=protected-access
     return cached
 
 
-class BannerSupportNestedSerializer(serializers.ModelSerializer):
+class BannerSupportNestedSerializer(RateUpCardsMixin, serializers.ModelSerializer):
     # The SSRs, drawn as tiles; the SR and R rate-ups beside them, each with
     # how the Timeline shows it (named in the row, a picture, or hidden).
     support_cards = serializers.SerializerMethodField()
@@ -73,10 +101,10 @@ class BannerSupportNestedSerializer(serializers.ModelSerializer):
                   "support_cards", "other_rate_ups")
 
     def get_support_cards(self, obj):
-        return cached_rate_ups(obj, self.context, with_recommendation=True)[0]
+        return cached_rate_ups(obj, self.card_serializer, with_recommendation=True)[0]
 
     def get_other_rate_ups(self, obj):
-        return cached_rate_ups(obj, self.context, with_recommendation=True)[1]
+        return cached_rate_ups(obj, self.card_serializer, with_recommendation=True)[1]
 
 
 class BannerUmaNestedSerializer(serializers.ModelSerializer):
@@ -87,13 +115,21 @@ class BannerUmaNestedSerializer(serializers.ModelSerializer):
         # is_recommended gives this panel its SSR treatment on the Timeline.
         fields = ("id", "name", "free_pulls", "is_recommended", "admin_comments", "umas")
 
+    @cached_property
+    def uma_serializer(self):
+        # One for every uma this serializer draws, for RateUpCardsMixin's
+        # reason: a new UmaSerializer per uma rebuilt its fields per uma, on
+        # every Timeline banner of a catalogue rebuild.
+        return UmaSerializer(context=self.context)
+
     def get_umas(self, obj):
         result = []
         # Bare .all() for the same reason as serialize_rate_ups above: the
         # select_related belongs in the view's Prefetch(), not here.
         for junction in obj.umasonumabanner_set.all():
-            # See serialize_rate_ups above on why context is forwarded here.
-            uma_data = UmaSerializer(junction.uma, context=self.context).data
+            # A new dict per call (see serialize_rate_ups), so the key added
+            # below stays on this banner's copy of the uma.
+            uma_data = self.uma_serializer.to_representation(junction.uma)
             uma_data['recommendation'] = junction.recommendation
             result.append(uma_data)
         return result

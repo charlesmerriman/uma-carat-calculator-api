@@ -30,7 +30,10 @@ RESET_HOUR_UTC = 15
 # before it is a typo.
 EARLIEST_WEEK = datetime.date(2021, 2, 22)
 
-FIELDS = ("class_name", "best_score", "races_won", "matches", "top_score", "ended")
+# Only what a PUT names is written (save_week). `note` is the one a page can
+# leave out on purpose: a save from a page older than the field, or one that
+# changes something else, keeps the week's note.
+FIELDS = ("class_name", "best_score", "races_won", "matches", "top_score", "ended", "note")
 
 
 class WeekRefused(Exception):
@@ -44,6 +47,18 @@ def week_start(moment=None):
     # Shift the clock so a week turns over at midnight, then take that Monday.
     shifted = moment - datetime.timedelta(hours=RESET_HOUR_UTC)
     return shifted.date() - datetime.timedelta(days=shifted.weekday())
+
+
+def opens_at(day):
+    """week_start() read the other way: the moment the first week named `day`
+    or later opened. A match was played in one of those weeks exactly when it
+    was played at this moment or after, so a query can ask for them.
+
+        Monday    2026-12-14   Monday 2026-12-14 15:00 UTC
+        Tuesday   2026-12-15   Monday 2026-12-21 15:00 UTC
+    """
+    monday = day + datetime.timedelta(days=-day.weekday() % 7)
+    return datetime.datetime.combine(monday, datetime.time(RESET_HOUR_UTC), tzinfo=datetime.timezone.utc)
 
 
 def owned(user):
@@ -98,6 +113,7 @@ def tally(rows, user, week, match, count):
     takes the best: the match's races won and top runner come with it, and a
     tie keeps the row. A match that is not counted never starts a week (the
     player may have removed it) and never touches `matches` or `ended`.
+    Nor ever the week's `note`: that is the player's own text.
     """
     best = {
         "best_score": match["score"],

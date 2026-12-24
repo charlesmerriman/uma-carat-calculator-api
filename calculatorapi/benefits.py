@@ -51,15 +51,22 @@ logger = logging.getLogger(__name__)
 ANY_PAID_TIER = None
 
 # ── Benefit keys ─────────────────────────────────────────────────────────────
-# One per gated capability. The string is what the API sends the client and what
-# a <SupporterOnly> boundary keys off, so it is part of the contract: rename one
-# and the frontend silently stops gating.
+# One per gated capability. The string is what the API sends the client, which
+# names each one on the Account page, so it is part of the contract: rename one
+# and it silently disappears from there.
 AD_FREE = "ad_free"
 # The supporter half of the favourites ("oshi") feature: extra slots (the
 # ladder below says how many) and the costume variants ("Special Week
 # (Summer)") as picks. Every account has the base umas and one slot without
 # this key.
 OSHI = "oshi"
+# The account picture (first favourite uma) beside the person's name on the
+# public supporter list (GET /supporters, built by
+# public_identity.supporter_list_portraits). Top tier only: Champion Class,
+# order 0 on prod since 2026-12-21. The client reads the key from GET /account
+# to word the Account page's supporter-list switch; the list itself never
+# learns a tier order from it, only a picture or null.
+SUPPORTER_LIST_PICTURE = "supporter_list_picture"
 
 # feature key -> the tier order a supporter must be at or above, or
 # ANY_PAID_TIER. Nothing but the keys defined above belongs here; an unknown key
@@ -68,6 +75,9 @@ OSHI = "oshi"
 BENEFITS = {
     AD_FREE: ANY_PAID_TIER,
     OSHI: ANY_PAID_TIER,
+    # 0, not 1: the one thing Champion Class has over Senior Class. Every
+    # ladder below tops out at 1, so order 0 gets Senior's perks and this.
+    SUPPORTER_LIST_PICTURE: 0,
 }
 
 # ── Oshi slots ───────────────────────────────────────────────────────────────
@@ -122,8 +132,16 @@ def is_supporter(user):
 
 
 def _meets(supporter, required_order):
-    """Whether `supporter`'s tier clears a benefit's threshold."""
-    if supporter is None:
+    """Whether `supporter`'s tier clears a benefit's threshold.
+
+    A row on no tier clears nothing, the same as no row: that is the third
+    condition of entitlement (module docstring). Rows from entitled_supporter
+    never lack a tier, but GET /supporters hands in the rows it lists, and the
+    supporter list names an active, linked row whether or not it has a tier,
+    so the guard lives here, in the one test, rather than at that call site.
+    `tier_id`, not `tier`, so a row loaded without its tier costs no query.
+    """
+    if supporter is None or supporter.tier_id is None:
         return False
     if required_order is ANY_PAID_TIER:
         return True
@@ -136,6 +154,17 @@ def has_benefit(user, key):
     KeyError on an unknown key is deliberate — see BENEFITS.
     """
     return _meets(entitled_supporter(user), BENEFITS[key])
+
+
+def has_benefit_for(supporter, key):
+    """has_benefit for an already-resolved supporter row (or None).
+
+    For a caller holding many rows at once (GET /supporters), where asking per
+    user would cost a query each. The caller vouches that the row is active
+    and linked; a row with no tier is refused by _meets. KeyError on an
+    unknown key, as in has_benefit.
+    """
+    return _meets(supporter, BENEFITS[key])
 
 
 def benefit_keys_for(supporter):
@@ -334,7 +363,7 @@ def unlink_supporter(user):
     """Detach whatever supporter row points at `user`. Returns True if one did.
 
     Called when a Patreon login is removed from an account. The ROW SURVIVES,
-    with its `is_public` consent and `patron_since` intact — they are still a
+    with its tier and `patron_since` intact — they are still a
     patron, they just have no account here to be entitled through. Identical
     treatment to a lapse, and for the same reason: this table is not ours to
     delete from.

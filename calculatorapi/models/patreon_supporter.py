@@ -94,9 +94,9 @@ class PatreonSupporter(models.Model):
     #
     # SET_NULL, never CASCADE: deleting a site account must not delete the
     # supporter row. They are still a patron — they just have no account here
-    # any more, and their consent decision and `patron_since` outlive the
-    # account. Unlinking clears this field and drops entitlement, and keeps
-    # everything else, exactly like a lapse.
+    # any more, and their tier and `patron_since` outlive the account.
+    # Unlinking clears this field and drops entitlement, and keeps everything
+    # else, exactly like a lapse.
     #
     # OneToOne because entitlement is per person: two supporter rows pointing at
     # one account would make "which tier is this user on?" ambiguous.
@@ -116,20 +116,15 @@ class PatreonSupporter(models.Model):
         on_delete=models.SET_NULL,
         related_name="supporters",
     )
-    # UNREAD since 2026-12-11 and off the admin: it consented the Patreon-side
-    # name, which the supporter list no longer shows (NAMED_ON_SUPPORTER_LIST).
-    # Kept one release so the old consent record survives a change of mind,
-    # then dropped (notes/supporter-names-plan.md, PR 3).
-    is_public = models.BooleanField(
-        default=False,
-        verbose_name="Show name publicly",
-        help_text=(
-            "Off by default. While off they are counted anonymously instead. "
-            "Only tick this for a name they chose to be shown by."
-        ),
-    )
+    # No `is_public` field: the list names people only by the display name they
+    # set on their own account (NAMED_ON_SUPPORTER_LIST), never the Patreon-side
+    # name. Migration 0184 took it out of the model but left the column, with a
+    # database default, so the previous release's code keeps working through a
+    # deploy or a rollback; a later release drops the column
+    # (notes/supporter-names-plan.md, PR 3).
+    #
     # Lapsed patrons are deactivated rather than deleted, so a returning
-    # supporter keeps their `patron_since` date and their consent decision
+    # supporter keeps their `patron_since` date and their account link
     # instead of being re-entered from scratch each time.
     is_active = models.BooleanField(
         default=True,

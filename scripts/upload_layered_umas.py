@@ -9,10 +9,10 @@ DigitalOcean Space as lossless WebP:
 
 which is where `manage.py link_borderless_art --kind layers` looks for them.
 
-The source is Daptrius's Drive export ("Characters"), a zip or an extracted
+The source is a teammate's Drive export ("Characters"), a zip or an extracted
 folder. Only the `layers/` files are read: the flattened 360x420 / 392x420
 composites and the 360x420 foregrounds are left behind (the site draws the
-wide foreground everywhere, Daptrius 2026-11-18). A file is sent only as half
+wide foreground everywhere, a teammate, 2026-11-18). A file is sent only as half
 of a pair, base and foreground under the same name, because the site never
 draws one without the other.
 
@@ -20,7 +20,7 @@ Why WebP: a foreground is almost all transparent, yet the PNGs average 185 KB;
 lossless WebP is about 10 KB (bases 187 -> 130 KB). Lossless because lossy
 WebP greys the art's one-pixel coloured edges.
 
-Files already in the Space are not re-uploaded, so a re-run after Daptrius adds
+Files already in the Space are not re-uploaded, so a re-run after the export gains
 outfits sends only the new ones. A REPLACED file (same name, new art) is
 therefore skipped too: delete it from the Space first.
 

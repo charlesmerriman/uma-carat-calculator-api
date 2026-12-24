@@ -1160,8 +1160,8 @@ class PvpGuideAdmin(ModelAdmin):
                 self.log_change(request, guide, f"Added {len(added)} track green skill(s).")
                 self.message_user(
                     request,
-                    f"Added {len(added)} track green skill(s) to Everyone: "
-                    + ", ".join(skill.name for skill in added) + ". Check the Everyone tab.",
+                    f"Added {len(added)} track green skill(s) to General skills (every position): "
+                    + ", ".join(skill.name for skill in added) + ".",
                     messages.SUCCESS,
                 )
             else:

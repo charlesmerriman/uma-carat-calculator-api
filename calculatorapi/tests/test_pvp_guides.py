@@ -4,11 +4,10 @@ and the track green filler."""
 # the sheet loader in it.
 # pylint: disable=too-many-lines
 
-import importlib
+import json
 from html.parser import HTMLParser
 from io import StringIO
 
-from django.apps import apps as django_apps
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
@@ -19,15 +18,16 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import public_payload_cache, pvp_guide_cache, pvp_guides, pvp_track_skills
+from calculatorapi import public_payload_cache, pvp_guide_cache, pvp_guide_revisions, pvp_guides, pvp_track_skills
 from calculatorapi.deck_limit_breaks import split_limit_break
-from calculatorapi.models.skill import skill_families
+from calculatorapi.models.skill import skill_families, total_costs
 from calculatorapi.models import (
     SkillAlias,
     CalculationConstants,
     PvpDeck,
     PvpDeckSlot,
     PvpGuide,
+    PvpGuideChangelogEntry,
     PvpGuideRevision,
     PvpSkillRecommendation,
     PvpStatConfig,
@@ -161,7 +161,6 @@ class GuideEndpointTests(CalculatorTestCase):
         res = self.client.get(url("cm", self.cm.id))
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["visibility"], "private")
-        self.assertIs(res.json()["is_published"], False)  # TRANSITIONAL alias
 
     def test_a_supporters_guide_is_refused_without_early_access(self):
         """Enforced on the server (owner, 2026-11-02): a 403 that says so,
@@ -191,7 +190,7 @@ class GuideEndpointTests(CalculatorTestCase):
         self.guide.tools_public = True
         self.guide.save()
         body = self.client.get(url("cm", self.cm.id)).json()
-        self.assertEqual((body["visibility"], body["tools_public"], body["is_published"]), ("public", True, True))
+        self.assertEqual((body["visibility"], body["tools_public"]), ("public", True))
 
     def test_league_of_heroes_guides_answer_on_loh(self):
         loh = make_league_of_heroes()
@@ -221,11 +220,11 @@ class GuideEndpointTests(CalculatorTestCase):
         body = self.client.get(url("cm", self.cm.id)).json()
 
         self.assertEqual(set(body), {
-            "event_type", "event", "visibility", "tools_public", "is_published", "updated_at", "scenario",
+            "event_type", "event", "visibility", "tools_public", "updated_at", "scenario",
             "style_ranking",
             "short_description", "meta_analysis", "under_construction", "team_comps",
             "stat_configs", "uma_recommendations", "skill_recommendations", "style_notes",
-            "decks", "skill_mentions", "uma_mentions", "comment_counts",
+            "decks", "changelog", "skill_mentions", "uma_mentions", "comment_counts",
         })
         self.assertNotIn("admin_comments", body)
         self.assertEqual(body["event_type"], "champions_meeting")
@@ -324,8 +323,8 @@ class GuideEndpointTests(CalculatorTestCase):
 
 class HasGuideTests(CalculatorTestCase):
     """The guide on both race arrays: has_guide for a guide out of draft, and
-    who may read it (guide_visibility, guide_tools_public), never a Private
-    guide's existence."""
+    who may read it (guide_visibility, guide_tools_public) and whether it is
+    unfinished (guide_under_construction), never a Private guide's existence."""
 
     def setUp(self):
         self.client = APIClient()
@@ -356,6 +355,37 @@ class HasGuideTests(CalculatorTestCase):
             (loh["has_guide"], loh["guide_visibility"], loh["guide_tools_public"]), (True, "public", False),
         )
 
+    def test_a_locked_guide_says_it_is_under_construction_and_nothing_else(self):
+        # The early-access card says so (nobody should pledge for a guide and
+        # find it half written), so this one boolean goes to a reader who is
+        # refused the guide. None of the guide's content goes with it.
+        guide = PvpGuide.objects.get(champions_meeting=self.cm_supporters)
+        guide.under_construction = True
+        guide.short_description = "Secret overview"
+        guide.admin_comments = "Secret comment"
+        guide.save()
+        PvpStyleNote.objects.create(guide=guide, style="front", body="Secret advice")
+        # A Private guide's flag stays home, like its existence.
+        PvpGuide.objects.filter(champions_meeting=self.cm_draft).update(under_construction=True)
+
+        res = self.client.get("/calculator-data")
+        rows = {cm["name"]: cm for cm in res.json()["champions_meeting_data"]}
+        self.assertEqual(
+            {name: cm["guide_under_construction"] for name, cm in rows.items()},
+            {"Published": False, "Draft": False, "None": False, "Supporters": True},
+        )
+        self.assertEqual(
+            {key for key in rows["Supporters"] if "guide" in key},
+            {"has_guide", "guide_visibility", "guide_tools_public", "guide_under_construction"},
+        )
+        self.assertNotIn("Secret", json.dumps(res.json()))
+        loh = res.json()["league_of_heroes_event_data"][0]
+        self.assertIs(loh["guide_under_construction"], False)
+
+        refused = self.client.get(url("cm", self.cm_supporters.id))
+        self.assertEqual(refused.status_code, 403)
+        self.assertEqual(refused.json(), {"error": "This guide is for supporters for now.", "supporters_only": True})
+
     def test_the_five_recommendation_keys_are_gone(self):
         body = self.client.get("/calculator-data").json()
         for event in body["champions_meeting_data"] + body["league_of_heroes_event_data"]:
@@ -383,38 +413,6 @@ class HasGuideTests(CalculatorTestCase):
         flags = {cm["name"]: cm["has_guide"]
                  for cm in self.client.get("/calculator-data").json()["champions_meeting_data"]}
         self.assertIs(flags["Published"], False)
-
-
-class VisibilityMigrationTests(CalculatorTestCase):
-    """0126 carries each guide's access over as it was the moment before the
-    deploy (guide-visibility-plan.md): a draft is Private, a published guide
-    Supporters, and CM 21, which the old code opened in full, Public with My
-    team and the Gallery."""
-
-    def guide(self, published, **event):
-        guide = PvpGuide.objects.create(**event)
-        # The state before the migration: the old column set, the new one at
-        # its default (update(), since save() keeps the old column in step).
-        PvpGuide.objects.filter(pk=guide.pk).update(is_published=published, visibility="private")
-        return guide
-
-    def test_the_mapping(self):
-        migration = importlib.import_module("calculatorapi.migrations.0126_pvp_guide_visibility")
-        open_cm = self.guide(True, champions_meeting=make_champions_meeting(
-            name="Champions Meeting 21 Capricorn Cup", cm_number=21))
-        renamed = self.guide(True, champions_meeting=make_champions_meeting(name="Champions Meeting 21", cm_number=21))
-        published = self.guide(True, champions_meeting=make_champions_meeting(name="CM 20", cm_number=20))
-        draft = self.guide(False, champions_meeting=make_champions_meeting(name="CM 19", cm_number=19))
-        loh = self.guide(True, league_of_heroes=make_league_of_heroes())
-
-        migration.fill_visibility(django_apps, None)
-
-        rows = dict(PvpGuide.objects.values_list("pk", "visibility"))
-        self.assertEqual(
-            [rows[g.pk] for g in (open_cm, renamed, published, draft, loh)],
-            ["public", "supporters", "supporters", "private", "supporters"],
-        )
-        self.assertEqual(list(PvpGuide.objects.filter(tools_public=True).values_list("pk", flat=True)), [open_cm.pk])
 
 
 class MilestoneConstantsTests(CalculatorTestCase):
@@ -819,6 +817,10 @@ class GuideTabsTests(CalculatorTestCase):
         with CaptureQueriesContext(connection) as save_one:
             self.assertEqual(self.client.post(self.change_url(), data).status_code, 302)
         self._fill(2, 7)
+        # Rows written straight to the tables: record them, and forget the
+        # changelog entry that makes, so the save below has changed nothing.
+        pvp_guide_revisions.record(self.guide, None, "copy")
+        PvpGuideChangelogEntry.objects.all().delete()
         with CaptureQueriesContext(connection) as page_six:
             data = self.page_data()
         self.assertEqual(len(page_one), len(page_six))
@@ -1133,6 +1135,71 @@ class TrackGreenSkillTests(CalculatorTestCase):  # pylint: disable=too-many-inst
 
 
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class SkillTotalCostTests(CalculatorTestCase):
+    """A skill's own cost plus every weaker version under it (total_costs)."""
+
+    def setUp(self):
+        # Spring Spectacle's group: ×, ○, ◎ and the gold above both.
+        self.penalty = make_skill("Spring Runner ×", 200173, group_id=20017, tier=-1, cost=50)
+        self.single = make_skill("Spring Runner ○", 200172, group_id=20017, tier=1, cost=90)
+        self.double = make_skill("Spring Runner ◎", 200171, group_id=20017, tier=2, cost=110)
+        self.gold = make_skill("Spring Spectacle", 200174, group_id=20017, tier=3, rarity=2, cost=130)
+        # Top Runner's: one white, and the gold at tier 2.
+        self.white = make_skill("Leader's Pride", 201272, group_id=20127, tier=1, cost=180)
+        self.top = make_skill("Top Runner", 201271, group_id=20127, tier=2, rarity=2, cost=180)
+
+    def total(self, skill):
+        return total_costs([skill]).get(skill.pk)
+
+    def test_a_gold_counts_both_circles_and_never_the_penalty(self):
+        self.assertEqual(self.total(self.gold), 330)
+        self.assertEqual(self.total(self.double), 200)
+
+    def test_a_gold_over_one_white(self):
+        self.assertEqual(self.total(self.top), 360)
+
+    def test_nothing_under_it_is_no_total(self):
+        unique = make_skill("Shooting Star", 100011, rarity=5, cost=None)
+        # A unique's inherited copy is a lone white at tier 2.
+        copy = make_skill("Shooting Star", 900011, tier=2, cost=200)
+        evolved = make_skill("Topmost Runner", 100101111, group_id=20127, tier=3, rarity=6, cost=180,
+                             evolves_from=self.top)
+        for skill in (self.single, self.white, self.penalty, unique, copy, evolved):
+            with self.subTest(skill.name):
+                self.assertIsNone(self.total(skill))
+
+    def test_an_unknown_part_is_no_total_never_a_partial_one(self):
+        Skill.objects.filter(pk=self.single.pk).update(cost=None)
+        self.assertIsNone(self.total(self.gold))
+        self.top.cost = None
+        self.assertIsNone(self.total(self.top))
+
+    def test_whites_that_are_jp_only_still_count(self):
+        make_skill("", 210011, group_id=21001, tier=1, cost=160, availability="jp", jp_name="白")
+        gold = make_skill("", 210012, group_id=21001, tier=2, rarity=2, cost=170, availability="jp", jp_name="金")
+        self.assertEqual(gold.family(), [])  # what the popup lists, which is why it can't add them up
+        self.assertEqual(self.total(gold), 330)
+
+    def test_one_query_for_any_number_of_skills_and_none_for_none(self):
+        with self.assertNumQueries(1):
+            self.assertEqual(total_costs([self.gold, self.double, self.single, self.top]),
+                             {self.gold.pk: 330, self.double.pk: 200, self.top.pk: 360})
+        with self.assertNumQueries(0):
+            self.assertEqual(total_costs([self.single, self.penalty]), {})
+
+    def test_a_guide_sends_it_on_rows_and_mentions(self):
+        cm = make_champions_meeting()
+        guide = PvpGuide.objects.create(champions_meeting=cm, visibility="public",
+                                        short_description="Take [[Top Runner]], or [[Leader's Pride]].")
+        PvpSkillRecommendation.objects.create(guide=guide, style="front", category="speed",
+                                              skill=self.gold, tier=1)
+        body = APIClient().get(url("cm", cm.id)).json()
+        self.assertEqual(body["skill_recommendations"][0]["skill"]["total_cost"], 330)
+        self.assertEqual(body["skill_mentions"]["top runner"]["total_cost"], 360)
+        self.assertIsNone(body["skill_mentions"]["leader's pride"]["total_cost"])
+
+
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
 class SkillFamilyTests(CalculatorTestCase):
     """A skill's other versions (white, gold, evolved) are derived from the
     game data: same group, plus evolves_from, never the × penalty row, never a
@@ -1292,7 +1359,7 @@ class DeckLimitBreakTests(CalculatorTestCase):
 
 
 class InheritedUniqueOwnerTests(CalculatorTestCase):
-    """Daptrius, 2026-11-12: an inherited copy names its uma, as the unique does."""
+    """A tester, 2026-11-12: an inherited copy names its uma, as the unique does."""
 
     def test_the_copy_names_the_uma_of_its_unique(self):
         cm = make_champions_meeting()

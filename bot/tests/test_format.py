@@ -45,3 +45,28 @@ class FormatTests(unittest.TestCase):
         self.assertEqual(embed.title, "Comment reported")
         self.assertEqual(embed.fields[2].name, "1 open report")
         self.assertIn("no display name (u2)", embed.fields[2].value)
+
+    def test_the_author_shows_a_name_alone(self):
+        """Even from a site that still sends the handle: the two deploy
+        together, but not at the same instant."""
+        report = {"reason": "Spam", "note": "", "reporter": None}
+        for author, shown in (
+            ({"display_name": "SpeedySuzuka", "handle": "u1"}, "SpeedySuzuka"),
+            ({"display_name": ""}, "no display name"),
+            (None, "deleted"),
+        ):
+            with self.subTest(author=author):
+                embed = fmt.item_embed({"kind": "post", "author": author, "open_reports": [report]})
+                self.assertEqual(embed.fields[0].value, shown)
+
+    def test_a_decided_item_shows_no_text_and_no_author(self):
+        """With the two left out, as the site sends it now, and with them still there."""
+        decided = {
+            "kind": "post", "status": "Hidden by a moderator", "open_reports": [],
+            "decided": {"resolution": "removed", "by": "A moderator"},
+        }
+        for item in (decided, {**decided, "text": "rude", "author": {"display_name": "Chatty", "handle": "u1"}}):
+            with self.subTest(keys=sorted(item)):
+                embed = fmt.item_embed(item)
+                self.assertIsNone(embed.description)
+                self.assertEqual([field.name for field in embed.fields], ["Status", "Decided"])

@@ -26,6 +26,8 @@ WHAT IS DIFFERENT
   signal on its rows would drop every OTHER guide's body with each one.
   THE RULE THIS LEANS ON: a writer of guide rows calls record(), or
   ``invalidate()`` here. One that does neither is stale until the TTL.
+  The guide's changelog is in the body too: record() writes it, in the same
+  transaction as the version bump, so an autosave drops nothing else.
 * A GENERATION for everything a guide embeds from the catalogue (its umas,
   cards, skills and their sources, the scenario). A write there can change any
   guide, and LocMem cannot delete by prefix, so every key carries the current
@@ -51,7 +53,7 @@ from django.core.cache import caches
 CACHE_ALIAS = "pvp-guides"
 GENERATION_KEY = "pvp_guide:generation"
 # Bump the version suffix when the body's SHAPE changes.
-BODY_KEY = "pvp_guide:body:v1:{generation}:{guide_id}:{version}:{updated_at}:{preview}:{origin}"
+BODY_KEY = "pvp_guide:body:v3:{generation}:{guide_id}:{version}:{updated_at}:{preview}:{origin}"
 
 # Backstop only, as in pvp_catalogue_cache.py: it bounds how stale a body can
 # be after a write nothing here saw, and how long "out on Global" can lag.

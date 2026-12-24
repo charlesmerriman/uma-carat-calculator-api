@@ -81,7 +81,7 @@ def shown_q(prefix=""):
     What a guide or the Skills page may show: any skill with a name, global's,
     UmaTL's or the Japanese one (owner, 2026-10-23: JP-only skills on
     published guides, tagged "JP only" and crediting UmaTL; owner and
-    Daptrius, 2026-11-12: a skill with only its Japanese name is shown in
+    a teammate, 2026-11-12: a skill with only its Japanese name is shown in
     Japanese, never hidden). Every imported skill has a Japanese name, so in
     practice this is every skill; the rule stays a rule so a hand-made row
     with no name at all is still left out.
@@ -230,7 +230,7 @@ class Skill(models.Model):
     fan translation of the JP text; `jp_*` the JP client's own. What a player
     reads is `shown_name` / `shown_description`: the global text when there
     is any, else the translation, each field on its own; a name with neither
-    is the Japanese one (owner and Daptrius, 2026-11-12), a description with
+    is the Japanese one (owner and a teammate, 2026-11-12), a description with
     neither is blank and the readable "when / does" text stands in. Read
     those, never a slot directly, wherever a skill reaches a player.
     GameTora's names are aliases, searched and never shown.
@@ -415,7 +415,7 @@ class Skill(models.Model):
         """
         Every name besides the shown one that a search should match: UmaTL's
         when global's is shown, every alias (old names, and GameTora's, which
-        is never displayed: owner and Daptrius, 2026-11-12), and the Japanese
+        is never displayed: owner and a teammate, 2026-11-12), and the Japanese
         name. Reads `aliases.all()`, so prefetch them for a list.
         """
         names = [self.translated_name] if self.name and self.translated_name else []
@@ -536,3 +536,41 @@ def skill_families(skills):
             (row for row in members if row.pk != skill.pk), key=_version_rank,
         )
     return families
+
+
+def total_costs(skills):
+    """{skill id: skill points for that skill and every weaker version under it}.
+
+    Learning a gold means buying what sits below it first: the white, or the
+    ○ and then the ◎ where the group has both. So a total is the skill's own
+    `cost` plus the cost of every lower tier in its `group_id`. Only a skill
+    with a total is in the result: one with nothing under it (a lone white, a
+    ○, a unique, an inherited copy), an evolved skill and a × penalty have none.
+
+    UNLIKE skill_families, NOT LIMITED TO GLOBAL: a JP-only gold's whites cost
+    what they cost, and that function would leave them out.
+
+    A part with no known cost means no total: a sum missing a part would read
+    as the real price. Tiers are compared within the group, never read by
+    their label (SkillTier: tier 2 is a gold in one group and a ◎ in another).
+    One query for the whole set, none when no skill here can have a total.
+    """
+    buyable = [
+        skill for skill in skills
+        # Tier 1 is the bottom of every group, so it has nothing to add.
+        if skill.cost is not None and skill.tier > SkillTier.WHITE and not skill.evolves_from_id
+    ]
+    if not buyable:
+        return {}
+    by_group = {}
+    # Tier above 0: the × penalty is in the group, but nobody buys it on the way up.
+    for group_id, tier, cost in Skill.objects.filter(
+        group_id__in={skill.group_id for skill in buyable}, tier__gt=0, evolves_from__isnull=True,
+    ).values_list("group_id", "tier", "cost"):
+        by_group.setdefault(group_id, []).append((tier, cost))
+    totals = {}
+    for skill in buyable:
+        below = [cost for tier, cost in by_group.get(skill.group_id, []) if tier < skill.tier]
+        if below and None not in below:
+            totals[skill.pk] = skill.cost + sum(below)
+    return totals

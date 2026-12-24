@@ -2,6 +2,9 @@
 Everything about ONE gallery post, whatever gallery it is in.
 
 GET    /gallery/posts/<public_id>         the post in full            (anyone)
+PATCH  /gallery/posts/<public_id>         a plan's level or sticker, or a team's
+                                          {"show_win": true|false,
+                                           "show_win_rates": true|false} (its author)
 DELETE /gallery/posts/<public_id>         take it down                (its author)
 PUT    /gallery/posts/<public_id>/vote    vote it {"value": "up"|"down"} (signed in)
 DELETE /gallery/posts/<public_id>/vote    take the vote back          (signed in)
@@ -41,6 +44,17 @@ the counts people see, and public_identity.poster_block for the author. Never
 a username, a user id, the team's name, notes or pin, a tier order, or who
 voted, viewed or reported. A test pins the exact keys.
 
+A FINALS WIN, AND WIN RATES
+---------------------------
+A team row's `win` is null, or {"group": "A" | "B" | null} when its player
+chose to show their Champions Meeting Finals win, and `won: true` marks the
+uma who won it. `win_rates` is null, or {"races": 20, "umas": [{"uma": 41,
+"wins": 12}]} when they chose to show those: one number of races for the team,
+and each uma's wins in them. On the row and not on each uma in `umas` or
+`team`, so nothing that saves a team has a key to take off. All of it comes
+from the post's own columns, never from CM Runs, which are private
+(gallery_wins.py).
+
 VOTES ON THE WIRE (Henry, 2026-10-26)
 -------------------------------------
 `score` is ups minus downs, never below 0 for anyone; the ranking uses the
@@ -71,7 +85,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
-    gallery, gallery_access, gallery_ranking, guide_access, guide_gallery, plan_gallery, public_identity,
+    comment_flair,
+    gallery, gallery_access, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
+    public_identity,
 )
 from calculatorapi.models import (
     GalleryComment, GalleryPost, GalleryPostKind, GallerySave, GalleryVote, PvpGuide, SupportCard, Uma, VoteValue,
@@ -81,6 +97,25 @@ from calculatorapi.views.pvp_guide import EVENT_FIELD_FOR_KIND
 
 # Kind-neutral: the same routes answer for a team and for a plan.
 NOT_FOUND = {"error": "This post isn't available any more."}
+# What a team's author may show from their CM Runs (gallery_wins.py), and the
+# answer when the value isn't a boolean: a client's mistake, never a player's.
+_SHOW_FLAGS = {
+    "show_win": "The win can be shown or hidden.",
+    "show_win_rates": "Win rates can be shown or hidden.",
+}
+
+
+class BadShowFlag(Exception):
+    """A key of _SHOW_FLAGS that was sent and is not true or false."""
+
+
+def show_flags(data):
+    """The _SHOW_FLAGS keys in a request body, as sent, or BadShowFlag."""
+    flags = {key: data[key] for key in _SHOW_FLAGS if key in data}
+    for key, value in flags.items():
+        if not isinstance(value, bool):
+            raise BadShowFlag(_SHOW_FLAGS[key])
+    return flags
 
 
 class GalleryThrottle(UserRateThrottle):
@@ -160,7 +195,7 @@ def refused(refusal):
     return Response(body, status=refusal.status)
 
 
-def _known_ids(posts):
+def known_ids(posts):
     """The uma and card ids in these posts' snapshots that are still in the
     catalogue: two queries for a whole page, for snapshot_for_display's rule."""
     uma_ids, card_ids = set(), set()
@@ -173,21 +208,6 @@ def _known_ids(posts):
         set(SupportCard.objects.filter(id__in=card_ids).values_list("id", flat=True)),
     )
 
-
-
-def uma_tally(posts):
-    """[{uma, count}] over these posts' teams, most-used first then by id:
-    each uma counted once per post, and only umas still in the catalogue, so
-    the feed's filter never offers one the rows cannot draw."""
-    known, _ = _known_ids(posts)
-    counts = {}
-    for post in posts:
-        for uma in {member["uma"] for member in post.team_snapshot} & known:
-            counts[uma] = counts.get(uma, 0) + 1
-    return [
-        {"uma": uma, "count": count}
-        for uma, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
-    ]
 
 def _comment_counts(posts):
     """{post id: comments a reader can see}. Hidden, deleted and blocked
@@ -225,28 +245,46 @@ def vote_value(request):
     return _VOTE_VALUES.get(request.data.get("value", "up"))
 
 
+def _win_rates(record, known_umas):
+    """A post's run_record on the wire, without an uma who left the catalogue
+    (`umas` and `team` drop her too), or null when none are shown."""
+    if record is None:
+        return None
+    return {**record, "umas": [entry for entry in record["umas"] if entry["uma"] in known_umas]}
+
+
 def _team_fields(post, full, known):
     """A team post's own fields: its umas on a feed row, and the whole team
-    and its event once the post is opened. `known["team"]` is _known_ids'
+    and its event once the post is opened. `known["team"]` is known_ids'
     pair, so an uma or card that left the catalogue is dropped
     (snapshot_for_display's rule)."""
     umas, cards = known["team"]
+    # The uma who won the Finals says so, when the player shows it, in the row
+    # and in the open team; added here and never stored in the snapshot.
     team = [
-        {**member, "cards": [card for card in member["cards"] if card["support_card"] in cards]}
+        {
+            **member,
+            "cards": [card for card in member["cards"] if card["support_card"] in cards],
+            **({"won": True} if member["uma"] == post.winning_uma_id else {}),
+        }
         for member in post.team_snapshot
         if member["uma"] in umas
     ]
-    # A debuffer's row says so (the feed draws her "D"); the key is there only
-    # when true, as in the snapshot (gallery.snapshot_from_team).
+    # A debuffer's row says so (the feed draws her "D"); this key and `won` are
+    # there only when true, as in the snapshot (gallery.snapshot_from_team).
     fields = {
         "umas": [
             {
                 "uma": member["uma"],
                 "style": member["style"],
                 **({"is_debuffer": True} if member.get("is_debuffer") else {}),
+                **({"won": True} if member.get("won") else {}),
             }
             for member in team
-        ]
+        ],
+        # The group is null when the player didn't log one.
+        "win": {"group": post.winning_group or None} if post.winning_uma_id else None,
+        "win_rates": _win_rates(post.run_record, umas),
     }
     if full:
         fields["team"] = team
@@ -256,12 +294,15 @@ def _team_fields(post, full, known):
 
 def _plan_fields(post, full, known):
     """A plan post's own fields. A feed row carries enough to draw the whole
-    row: its totals, the banners it leads with, whether it has notes or
-    income, and its four filter values. Opened, the post adds every row (each
-    with its note, when the author posted notes) and the income block, or
-    null. `known["plan"]` is plan_gallery.known_banners' answer, so a banner
-    taken out of the catalogue is dropped as a team's uma is. "label", never
-    "name", for the range: every gallery test forbids a "name" key."""
+    row: its totals, the banners it leads with, whether it has notes, income,
+    balances or purchases, and its four filter values. Opened, the post adds
+    every row (each with its note, when the author posted notes), the income
+    block and the balances (`resources`), each or null, and the purchases, step-up picks and campaign notes, or null
+    (plan_gallery.purchases_for_display). A feed row says it has purchases
+    from the snapshot alone, so the feed never looks a product up.
+    `known["plan"]` is plan_gallery.known_banners' answer, so a banner taken
+    out of the catalogue is dropped as a team's uma is. "label", never "name",
+    for the range: every gallery test forbids a "name" key."""
     snapshot = post.plan_snapshot or {}
     rows = plan_gallery.rows_for_display(snapshot, known["plan"])
     row_count, pulls, steps = plan_gallery.summary(rows)
@@ -271,8 +312,10 @@ def _plan_fields(post, full, known):
             "pull_count": pulls,
             "step_count": steps,
             "lead": plan_gallery.lead_rows(snapshot, known["plan"]),
-            "has_notes": any(row.get("note") for row in rows),
+            "has_notes": any(row.get("note") for row in rows) or "campaign_notes" in snapshot,
             "has_income": "income" in snapshot,
+            "has_purchases": "purchases" in snapshot,
+            "has_resources": "resources" in snapshot,
         },
         # Replaces the row's caption: an untitled link-only or private post
         # reads "Pull plan, 12 banners". `untitled` tells the author's own
@@ -290,6 +333,9 @@ def _plan_fields(post, full, known):
     if full:
         fields["rows"] = rows
         fields["income"] = snapshot.get("income")
+        # What the author held when they posted it, only if they ticked that box.
+        fields["resources"] = snapshot.get("resources")
+        fields.update(plan_gallery.purchases_for_display(snapshot, known["purchases"]))
     return fields
 
 
@@ -342,8 +388,10 @@ def serialize_posts(posts, viewer, *, full=False):
     blocks = public_identity.poster_blocks([post.author for post in posts])
     comments = _comment_counts(posts)
     known = {
-        "team": _known_ids([post for post in posts if post.is_team]),
+        "team": known_ids([post for post in posts if post.is_team]),
         "plan": plan_gallery.known_banners([post.plan_snapshot for post in posts if post.is_plan]),
+        # Only an open post lists purchases.
+        "purchases": plan_gallery.known_purchases([post.plan_snapshot for post in posts if full and post.is_plan]),
         "guide": guide_gallery.known_umas([post.guide_snapshot for post in posts if post.is_guide]),
     }
     rows = []
@@ -404,12 +452,30 @@ def post_payload(post, viewer):
 
 
 class _LevelThrottle(GalleryThrottle):
-    """A level change counts as a publish: the same scope, so the same rate
+    """A change to a post that is up (a plan's level or sticker, a team's win
+    or win rates) counts as a publish: the same scope, so the same rate
     and the same bucket as posting (views/pvp_gallery.GalleryPublishThrottle,
     which can't be imported here without a cycle). The detail view itself is
     throttled as a read, and a throttle class applies to a whole view."""
 
     scope = "gallery_publish"
+
+
+_TOO_MANY_CHANGES = {"error": "Too many changes. Try again in a while."}
+
+
+def _show_or_hide(request, post):
+    """The author's PATCH on a team post: `show_win` (their Finals win) and
+    `show_win_rates`, either or both, each true or false, answered with the
+    post in full. The results themselves are never in the request
+    (gallery_wins.py)."""
+    if not _LevelThrottle().allow_request(request, None):
+        return Response(_TOO_MANY_CHANGES, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    try:
+        post = gallery_wins.set_shown(request.user, post, **show_flags(request.data))
+    except (BadShowFlag, gallery_wins.WinRefused) as refusal:
+        return Response({"error": str(refusal)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(post_payload(post, request.user))
 
 
 def _move_level(request, post):
@@ -418,7 +484,7 @@ def _move_level(request, post):
     the post in full. A body with neither key is refused as a level change
     with no level, as it always was."""
     if not _LevelThrottle().allow_request(request, None):
-        return Response({"error": "Too many changes. Try again in a while."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        return Response(_TOO_MANY_CHANGES, status=status.HTTP_429_TOO_MANY_REQUESTS)
     data = request.data
     try:
         if "sticker" in data:
@@ -441,8 +507,8 @@ def _move_level(request, post):
 def gallery_post_detail(request, public_id):
     """GET the post; its author may PATCH `visibility` (a plan's level, with
     `confirm_public_identity` when it starts showing their name) and
-    `sticker` (a plan's, "" to remove it), or DELETE
-    it (take it down)."""
+    `sticker` (a plan's, "" to remove it), or `show_win` and `show_win_rates`
+    (a team's), or DELETE it (take it down)."""
     post = _post_or_404(public_id, request.user, gated=False)
     if post is None:
         return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
@@ -456,7 +522,9 @@ def gallery_post_detail(request, public_id):
         gallery.take_down(post)
         return Response(status=status.HTTP_204_NO_CONTENT)
     if request.method == "PATCH":
-        return _move_level(request, post)
+        shows = post.is_team and any(key in request.data for key in _SHOW_FLAGS)
+        change = _show_or_hide if shows else _move_level
+        return change(request, post)
     payload = post_payload(post, request.user)
     if post.is_guide:
         # The guide itself, in the reader's own shape, drawn for this reader
@@ -634,11 +702,12 @@ class GalleryReportThrottle(GalleryThrottle):
     scope = "gallery_report"
 
 
-def _serialize_comment(comment, state, post, viewer, blocks, votes=None):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+def _serialize_comment(comment, state, post, viewer, blocks, flairs, votes=None):  # pylint: disable=too-many-arguments,too-many-positional-arguments
     """One comment. A deleted or removed one keeps its place and its id (so
     replies stay under it) but carries no text and no person. `post` is None
     for a guide's comment, which has no author to mark and no re-post to be
-    "earlier" than. `votes` is gallery.comment_votes() for the page."""
+    "earlier" than. `flairs` is comment_flair.flairs_for() and `votes` is
+    gallery.comment_votes(), both for the whole page."""
     shown = state in ("visible", "under_review")
     tallies, mine = votes or ({}, {})
     ups, downs = tallies.get(comment.pk, (0, 0)) if shown else (0, 0)
@@ -653,6 +722,8 @@ def _serialize_comment(comment, state, post, viewer, blocks, votes=None):  # pyl
         "is_author": shown and post is not None and comment.author_id == post.author_id,
         "is_mine": viewer is not None and viewer.is_authenticated and comment.author_id == viewer.pk,
         "poster": blocks.get(comment.author_id) if shown else None,
+        # The author's title and look, or null (comment_flair.py).
+        "flair": flairs.get(comment.author_id) if shown else None,
         # Thumbs up and down: the score, the viewer's vote. Never who.
         **vote_fields(ups, downs, mine.get(comment.pk) if shown else None, viewer),
     }
@@ -669,12 +740,13 @@ def serialize_thread(post, viewer, entries):
         ids.append(comment.pk)
         ids.extend(reply.pk for reply, _ in replies)
     blocks = public_identity.poster_blocks(people)
+    flairs = comment_flair.flairs_for(people)
     votes = gallery.comment_votes(ids, viewer)
     return [
         {
-            **_serialize_comment(comment, state, post, viewer, blocks, votes),
+            **_serialize_comment(comment, state, post, viewer, blocks, flairs, votes),
             "replies": [
-                _serialize_comment(reply, reply_state, post, viewer, blocks, votes)
+                _serialize_comment(reply, reply_state, post, viewer, blocks, flairs, votes)
                 for reply, reply_state in replies
             ],
         }
@@ -712,8 +784,9 @@ def _new_comment(request, *, post=None, guide=None, section=""):
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
     blocks = public_identity.poster_blocks([comment.author])
+    flairs = comment_flair.flairs_for([comment.author])
     return Response(
-        {**_serialize_comment(comment, "visible", post, request.user, blocks), "replies": []},
+        {**_serialize_comment(comment, "visible", post, request.user, blocks, flairs), "replies": []},
         status=status.HTTP_201_CREATED,
     )
 
@@ -814,10 +887,11 @@ def gallery_comment_detail(request, comment_id):
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
     blocks = public_identity.poster_blocks([comment.author])
+    flairs = comment_flair.flairs_for([comment.author])
     state = "under_review" if comment.is_hidden else "visible"
     votes = gallery.comment_votes([comment.pk], request.user)
     return Response(
-        {**_serialize_comment(comment, state, comment.post, request.user, blocks, votes), "replies": []}
+        {**_serialize_comment(comment, state, comment.post, request.user, blocks, flairs, votes), "replies": []}
     )
 
 

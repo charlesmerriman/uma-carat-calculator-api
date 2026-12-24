@@ -20,11 +20,13 @@ from calculatorapi.models import (
     Plan,
     ReferrerVisit,
     Uma,
+    UserCampaignNote,
     UserOshi,
     UserPlannedBanner,
 )
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (
+    make_anniversary_event,
     make_user,
     make_timeline,
     make_uma_banner,
@@ -46,8 +48,9 @@ _EXPECTED_GET_KEYS = {
     'user_planned_banner_data', 'champions_meeting_data', 'league_of_heroes_event_data',
     'user_stats_data', 'banner_timeline_data',
     'anniversary_event_data', 'scenario_data', 'daily_legend_race_data',
-    'story_event_data', 'legend_race_event_data',
+    'story_event_data', 'optional_story_event_data', 'legend_race_event_data',
     'user_planned_purchase_data',
+    'user_campaign_note_data',
     'user_step_up_selection_data',
     'user_plans', 'active_plan_id',
     'income_ledger', 'calculation_constants',
@@ -541,6 +544,7 @@ class PublicPayloadCacheTests(CalculatorTestCase):
         # new banner's crowd forced a ~2s rebuild on the one worker, and /app
         # spun forever behind the queue. -> public_payload_cache._IRRELEVANT_MODELS
         oshi_uma = Uma.objects.create(name='Oshi Week')   # catalogue: before the warm-up
+        campaign = make_anniversary_event()
         APIClient().get('/calculator-data')
 
         plan = Plan.objects.create(user=self.user, name='Main')
@@ -554,6 +558,10 @@ class PublicPayloadCacheTests(CalculatorTestCase):
 
         UserOshi.objects.create(user=self.user, uma=oshi_uma, position=0)
         self.assertIsNotNone(public_payload_cache.read(), 'an oshi pick dropped the cache')
+
+        UserCampaignNote.objects.create(
+            user=self.user, income_profile=profile, anniversary_event=campaign, note='later')
+        self.assertIsNotNone(public_payload_cache.read(), 'a campaign note dropped the cache')
 
         plan.delete()
         self.assertIsNotNone(public_payload_cache.read(), 'a plan delete dropped the cache')
@@ -571,6 +579,7 @@ class PublicPayloadCacheTests(CalculatorTestCase):
         self.assertIsNone(guest.json()['user_stats_data'])
         self.assertEqual(guest.json()['user_planned_banner_data'], [])
         self.assertEqual(guest.json()['user_planned_purchase_data'], [])
+        self.assertEqual(guest.json()['user_campaign_note_data'], [])
         self.assertEqual(guest.json()['user_step_up_selection_data'], [])
 
     def test_signed_in_rows_merge_over_a_guest_cached_payload(self):

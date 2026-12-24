@@ -21,7 +21,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, F
 from django.utils import timezone
 
-from calculatorapi import discord_messages, gallery_moderation, moderation_cards, notifications, visits
+from calculatorapi import discord_messages, gallery_moderation, gallery_wins, moderation_cards, notifications, visits
 from calculatorapi.models import (
     GalleryComment,
     GalleryCommentVote,
@@ -154,7 +154,7 @@ def snapshot_from_team(team):
     """The frozen copy a post holds, or GalleryRefused when the team is not
     finished: three umas each with a style, all six card slots filled for
     every uma but a debuffer, and no two outfits of one character (the game's
-    CM rule). A debuffer's deck is optional (Daptrius, 2026-11-28: her deck is
+    CM rule). A debuffer's deck is optional (a tester, 2026-11-28: her deck is
     mostly SR or free cards); what she has is posted.
 
     `is_debuffer` is in a member ONLY when true. Every reader treats a missing
@@ -224,7 +224,43 @@ def check_may_publish(user):
         raise GalleryRefused("Set a display name first.")
 
 
-def publish_team(user, team, *, caption="", strategy="", confirm_public_identity=False):
+def _logged_win(user, team, snapshot, show_win):
+    """The Finals win publish_team may show with `snapshot`, or None. Refused
+    when the player asked for one (`show_win` True) and there is none to show.
+    Locks the logged Finals, so it runs inside the transaction and before the
+    post is locked (gallery_wins.py, "LOCKS")."""
+    if show_win is False:
+        return None
+    win = gallery_wins.finals_win(user, team.champions_meeting_id)
+    if show_win is True:
+        try:
+            gallery_wins.check_showable(win, team.champions_meeting_id, snapshot)
+        except gallery_wins.WinRefused as refusal:
+            raise GalleryRefused(str(refusal)) from refusal
+    return win
+
+
+def _logged_rates(user, team, snapshot, post, show_win_rates):
+    """The win rates publish_team shows with `snapshot` (post.run_record), or
+    None. Refused when the player asked for them and this team has no logged
+    race. `post` is the one being replaced, locked, or None: win rates are
+    counted under its lock (gallery_wins.py, "LOCKS")."""
+    kept = show_win_rates is None and post is not None and gallery_wins.keeps_rates(post, snapshot)
+    if not (show_win_rates or kept):
+        return None
+    record = gallery_wins.run_record(user, team.champions_meeting_id, snapshot)
+    # Kept ones aren't checked: with no race left they go, and the post stands.
+    if show_win_rates:
+        try:
+            gallery_wins.check_rates_showable(record, team.champions_meeting_id)
+        except gallery_wins.WinRefused as refusal:
+            raise GalleryRefused(str(refusal)) from refusal
+    return record
+
+
+def publish_team(  # pylint: disable=too-many-arguments,too-many-locals
+    user, team, *, caption="", strategy="", confirm_public_identity=False, show_win=None, show_win_rates=None
+):
     """Post `team` to its event's gallery, or replace the post already there.
 
     Returns (post, created). A replacement keeps the post's public id, so its
@@ -235,6 +271,13 @@ def publish_team(user, team, *, caption="", strategy="", confirm_public_identity
     from `published_at` (gallery_ranking.py). `confirm_public_identity` must be
     literally True: it is the person's agreement, in the dialog, to show
     their name, picture and tier.
+
+    `show_win` is the dialog's box for a Champions Meeting Finals win
+    (gallery_wins.py): True shows it, or refuses the post when there is none
+    to show with this team; False takes it off; None (a page that doesn't ask)
+    adds nothing, and keeps a win on show only while it still belongs to the
+    team posted. `show_win_rates` is the box beside it, and means the same for
+    the umas' win rates.
 
     A hidden post stays hidden when replaced: re-posting is not a way out of
     moderation.
@@ -264,12 +307,18 @@ def publish_team(user, team, *, caption="", strategy="", confirm_public_identity
         "content_updated_at": now,
     }
     with transaction.atomic():
+        win = _logged_win(user, team, snapshot, show_win)
         # kind: the same person may have guide posts for this event too.
         post = (
             GalleryPost.objects.select_for_update()
             .filter(author=user, kind=GalleryPostKind.PVP_TEAM, **event)
             .first()
         )
+        if show_win is not True:
+            win = gallery_wins.still_shown(post, win, snapshot) if post is not None else None
+        # Not part of `same_team` below: neither is an edit or a bump.
+        fields.update(gallery_wins.win_fields(win))
+        fields["run_record"] = _logged_rates(user, team, snapshot, post, show_win_rates)
         if post is None:
             post = GalleryPost.objects.create(
                 public_id=generate_unique_post_id(),

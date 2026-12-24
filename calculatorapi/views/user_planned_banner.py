@@ -1,3 +1,4 @@
+from django.utils.functional import cached_property
 from rest_framework import serializers
 from calculatorapi.models import (
     UserPlannedBanner, BannerUma, BannerSupport, BannerStepUp,
@@ -20,8 +21,8 @@ NOTE_MAX_LENGTH = 1000
 # two-card target can ask for (the client's MAX_COPIES).
 MAX_TARGET_COPIES = 5
 
-# The ceiling on a row's two option counts (tickets_to_use, pulls_already_made).
-# A sanity bound, not a game rule.
+# The ceiling on a row's option counts (tickets_to_use, pulls_already_made,
+# free_pulls_left, daily_pulls_to_use). A sanity bound, not a game rule.
 MAX_ROW_COUNT = 9999
 
 
@@ -66,6 +67,13 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
     pulls_already_made = serializers.IntegerField(
         min_value=0, max_value=MAX_ROW_COUNT, required=False
     )
+    # Null and 0 differ on both: null is the banner's full number, 0 is none.
+    free_pulls_left = serializers.IntegerField(
+        min_value=0, max_value=MAX_ROW_COUNT, required=False, allow_null=True
+    )
+    daily_pulls_to_use = serializers.IntegerField(
+        min_value=0, max_value=MAX_ROW_COUNT, required=False, allow_null=True
+    )
 
     class Meta:
         model = UserPlannedBanner
@@ -88,6 +96,8 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
             "tickets_to_use",
             "paid_carat_use",
             "pulls_already_made",
+            "free_pulls_left",
+            "daily_pulls_to_use",
             "excluded_from_projection",
             "banner_uma",
             "banner_support",
@@ -99,21 +109,48 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
         # somebody else's plan and skip that check entirely.
         read_only_fields = ("user", "plan")
 
+    @cached_property
+    def _nested_serializers(self):
+        """{target field: the serializer that draws that banner on read}, built
+        ONCE for this serializer and used for every row it serializes.
+
+        WHY NOT A NEW ONE PER ROW (it was, until 2026-12-18)
+        ----------------------------------------------------
+        A ModelSerializer works out its fields the first time they are read:
+        it walks the model, builds a field object per column and deep-copies
+        every declared nested serializer. That is the same answer every time,
+        and it costs far more than reading one row through the finished
+        fields. `BannerUmaSerializer(row.banner_uma, ...).data` per row paid it
+        again for every row, and again for the timeline and the cards nested
+        inside: 119 field builds for a 24-row plan, about 40 of the 51 ms a
+        signed-in GET /calculator-data took locally (~2 ms per row).
+
+        One serializer per kind, asked for `to_representation(banner)` per
+        row, builds its fields once. This is what DRF does itself for
+        `many=True`: one child serializer, one `to_representation` call per
+        item. The JSON is the same; `.data` only wraps that same dict.
+
+        Safe to share between rows because none of these serializers keeps
+        anything about the banner it last drew: everything per-banner comes
+        from the banner or from `context`. It lives on the serializer, so it
+        lasts one response and is never shared between requests (or threads).
+
+        Lazy on purpose: `self.context` is read from the serializer's root,
+        which under `many=True` is only attached after __init__ has run.
+        """
+        return {
+            "banner_uma": BannerUmaSerializer(context=self.context),
+            "banner_support": BannerSupportSerializer(context=self.context),
+            "banner_step_up": BannerStepUpSerializer(context=self.context),
+        }
+
     def to_representation(self, instance):
         # For GET requests, return nested objects
         representation = super().to_representation(instance)
-        if instance.banner_uma:
-            representation["banner_uma"] = BannerUmaSerializer(
-                instance.banner_uma, context=self.context
-            ).data
-        if instance.banner_support:
-            representation["banner_support"] = BannerSupportSerializer(
-                instance.banner_support, context=self.context
-            ).data
-        if instance.banner_step_up:
-            representation["banner_step_up"] = BannerStepUpSerializer(
-                instance.banner_step_up, context=self.context
-            ).data
+        for field, nested in self._nested_serializers.items():
+            banner = getattr(instance, field)
+            if banner:
+                representation[field] = nested.to_representation(banner)
         return representation
 
     TARGET_FIELDS = ("banner_uma", "banner_support", "banner_step_up")

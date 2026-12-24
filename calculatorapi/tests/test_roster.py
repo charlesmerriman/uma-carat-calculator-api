@@ -168,9 +168,30 @@ class ImportTests(RosterFixture):
 
 
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class ImportLimitTests(RosterFixture):
+    """The two imports are limited per account, each on its own count. An empty
+    body is refused by the view (400), so what reaches the limit is cheap."""
+
+    ROUTES = ("/roster/import", "/trained-umas/import")
+
+    def test_each_import_has_its_own_limit(self):
+        for route in self.ROUTES:
+            for _ in range(30):
+                self.assertNotEqual(self.client.post(route, [], format="json").status_code, 429, route)
+            self.assertEqual(self.client.post(route, [], format="json").status_code, 429, route)
+
+    def test_another_account_and_the_grids_are_not_held_up(self):
+        for _ in range(31):
+            self.client.post("/roster/import", [], format="json")
+        rival, _ = auth_client(make_user("rival"))
+        self.assertNotEqual(rival.post("/roster/import", [], format="json").status_code, 429)
+        self.assertEqual(self.client.get("/roster").status_code, 200)
+        self.assertEqual(self.client.patch("/roster", {"umas": []}, format="json").status_code, 200)
+
+
 class HintLevelTests(RosterFixture):
     """An imported uma's hint levels reach the player as {skill game id: level},
-    read out of game_data's skill_data_array (Daptrius, board, 2026-11-17)."""
+    read out of game_data's skill_data_array (team board, 2026-11-17)."""
 
     def import_hints(self, hints):
         self.run_import(umas=[{"uma": self.oguri.id, "stars": 3, "talent_level": 5,

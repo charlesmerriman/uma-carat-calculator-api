@@ -2,6 +2,7 @@
 
 import datetime
 from io import StringIO
+from unittest import mock
 
 from django.core.management import call_command
 from rest_framework.authtoken.models import Token
@@ -64,12 +65,22 @@ class PurgeUserPiiTests(CalculatorTestCase):
         self.assertTrue(Token.objects.filter(key=staff_token.key).exists())
 
     def test_purge_preserves_saved_plans(self):
-        """Plans stay in the database — the accounts just become unreachable."""
+        """The purge blanks who someone is, not what they planned."""
         timeline = make_timeline()
         banner = BannerUma.objects.create(name='B', banner_timeline=timeline)
         UserPlannedBanner.objects.create(user=self.user, banner_uma=banner, number_of_pulls=10)
         self._run()
         self.assertEqual(UserPlannedBanner.objects.filter(user=self.user).count(), 1)
+
+    def test_the_prompt_says_a_linked_account_can_sign_in_again(self):
+        """It used to promise that nobody could, which a linked provider makes
+        untrue (test_social_users_survive_purge)."""
+        out = StringIO()
+        with mock.patch('builtins.input', return_value='no'):
+            call_command('purge_user_pii', stdout=out)
+        self.assertIn('can sign in again, to the same account', out.getvalue())
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'olduser@test.com')
 
     def test_purge_is_idempotent(self):
         self._run()
@@ -91,12 +102,11 @@ class PurgeUserPiiTests(CalculatorTestCase):
     def test_include_patreon_blanks_supporter_emails(self):
         supporter = PatreonSupporter.objects.create(
             display_name='Rhondal', email='rtibplays@gmail.com',
-            is_public=True, patron_since=datetime.date(2025, 1, 1))
+            patron_since=datetime.date(2025, 1, 1))
         self._run(include_patreon=True)
         supporter.refresh_from_db()
         self.assertEqual(supporter.email, '')
-        # Blanked, not deleted — the thank-you list and its consent survive.
-        self.assertTrue(supporter.is_public)
+        # Blanked, not deleted: the rest of the row survives.
         self.assertEqual(supporter.patron_since, datetime.date(2025, 1, 1))
 
     def test_include_patreon_dry_run_changes_nothing(self):
@@ -126,4 +136,5 @@ class PurgeUserPiiTests(CalculatorTestCase):
             user=social_user, provider='google', subject_id='SUB-XYZ')
         self._run()
         self.assertTrue(SocialAccount.objects.filter(pk=link.pk).exists())
+        self.assertTrue(CustomUser.objects.get(pk=social_user.pk).is_active)
         self.assertEqual(SocialAccount.objects.get(pk=link.pk).user_id, social_user.pk)

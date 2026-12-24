@@ -66,7 +66,8 @@ SECTIONS = (
     Section("site", ("SitePage", "FaqCategory", "ChangelogEntry", "PatreonTier")),
     Section("people", (
         "CustomUser", "SocialAccount", "PatreonSupporter",
-        "Plan", "IncomeProfile", "UserPlannedBanner", "UserPlannedPurchase", "UserStepUpSelection",
+        "Plan", "IncomeProfile", "UserPlannedBanner", "UserPlannedPurchase", "UserCampaignNote",
+        "UserStepUpSelection",
         "GalleryPost", "GalleryComment", "GalleryReport", "BlockedTerm",
     )),
     Section("history", ("GameDataVersion",), always=True),

@@ -17,7 +17,8 @@ WHAT THE PREVIEW SAYS (owner, 2026-10-24, guide-visuals-plan-2.md release D)
 - A Public guide (guide_access.open_to_everyone): the facts only, never the
   guide's prose. Its style ranking, its stat targets
   (the "everyone" row, else the first) and the course; the picture says the
-  same over the event's art.
+  same over the event's art, and shows its three highest rated umas
+  (top_umas, 2026-12-23).
 - A Supporters guide, a Private one, or an event with no guide yet: the
   event alone (its name, course and dates), so a pasted link never gives
   away what is kept for supporters (guide-visibility-plan.md).
@@ -62,6 +63,8 @@ RANKING_WORDS = {
 # The marks as the description writes them; the picture has its own (guide_preview.py).
 TEXT_MARKS = {">>": "≫", ">": ">", ">=": "≥", "=": "="}
 STAT_LABELS = (("speed", "Speed"), ("stamina", "Stamina"), ("power", "Power"), ("guts", "Guts"), ("wit", "Wit"))
+# How many of an open guide's umas its picture shows.
+TOP_UMAS = 3
 # A course value the admin leaves unknown.
 UNKNOWN = {"", "tbd"}
 
@@ -84,12 +87,12 @@ def _default_context():
         "description": SITE_DESCRIPTION,
         "share_url": _site("/app/pvp"),
         "app_url": _site("/app/pvp"),
-        "image_url": _site("/social-card.png"),
+        "image_url": _site("/site-card.png"),
         "image_type": "image/png",
-        "image_width": 512,
-        "image_height": 512,
-        "image_alt": "The Uma Musume Carat Calculator umagon mascot.",
-        "twitter_card": "summary",
+        "image_width": 1200,
+        "image_height": 630,
+        "image_alt": "The Uma Carat Calculator name beside its umagon mascot.",
+        "twitter_card": "summary_large_image",
         "open_label": OPEN_LABEL,
     }
 
@@ -183,6 +186,27 @@ def stat_rows(guide):
     return pairs, len(rows) - 1
 
 
+def top_umas(guide):
+    """The guide's TOP_UMAS highest rated umas, best first, each once (she may
+    be rated under several styles). For an OPEN guide only: _facts asks.
+
+    Ratings tie often, so a tie goes to the style the guide ranks higher (the
+    ranking is on the same picture), then to the guide's own order. An uma
+    with no picture yet is left out, and nobody takes her place: the fourth
+    isn't one of the three.
+    """
+    steps = ranking_steps(guide.style_ranking)
+    ranks = {}
+    for place, (_, _, style) in enumerate(steps):
+        ranks.setdefault(style, place)
+    rows = sorted(
+        guide.uma_recommendations.select_related("uma"),
+        key=lambda row: (-row.stars, ranks.get(row.style, len(steps)), row.order, row.id),
+    )
+    best = list({row.uma_id: row.uma for row in rows}.values())[:TOP_UMAS]
+    return tuple(uma for uma in best if uma.portrait_layers or uma.portrait)
+
+
 def _day(moment):
     """2026/10/31: the site's date format (formatDate), in UTC."""
     return f"{moment.year}/{moment.month}/{moment.day}"
@@ -223,7 +247,7 @@ def _facts(kind, event):
     stats, _ = stat_rows(guide)
     card = guide_preview.Card(
         strip=short_name(kind, event), headline=title, course=course_line(event),
-        ranking=ranking_steps(guide.style_ranking), stats=stats, art=art,
+        ranking=ranking_steps(guide.style_ranking), stats=stats, umas=top_umas(guide), art=art,
     )
     return guide, card
 

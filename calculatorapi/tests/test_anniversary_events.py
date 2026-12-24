@@ -154,7 +154,7 @@ class AnniversaryEventApiTests(CalculatorTestCase):
         set_part_3(django_apps, None)
         pack.refresh_from_db()
         self.assertEqual(pack.opens_with_part, 3)
-        # Daptrius's one exception sells it with Part 2.
+        # The one exception a teammate named sells it with Part 2.
         self.assertIsNone(exception.products.get().opens_with_part)
         self.assertIsNone(new_year.products.get().opens_with_part)
         self.assertIsNone(no_part_3.products.get().opens_with_part)

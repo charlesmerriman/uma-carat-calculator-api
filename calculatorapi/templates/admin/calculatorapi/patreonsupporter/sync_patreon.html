@@ -30,15 +30,13 @@ what to do about supporters Patreon no longer returns.
   <div class="module">
     <p>
       Fetches the current member list straight from Patreon &mdash; no file to download or
-      upload. Only each patron&rsquo;s <strong>name, tier, status and pledge start
-      date</strong> are requested; email addresses and postal addresses are behind
-      permissions this connection does not hold, so they are never sent.
+      upload. Only each patron&rsquo;s <strong>name, email, tier, status and pledge start
+      date</strong> are requested. The email is stored so you can tell two supporters apart,
+      and only this admin shows it. Postal addresses are never requested.
     </p>
     <p>
-      <strong>This never publishes a name.</strong> New supporters are added counted
-      anonymously, and an existing supporter&rsquo;s &ldquo;Show name publicly&rdquo;
-      setting is left exactly as you set it. Publishing is always a separate, deliberate
-      tick on the supporters list.
+      <strong>This never publishes a name.</strong> The home page lists a supporter only by
+      the display name they set on their own account, and only while they leave that switch on.
     </p>
     {% if last_synced_at %}
       <p class="meta">Last synced {{ last_synced_at }}.</p>

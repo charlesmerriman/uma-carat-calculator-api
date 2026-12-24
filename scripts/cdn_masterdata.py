@@ -30,7 +30,7 @@ HOW THE CDN IS LAID OUT (checked against the live CDN, 2026-11-27):
   it). Varints are big-endian 7-bit groups, high bit set on every byte but the
   last.
 
-JP (Daptrius's recipe, verified against the live CDN 2026-12-01): the same
+JP (a teammate's recipe, verified against the live CDN 2026-12-01): the same
 manifests, names and walk, on another host (JP_CDN_BASE), with one difference
 at the top. A JP build is named by a TOKEN, `<build>:<base64>`, which the
 game's API hands the client (10021500:TRxCkLAWpLLM). The base64 decodes to the
@@ -39,7 +39,7 @@ and its 8-byte checksum (the last eight), so the root is an ordinary object:
   {JP_CDN_BASE}/resources/Manifest/XX/<asset_name(checksum, length, b"root")>
 A build number alone can't be turned into a URL, so JP can't be scanned the
 way Global is: the current token is read from uma.moe (JP_TOKEN_URL), a
-community site that tracks it (Daptrius's pointer). A wrong or stale token
+community site that tracks it (a teammate's pointer). A wrong or stale token
 can't sneak bad data in: it names no object, or the root's length disagrees.
 
 WHAT "VERSION" MEANS: the CDN has no listing and nothing on it says which
@@ -349,7 +349,7 @@ def scan(start, count, session=None, step=1):
 
     The default tries EVERY number, which is what a person checking a range by
     hand wants. The daily check passes step=5: Global's versions end in 0 or,
-    rarely, 5 (Daptrius, 2026-12-10; every number from 10008781 to 10009010 has
+    rarely, 5 (a teammate, 2026-12-10; every number from 10008781 to 10009010 has
     been tried and nothing else answered), so the same number of requests looks
     five times further ahead. With a step, `start` must itself be a number that
     can exist, or every probe lands between versions and finds nothing."""

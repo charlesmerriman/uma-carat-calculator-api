@@ -108,6 +108,7 @@ from .models import (
     SocialAccount,
     AnniversaryEvent, AnniversaryEventBanner, AnniversaryEventProduct,
     UserPlannedPurchase,
+    UserCampaignNote,
     UserStepUpSelection,
     CalculationConstants,
     PatreonTier, PatreonSupporter, PatreonCredentials,
@@ -915,9 +916,9 @@ def _condition_html(condition):
 
 
 class OnGlobalFilter(admin.SimpleListFilter):
-    """Skills by whether a player may be shown them. The rule is SkillQuerySet's;
+    """Skills by whether Global has them. The rule is SkillQuerySet's;
     the `availability` filter beside it says where the game has each one."""
-    title = "shown to players"
+    title = "on Global"
     parameter_name = "on_global"
 
     def lookups(self, request, model_admin):
@@ -1276,7 +1277,7 @@ class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
             ),
         }),
         # Two rows, so each start sits over the other and each end beside its
-        # start (Daptrius, 2026-12-04); the site's editor draws the rows too
+        # start (a teammate, 2026-12-04); the site's editor draws the rows too
         # (site_admin/engine.py, "row_starts").
         ("Dates from the game", {"fields": (
             ("global_start_at", "global_end_at", "global_claim_end_at"),
@@ -1440,7 +1441,7 @@ class EventKindAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         (None, {"fields": ("name", "slug", "order", "image", "image_preview", "pictures_show")}),
         ("Rules", {
             "fields": ("date_source", "prediction_anchor", "schedule"),
-            "description": "How this kind's events are dated. Nothing reads these yet.",
+            "description": "How this kind's events are dated. Changing one moves the predicted dates of its events.",
         }),
     )
 
@@ -2106,6 +2107,22 @@ class UserPlannedPurchaseAdmin(ModelAdmin):
         return obj.target_uma or obj.target_support or "—"
 
 
+@admin.register(UserCampaignNote)
+class UserCampaignNoteAdmin(ModelAdmin):
+    """Whose note, on which campaign, and never what it says: the text is the
+    owner's private writing, kept off this page like a planned banner's note.
+    So there is nothing to add here either, only a row to delete."""
+    list_display = ("user", "income_profile", "anniversary_event")
+    list_filter = ("anniversary_event",)
+    list_select_related = ("user", "income_profile__user", "anniversary_event")
+    search_fields = ("user__username",)
+    raw_id_fields = ("user", "income_profile")
+    exclude = ("note",)
+
+    def has_add_permission(self, request):
+        return False
+
+
 @admin.register(UserStepUpSelection)
 class UserStepUpSelectionAdmin(ModelAdmin):
     """Read-mostly: users own these, and the app writes them through
@@ -2197,7 +2214,8 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "The Select Step-Up cost ladder. The five step costs repeat every "
                 "five steps, so they describe a ladder of any length. The target "
                 "rate is DERIVED from the pool size (~3% total rate across 10 "
-                "selected cards) — it is not an independent dial."
+                "selected cards), so it is not an independent dial. The maximum "
+                "number of rounds is not used by the site today."
             ),
             "fields": (
                 "step_up_cost_step_1",
@@ -2312,10 +2330,8 @@ class PatreonTierAdmin(ModelAdmin):
 class PatreonSupporterAdmin(ModelAdmin):
     """The public thank-you list.
 
-    The important column here is "Show name publicly", which is off by default
-    and is the only thing that puts a name on the website. It is `list_editable`
-    so the whole list can be reviewed and cleared in one pass, and it is the one
-    field the CSV importer will never touch.
+    Nothing here puts a name on the website: the home page's list uses only the
+    display name a supporter set on their own account.
 
     `email` is shown here and NOWHERE else. It is what distinguishes two rows
     whose display names collide, or the old and new row left behind when a
@@ -2336,9 +2352,7 @@ class PatreonSupporterAdmin(ModelAdmin):
 
     # No "Show name publicly" column: the supporter list names people only by
     # the display name they set on their own account (Henry, 2026-12-11,
-    # notes/supporter-names-plan.md), so `is_public` decides nothing and an
-    # editor must not be offered a box that does nothing. The column itself is
-    # dropped in a later release.
+    # notes/supporter-names-plan.md), so there is no consent box to tick.
     list_display = (
         "display_name", "email", "tier", "is_active",
         "has_website_account", "patron_since",
@@ -2433,7 +2447,7 @@ class PatreonSupporterAdmin(ModelAdmin):
                             f"Imported {len(rows)} row(s): "
                             f"{len(summary['created'])} added, "
                             f"{len(summary['deactivated'])} deactivated. "
-                            "No names were published — tick 'Show name publicly' to do that.",
+                            "The home page lists a supporter only by the display name on their own account.",
                         )
         else:
             form = PatreonCsvImportForm()
@@ -2499,7 +2513,7 @@ class PatreonSupporterAdmin(ModelAdmin):
                             f"Synced {len(rows)} member(s) from Patreon: "
                             f"{len(summary['created'])} added, "
                             f"{len(summary['deactivated'])} deactivated. "
-                            "No names were published — tick 'Show name publicly' to do that.",
+                            "The home page lists a supporter only by the display name on their own account.",
                         )
         else:
             form = PatreonSyncForm()
@@ -2527,7 +2541,8 @@ class PatreonSupporterAdmin(ModelAdmin):
 
 @admin.register(SitePage)
 class SitePageAdmin(ModelAdmin):
-    """The prose pages: About and the carat income guide.
+    """The prose pages: About, and the carat income guide, which no page shows
+    any more.
 
     CHANGE ONLY. A page exists because the frontend has a route for it, and a
     route is code, so there is nothing an editor could add here that would
@@ -2551,7 +2566,8 @@ class SitePageAdmin(ModelAdmin):
                 "keep seeing the old text until the site is rebuilt, so when you "
                 "are done editing for the day press \"Rebuild website\" on the "
                 "Pages list. Terms and the Privacy Policy are not here on purpose: "
-                "they describe what the site does, so they change with the code."
+                "they describe what the site does, so they change with the code. "
+                "The carat income guide is no longer shown anywhere on the site."
             ),
             "fields": ("slug", "title", "meta_description"),
         }),

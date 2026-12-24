@@ -5,6 +5,7 @@ PUT    /pvp-runs/<kind>/<event_id>/day/<d>/ticket/<t>   write one ticket whole (
 DELETE /pvp-runs/<kind>/<event_id>/day/<d>/ticket/<t>   clear it.
 PUT    /pvp-runs/<kind>/<event_id>/final                write the final whole (CM only).
 DELETE /pvp-runs/<kind>/<event_id>/final                clear it.
+PUT    /pvp-runs/<kind>/<event_id>/slots                write or clear many slots, all or nothing.
 
 All IsAuthenticated, and account only by design: a guest sees a sign-in card
 in the CM Runs view and never calls these. A run is addressed by its slot, not
@@ -15,7 +16,8 @@ A run on the wire (catalogue ids only; the client draws them from
 GET /pvp-catalogue):
 
     {kind: "cm" | "loh", event, stage: "day" | "final", day, ticket,
-     finals_group: "" | "A" | "B", placement: null | 1..3 (LoH: 1..1,000,000), note, skipped, team,
+     finals_group: "" | "A" | "B", finals_league: "" | "graded" | "open" (a CM final only),
+     placement: null | 1..3 (LoH: 1..1,000,000), note, skipped, team,
      runners: [{position, uma, style, is_debuffer, trained_uma}],
      races: [{race, winner, places: [{position, place, loss_reason}], lost_to, lost_to_style}],
      updated_at}
@@ -30,10 +32,25 @@ a CM, 1st to 12th in a LoH (PVP_RACE_RUNNERS; a LoH's points come from them,
 on the client); `lost_to` is the uma that won a loss, or null. A race in a PUT that
 leaves either key out KEEPS what is stored for it, so a tab still on an older
 build never wipes places another device logged (notes/cm-runs-plan-2.md, "Ship
-between events": this is what lets them ship during an event).
+between events": this is what lets them ship during an event). `finals_league`
+left out is kept for the same reason; "" clears it.
 
 An unknown kind, event, day or ticket is a 404; a refused write is a 400 with
 {"error": "<one sentence for the player>"}, shown as a toast.
+
+THE BULK ROUTE (pvp_run_slots) is the single routes in a list, for the clicks
+that change many tickets at once ("Use Team 1 for all of them", "Clear them",
+their Undo, the replay import's Save): one request where there were up to 30.
+Its body is
+
+    {slots: [{stage: "day", day, ticket, run: {a PUT body} | null}, {stage: "final", run: ...}]}
+
+where `run: null` clears the slot (Undo puts back "nothing was here"). Every
+`run` is read by the same _RunInput and saved by the same pvp_runs code as a
+single PUT, in list order, inside one transaction: if any slot is refused
+NOTHING is saved, and the 400 is the single route's {"error": ...} plus
+`slot: {stage, day, ticket}`, the one that was refused. The answer is the
+event's runs afterwards, exactly what GET /pvp-runs/<kind>/<event_id> returns.
 """
 
 from rest_framework import permissions, serializers, status
@@ -48,6 +65,8 @@ from calculatorapi.models import (
     PVP_RUN_RACES,
     PVP_TEAM_SIZE,
     PvpFinalsGroup,
+    PvpFinalsLeague,
+    PvpRunStage,
 )
 from calculatorapi.views.pvp_team import _MEMBER_STYLES, _first_error
 
@@ -90,6 +109,10 @@ class _RunInput(serializers.Serializer):  # pylint: disable=abstract-method
     finals_group = serializers.ChoiceField(
         choices=PvpFinalsGroup.choices, allow_blank=True, required=False, default=""
     )
+    # Left out = kept as stored (no default, so the key stays absent).
+    finals_league = serializers.ChoiceField(
+        choices=PvpFinalsLeague.choices, allow_blank=True, required=False
+    )
     placement = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
     note = serializers.CharField(
         max_length=PVP_RUN_NOTE_MAX_LENGTH, allow_blank=True, required=False, default=""
@@ -108,7 +131,44 @@ class _RunInput(serializers.Serializer):  # pylint: disable=abstract-method
         return runners
 
 
+class _SlotInput(serializers.Serializer):  # pylint: disable=abstract-method
+    """One entry of a bulk write: which slot, and what to do there. `run` is
+    kept as sent (JSONField reads nothing into it): the view hands it to
+    _RunInput untouched, so it is validated as a single PUT's body is."""
+    stage = serializers.ChoiceField(choices=PvpRunStage.choices)
+    # Both set for a day's ticket; both left out (or null) for the final.
+    day = serializers.IntegerField(allow_null=True, required=False, default=None)
+    ticket = serializers.IntegerField(allow_null=True, required=False, default=None)
+    # Required, so a forgotten key can never read as "clear this ticket".
+    run = serializers.JSONField(allow_null=True)
+
+    def validate(self, attrs):
+        is_final = attrs["stage"] == PvpRunStage.FINAL
+        if (attrs["day"] is None) != is_final or (attrs["ticket"] is None) != is_final:
+            raise serializers.ValidationError(
+                "A day's ticket names its day and its ticket, and the final names neither."
+            )
+        return attrs
+
+
+class _BulkInput(serializers.Serializer):  # pylint: disable=abstract-method
+    """The bulk write's envelope: a list of entries, capped. The entries are
+    read one at a time by the view (_SlotInput, then _RunInput), so a refusal
+    can say which slot it was about."""
+    slots = serializers.ListField(
+        child=serializers.DictField(),
+        max_length=pvp_runs.BULK_SLOT_CAP,
+        error_messages={"max_length": "One save takes up to {max_length} tickets."},
+    )
+
+
 # ── Output ───────────────────────────────────────────────────────────────────
+
+def _slot_out(day, ticket):
+    """A slot as a bulk refusal names it: the three keys a run carries."""
+    stage = PvpRunStage.FINAL if day is None else PvpRunStage.DAY
+    return {"stage": stage.value, "day": day, "ticket": ticket}
+
 
 def serialize_run(run):
     """One run on the wire. Reads `runners` and `races` through whatever the
@@ -120,6 +180,7 @@ def serialize_run(run):
         "day": run.day,
         "ticket": run.ticket,
         "finals_group": run.finals_group,
+        "finals_league": run.finals_league,
         "placement": run.placement,
         "note": run.note,
         "skipped": run.skipped,
@@ -212,3 +273,57 @@ def pvp_run_ticket(request, kind, event_id, day, ticket):
 @permission_classes([permissions.IsAuthenticated])
 def pvp_run_final(request, kind, event_id):
     return _write_or_clear(request, kind, event_id)
+
+
+def _read_slots(entries):
+    """A bulk body's entries as pvp_runs.write_slots takes them: a list of
+    (day, ticket, data), with `data` None for a clear. Returns (writes, None),
+    or (None, the 400's body) for the first entry that can't be read.
+
+    Every entry is read before the database is touched. Each `run` goes
+    through _RunInput, the single route's own serializer, so a body is held to
+    the same bounds here as there."""
+    writes = []
+    for entry in entries:
+        slot = _SlotInput(data=entry)
+        if not slot.is_valid():
+            return None, {"error": _first_error(slot.errors)}
+        day, ticket, body = (slot.validated_data[key] for key in ("day", "ticket", "run"))
+        data = None
+        if body is not None:
+            payload = _RunInput(data=body)
+            if not payload.is_valid():
+                return None, {"error": _first_error(payload.errors), "slot": _slot_out(day, ticket)}
+            data = payload.validated_data
+        writes.append((day, ticket, data))
+    return writes, None
+
+
+@api_view(["PUT"])
+@permission_classes([permissions.IsAuthenticated])
+def pvp_run_slots(request, kind, event_id):
+    """Write or clear many slots of one event in one request, all or nothing
+    (the module docstring, "THE BULK ROUTE")."""
+    envelope = _BulkInput(data=request.data)
+    if not envelope.is_valid():
+        return Response({"error": _first_error(envelope.errors)}, status=status.HTTP_400_BAD_REQUEST)
+    writes, refused = _read_slots(envelope.validated_data["slots"])
+    if refused is not None:
+        return Response(refused, status=status.HTTP_400_BAD_REQUEST)
+
+    # The refusals are caught HERE, after write_slots has let its transaction
+    # roll back (pvp_runs.write_slots says why that matters).
+    try:
+        runs = pvp_runs.write_slots(request.user, kind, event_id, writes)
+    except pvp_runs.SlotRefused as refusal:
+        return Response(
+            {"error": str(refusal), "slot": _slot_out(refusal.day, refusal.ticket)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    except pvp_runs.NoSuchSlot:
+        return Response(_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+    # Every refused ticket is a SlotRefused by now, so this one can only be
+    # the event lookup's: no such event.
+    except pvp_teams.TeamRefused as refusal:
+        return Response({"error": str(refusal)}, status=status.HTTP_404_NOT_FOUND)
+    return Response([serialize_run(run) for run in runs])

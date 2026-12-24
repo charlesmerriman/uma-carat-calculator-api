@@ -3,7 +3,7 @@ The course map's two admin buttons, both on the Race courses page, both
 "preview first, apply on a second click" like the Patreon import.
 
 "IMPORT COURSES" takes the bundle scripts/build_course_bundle.py builds from
-Daptrius's zips: every course's record and a screen-ready path. It creates and
+a teammate's zips: every course's record and a screen-ready path. It creates and
 updates RaceCourse rows and never links an event. A re-import keeps what an
 editor chose (a swapped path, a hidden map, the lap layout) and never deletes
 a row: a course missing from the bundle is listed, not removed.
@@ -55,7 +55,7 @@ GAME_FIELDS = (
 class CourseBundleImportForm(forms.Form):
     bundle = forms.FileField(
         label="Course bundle",
-        help_text="The .json file scripts/build_course_bundle.py writes from Daptrius's Data folder.",
+        help_text="The .json file scripts/build_course_bundle.py writes from the Data zips.",
     )
     dry_run = forms.BooleanField(
         required=False, initial=True, label="Preview only (don't save)",

@@ -32,6 +32,93 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: compact-timeline
+  date: 2026-12-24
+  title: "A compact Timeline, and quicker banner boxes"
+  version: "v2.40"
+  changes:
+    - added: "The Timeline has a compact view. Each banner becomes one short row with its dates, umas, cards, free pulls and Stage button. Press the arrow for the full card."
+    - changed: "The boxes under a banner open the same quick buttons as # Pulls: free pulls left, pulled so far, tickets and daily paid pulls. Update to today is easier to spot."
+    - changed: "Legend Races lists only the daily races now. The limited-time events are on the Timeline, with their own box in its filter."
+    - changed: "Where and Collection moved to the top of the Encyclopedia, since they apply to more than one list. Sort is on the left everywhere."
+    - fixed: "Evolved skills are readable again, in the game's own pink."
+    - fixed: "Pictures made in Firefox should come out whole, with every face, the text and the background. If yours doesn't, let us know."
+
+- key: results-pictures-notes-and-filters
+  date: 2026-12-23
+  title: "Results pictures, notes on your selectors, and better filters"
+  version: "v2.39"
+  changes:
+    - added: "Introducing results pictures. Your whole Champions Meeting or League of Heroes in one image, ready to post."
+    - added: "Press Share picture on CM Runs or LoH Runs to get your win rate or points, how each uma did, and every ticket. A crown marks the uma who won your Finals, and a Group A title colors the Finals box if you've picked your league, Graded or Open, in the Finals log. League of Heroes has a short version too."
+    - added: "The Selectors page has a Share picture button as well: one card per campaign, with your picks and your step-up picks."
+    - added: "Write a note on each campaign on the Selectors page. Only you see it, unless you add your notes to a picture or a plan you post."
+    - added: "Plans you post in the Library can include your selectors and packs, and what you hold now: carats, tickets, shards and crystals. Both are off until you tick them."
+    - added: "Won your Champions Meeting Finals? Show it on your gallery post, with the uma who won. You can also show how many races each of your umas won."
+    - added: "Banner rows can track the free pulls you have left and limit your daily paid pulls. Update to today fills in both."
+    - added: "Banner odds can count the copies you already own."
+    - added: "PvP guides list what changed and when. Each guide's list starts with its next edit."
+    - added: "The PvP Gallery can be filtered by support card, running styles, supporters' teams and Finals winners, all at once. Like one uma's deck? Copy it to your own team."
+    - added: "Encyclopedia filters are out in the open and go deeper. Pick several at once, filter umas by growth and cards by effect, gold skill or release year, then share the list with a link."
+    - added: "Those same filters and a sort now help you pick cards and umas for a PvP team or a selector."
+    - added: "Search boxes find a character by her nickname."
+    - changed: "Every share picture is easier to read, with bigger text and the site's address at the bottom. Pull plans have larger art, names and pull counts, and carats below zero show in red. Long uma names fit on team pictures."
+    - changed: "Aces keep their whole ears on the Team Trials picture (early access)."
+    - changed: "Links to the site look better on Discord and X. Banner art is larger, a banner with no art shows its umas and cards, and a public PvP guide shows its top three umas."
+    - changed: "The Timeline's filter is a list of checkboxes now. Show any mix of banners, races, scenarios, campaigns and events, including some that were hidden before."
+    - changed: "Already pulled is now called Pulled so far, and changing it keeps your total the same. There's a Last pity button next to Next pity."
+    - changed: "On phones and tablets, banner lists open from the bottom of the screen with each banner's art and start date. Tablets show a banner's carats and pulls on one line. The pulls box leaves out tickets or paid pulls if you don't use them."
+    - changed: "The PvP event list is grouped by scenario, and past events run in date order. Event art shows in full on phones. A guide in early access tells you if it's still being updated."
+    - changed: "The course map's top row is tidier: strip, track, color and shape moved into its Layers menu. A skill that can only fire at one spot, like My True Strength, shows a single mark there."
+    - changed: "Team Trials (early access) shows the gold skills of cards that aren't out yet. Press one for its details."
+    - changed: "Rankings count pulls people have already made on a live banner."
+    - changed: "The Privacy Policy covers what you can now choose to share."
+    - fixed: "Pictures made on an iPhone or iPad show their art again, and take seconds instead of minutes."
+    - fixed: "Odds on a banner you've already pulled on count every exchange you've earned. At 350 pulled with 250 to go, a max limit break reads 56%, not 29%."
+    - fixed: "The course map's Skills list leaves out skills that can never fire on that course. Others no longer fire before their first requirement is met, so some start later and rank differently."
+    - fixed: "Skills that fire as the late race starts rank the same at every distance. Recovery skills that fire then no longer claim to heal in time."
+    - fixed: "Privacy links no longer end up at the bottom of a plan or team picture."
+
+- key: umadump-watch
+  date: 2026-12-22
+  title: "Umadump saves for you, and Team Trials over recent matches"
+  version: "v2.38"
+  changes:
+    - added: "Use umadump? Pick its folder once and the site takes it from there."
+    - added: "Start it under Umadump in your profile menu, in Chrome or Edge on a computer. While you have any calculator page open, new CM races save themselves, and your Collection keeps up with the veterans you train and the cards you pull. Collection changes wait for your OK unless you turn off Ask first, and each part has its own switch. It saves Team Trials matches too if you have early access."
+    - added: "Playing on a second game account? The watch pauses and asks you first. Importing another account's files by hand asks before it replaces your Collection."
+    - added: "In the Encyclopedia, a gold skill's popup shows its total SP cost, counting the white skills under it."
+    - changed: "Team Trials (early access) can average all your matches, the last 4 weeks, the last 2, or just this week. Train next starts with your lowest match averages and lists the skills that rarely fire. A planned uma can go straight into a slot, and her parents show the same details as a veteran's. Events and Team Trials are tabs at the top of PvP now."
+    - fixed: "The Team Trials buttons no longer cover your Team Rank, and the Weekly log fits without scrolling sideways on tablets and computers."
+    - fixed: "Banner pictures on the Rankings page no longer cover their names."
+    - fixed: "PvP event art fills its card on phones."
+    - fixed: "On the course map, a skill that lasts to the finish now stops at the goal."
+    - changed: "A skill's page lists weaker versions on the left and stronger ones on the right."
+    - changed: "The Privacy Policy covers the umadump watch."
+
+- key: team-trials-testers-notes-and-onyx-soldier
+  date: 2026-12-21
+  title: "Team Trials from the testers' notes, and Symboli Kris S [Onyx Soldier]"
+  version: "v2.37"
+  changes:
+    - added: "Team Trials (early access) took in the testers' notes. Plan an uma from a list of Global umas and those due within six months, sorted by one aptitude at a time. Cards show their gold skills, in the picker and in your planned decks, and can be limited to Global or to her release. Parents can come from your in-game favorites, with their icons, memos and how each one changes affinity."
+    - changed: "Race pages line up runner by runner with a base score, the Ace's 10% sits with the other bonuses, and skills that fire in under half your matches show in red. Train next shows who holds each weak slot and ranks your last match by match averages. Make active swaps a trained plan for her veteran, you can write a note on any uma or week, the share picture shows your class, and dark themes get a night look."
+    - added: "Symboli Kris S [Onyx Soldier] is here with her skills, and Why Your Blossom Blooms Brightest is on the Timeline."
+    - added: "Champion Class supporters show with their favorite uma in the supporter list on the home page."
+    - fixed: "On phones, tapping a search box or dropdown in Team Trials or the PvP pickers no longer zooms the page in."
+    - changed: 'CM Runs: "Why she lost" lists only the reasons we can explain.'
+    - changed: "The planner loads a little faster when you're signed in."
+
+- key: course-map-strip-and-team-trials-planning
+  date: 2026-12-17
+  title: "A strip for the stuck course map on phones, and more Team Trials planning"
+  version: "v2.36"
+  changes:
+    - added: "Team Trials (early access) got a big round: plan a runner's retrain with her deck, her parents, the letters she starts with and her affinity, read a whole folder of match files for averages and skill fire rates, open each race on its own page, and see the game's own ACE, MVP and portrait art."
+    - changed: "On a phone, the course map stuck to the top can show the strip as well as the track. A skill's popup no longer covers it, and a long one scrolls."
+    - fixed: "PvP guides: the marks between styles in the style ranking are easier to see, and the selected style no longer looks cut off."
+    - changed: "One more skill condition reads in plain words now."
+
 - key: team-trials-and-pvp-new-look
   date: 2026-12-15
   title: "The Team Trials planner, a new look for PvP guides, and saved posts"

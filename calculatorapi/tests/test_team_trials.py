@@ -626,6 +626,25 @@ class WeekLogTests(WeekFixture):
             {"class_name": "", "races_won": None, "matches": 1, "top_uma": None, "ended": ""},
         )
 
+    def test_a_weeks_note_is_saved_kept_by_a_save_without_it_and_cleared(self):
+        """The player's note on the week (notes/team-trials-plan-3.md, T13)."""
+        res = self.put_week(self.LAST_WEEK, note="Swapped the Mile Ace.\nLost Dirt.")
+        self.assertEqual(res.json()["note"], "Swapped the Mile Ace.\nLost Dirt.")
+        # Setting how the week ended (or a page older than the field) leaves the note out.
+        self.put_week(self.LAST_WEEK, ended="stayed")
+        row = TeamTrialsWeek.objects.get()
+        self.assertEqual((row.ended, row.note), ("stayed", "Swapped the Mile Ace.\nLost Dirt."))
+        listed = self.client.get("/team-trials/weeks").json()["weeks"][0]
+        self.assertEqual(listed["note"], "Swapped the Mile Ace.\nLost Dirt.")
+        self.put_week(self.LAST_WEEK, note="")
+        self.assertEqual(TeamTrialsWeek.objects.get().note, "")
+        # A new week left without one starts blank.
+        self.assertEqual(self.put_week(self.THIS_WEEK).json()["note"], "")
+
+    def test_a_weeks_note_is_capped(self):
+        self.assertEqual(self.put_week(self.LAST_WEEK, note="x" * 1001).status_code, 400)
+        self.assertFalse(TeamTrialsWeek.objects.exists())
+
     def test_a_week_is_removed(self):
         self.put_week(self.LAST_WEEK)
         self.assertEqual(self.client.delete(f"/team-trials/weeks/{self.LAST_WEEK}").status_code, 204)

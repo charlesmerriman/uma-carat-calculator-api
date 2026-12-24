@@ -234,9 +234,24 @@ class PlanSharePictureTests(CalculatorTestCase):
             self.picture()
         drawn = render.call_args.args[0]
         self.assertEqual(drawn.headline, "150 pulls on 1 banner")
-        self.assertEqual(drawn.names, "T.M. Opera")
+        self.assertEqual(drawn.names, ("T.M. Opera",))
         for private in ("secret note", "SecretName", "sharer", "My secret plan name"):
             self.assertNotIn(private, f"{drawn.headline} {drawn.names}")
+
+    def test_names_that_do_not_fit_are_counted_instead_of_cut(self):
+        """The list never just stops: it names fewer and counts the rest."""
+        long = [f"Sakura Bakushin O (Sports Festival) + Uma {number}" for number in range(11)]
+        for max_lines in (1, 2):
+            with self.subTest(max_lines=max_lines):
+                lines = plan_preview.names_lines(long, max_lines)
+                self.assertLessEqual(len(lines), max_lines)
+                self.assertEqual(" ".join(lines), f"{', '.join(long[:max_lines])} and {11 - max_lines} more")
+        # One name too long for the line by itself keeps the count after it.
+        line = plan_preview.names_lines(["Matikanetannhauser " * 6, "Oguri Cap"], 1)[0]
+        self.assertTrue(line.endswith("… and 1 more"))
+        # What fits reads as the tags do.
+        self.assertEqual(plan_preview.names_lines(["A", "B", "C", "D"], 1), ["A, B, C and 1 more"])
+        self.assertEqual(plan_preview.names_lines([], 1), [])
 
     def test_an_edited_plan_gets_a_new_address(self):
         before = self.current_version()

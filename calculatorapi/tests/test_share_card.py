@@ -32,3 +32,36 @@ class ShareCardTextTests(CalculatorTestCase):
         self.assertTrue(lines[-1].endswith("…"))
         for line in lines:
             self.assertLessEqual(share_card.text_width(line, 34), 600)
+
+    def test_one_line_cut_short_says_so(self):
+        """wrap() used to end a one-line text at a word with no ellipsis, so a
+        Pull Plan Library post's names read as the whole plan (2026-12-23)."""
+        text = "Narita Brian (Blaze), Symboli Rudolf (Festival), Tokai Teio"
+        lines = share_card.wrap(text, 34, 600, 1)
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].endswith("…"))
+        self.assertEqual(share_card.wrap("Tokai Teio", 34, 600, 1), ["Tokai Teio"])
+
+    def test_a_word_too_wide_for_the_room_is_cut_on_its_own_line(self):
+        lines = share_card.wrap("Matikanetannhauser", 44, 200, 2)
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].endswith("…"))
+        self.assertLessEqual(share_card.text_width(lines[0], 44), 200)
+
+    def test_the_tail_is_never_what_gets_cut(self):
+        text = " ".join(["Narita Brian (Blaze)"] * 12)
+        for max_lines in (1, 2):
+            with self.subTest(max_lines=max_lines):
+                lines = share_card.wrap(text, 34, 600, max_lines, tail=" and 8 more")
+                self.assertEqual(len(lines), max_lines)
+                self.assertTrue(lines[-1].endswith("… and 8 more"))
+                for line in lines:
+                    self.assertLessEqual(share_card.text_width(line, 34), 600)
+
+    def test_a_smaller_size_comes_before_a_cut(self):
+        text = "Nakayama 2000m · Medium · Turf · Right"
+        room = share_card.text_width(text, 28)
+        self.assertEqual(share_card.wrap_shrinking(text, range(32, 25, -1), room, 1), (28, [text]))
+        size, lines = share_card.wrap_shrinking(text, range(32, 25, -1), 200, 1)
+        self.assertEqual(size, 26)
+        self.assertTrue(lines[0].endswith("…"))

@@ -1,7 +1,7 @@
 """
 convert_jp_support_events.py
 
-Writes the support card EVENT skill files the import reads, from Daptrius's
+Writes the support card EVENT skill files the import reads, from a teammate's
 capture of the JP game server (`support_skill_lists.json`, schema_version 1):
 
   scripts/data/master_snapshot/support_events.json   cards global has
@@ -13,14 +13,14 @@ WHY THE SERVER, NOT THE MDB: hints have a clean table in master.mdb
 (single_mode_hint_gain, see extract_master_snapshot.py), but event skills live
 in story-choice data with no usable link back to the card. The game client
 asks the server for each card's list instead (`/support_card/
-get_extend_master_info`), and Daptrius captured those answers on 2026-11-14.
+get_extend_master_info`), and a teammate captured those answers on 2026-11-14.
 Until 2026-11-17 the list came from gametora's card pages
 (fetch_support_events.py, now retired): the site shows no gametora work
-(owner and Daptrius, 2026-11-12), and the capture covers every card gametora
+(owner and a teammate, 2026-11-12), and the capture covers every card gametora
 did, plus the ones it missed.
 
 WHAT IS READ: `card_pools` only, one per card. An empty `skill_ids` means the
-card gives no event skills (Daptrius). `story_lists`, which tie a skill to
+card gives no event skills (the teammate). `story_lists`, which tie a skill to
 the exact event, cover only a few cards and have no column to land in yet, so
 they are ignored. The capture's own caveat holds: these are skills a card CAN
 give, with no hint levels or guarantees.

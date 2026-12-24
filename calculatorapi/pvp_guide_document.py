@@ -31,8 +31,9 @@ site autosaves every couple of seconds while someone types, and PvpGuide is
 NOT in public_payload_cache._IRRELEVANT_MODELS (its visibility feeds
 has_guide and guide_visibility), so a save() would drop the whole
 /calculator-data payload on every autosave, the 2026-09-23 outage's shape.
-Who may read it, the one change the payload cares about, invalidates on
-purpose (pvp_guide_editing.set_visibility). The document carries visibility
+The two changes the payload cares about, who may read it and a flipped
+"under construction", invalidate on purpose (pvp_guide_editing.set_visibility
+and save_document). The document carries visibility
 and tools_public to show them; a save never writes them (DocumentPut has
 neither), only PATCH /pvp-guides/<id> does.
 
@@ -305,29 +306,32 @@ def errors(data):  # pylint: disable=too-many-locals
 
     _deck_errors(data["decks"], add)
 
-    _mention_errors(data, add)
+    found.extend(mention_errors(dict(_texts(data))))
 
     return found
 
 
-
-def _mention_errors(data, add):
-    """[[skill]] and ((uma)) mentions: one query per kind for every name in
-    the document, then each text's own unknown names in its own message (the
-    admin's wording)."""
+def mention_errors(texts):
+    """[[skill]] and ((uma)) mentions that match nothing in `texts` ({path:
+    text}), as [{path, message}]: one query per kind for every name in them,
+    then each text's own unknown names in its own message (the admin's
+    wording). Also what checks a reworded changelog line."""
+    found = []
     checks = (
         (find_skill_mentions, unknown_skill_mentions, mention_error),
         (find_uma_mentions, unknown_uma_mentions, uma_mention_error),
     )
     for find, unknown_of, message in checks:
-        mentions = {path: find(text) for path, text in _texts(data)}
+        mentions = {path: find(text) for path, text in texts.items()}
         unknown = {name.casefold() for name in unknown_of({n for names in mentions.values() for n in names})}
         if not unknown:
             continue
         for path, names in mentions.items():
             bad = [name for name in names if name.casefold() in unknown]
             if bad:
-                add(path, message(list(dict.fromkeys(bad))))
+                found.append({"path": path, "message": message(list(dict.fromkeys(bad)))})
+    return found
+
 
 def _deck_errors(decks, add):
     """The deck rules: a known card, a card or a note, a limit break only on a

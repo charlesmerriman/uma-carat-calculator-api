@@ -1,10 +1,8 @@
 // Paste this entire file into the dbdiagram.io DBML editor.
-// Generated 2026-09-10 from current Django 6.0 model definitions, without database access.
-// Updated 2026-09-13 for migrations 0054-0055: SocialAccount.avatar_url, CustomUser.display_name and avatar_uma_id.
-// Updated 2026-10-13 for 0084: the nine PvP guide tables in, ChampionsMeetingUmaRecommendation out. Table counts below predate it
-// (and the Skill tables, which were never added here).
-// Updated 2026-12-03 for 0166: BannerTimeline's four relative-offset columns.
-// 35 application models + 3 automatic join tables + 7 framework tables = 45 tables.
+// Generated 2026-09-10 from the Django model definitions, without database access; hand-updated since.
+// Last checked against every model 2026-12-21, at migration 0187.
+// Covers the application models, their automatic join tables and the framework tables.
+// It describes the models, not the physical production tables, which still hold the columns retired in 0184 to 0186.
 // Physical PostgreSQL table/column names; aliases are the Django model names.
 // PostgreSQL types are used; local development may use SQLite.
 // Django defaults, choices, validators and on_delete behavior are application rules,
@@ -16,7 +14,7 @@
 
 Project UmaMusumeCalculator {
   database_type: 'PostgreSQL'
-  Note: 'Complete model diagram: 45 tables, 342 columns. Model definitions only; no stored data. Physical tables use Django model aliases. Application defaults/deletion behavior and partial unique indexes are documented in notes.'
+  Note: 'Complete model diagram. Model definitions only; no stored data. Physical tables use Django model aliases. Application defaults/deletion behavior and partial unique indexes are documented in notes.'
 }
 
 // Accounts and Plans
@@ -61,19 +59,24 @@ Table calculatorapi_customuser as CustomUser {
   support_ticket integer [not null, note: 'Django default: 0.']
   uma_selector_ticket integer [not null, note: 'Django default: 0.']
   support_selector_ticket integer [not null, note: 'Django default: 0.']
-  skipped_race_events json [not null, note: 'Django default: {}. {"champions_meeting": [ids], "league_of_heroes": [ids]}: race events the player is not taking part in. No FK; shape checked by GameStatsSerializer.']
-  display_name varchar(32) [not null, note: 'Django default: "". A name the person chose on their account page, shown to them alone. Not unique. Blanked by purge_user_pii.']
-  avatar_uma_id bigint [null, note: 'Django on_delete: SET_NULL. The uma used as their picture instead of the provider avatar; null means the provider picture.']
+  skipped_race_events jsonb [not null, note: 'Django default: {}. {"champions_meeting": [ids], "league_of_heroes": [ids]}: race events the player is not taking part in. No FK; shape checked by GameStatsSerializer.']
+  display_name varchar(32) [not null, note: 'Django default: "". The name the person chose. Unique ignoring case among non-blank names (table note). Public beside their gallery posts and comments, and in the supporter list. Blanked by purge_user_pii.']
+  show_supporter_badge boolean [not null, note: 'Django default: True. The person\'s choice to show their supporter tier on gallery posts and comments.']
+  show_name_on_supporters boolean [not null, note: 'Django default: True. The person\'s choice to be named by their display name in the supporter list.']
+  show_shared_plans_on_card boolean [not null, note: 'Django default: False. Has no effect: the profile card lists no shared plans since 2026-12-01.']
+  notifications_off jsonb [not null, note: 'Django default: []. Keys of the bell kinds this person switched off (notifications.KINDS).']
+  notifications_seen_at "timestamp with time zone" [null, note: 'When they last opened the bell. NULL = since date_joined.']
+  publishing_blocked boolean [not null, note: 'Django default: False. Stops this account posting, commenting, voting or reporting in the gallery, and hides what it already posted until unblocked.']
+  early_access boolean [not null, note: 'Django default: False. Opens features still in early access to this account, as a live pledge or staff would. Nothing else a supporter gets.']
 
   indexes {
     club_rank_id
     champions_meeting_rank_id
     team_trials_rank_id
     league_of_heroes_rank_id
-    avatar_uma_id
   }
 
-  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name and avatar_uma_id are account preferences written only by PATCH /account.'
+  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE (LOWER("display_name")) WHERE NOT ("display_name" = \'\').'
 }
 
 Table calculatorapi_socialaccount as SocialAccount {
@@ -83,7 +86,6 @@ Table calculatorapi_socialaccount as SocialAccount {
   subject_id varchar(255) [not null]
   created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
   last_login_at "timestamp with time zone" [null]
-  avatar_url varchar(500) [not null, note: 'Django default: "". The profile picture URL on the provider CDN; refreshed on every sign-in or link through this provider; blanked by purge_user_pii. Served only to the account owner.']
 
   indexes {
     (provider, subject_id) [unique, name: 'unique_provider_subject']
@@ -96,22 +98,26 @@ Table calculatorapi_socialaccount as SocialAccount {
 Table calculatorapi_userplannedbanner as UserPlannedBanner {
   id bigint [pk, increment, not null]
   user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  plan_id bigint [null, note: 'The plan that owns the row. Nullable, and user_id kept, only until multi-plan release 2. Django on_delete: CASCADE.']
   banner_uma_id bigint [null, note: 'Django on_delete: CASCADE.']
   banner_support_id bigint [null, note: 'Django on_delete: CASCADE.']
   banner_step_up_id bigint [null, note: 'Django on_delete: CASCADE.']
   number_of_pulls integer [not null]
   reserved_copies integer [not null, note: 'Django default: 0.']
-  note text [not null, note: 'Django default: empty string. Owner-only free text; 500-char cap enforced by the serializer.']
+  note text [not null, note: 'Django default: empty string. Owner-only free text; 1,000-char cap enforced by the serializer.']
   primary_card integer [null, note: 'Card id (uma or support, following the row\'s target) the odds strip is about. Null = the client\'s default. Not an FK; never checked against the banner.']
   second_card integer [null, note: 'Card id for two-card odds. Null = off.']
   primary_target smallint [null, note: 'Copies the two-card odds take primary_card to (1..5, serializer-checked) before a free copy goes to second_card. Null = the client\'s default for the banner type.']
   tickets_to_use smallint [null, note: 'At most this many matching tickets pay for the row. Null = automatic (follows spend_tickets_on_banners).']
   paid_carat_use varchar(8) [null, note: 'none / discount / all; overrides the two paid-pull toggles. Null = follow them. Ignored on step-ups.']
   pulls_already_made smallint [not null, note: 'Django default: 0. Pulls already made on the live banner; move the 200-pull exchange only. Blanked on a cross-account copy.']
+  free_pulls_left smallint [null, note: 'How many of the banner\'s free pulls the player still has. Null = all of them, 0 = none. Blanked to null on a cross-account copy.']
+  daily_pulls_to_use smallint [null, note: 'At most this many daily paid pulls on the row. Null = one per day of the banner.']
   excluded_from_projection boolean [not null, note: 'Django default: False. The row spends nothing and leaves the share totals.']
 
   indexes {
     user_id
+    plan_id
     banner_uma_id
     banner_support_id
     banner_step_up_id
@@ -127,6 +133,7 @@ Table calculatorapi_userplannedbanner as UserPlannedBanner {
 Table calculatorapi_userplannedpurchase as UserPlannedPurchase {
   id bigint [pk, increment, not null]
   user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  income_profile_id bigint [null, note: 'NULL = the account\'s own purchases; set = that stats block\'s. Django on_delete: CASCADE.']
   product_id bigint [not null, note: 'Django on_delete: CASCADE.']
   quantity integer [not null, check: `"quantity" >= 0`, note: 'Django default: 1.']
   target_uma_id bigint [null, note: 'Django on_delete: SET_NULL.']
@@ -134,6 +141,7 @@ Table calculatorapi_userplannedpurchase as UserPlannedPurchase {
 
   indexes {
     user_id
+    income_profile_id
     product_id
     target_uma_id
     target_support_id
@@ -144,6 +152,22 @@ Table calculatorapi_userplannedpurchase as UserPlannedPurchase {
   }
 
   Note: 'Django model: calculatorapi.UserPlannedPurchase. Source: calculatorapi/models/user_planned_purchase.py. At most one selector target may be set; neither is valid for an unchosen target or a carat pack.'
+}
+
+Table calculatorapi_usercampaignnote as UserCampaignNote {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  income_profile_id bigint [null, note: 'NULL = the account\'s own notes; set = that stats block\'s. Django on_delete: CASCADE.']
+  anniversary_event_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  note text [not null, note: 'Owner-only free text; 1,000-char cap enforced by the serializer. An empty note is no row.']
+
+  indexes {
+    user_id
+    income_profile_id
+    anniversary_event_id
+  }
+
+  Note: 'Django model: calculatorapi.UserCampaignNote. Source: calculatorapi/models/user_campaign_note.py. What a player wrote on a campaign, one per campaign per stats block. Public only on a Library post whose author ticked notes and purchases. Partial unique index one_account_note_per_campaign: UNIQUE ("user_id", "anniversary_event_id") WHERE "income_profile_id" IS NULL. Partial unique index one_profile_note_per_campaign: UNIQUE ("income_profile_id", "anniversary_event_id") WHERE "income_profile_id" IS NOT NULL.'
 }
 
 Table calculatorapi_userstepupselection as UserStepUpSelection {
@@ -178,6 +202,112 @@ Table authtoken_token as Token {
   Note: 'Django model: authtoken.Token. DRF authentication token. TokenProxy is a proxy over this same table and has no separate table.'
 }
 
+Table calculatorapi_plan as Plan {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  public_id varchar(8) [not null, unique, note: 'Django default: calculatorapi.public_ids.generate_public_id().']
+  name varchar(40) [not null]
+  is_active boolean [not null, note: 'Django default: False.']
+  is_shared boolean [not null, note: 'Django default: False.']
+  share_stats boolean [not null, note: 'Django default: False.']
+  share_notes boolean [not null, note: 'Django default: False.']
+  copy_count integer [not null, check: `"copy_count" >= 0`, note: 'Django default: 0.']
+  income_profile_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  indexes {
+    user_id
+    income_profile_id
+  }
+
+  Note: 'Django model: calculatorapi.Plan. Source: calculatorapi/models/plan.py. Partial unique index one_active_plan_per_user: UNIQUE (user_id) WHERE "is_active".'
+}
+
+Table calculatorapi_incomeprofile as IncomeProfile {
+  id bigint [pk, increment, not null]
+  club_rank_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  champions_meeting_rank_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  team_trials_rank_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  league_of_heroes_rank_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  sr_shards integer [not null, note: 'Django default: 0.']
+  sr_crystals integer [not null, note: 'Django default: 0.']
+  ssr_shards integer [not null, note: 'Django default: 0.']
+  ssr_crystals integer [not null, note: 'Django default: 0.']
+  daily_carat boolean [not null, note: 'Django default: False.']
+  training_pass boolean [not null, note: 'Django default: False.']
+  misc_earnings boolean [not null, note: 'Django default: True.']
+  custom_misc_earnings_monthly integer [null, check: `"custom_misc_earnings_monthly" >= 0`, note: 'Application validator: MaxValueValidator(100000).']
+  monthly_shop_tickets boolean [not null, note: 'Django default: True.']
+  shop_uma_tickets_bought smallint [null, check: `"shop_uma_tickets_bought" >= 0`]
+  shop_support_tickets_bought smallint [null, check: `"shop_support_tickets_bought" >= 0`]
+  spend_tickets_on_banners boolean [not null, note: 'Django default: True.']
+  discounted_paid_pulls boolean [not null, note: 'Django default: True.']
+  full_price_paid_pulls boolean [not null, note: 'Django default: True.']
+  daily_pulls_other_uma_banners boolean [not null, note: 'Django default: False.']
+  daily_pulls_other_support_banners boolean [not null, note: 'Django default: False.']
+  include_purchases_in_projection boolean [not null, note: 'Django default: False.']
+  webstore_bonus boolean [not null, note: 'Django default: False.']
+  current_carat integer [not null, note: 'Django default: 0.']
+  current_paid_carat integer [not null, note: 'Django default: 0.']
+  uma_ticket integer [not null, note: 'Django default: 0.']
+  support_ticket integer [not null, note: 'Django default: 0.']
+  uma_selector_ticket integer [not null, note: 'Django default: 0.']
+  support_selector_ticket integer [not null, note: 'Django default: 0.']
+  skipped_race_events jsonb [not null, note: 'Django default: {}.']
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  indexes {
+    club_rank_id
+    champions_meeting_rank_id
+    team_trials_rank_id
+    league_of_heroes_rank_id
+    user_id
+  }
+
+  Note: 'Django model: calculatorapi.IncomeProfile. Source: calculatorapi/models/income_profile.py.'
+}
+
+Table calculatorapi_useroshi as UserOshi {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  position smallint [not null, check: `"position" >= 0`]
+
+  indexes {
+    (user_id, position) [unique, name: 'unique_oshi_position']
+    (user_id, uma_id) [unique, name: 'unique_oshi_uma']
+    user_id
+    uma_id
+  }
+
+  Note: 'Django model: calculatorapi.UserOshi. Source: calculatorapi/models/user_oshi.py.'
+}
+
+Table calculatorapi_notification as Notification {
+  id bigint [pk, increment, not null]
+  recipient_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  comment_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  reason varchar(10) [not null, note: 'Django choices: post (Commented on your post); reply (Replied to you); guide (Commented on a guide).']
+  created_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+  read_at "timestamp with time zone" [null]
+
+  indexes {
+    (recipient_id, comment_id) [unique, name: 'one_notification_per_comment']
+    (recipient_id, read_at) [name: 'notification_unread']
+    recipient_id
+    comment_id
+  }
+
+  checks {
+    `"reason" IN ('post', 'reply', 'guide')` [name: 'notification_reason_known']
+  }
+
+  Note: 'Django model: calculatorapi.Notification. Source: calculatorapi/models/notification.py.'
+}
+
 // Ranks
 
 Table calculatorapi_clubrank as ClubRank {
@@ -204,6 +334,7 @@ Table calculatorapi_championsmeetingrank as ChampionsMeetingRank {
   support_ticket_amount integer [not null, note: 'Django default: 0.']
   ssr_shard_amount integer [not null, note: 'Django default: 0.']
   sr_shard_amount integer [not null, note: 'Django default: 0.']
+  day_amounts jsonb [not null, note: 'Django default: []. Carats paid on each payout day, in order, adding up to the carats above. Champions Meeting: 5 (days 1 to 4, then the finals). League of Heroes: 8 (days 1 to 6, then second stage 1 and 2). Blank on a rank: everything on the last day.']
   sort_order integer [not null, note: 'Django default: 0.']
 
   Note: 'Django model: calculatorapi.ChampionsMeetingRank. Source: calculatorapi/models/champions_meeting_rank.py.'
@@ -217,14 +348,49 @@ Table calculatorapi_leagueofheroesrank as LeagueOfHeroesRank {
   support_ticket_amount integer [not null, note: 'Django default: 0.']
   ssr_shard_amount integer [not null, note: 'Django default: 0.']
   sr_shard_amount integer [not null, note: 'Django default: 0.']
+  day_amounts jsonb [not null, note: 'Django default: []. Carats paid on each payout day, in order, adding up to the carats above. Champions Meeting: 5 (days 1 to 4, then the finals). League of Heroes: 8 (days 1 to 6, then second stage 1 and 2). Blank on a rank: everything on the last day.']
 
   Note: 'Django model: calculatorapi.LeagueOfHeroesRank. Source: calculatorapi/models/league_of_heroes_rank.py.'
+}
+
+Table calculatorapi_championsmeetingrankreward as ChampionsMeetingRankReward {
+  id bigint [pk, increment, not null]
+  from_event_number integer [not null, check: `"from_event_number" >= 0`, note: 'From this event number on, this rank pays the carats beside it. Before the first row, it pays the amount above. Application validator: MinValueValidator(1).']
+  income_amount integer [not null, note: 'Application validator: MinValueValidator(0).']
+  day_amounts jsonb [not null, note: 'Django default: []. Carats paid on each payout day, in order, adding up to the carats above. Champions Meeting: 5 (days 1 to 4, then the finals). League of Heroes: 8 (days 1 to 6, then second stage 1 and 2). Blank on a rank: everything on the last day.']
+  rank_id bigint [not null, note: 'Django on_delete: CASCADE.']
+
+  indexes {
+    (rank_id, from_event_number) [unique, name: 'unique_cm_rank_reward_from']
+    rank_id
+  }
+
+  Note: 'Django model: calculatorapi.ChampionsMeetingRankReward. Source: calculatorapi/models/race_rank_reward.py.'
+}
+
+Table calculatorapi_leagueofheroesrankreward as LeagueOfHeroesRankReward {
+  id bigint [pk, increment, not null]
+  from_event_number integer [not null, check: `"from_event_number" >= 0`, note: 'From this event number on, this rank pays the carats beside it. Before the first row, it pays the amount above. Application validator: MinValueValidator(1).']
+  income_amount integer [not null, note: 'Application validator: MinValueValidator(0).']
+  day_amounts jsonb [not null, note: 'Django default: []. Carats paid on each payout day, in order, adding up to the carats above. Champions Meeting: 5 (days 1 to 4, then the finals). League of Heroes: 8 (days 1 to 6, then second stage 1 and 2). Blank on a rank: everything on the last day.']
+  rank_id bigint [not null, note: 'Django on_delete: CASCADE.']
+
+  indexes {
+    (rank_id, from_event_number) [unique, name: 'unique_loh_rank_reward_from']
+    rank_id
+  }
+
+  Note: 'Django model: calculatorapi.LeagueOfHeroesRankReward. Source: calculatorapi/models/race_rank_reward.py.'
 }
 
 // Banners and Cards
 
 Table calculatorapi_bannertimeline as BannerTimeline {
   id bigint [pk, increment, not null]
+  jp_link varchar(500) [not null, note: 'Where the JP dates or details were announced.']
+  global_link varchar(500) [not null, note: 'Where global announced it, once it has.']
+  extra_links jsonb [not null, note: 'Django default: []. Any other links, as [{"label": "...", "url": "https://..."}]. Application validator: validate_extra_links.']
+  editor_notes text [not null, note: 'For the team only. Never shown on the site.']
   name varchar(255) [not null]
   banner_category varchar(32) [not null, note: 'Django default: "standard". Django choices: standard (Standard); race_prep_support (Race prep support rerun); golden_week_revival (Golden Week revival); rerun (Rerun). What kind of banner window this is. Drives the timeline card\'s layout and the category filter. Leave as Standard unless this is a revival, a rerun, or a race-prep support batch.']
   jp_start_date "timestamp with time zone" [null]
@@ -237,6 +403,7 @@ Table calculatorapi_bannertimeline as BannerTimeline {
   offset_own_point varchar(5) [not null, note: 'Django default: "end". start or end of this banner.']
   offset_relative_days integer [not null, note: 'Django default: 0. Days after (negative: before) the reference point.']
   image varchar(100) [null, note: 'Stored file path, not binary image data.']
+  global_confirmed_at "timestamp with time zone" [null]
 
   Note: 'Django model: calculatorapi.BannerTimeline. Source: calculatorapi/models/banner_timeline.py. Stores JP dates and confirmed global dates. Effective start/end dates and applied schedule offsets are computed. banner_category is separate from a planner row kind (Uma, Support, Step Up).'
 }
@@ -295,11 +462,44 @@ Table calculatorapi_bannerstepup as BannerStepUp {
 Table calculatorapi_uma as Uma {
   id bigint [pk, increment, not null]
   name varchar(255) [not null]
+  game_id integer [null, unique, check: `"game_id" >= 0`, note: 'Numeric card id from the game data (e.g. 102001). The first six digits of the image filename. Editors rarely need to touch this.']
+  global_release_at "timestamp with time zone" [null, note: 'When the outfit comes out on Global, by the game\'s own data (may be ahead of today). Set by the game-data import only.']
   image varchar(100) [null, note: 'Stored file path, not binary image data.']
+  image_borderless varchar(100) [null, note: 'Stored file path, not binary image data. The same art without the rarity border. Optional.']
+  image_layer_base varchar(100) [null, note: 'Stored file path, not binary image data. The layered portrait\'s square base, drawn under the frame. Optional.']
+  image_layer_foreground varchar(100) [null, note: 'Stored file path, not binary image data. What sticks out past the frame, drawn over it: the 392x420 export from the same set as the base. Shown only when both are set.']
+  trained_icon varchar(100) [null, note: 'Stored file path, not binary image data. The game\'s round portrait in its horseshoe frame, for Team Trials. Optional.']
   admin_comments text [null, note: 'Notes for editors.']
   purpose varchar(100) [not null, note: 'Django default: "". Shown publicly when a player hovers this uma\'s art on the Timeline, e.g. "Great pace parent." Leave blank to show nothing. Notes for other editors go in Admin comments instead.']
   is_time_limited boolean [not null, note: 'Django default: False. Only obtainable during a limited window, so selector tickets and step-ups can never take them. Hides this uma from every selector picker and stops a selector funding a banner it is featured on.']
-  rarity smallint [null, note: 'Django choices: 1 (★1); 2 (★2); 3 (★3). Initial star count. The ★ half of the intrinsic selector gate, read through the Uma.is_three_star property; null counts as ★3. Imported for umas on global, set by hand otherwise. The other imported game-data columns are not listed in this file.']
+  title varchar(100) [not null, note: 'Django default: "". The outfit\'s title from the game, e.g. "[Special Dreamer]".']
+  rarity smallint [null, note: 'Django choices: 1 (★1); 2 (★2); 3 (★3). Initial star count. The ★ half of the intrinsic selector gate, read through the Uma.is_three_star property; null counts as ★3. Imported for umas on global, set by hand otherwise.']
+  running_style smallint [null, check: `"running_style" >= 0`, note: 'Django choices: 1 (Front runner); 2 (Pace chaser); 3 (Late surger); 4 (End closer). Default strategy.']
+  apt_turf smallint [null, check: `"apt_turf" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). Turf aptitude.']
+  apt_dirt smallint [null, check: `"apt_dirt" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). Dirt aptitude.']
+  apt_short smallint [null, check: `"apt_short" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). Short distance aptitude.']
+  apt_mile smallint [null, check: `"apt_mile" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). Mile aptitude.']
+  apt_medium smallint [null, check: `"apt_medium" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). Medium distance aptitude.']
+  apt_long smallint [null, check: `"apt_long" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). Long distance aptitude.']
+  apt_front smallint [null, check: `"apt_front" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). Front runner aptitude.']
+  apt_pace smallint [null, check: `"apt_pace" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). Pace chaser aptitude.']
+  apt_late smallint [null, check: `"apt_late" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). Late surger aptitude.']
+  apt_end smallint [null, check: `"apt_end" >= 0`, note: 'Django choices: 1 (G); 2 (F); 3 (E); 4 (D); 5 (C); 6 (B); 7 (A); 8 (S). End closer aptitude.']
+  base_speed smallint [null, check: `"base_speed" >= 0`, note: 'Speed at the initial star count.']
+  base_stamina smallint [null, check: `"base_stamina" >= 0`, note: 'Stamina at the initial star count.']
+  base_power smallint [null, check: `"base_power" >= 0`, note: 'Power at the initial star count.']
+  base_guts smallint [null, check: `"base_guts" >= 0`, note: 'Guts at the initial star count.']
+  base_wit smallint [null, check: `"base_wit" >= 0`, note: 'Wit at the initial star count.']
+  growth_speed smallint [null, check: `"growth_speed" >= 0`, note: 'Speed growth bonus, percent.']
+  growth_stamina smallint [null, check: `"growth_stamina" >= 0`, note: 'Stamina growth bonus, percent.']
+  growth_power smallint [null, check: `"growth_power" >= 0`, note: 'Power growth bonus, percent.']
+  growth_guts smallint [null, check: `"growth_guts" >= 0`, note: 'Guts growth bonus, percent.']
+  growth_wit smallint [null, check: `"growth_wit" >= 0`, note: 'Wit growth bonus, percent.']
+  star_stats jsonb [not null, note: 'Django default: []. Stats at every star level, from the game-data import.']
+  jp_name varchar(100) [not null, note: 'Django default: "". The character\'s name in the JP client, e.g. スペシャルウィーク.']
+  jp_title varchar(100) [not null, note: 'Django default: "". The outfit\'s title in the JP client, e.g. [スペシャルドリーマー].']
+  translated_title varchar(100) [not null, note: 'Django default: "". UmaTL\'s English title, shown only while title is blank. Import-owned.']
+  career_objectives jsonb [not null, note: 'Django default: []. Career goals from the game-data import, in order.']
 
   Note: 'Django model: calculatorapi.Uma. Source: calculatorapi/models/uma.py.'
 }
@@ -308,10 +508,22 @@ Table calculatorapi_supportcard as SupportCard {
   id bigint [pk, increment, not null]
   name varchar(255) [not null]
   game_id integer [null, unique, check: `"game_id" >= 0`, note: 'Numeric card id from the reference game data (e.g. 30024). Anchors this card\'s image filename in the DO Space.']
+  global_release_at "timestamp with time zone" [null, note: 'When the card comes out on Global, by the game\'s own data (may be ahead of today). Set by the game-data import only. Selectors never read it.']
   image varchar(100) [null, note: 'Stored file path, not binary image data.']
+  image_borderless varchar(100) [null, note: 'Stored file path, not binary image data. The same art without the rarity border and type icon. Optional.']
   admin_comments text [null, note: 'Notes for editors.']
   purpose varchar(100) [not null, note: 'Django default: "". Shown publicly when a player hovers this card\'s art on the Timeline, e.g. "Great for front runners." Leave blank to show nothing. Notes for other editors go in Admin comments instead.']
+  is_placeholder boolean [not null, note: 'Django default: False. A stand-in for "your best card of this type and rarity". Always pickable in My team, and a deck may hold it twice.']
+  card_type varchar(10) [not null, note: 'Django default: "". Django choices: speed (Speed); stamina (Stamina); power (Power); guts (Guts); wit (Wit); friend (Friend); group (Group). What the card trains. Blank until imported.']
   rarity smallint [null, note: 'Django choices: 1 (R); 2 (SR); 3 (SSR). Imported; otherwise read off the first digit of game_id on save. Null only for a card with no game id.']
+  character_id integer [null, check: `"character_id" >= 0`, note: 'The game\'s character id (e.g. 1006 for Oguri Cap). Not an uma row.']
+  title varchar(100) [not null, note: 'Django default: "". The card\'s title from the game, e.g. "[Get Lots of Hugs for Me]".']
+  group_members jsonb [not null, note: 'Django default: []. The umas a group card stands for, e.g. Team Sirius\'s six. Empty for every other card.']
+  jp_name varchar(100) [not null, note: 'Django default: "". The card\'s name in the JP client.']
+  jp_title varchar(100) [not null, note: 'Django default: "". The card\'s title in the JP client.']
+  translated_title varchar(100) [not null, note: 'Django default: "". UmaTL\'s English title, shown only while title is blank. Import-owned.']
+  effects jsonb [not null, note: 'Django default: []. Each effect\'s value at the levels the game names: [{"type": 1, "levels": {"1": 10, "25": 15}}].']
+  unique_effect jsonb [null, note: 'The unique effect: the level that unlocks it, its typed effects, and the game\'s sentence for it.']
 
   Note: 'Django model: calculatorapi.SupportCard. Source: calculatorapi/models/support_card.py.'
 }
@@ -337,6 +549,7 @@ Table calculatorapi_supportsonsupportbanner as SupportsOnSupportBanner {
   support_card_id bigint [not null, note: 'Django on_delete: CASCADE.']
   recommendation text [null, note: 'Optional recommendation text for this card on this banner.']
   rate_override numeric(7,6) [null, note: 'Only when this card\'s rate breaks the usual rule, as a decimal: 0.005 for 0.5%. Blank = the client\'s rate-up rule decides. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
+  timeline_display varchar(8) [not null, note: 'Django default: "auto". Django choices: auto (Automatic); named (Listed under the card); picture (Picture (SR only)); hidden (Hidden). SR and R cards only; an SSR is always drawn. Automatic: an R is listed under the banner card; on a banner with one SSR, its first SR gets a picture and the others are listed; with two SSRs or more every SR is listed.']
 
   indexes {
     banner_support_id
@@ -384,6 +597,7 @@ Table calculatorapi_anniversaryeventproduct as AnniversaryEventProduct {
   webstore_multiplier numeric(3,2) [not null, note: 'Django default: 1.0. Carat multiplier when bought via the webstore. 1.00 = no bonus.']
   max_quantity integer [not null, check: `"max_quantity" >= 0`, note: 'Django default: 1. Purchase limit for this campaign. Selectors are normally 1.']
   jp_cutoff_date date [null, note: 'Leave blank to inherit the campaign\'s cutoff.']
+  opens_with_part smallint [null, check: `"opens_with_part" >= 0`, note: 'Leave blank: it goes on sale with the campaign\'s main part (Part 2 of an anniversary). Set 3 for a product that only goes on sale with Part 3.']
   order integer [not null, check: `"order" >= 0`, note: 'Django default: 0.']
 
   indexes {
@@ -408,6 +622,10 @@ Table calculatorapi_scenario as Scenario {
 
 Table calculatorapi_championsmeeting as ChampionsMeeting {
   id bigint [pk, increment, not null]
+  jp_link varchar(500) [not null, note: 'Where the JP dates or details were announced.']
+  global_link varchar(500) [not null, note: 'Where global announced it, once it has.']
+  extra_links jsonb [not null, note: 'Django default: []. Any other links, as [{"label": "...", "url": "https://..."}]. Application validator: validate_extra_links.']
+  editor_notes text [not null, note: 'For the team only. Never shown on the site.']
   name varchar(255) [not null]
   cm_number integer [not null]
   jp_start_date "timestamp with time zone" [null]
@@ -424,17 +642,17 @@ Table calculatorapi_championsmeeting as ChampionsMeeting {
   season varchar(255) [not null]
   weather varchar(255) [not null]
   direction varchar(255) [not null]
-  speed_recommendation integer [not null, note: 'Django default: 0 since 0084. Unused; dropped in the team-builder release.']
-  stamina_recommendation integer [not null]
-  power_recommendation integer [not null]
-  guts_recommendation integer [not null]
-  wit_recommendation integer [not null]
+  course_id bigint [null, note: 'Django on_delete: PROTECT.']
 
   Note: 'Django model: calculatorapi.ChampionsMeeting. Source: calculatorapi/models/champions_meeting.py.'
 }
 
 Table calculatorapi_leagueofheroes as LeagueOfHeroes {
   id bigint [pk, increment, not null]
+  jp_link varchar(500) [not null, note: 'Where the JP dates or details were announced.']
+  global_link varchar(500) [not null, note: 'Where global announced it, once it has.']
+  extra_links jsonb [not null, note: 'Django default: []. Any other links, as [{"label": "...", "url": "https://..."}]. Application validator: validate_extra_links.']
+  editor_notes text [not null, note: 'For the team only. Never shown on the site.']
   name varchar(255) [not null]
   loh_number integer [not null, note: 'Django default: 0.']
   jp_start_date "timestamp with time zone" [null]
@@ -451,13 +669,138 @@ Table calculatorapi_leagueofheroes as LeagueOfHeroes {
   season varchar(255) [not null, note: 'Django default: "TBD".']
   weather varchar(255) [not null, note: 'Django default: "TBD".']
   direction varchar(255) [not null, note: 'Django default: "TBD".']
-  speed_recommendation integer [not null, note: 'Django default: 0.']
-  stamina_recommendation integer [not null, note: 'Django default: 0.']
-  power_recommendation integer [not null, note: 'Django default: 0.']
-  guts_recommendation integer [not null, note: 'Django default: 0.']
-  wit_recommendation integer [not null, note: 'Django default: 0.']
+  course_id bigint [null, note: 'Django on_delete: PROTECT.']
 
   Note: 'Django model: calculatorapi.LeagueOfHeroes. Source: calculatorapi/models/league_of_heroes.py.'
+}
+
+Table calculatorapi_eventkind as EventKind {
+  id bigint [pk, increment, not null]
+  slug varchar(32) [not null, unique, note: 'The kind\'s short name in the data, e.g. login_gift. Lower case, no spaces. It can\'t be changed once events use it. Application validator: validate_not_built_in.']
+  name varchar(60) [not null, note: 'The label a player reads on an event of this kind, e.g. "Login gift".']
+  order smallint [not null, check: `"order" >= 0`, note: 'Django default: 100. Where this kind sorts among a banner\'s events. Lower comes first.']
+  image varchar(100) [null, note: 'Stored file path, not binary image data. One picture for every event of this kind that has none of its own, like the game\'s Trainer Skill Test logo. Optional. Twice as wide as tall (1024 x 512).']
+  pictures_show boolean [not null, note: 'Django default: True. On: an event of this kind shows on the Timeline once it has a picture (its own, or the kind\'s). Off: it stays hidden until its own switch is set to Show.']
+  date_source varchar(8) [not null, note: 'Django default: "own". Django choices: banner (The banner it runs with); own (Its own JP dates). Where an event of this kind gets its dates until Global confirms them.']
+  prediction_anchor varchar(8) [not null, note: 'Django default: "banners". Django choices: banners (The banner calendar); own_kind (The last confirmed event of this kind). What a predicted date is measured from. Race missions use the last confirmed one of their own kind, so none lands before it.']
+  schedule varchar(12) [not null, note: 'Django default: "standard". Django choices: standard (One event); legend_race (A Legend Race event: races three days apart).']
+
+  Note: 'Django model: calculatorapi.EventKind. Source: calculatorapi/models/event_kind.py.'
+}
+
+Table calculatorapi_storyevent as StoryEvent {
+  id bigint [pk, increment, not null]
+  jp_link varchar(500) [not null, note: 'Where the JP dates or details were announced.']
+  global_link varchar(500) [not null, note: 'Where global announced it, once it has.']
+  extra_links jsonb [not null, note: 'Django default: []. Any other links, as [{"label": "...", "url": "https://..."}]. Application validator: validate_extra_links.']
+  editor_notes text [not null, note: 'For the team only. Never shown on the site.']
+  kind varchar(32) [not null, note: 'Django default: "story". What kind of event this is. It decides the row\'s label and which dates it shows.']
+  game_id integer [null, check: `"game_id" >= 0`, note: 'The game\'s id for this event within its kind, e.g. story event 1022. Written by the game-data import; blank on an event added by hand.']
+  name varchar(255) [not null, note: 'Django default: "". Global\'s name for the event. Written by the import; blank until Global runs it.']
+  working_name varchar(255) [not null, note: 'Django default: "". An English name for an event Global hasn\'t named yet, from the Carat Data Sheet. Shown only while Name is blank.']
+  jp_name varchar(255) [not null, note: 'Django default: "". The event\'s name in the JP client. For editors only; the site never shows it.']
+  image varchar(100) [null, note: 'Stored file path, not binary image data. The event\'s logo or picture. Optional: the row is drawn without one. Best as a transparent PNG twice as wide as tall (1024 x 512), like the story event logos, so stacked rows line up.']
+  banner_timeline_id bigint [null, note: 'The banner this event runs with. The import matches it by start date and never changes it once set, so a correction here sticks. Django on_delete: SET_NULL.']
+  global_start_at "timestamp with time zone" [null]
+  global_end_at "timestamp with time zone" [null]
+  global_claim_end_at "timestamp with time zone" [null, note: 'The last moment to claim the event\'s rewards, a few days after it ends.']
+  jp_start_at "timestamp with time zone" [null]
+  jp_end_at "timestamp with time zone" [null]
+  carat_amount integer [not null, check: `"carat_amount" >= 0`, note: 'Django default: 0.']
+  uma_ticket_amount integer [not null, check: `"uma_ticket_amount" >= 0`, note: 'Django default: 0.']
+  support_ticket_amount integer [not null, check: `"support_ticket_amount" >= 0`, note: 'Django default: 0.']
+  ssr_shard_amount integer [not null, check: `"ssr_shard_amount" >= 0`, note: 'Django default: 0. Rainbow Crystal Shards.']
+  sr_shard_amount integer [not null, check: `"sr_shard_amount" >= 0`, note: 'Django default: 0. Gold Crystal Shards.']
+  rewards_edited boolean [not null, note: 'Django default: False. Ticked automatically when a reward is changed here. While ticked, the game-data import leaves the rewards alone. Untick it to let the next deploy refill them from the game files.']
+  payout_days smallint [not null, check: `"payout_days" >= 0`, note: 'Django default: 1. How many days the carats are paid over. 1 pays everything at the start. A story event pays over 4. Application validator: MinValueValidator(1).']
+  first_day_carats integer [not null, check: `"first_day_carats" >= 0`, note: 'Django default: 0. The part of the carats above that is paid in one go at the start, on top of that day\'s share. A login gift of 3,300 then 300 a day for nine more days is 6,000 carats, 3,000 of them first-day, over 10 days.']
+  later_days_at varchar(10) [not null, note: 'Django default: "start_time". Django choices: start_time (The same time of day as the start); reset (The daily reset (15:00 UTC)). When day 2 onward pays. Login gifts usually follow the daily reset.']
+  start_hour smallint [not null, check: `"start_hour" >= 0`, note: 'Django default: 22. Django choices: 22 (22:00 UTC, when most things release); 15 (15:00 UTC, the daily reset). The time of day a predicted start lands on. Ignored once Global\'s start is known.']
+  other_rewards jsonb [not null, note: 'Django default: []. What else the event pays that the planner never counts, as [{"label": "Gold", "amount": 100000}]. Kept for the record; not shown on the site. Application validator: validate_other_rewards.']
+  in_income boolean [not null, note: 'Django default: False. Whether the planner counts this event\'s rewards as income.']
+  sheet_key varchar(200) [not null, note: 'Django default: "".']
+  show_on_timeline boolean [null, note: 'Automatic shows the event when it has a picture (its own or its kind\'s) or is a story-type event. Show and Hide are your own choice and always win. A hidden event still counts in the planner.']
+
+  indexes {
+    kind
+    banner_timeline_id
+  }
+
+  checks {
+    `"first_day_carats" <= ("carat_amount")` [name: 'story_event_first_day_within_total']
+  }
+
+  Note: 'Django model: calculatorapi.StoryEvent. Source: calculatorapi/models/story_event.py. Partial unique index one_story_event_per_kind_and_game_id: UNIQUE (kind, game_id) WHERE "game_id" IS NOT NULL. Partial unique index one_story_event_per_sheet_row: UNIQUE (sheet_key) WHERE NOT ("sheet_key" = \'\').'
+}
+
+Table calculatorapi_storyeventcard as StoryEventCard {
+  id bigint [pk, increment, not null]
+  story_event_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  support_card_id bigint [null, note: 'Django on_delete: CASCADE.']
+  uma_id bigint [null, note: 'A free character, instead of a support card. Django on_delete: CASCADE.']
+  must_get boolean [not null, note: 'Django default: False. Marks a card worth going out of your way for. Most cards don\'t have it.']
+  note varchar(80) [not null, note: 'Django default: "". Optional, shown beside the card. 80 characters.']
+  order smallint [not null, check: `"order" >= 0`, note: 'Django default: 0.']
+
+  indexes {
+    (story_event_id, support_card_id) [unique, name: 'one_story_event_card_per_event']
+    story_event_id
+    support_card_id
+    uma_id
+  }
+
+  checks {
+    `(("support_card_id" IS NOT NULL AND "uma_id" IS NULL) OR ("support_card_id" IS NULL AND "uma_id" IS NOT NULL))` [name: 'story_event_reward_is_a_card_or_an_uma']
+  }
+
+  Note: 'Django model: calculatorapi.StoryEventCard. Source: calculatorapi/models/story_event.py. Partial unique index one_story_event_uma_per_event: UNIQUE (story_event_id, uma_id) WHERE "uma_id" IS NOT NULL.'
+}
+
+Table calculatorapi_legendraceentry as LegendRaceEntry {
+  id bigint [pk, increment, not null]
+  event_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  order smallint [not null, check: `"order" >= 0`, note: 'Django default: 0. The race\'s place in the event, first is 0.']
+  carat_amount integer [not null, check: `"carat_amount" >= 0`, note: 'Django default: 0.']
+  ssr_shard_amount integer [not null, check: `"ssr_shard_amount" >= 0`, note: 'Django default: 0.']
+  sr_shard_amount integer [not null, check: `"sr_shard_amount" >= 0`, note: 'Django default: 0.']
+  other_rewards jsonb [not null, note: 'Django default: []. Application validator: validate_other_rewards.']
+  image varchar(100) [null, note: 'Stored file path, not binary image data. The race\'s own picture from the game: her name, with or without her portrait.']
+
+  indexes {
+    event_id
+    uma_id
+  }
+
+  Note: 'Django model: calculatorapi.LegendRaceEntry. Source: calculatorapi/models/story_event.py.'
+}
+
+Table calculatorapi_dailylegendracerelease as DailyLegendRaceRelease {
+  id bigint [pk, increment, not null]
+  name varchar(255) [not null, note: 'What the batch is called on the site, e.g. "2nd Anniversary".']
+  image varchar(100) [null, note: 'Stored file path, not binary image data.']
+  banner_timeline_id bigint [null, note: 'The banner this batch arrives with, usually the anniversary\'s last part. Its start date is the batch\'s date. Leave it blank while the timeline has no banner for it yet: the batch then shows on the Legend Races tab as tentative, with no date. Django on_delete: SET_NULL.']
+  offset_days smallint [not null, note: 'Django default: 0. Days to add to the banner\'s start date. Use a minus sign to subtract. 0 means the same day as the banner.']
+
+  indexes {
+    banner_timeline_id
+  }
+
+  Note: 'Django model: calculatorapi.DailyLegendRaceRelease. Source: calculatorapi/models/daily_legend_race.py.'
+}
+
+Table calculatorapi_dailylegendraceuma as DailyLegendRaceUma {
+  id bigint [pk, increment, not null]
+  release_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+
+  indexes {
+    uma_id [unique, name: 'one_daily_legend_race_per_uma']
+    release_id
+    uma_id
+  }
+
+  Note: 'Django model: calculatorapi.DailyLegendRaceUma. Source: calculatorapi/models/daily_legend_race.py.'
 }
 
 // PvP guides (migration 0084; models/pvp_guide.py). All content.
@@ -470,11 +813,15 @@ Table calculatorapi_pvpguide as PvpGuide {
   style_ranking varchar(120) [not null]
   short_description text [not null, note: 'Markdown.']
   meta_analysis text [not null, note: 'Markdown.']
-  is_published boolean [not null, note: 'Django default: False. Unpublished guides 404 for everyone but staff.']
+  visibility varchar(10) [not null, note: 'Django default: "private". Django choices: private (Private (staff only)); supporters (Supporters); public (Public). Private: only signed-in staff see it. Supporters: Patreon supporters and anyone with early access. Public: everyone.']
+  tools_public boolean [not null, note: 'Django default: False. Public guides only. Not read by the site since 2026-12-03, when My team and the Gallery opened to everyone; still stored and sent.']
+  under_construction boolean [not null, note: 'Django default: False. Shows a banner on the guide saying it is still being updated. Turn it off once the guide is done.']
   admin_comments text [not null, note: 'Never serialized.']
+  version integer [not null, check: `"version" >= 0`, note: 'Django default: 0. Bumped by every revision (pvp_guide_revisions.record()); the guide page is cached by it.']
   updated_at "timestamp with time zone" [not null]
+  public_at "timestamp with time zone" [null]
 
-  Note: 'Django model: calculatorapi.PvpGuide. Check constraint exactly_one_pvp_event: exactly one of champions_meeting_id / league_of_heroes_id is set.'
+  Note: 'Django model: calculatorapi.PvpGuide. Check constraint exactly_one_pvp_event: exactly one of champions_meeting_id / league_of_heroes_id is set. Check constraint tools_public_only_when_public: tools_public needs visibility public.'
 }
 
 Table calculatorapi_pvpstatconfig as PvpStatConfig {
@@ -510,9 +857,9 @@ Table calculatorapi_pvpskillrecommendation as PvpSkillRecommendation {
   id bigint [pk, increment, not null]
   guide_id bigint [not null, note: 'Django on_delete: CASCADE.']
   style varchar(10) [not null]
-  category varchar(20) [not null, note: 'acceleration, speed, green, recovery, debuff, other.']
+  category varchar(20) [not null, note: 'acceleration, early_mid, late, speed, green, recovery, debuff, other.']
   tier smallint [null, note: '0..4.']
-  skill_id bigint [not null, note: 'Django on_delete: CASCADE. limit_choices_to: skills on global.']
+  skill_id bigint [not null, note: 'Django on_delete: CASCADE. limit_choices_to: shown_q, any skill with a name, JP-only ones included.']
   note varchar(200) [not null]
   order smallint [not null]
 
@@ -538,6 +885,7 @@ Table calculatorapi_pvpdeck as PvpDeck {
   style varchar(10) [not null]
   label varchar(60) [not null]
   note varchar(300) [not null]
+  is_highlighted boolean [not null, note: 'Django default: False. Draw this deck as a row of swap-ins in a darker panel: cards that can replace one in the decks above, each with its reason (Honorable Mentions).']
   order smallint [not null]
 }
 
@@ -549,6 +897,7 @@ Table calculatorapi_pvpdeckslot as PvpDeckSlot {
   order smallint [not null, note: '0 = the card, 1+ = alternatives.']
   support_card_id bigint [null, note: 'Django on_delete: CASCADE.']
   note varchar(120) [not null]
+  limit_break smallint [null, check: `"limit_break" >= 0`, note: 'The least limit break the guide recommends, 0..4 (4 is MLB); needs a card (limit_break_needs_a_card). NULL = not said.']
 
   indexes {
     (deck_id, slot, order) [unique, name: 'unique_pvp_deck_slot_order']
@@ -591,6 +940,8 @@ Table calculatorapi_pvpteammember as PvpTeamMember {
   position smallint [not null, check: `"position" <= 2`]
   uma_id bigint [not null, note: 'Django on_delete: CASCADE. Two outfits of one character may not share a team (checked by pvp_teams.py).']
   style varchar(10) [not null, check: `NOT ("style" = 'everyone')`]
+  is_debuffer boolean [not null, note: 'Django default: False.']
+  trained_uma_id bigint [null, note: 'The linked veteran, never a copy. Django on_delete: SET_NULL.']
 
   indexes {
     (team_id, position) [unique]
@@ -602,11 +953,10 @@ Table calculatorapi_pvpteamcard as PvpTeamCard {
   id bigint [pk, increment, not null]
   member_id bigint [not null, note: 'Django on_delete: CASCADE.']
   slot smallint [not null, check: `"slot" >= 1 AND "slot" <= 6`, note: 'Slot 6 is the borrowed card.']
-  support_card_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  support_card_id bigint [not null, note: 'Django on_delete: CASCADE. No card twice in a deck except a placeholder (pvp_teams.check_deck).']
 
   indexes {
     (member_id, slot) [unique]
-    (member_id, support_card_id) [unique]
   }
 }
 
@@ -619,8 +969,11 @@ Table calculatorapi_pvprun as PvpRun {
   day smallint [null, note: 'Set for a day, NULL for the final.']
   ticket smallint [null]
   finals_group varchar(1) [not null, note: 'A | B | blank; the final only.']
-  placement smallint [null, note: '1..3; the final only.']
+  finals_league varchar(6) [not null, default: '', note: 'graded | open | blank (not said); a CM final only.']
+  placement integer [null, note: 'The final only. CM: 1..3. LoH: 1..1,000,000.']
   note varchar(120) [not null]
+  skipped boolean [not null, note: 'Django default: False.']
+  team_id bigint [null, note: 'The team an unraced ticket still follows. Django on_delete: SET_NULL.']
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
 
@@ -633,6 +986,8 @@ Table calculatorapi_pvprunrunner as PvpRunRunner {
   position smallint [not null, check: `"position" <= 2`]
   uma_id bigint [not null, note: 'Django on_delete: CASCADE. A copy of the lineup, never a team pointer.']
   style varchar(10) [not null, check: `NOT ("style" = 'everyone')`]
+  is_debuffer boolean [not null, note: 'Django default: False.']
+  trained_uma_id bigint [null, note: 'The linked veteran that ran. Django on_delete: SET_NULL.']
 
   indexes {
     (run_id, position) [unique]
@@ -645,10 +1000,33 @@ Table calculatorapi_pvprunrace as PvpRunRace {
   run_id bigint [not null, note: 'Django on_delete: CASCADE.']
   race smallint [not null, check: `"race" >= 1 AND "race" <= 5`]
   winner smallint [null, note: 'The winning runner position; NULL = lost. No row = not raced.']
+  lost_to_uma_id bigint [null, note: 'Who beat you; only on a loss (pvp_run_lost_to_only_on_loss). Django on_delete: SET_NULL.']
+  lost_to_style varchar(10) [not null, note: 'Blank, or runaway, front, pace, late, end. Only on a loss.']
 
   indexes {
     (run_id, race) [unique]
   }
+}
+
+Table calculatorapi_pvprunraceplace as PvpRunRacePlace {
+  id bigint [pk, increment, not null]
+  race_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  position smallint [not null, check: `"position" >= 0`, note: 'Application validator: MaxValueValidator(2).']
+  place smallint [not null, check: `"place" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(12).']
+  loss_reason varchar(40) [not null, note: 'Django choices: Win; Lose; RunningStyleMany (Running Style Many); Temptaion; GutsOrder (Guts Order); Stamina; LastSpurtFalse (Last Spurt False); LastSpurtTargetSpeedDec (Last Spurt Target Speed Dec); PassiveSkillNum (Passive Skill Num); BlockFrontTime (Block Front Time); Speed; ProperDistance (Proper Distance); ProperGround (Proper Ground); Motivation.']
+
+  indexes {
+    (race_id, position) [unique, name: 'unique_pvp_run_place_position']
+    (race_id, place) [unique, name: 'unique_pvp_run_place_place']
+    race_id
+  }
+
+  checks {
+    `"position" <= 2` [name: 'pvp_run_place_position_in_range']
+    `("place" >= 1 AND "place" <= 12)` [name: 'pvp_run_place_in_range']
+  }
+
+  Note: 'Django model: calculatorapi.PvpRunRacePlace. Source: calculatorapi/models/pvp_run.py.'
 }
 
 Table calculatorapi_traineduma as TrainedUma {
@@ -664,12 +1042,14 @@ Table calculatorapi_traineduma as TrainedUma {
   apt_turf smallint [null, note: '1..8 = G..S; the same for the other nine apt_ columns.']
   rank_score integer [null]
   rank_grade smallint [null, note: 'The game grade number (1 G .. 18 SS+, 19 UG ..); import only.']
+  running_style smallint [null, check: `"running_style" >= 0`, note: '1 front, 2 pace, 3 late, 4 end.']
   source varchar(6) [not null, note: 'import | manual']
-  import_key bigint [null, note: 'The game trained_chara_id; set exactly for an import.']
+  import_key bigint [null, note: 'The game trained_chara_id; set exactly for an import. Unique per user among rows not missing_from_import.']
   imported_at timestamptz [null]
   missing_from_import boolean [not null]
   game_data jsonb [null, note: 'The raw game object, other players stripped. NULL for a hand entry.']
-  memo varchar(100) [not null, note: 'The player''s own game note; shown only to them.']
+  memo varchar(100) [not null, note: 'The player\'s own game note; shown only to them.']
+  note varchar(1000) [not null, note: 'The site\'s own note, typed by the player; an import never touches it.']
   is_borrowed boolean [not null]
   trained_at timestamptz [null, note: 'The game create_time; the list orders by it, else created_at.']
   created_at timestamptz [not null]
@@ -723,6 +1103,594 @@ Table calculatorapi_ownedsupportcard as OwnedSupportCard {
   }
 }
 
+Table calculatorapi_pvpguiderevision as PvpGuideRevision {
+  id bigint [pk, increment, not null]
+  guide_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  number integer [not null, check: `"number" >= 0`]
+  document jsonb [not null]
+  author_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  source varchar(20) [not null, note: 'Django choices: site (The site\'s editor); admin (The admin page); sheet (Load from the sheet); copy (Copy from another guide); track_greens (Fill track green skills); limit_breaks (Limit breaks from the notes); restore (Restore of an earlier revision); publish (Published); unpublish (Unpublished).']
+  counts jsonb [not null, note: 'Django default: {}.']
+  saved_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+
+  indexes {
+    (guide_id, number) [unique, name: 'unique_pvp_guide_revision']
+    guide_id
+    author_id
+  }
+
+  Note: 'Django model: calculatorapi.PvpGuideRevision. Source: calculatorapi/models/pvp_guide_revision.py.'
+}
+
+Table calculatorapi_pvpcommunityguide as PvpCommunityGuide {
+  id bigint [pk, increment, not null]
+  author_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  champions_meeting_id bigint [null, note: 'Django on_delete: CASCADE.']
+  league_of_heroes_id bigint [null, note: 'Django on_delete: CASCADE.']
+  title varchar(140) [not null, note: 'Django default: "".']
+  document jsonb [not null, note: 'Django default: {}.']
+  version integer [not null, check: `"version" >= 0`, note: 'Django default: 0.']
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  indexes {
+    (author_id, champions_meeting_id) [name: 'community_guide_author_cm']
+    (author_id, league_of_heroes_id) [name: 'community_guide_author_loh']
+    author_id
+    champions_meeting_id
+    league_of_heroes_id
+  }
+
+  checks {
+    `(("champions_meeting_id" IS NOT NULL AND "league_of_heroes_id" IS NULL) OR ("champions_meeting_id" IS NULL AND "league_of_heroes_id" IS NOT NULL))` [name: 'exactly_one_community_guide_event']
+  }
+
+  Note: 'Django model: calculatorapi.PvpCommunityGuide. Source: calculatorapi/models/pvp_community_guide.py.'
+}
+
+// Game data (imported from the client)
+
+Table calculatorapi_skill as Skill {
+  id bigint [pk, increment, not null]
+  game_id integer [not null, unique, check: `"game_id" >= 0`, note: 'The game\'s skill id. Evolved ids reach nine digits.']
+  name varchar(255) [not null, note: 'Django default: "". The global English name. Blank while global has none.']
+  description text [not null, note: 'Django default: "". Global\'s own description text. Shown first.']
+  translated_name varchar(255) [not null, note: 'Django default: "". UmaTL\'s English name, shown only while global has none. Import-owned.']
+  translated_description text [not null, note: 'Django default: "". UmaTL\'s English description, shown only while global has none. Import-owned.']
+  jp_name varchar(255) [not null, note: 'Django default: "". The JP client\'s name. Shown only when the skill has no other name.']
+  jp_description text [not null, note: 'Django default: "". The JP client\'s description. Admin only.']
+  availability varchar(10) [not null, note: 'Django default: "global". Django choices: global (On global); announced (Announced for global); jp (JP only). Where the game has this skill. Set by the import, and by Mark live on a game data version.']
+  global_since_version integer [null, check: `"global_since_version" >= 0`, note: 'The Global game data version that first defined it. Set by the import.']
+  description_detailed text [not null, note: 'Django default: "". A fan translation with the concrete numbers. Blank unless that source is imported.']
+  rarity smallint [not null, check: `"rarity" >= 0`, note: 'Django choices: 1 (White); 2 (Gold); 3 (Unique (★1/★2)); 4 (Unique (upgraded at ★3)); 5 (Unique); 6 (Evolved).']
+  group_id integer [not null, check: `"group_id" >= 0`, note: 'Shared by the white, gold and × versions of one effect.']
+  tier smallint [not null, note: 'Django choices: -1 (× penalty); 1 (○ white); 2 (◎ gold). Which version within the group this is.']
+  icon_id integer [null, check: `"icon_id" >= 0`, note: 'One of the generic icons, shared by every skill of its kind. Empty for a skill the game has only announced (text ahead of release).']
+  cost smallint [null, check: `"cost" >= 0`, note: 'Skill points to learn it. Uniques have no cost.']
+  precondition text [not null, note: 'Django default: "". The game\'s raw precondition string, kept verbatim.']
+  condition text [not null, note: 'Django default: "". The game\'s raw activation condition string, kept verbatim.']
+  effects jsonb [not null, note: 'Django default: []. The game\'s raw effects, verbatim: per condition slot, the duration, cooldown and abilities (scripts/extract_master_snapshot.py, effect_slots). The readable text is built from these in code.']
+  activate_lot smallint [null, check: `"activate_lot" >= 0`, note: '1: the skill rolls against Wit before it fires; 0: it fires whenever its condition holds (the game\'s activate_lot). Empty until the import fills it.']
+  evolution_scenario smallint [null, check: `"evolution_scenario" >= 0`, note: 'For a training scenario\'s evolution, the game\'s scenario id. An outfit\'s evolution is an \'evolved\' uma skill row instead.']
+  evolves_from_id bigint [null, note: 'For an evolved skill, the skill it evolved from. Filled by the import, only while empty. Django on_delete: SET_NULL.']
+  image varchar(100) [null, note: 'Stored file path, not binary image data.']
+  admin_comments text [null, note: 'Notes for editors.']
+
+  indexes {
+    evolves_from_id
+  }
+
+  Note: 'Django model: calculatorapi.Skill. Source: calculatorapi/models/skill.py.'
+}
+
+Table calculatorapi_skillalias as SkillAlias {
+  id bigint [pk, increment, not null]
+  skill_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  name varchar(255) [not null]
+
+  indexes {
+    (skill_id, name) [unique, name: 'unique_skill_alias']
+    skill_id
+    name
+  }
+
+  Note: 'Django model: calculatorapi.SkillAlias. Source: calculatorapi/models/skill_alias.py.'
+}
+
+Table calculatorapi_skillevolutioncondition as SkillEvolutionCondition {
+  id bigint [pk, increment, not null]
+  skill_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  game_id integer [not null, unique, check: `"game_id" >= 0`, note: 'skill_upgrade_condition.id']
+  num integer [not null, note: 'The game\'s raw value.']
+  sub_num integer [not null, note: 'The game\'s raw value.']
+  timing_type integer [not null, note: 'The game\'s raw value.']
+  count_type integer [not null, note: 'The game\'s raw value.']
+  text text [not null, note: 'Django default: "". Global\'s English text.']
+  translated_text text [not null, note: 'Django default: "". UmaTL\'s English text.']
+  jp_text text [not null, note: 'Django default: "". The JP client\'s text.']
+
+  indexes {
+    skill_id
+  }
+
+  Note: 'Django model: calculatorapi.SkillEvolutionCondition. Source: calculatorapi/models/skill_evolution_condition.py.'
+}
+
+Table calculatorapi_umaskill as UmaSkill {
+  id bigint [pk, increment, not null]
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  skill_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  source varchar(10) [not null, note: 'Django choices: unique (Unique); innate (Innate); awakening (Awakening); evolved (Evolved).']
+  level smallint [null, check: `"level" >= 0`, note: 'Awakening rank (2 to 5), or the star count a unique applies from.']
+  notes text [not null, note: 'Django default: "". Notes for editors.']
+
+  indexes {
+    (uma_id, skill_id, source) [unique, name: 'unique_uma_skill_source']
+    uma_id
+    skill_id
+  }
+
+  Note: 'Django model: calculatorapi.UmaSkill. Source: calculatorapi/models/uma_skill.py. Partial unique index one_outfit_per_evolved_skill: UNIQUE (skill_id) WHERE "source" = \'evolved\'.'
+}
+
+Table calculatorapi_supportcardskill as SupportCardSkill {
+  id bigint [pk, increment, not null]
+  support_card_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  skill_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  source varchar(10) [not null, note: 'Django choices: hint (Hint); event (Event).']
+  notes text [not null, note: 'Django default: "". Notes for editors.']
+
+  indexes {
+    (support_card_id, skill_id, source) [unique, name: 'unique_support_card_skill_source']
+    support_card_id
+    skill_id
+  }
+
+  Note: 'Django model: calculatorapi.SupportCardSkill. Source: calculatorapi/models/support_card_skill.py.'
+}
+
+Table calculatorapi_spark as Spark {
+  id integer [pk, not null, note: 'The game\'s factor_id.']
+  kind varchar(16) [not null, note: 'Django choices: stat (Stat); aptitude (Aptitude); unique (Unique skill); skill (Skill); race (Race); scenario (Scenario); carnival (Carnival bonus).']
+  stars smallint [not null, check: `"stars" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(3).']
+  name varchar(255) [not null]
+
+  Note: 'Django model: calculatorapi.Spark. Source: calculatorapi/models/spark.py.'
+}
+
+Table calculatorapi_racecourse as RaceCourse {
+  id bigint [pk, increment, not null]
+  region varchar(8) [not null, note: 'Django default: "jp". Django choices: jp (JP); global (Global). Whose game files this row came from. Every row is JP today.']
+  game_id integer [not null, check: `"game_id" >= 0`, note: 'The game\'s course set id, e.g. 10701 for Chukyo turf 1200 m.']
+  racecourse varchar(64) [not null, note: 'The racecourse\'s name, e.g. Chukyo.']
+  track_id integer [not null, check: `"track_id" >= 0`, note: 'The game\'s racecourse id (10007 is Chukyo), the number skill conditions use.']
+  surface varchar(8) [not null, note: 'Django choices: turf (Turf); dirt (Dirt).']
+  distance integer [not null, check: `"distance" >= 0`, note: 'Metres.']
+  variant varchar(16) [not null, note: 'Django default: "". Django choices: inner (Inner); outer (Outer); outer_inner (Outer, then inner).']
+  direction varchar(8) [not null, note: 'Django choices: right (Right-handed); left (Left-handed); straight (Straight).']
+  corners jsonb [not null, note: 'Django default: []. [{start, length, number}]']
+  straights jsonb [not null, note: 'Django default: []. [{start, length, front}]']
+  slopes jsonb [not null, note: 'Django default: []. [{start, length, slope}]; slope is percent times 10,000 (20000 is a 2% climb).']
+  surface_changes jsonb [not null, note: 'Django default: []. [{start, surface}]: a dirt course that starts on turf reads turf at 0, dirt at 100.']
+  shape jsonb [null]
+  path_source varchar(64) [not null, note: 'The game\'s path file the shape came from.']
+  path_candidates jsonb [not null, note: 'Django default: {}.']
+  later_laps varchar(8) [not null, note: 'Django default: "inside". Django choices: inside (Inside lap one); outside (Outside lap one). On a course over one lap: whether later laps are drawn inside or outside lap one.']
+  flags jsonb [not null, note: 'Django default: []. What the import cleaned up or could not: shown here, never on the site.']
+  show_map boolean [not null, note: 'Django default: True. Untick to hide this course\'s map everywhere, e.g. while its record is being checked.']
+  source_data jsonb [not null, note: 'Django default: {}.']
+
+  indexes {
+    (region, game_id) [unique, name: 'unique_race_course_per_region']
+  }
+
+  Note: 'Django model: calculatorapi.RaceCourse. Source: calculatorapi/models/race_course.py.'
+}
+
+Table calculatorapi_characternicknames as CharacterNicknames {
+  id bigint [pk, increment, not null]
+  character_id integer [not null, unique, check: `"character_id" >= 0`, note: 'The game\'s 4-digit character id: an uma\'s outfit id without its last two digits (Gold Ship\'s outfits are 1007xx, so 1007).']
+  names text [not null, note: 'One nickname per line. Search finds every outfit and support card of this character by any of them. Never shown on the site.']
+
+  Note: 'Django model: calculatorapi.CharacterNicknames. Source: calculatorapi/models/character_nicknames.py.'
+}
+
+Table calculatorapi_gamedataversion as GameDataVersion {
+  id bigint [pk, increment, not null]
+  region varchar(8) [not null, note: 'Django default: "global". Django choices: global (Global); jp (JP).']
+  version integer [not null, check: `"version" >= 0`]
+  master_size bigint [not null, check: `"master_size" >= 0`]
+  master_hash varchar(32) [not null]
+  status varchar(8) [not null, note: 'Django default: "new". Django choices: new (New); live (Live); old (Old); ignored (Ignored).']
+  first_seen_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  checked_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+  revised_at "timestamp with time zone" [null]
+  status_changed_at "timestamp with time zone" [null]
+  status_changed_by varchar(120) [not null]
+
+  indexes {
+    (region, version) [unique, name: 'unique_game_data_version']
+  }
+
+  Note: 'Django model: calculatorapi.GameDataVersion. Source: calculatorapi/models/game_data_version.py. Partial unique index one_live_game_data_version_per_region: UNIQUE (region) WHERE "status" = \'live\'.'
+}
+
+// Team Trials
+
+Table calculatorapi_teamtrialslineup as TeamTrialsLineup {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  kind varchar(7) [not null, note: 'Django choices: current (Current); goal (Goal).']
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  indexes {
+    (user_id, kind) [unique, name: 'one_team_trials_lineup_per_kind']
+    user_id
+  }
+
+  Note: 'Django model: calculatorapi.TeamTrialsLineup. Source: calculatorapi/models/team_trials.py.'
+}
+
+Table calculatorapi_teamtrialsslot as TeamTrialsSlot {
+  id bigint [pk, increment, not null]
+  lineup_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  race varchar(6) [not null, note: 'Django choices: sprint (Sprint); mile (Mile); medium (Medium); long (Long); dirt (Dirt).']
+  position smallint [not null, check: `"position" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(3).']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  trained_uma_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  style varchar(5) [not null, note: 'Django choices: front (Front Runner); pace (Pace Chaser); late (Late Surger); end (End Closer).']
+  target_score integer [null, check: `"target_score" >= 0`, note: 'Application validator: MaxValueValidator(99999).']
+  target_distance smallint [null, check: `"target_distance" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(8).']
+  target_surface smallint [null, check: `"target_surface" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(8).']
+  target_style smallint [null, check: `"target_style" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(8).']
+  retrain boolean [not null, note: 'Django default: False.']
+  planned_runner_id bigint [null, note: 'Django on_delete: SET_NULL.']
+
+  indexes {
+    (lineup_id, race, position) [unique, name: 'unique_team_trials_slot']
+    lineup_id
+    uma_id
+    trained_uma_id
+    planned_runner_id
+  }
+
+  checks {
+    `("planned_runner_id" IS NULL OR "target_score" IS NULL)` [name: 'team_trials_slot_target_on_plan_or_slot']
+    `("position" >= 1 AND "position" <= 3)` [name: 'team_trials_slot_position_in_range']
+    `(("target_distance" >= 1 AND "target_distance" <= 8) OR "target_distance" IS NULL)` [name: 'team_trials_slot_target_distance_in_range']
+    `(("target_surface" >= 1 AND "target_surface" <= 8) OR "target_surface" IS NULL)` [name: 'team_trials_slot_target_surface_in_range']
+    `(("target_style" >= 1 AND "target_style" <= 8) OR "target_style" IS NULL)` [name: 'team_trials_slot_target_style_in_range']
+  }
+
+  Note: 'Django model: calculatorapi.TeamTrialsSlot. Source: calculatorapi/models/team_trials.py. Partial unique index one_team_trials_slot_per_veteran: UNIQUE (lineup_id, trained_uma_id) WHERE "trained_uma_id" IS NOT NULL. Partial unique index one_team_trials_slot_per_plan: UNIQUE (lineup_id, planned_runner_id) WHERE "planned_runner_id" IS NOT NULL.'
+}
+
+Table calculatorapi_teamtrialsplannedrunner as TeamTrialsPlannedRunner {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  key uuid [not null]
+  race varchar(6) [not null, note: 'Django choices: sprint (Sprint); mile (Mile); medium (Medium); long (Long); dirt (Dirt).']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  style varchar(5) [not null, note: 'Django choices: front (Front Runner); pace (Pace Chaser); late (Late Surger); end (End Closer).']
+  target_score integer [null, check: `"target_score" >= 0`, note: 'Application validator: MaxValueValidator(99999).']
+  order smallint [not null, check: `"order" >= 0`, note: 'Django default: 0.']
+  note varchar(1000) [not null, note: 'Django default: "".']
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  indexes {
+    (user_id, key) [unique, name: 'one_team_trials_plan_per_key']
+    user_id
+    uma_id
+  }
+
+  Note: 'Django model: calculatorapi.TeamTrialsPlannedRunner. Source: calculatorapi/models/team_trials_planned_runner.py.'
+}
+
+Table calculatorapi_teamtrialsplannedcard as TeamTrialsPlannedCard {
+  id bigint [pk, increment, not null]
+  planned_runner_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  slot smallint [not null, check: `"slot" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(6).']
+  support_card_id bigint [not null, note: 'Django on_delete: CASCADE.']
+
+  indexes {
+    (planned_runner_id, slot) [unique, name: 'unique_team_trials_plan_deck_slot']
+    planned_runner_id
+    support_card_id
+  }
+
+  checks {
+    `("slot" >= 1 AND "slot" <= 6)` [name: 'team_trials_plan_deck_slot_in_range']
+  }
+
+  Note: 'Django model: calculatorapi.TeamTrialsPlannedCard. Source: calculatorapi/models/team_trials_planned_runner.py.'
+}
+
+Table calculatorapi_teamtrialsplannedparent as TeamTrialsPlannedParent {
+  id bigint [pk, increment, not null]
+  planned_runner_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  position smallint [not null, check: `"position" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(2).']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  trained_uma_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  sparks jsonb [not null, note: 'Django default: [].']
+
+  indexes {
+    (planned_runner_id, position) [unique, name: 'unique_team_trials_plan_parent']
+    planned_runner_id
+    uma_id
+    trained_uma_id
+  }
+
+  checks {
+    `("position" >= 1 AND "position" <= 2)` [name: 'team_trials_plan_parent_position_in_range']
+  }
+
+  Note: 'Django model: calculatorapi.TeamTrialsPlannedParent. Source: calculatorapi/models/team_trials_planned_runner.py.'
+}
+
+Table calculatorapi_teamtrialsweek as TeamTrialsWeek {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  week_start date [not null]
+  class_name varchar(20) [not null]
+  best_score integer [not null, check: `"best_score" >= 0`, note: 'Application validator: MaxValueValidator(9999999).']
+  races_won smallint [null, check: `"races_won" >= 0`, note: 'Application validator: MaxValueValidator(5).']
+  matches smallint [not null, check: `"matches" >= 0`, note: 'Django default: 1. Application validator: MinValueValidator(1). Application validator: MaxValueValidator(999).']
+  top_uma_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  top_score integer [null, check: `"top_score" >= 0`, note: 'Application validator: MaxValueValidator(9999999).']
+  ended varchar(6) [not null, note: 'Django choices: up (Went up a class); stayed (Stayed); down (Went down a class).']
+  note varchar(1000) [not null, note: 'Django default: "".']
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  indexes {
+    (user_id, week_start) [unique, name: 'one_team_trials_week_per_account']
+    user_id
+    top_uma_id
+  }
+
+  checks {
+    `("races_won" <= 5 OR "races_won" IS NULL)` [name: 'team_trials_week_races_won_in_range']
+    `"matches" >= 1` [name: 'team_trials_week_has_a_match']
+  }
+
+  Note: 'Django model: calculatorapi.TeamTrialsWeek. Source: calculatorapi/models/team_trials.py.'
+}
+
+Table calculatorapi_teamtrialsmatch as TeamTrialsMatch {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  played_at "timestamp with time zone" [not null]
+  score integer [not null, check: `"score" >= 0`, note: 'Application validator: MaxValueValidator(9999999).']
+  victory integer [not null, check: `"victory" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999999).']
+  races_won smallint [not null, check: `"races_won" >= 0`, note: 'Application validator: MaxValueValidator(5).']
+  won_races jsonb [not null, note: 'Django default: [].']
+  support smallint [not null, check: `"support" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(10000).']
+  class_name varchar(20) [not null]
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  indexes {
+    (user_id, played_at) [unique, name: 'one_team_trials_match_per_moment']
+    user_id
+  }
+
+  checks {
+    `"races_won" <= 5` [name: 'team_trials_match_races_won_in_range']
+  }
+
+  Note: 'Django model: calculatorapi.TeamTrialsMatch. Source: calculatorapi/models/team_trials.py.'
+}
+
+Table calculatorapi_teamtrialsmatchrunner as TeamTrialsMatchRunner {
+  id bigint [pk, increment, not null]
+  match_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  race varchar(6) [not null, note: 'Django choices: sprint (Sprint); mile (Mile); medium (Medium); long (Long); dirt (Dirt).']
+  position smallint [not null, check: `"position" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(3).']
+  card integer [not null, check: `"card" >= 0`]
+  uma_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  trained_uma_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  import_key bigint [null, check: `"import_key" >= 0`]
+  style varchar(5) [not null, note: 'Django choices: front (Front Runner); pace (Pace Chaser); late (Late Surger); end (End Closer).']
+  place smallint [not null, check: `"place" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(12).']
+  score integer [not null, check: `"score" >= 0`, note: 'Application validator: MaxValueValidator(9999999).']
+  base integer [not null, check: `"base" >= 0`, note: 'Application validator: MaxValueValidator(9999999).']
+  skills jsonb [not null, note: 'Django default: [].']
+  fired jsonb [not null, note: 'Django default: [].']
+
+  indexes {
+    (match_id, race, position) [unique, name: 'unique_team_trials_match_runner']
+    match_id
+    uma_id
+    trained_uma_id
+  }
+
+  checks {
+    `("position" >= 1 AND "position" <= 3)` [name: 'team_trials_match_runner_position_in_range']
+    `("place" >= 1 AND "place" <= 12)` [name: 'team_trials_match_runner_place_in_range']
+  }
+
+  Note: 'Django model: calculatorapi.TeamTrialsMatchRunner. Source: calculatorapi/models/team_trials.py.'
+}
+
+// Gallery
+
+Table calculatorapi_gallerypost as GalleryPost {
+  id bigint [pk, increment, not null]
+  public_id varchar(8) [not null, unique, note: 'Django default: calculatorapi.public_ids.generate_public_id().']
+  author_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  kind varchar(20) [not null, note: 'Django choices: pvp_team (PvP team); plan (Pull plan); pvp_guide (PvP guide).']
+  caption varchar(140) [not null, note: 'Django default: "".']
+  strategy varchar(2000) [not null, note: 'Django default: "".']
+  published_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+  content_updated_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+  visibility varchar(10) [not null, note: 'Django default: "public". Django choices: private (Only me); link (Anyone with the link); public (In the Library).']
+  listed_at "timestamp with time zone" [null]
+  is_hidden boolean [not null, note: 'Django default: False.']
+  hidden_reason varchar(20) [not null, note: 'Django default: "". Django choices: reports (Hidden by reports, waiting for review); moderator (Removed by a moderator).']
+  hidden_at "timestamp with time zone" [null]
+  view_count integer [not null, check: `"view_count" >= 0`, note: 'Django default: 0.']
+  copy_count integer [not null, check: `"copy_count" >= 0`, note: 'Django default: 0.']
+  champions_meeting_id bigint [null, note: 'Django on_delete: CASCADE.']
+  league_of_heroes_id bigint [null, note: 'Django on_delete: CASCADE.']
+  team_snapshot jsonb [not null, note: 'Django default: [].']
+  preview_version varchar(12) [not null, note: 'Django default: "".']
+  source_team_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  plan_snapshot jsonb [not null, note: 'Django default: {}.']
+  plan_spending varchar(12) [not null, note: 'Django default: "". Django choices: f2p (F2P); minnow (Minnow); dolphin (Dolphin); orca (Orca); whale (Whale).']
+  plan_sweat varchar(12) [not null, note: 'Django default: "". Django choices: casual (Casual); semi_comp (Semi-Comp); comp (Comp); no_life (No-Life).']
+  plan_strategies varchar(24) [not null, note: 'Django default: "".']
+  plan_sticker varchar(16) [not null, note: 'Django default: "". Django choices: advice (Advice Wanted); plan_guide (Guide); oshi (Oshi Player).']
+  plan_range_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  source_plan_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  guide_snapshot jsonb [not null, note: 'Django default: {}.']
+  source_guide_id bigint [null, note: 'Django on_delete: SET_NULL.']
+
+  indexes {
+    author_id
+    champions_meeting_id
+    league_of_heroes_id
+    source_team_id
+    plan_range_id
+    source_plan_id
+    source_guide_id
+  }
+
+  checks {
+    `(("kind" IN ('pvp_team', 'pvp_guide') AND (("champions_meeting_id" IS NOT NULL AND "league_of_heroes_id" IS NULL) OR ("champions_meeting_id" IS NULL AND "league_of_heroes_id" IS NOT NULL))) OR (NOT ("kind" IN ('pvp_team', 'pvp_guide')) AND "champions_meeting_id" IS NULL AND "league_of_heroes_id" IS NULL))` [name: 'gallery_post_event_matches_kind']
+    `("kind" = 'pvp_guide' OR "source_guide_id" IS NULL)` [name: 'gallery_post_guide_matches_kind']
+    `(("hidden_reason" = '' AND NOT "is_hidden") OR ("is_hidden" AND NOT ("hidden_reason" = '')))` [name: 'gallery_post_hidden_has_reason']
+    `("kind" = 'plan' OR "visibility" = 'public')` [name: 'gallery_post_levels_are_plans']
+    `("kind" = 'plan' OR ("plan_range_id" IS NULL AND "plan_spending" = '' AND "plan_sticker" = '' AND "plan_strategies" = '' AND "plan_sweat" = '' AND "source_plan_id" IS NULL))` [name: 'gallery_post_plan_matches_kind']
+  }
+
+  Note: 'Django model: calculatorapi.GalleryPost. Source: calculatorapi/models/gallery.py. Partial unique index one_gallery_post_per_author_cm: UNIQUE (author_id, champions_meeting_id) WHERE ("champions_meeting_id" IS NOT NULL AND "kind" = \'pvp_team\'). Partial unique index one_gallery_post_per_author_loh: UNIQUE (author_id, league_of_heroes_id) WHERE ("kind" = \'pvp_team\' AND "league_of_heroes_id" IS NOT NULL). Partial unique index one_gallery_post_per_source_guide: UNIQUE (source_guide_id) WHERE "source_guide_id" IS NOT NULL.'
+}
+
+Table calculatorapi_galleryvote as GalleryVote {
+  id bigint [pk, increment, not null]
+  post_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  value smallint [not null, note: 'Django default: 1. Django choices: 1 (Up); -1 (Down).']
+  created_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+
+  indexes {
+    (post_id, user_id) [unique, name: 'one_gallery_vote_per_user']
+    post_id
+    user_id
+  }
+
+  checks {
+    `"value" IN (1, -1)` [name: 'gallery_vote_up_or_down']
+  }
+
+  Note: 'Django model: calculatorapi.GalleryVote. Source: calculatorapi/models/gallery.py.'
+}
+
+Table calculatorapi_gallerysave as GallerySave {
+  id bigint [pk, increment, not null]
+  post_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  created_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+
+  indexes {
+    (post_id, user_id) [unique, name: 'one_gallery_save_per_user']
+    (user_id, created_at) [name: 'gallery_save_user_newest']
+    post_id
+    user_id
+  }
+
+  Note: 'Django model: calculatorapi.GallerySave. Source: calculatorapi/models/gallery.py.'
+}
+
+Table calculatorapi_gallerycomment as GalleryComment {
+  id bigint [pk, increment, not null]
+  post_id bigint [null, note: 'Django on_delete: CASCADE.']
+  guide_id bigint [null, note: 'Django on_delete: CASCADE.']
+  section varchar(20) [not null, note: 'Django default: "".']
+  author_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  parent_id bigint [null, note: 'Django on_delete: CASCADE.']
+  body varchar(500) [not null]
+  created_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+  edited_at "timestamp with time zone" [null]
+  is_hidden boolean [not null, note: 'Django default: False.']
+  hidden_reason varchar(20) [not null, note: 'Django default: "". Django choices: reports (Hidden by reports, waiting for review); moderator (Removed by a moderator).']
+  hidden_at "timestamp with time zone" [null]
+  is_deleted boolean [not null, note: 'Django default: False.']
+
+  indexes {
+    (guide_id, section, created_at) [name: 'guide_comment_thread']
+    post_id
+    guide_id
+    author_id
+    parent_id
+  }
+
+  checks {
+    `(("hidden_reason" = '' AND NOT "is_hidden") OR ("is_hidden" AND NOT ("hidden_reason" = '')))` [name: 'gallery_comment_hidden_has_reason']
+    `(("guide_id" IS NULL AND "post_id" IS NOT NULL AND "section" = '') OR ("guide_id" IS NOT NULL AND "post_id" IS NULL))` [name: 'gallery_comment_one_parent']
+  }
+
+  Note: 'Django model: calculatorapi.GalleryComment. Source: calculatorapi/models/gallery.py.'
+}
+
+Table calculatorapi_gallerycommentvote as GalleryCommentVote {
+  id bigint [pk, increment, not null]
+  comment_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  value smallint [not null, note: 'Django default: 1. Django choices: 1 (Up); -1 (Down).']
+  created_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+
+  indexes {
+    (comment_id, user_id) [unique, name: 'one_comment_vote_per_user']
+    comment_id
+    user_id
+  }
+
+  checks {
+    `"value" IN (1, -1)` [name: 'comment_vote_up_or_down']
+  }
+
+  Note: 'Django model: calculatorapi.GalleryCommentVote. Source: calculatorapi/models/gallery.py.'
+}
+
+Table calculatorapi_galleryreport as GalleryReport {
+  id bigint [pk, increment, not null]
+  reporter_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  post_id bigint [null, note: 'Django on_delete: CASCADE.']
+  comment_id bigint [null, note: 'Django on_delete: CASCADE.']
+  reason varchar(20) [not null, note: 'Django choices: spam (Spam or advertising); harassment (Harassment or hate); sexual_or_violent (Sexual or violent content); personal_info (Someone\'s personal information); other (Something else).']
+  note varchar(200) [not null, note: 'Django default: "".']
+  created_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+  resolved_at "timestamp with time zone" [null]
+  resolved_by_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  resolved_by_discord varchar(100) [not null, note: 'Django default: "".']
+  resolution varchar(10) [not null, note: 'Django default: "". Django choices: kept (Kept); removed (Removed); blocked (Removed, author blocked).']
+
+  indexes {
+    reporter_id
+    post_id
+    comment_id
+    resolved_by_id
+  }
+
+  checks {
+    `(("comment_id" IS NULL AND "post_id" IS NOT NULL) OR ("comment_id" IS NOT NULL AND "post_id" IS NULL))` [name: 'gallery_report_one_target']
+  }
+
+  Note: 'Django model: calculatorapi.GalleryReport. Source: calculatorapi/models/gallery.py. Partial unique index one_gallery_report_per_user_post: UNIQUE (reporter_id, post_id) WHERE ("post_id" IS NOT NULL AND "reporter_id" IS NOT NULL). Partial unique index one_gallery_report_per_user_comment: UNIQUE (reporter_id, comment_id) WHERE ("comment_id" IS NOT NULL AND "reporter_id" IS NOT NULL).'
+}
+
+Table calculatorapi_blockedterm as BlockedTerm {
+  id bigint [pk, increment, not null]
+  term varchar(60) [not null, unique]
+  match varchar(10) [not null, note: 'Django default: "word". Django choices: word (Whole word); anywhere (Anywhere, even inside a word).']
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+
+  Note: 'Django model: calculatorapi.BlockedTerm. Source: calculatorapi/models/gallery.py.'
+}
+
 // Configuration and Changelog
 
 Table calculatorapi_calculationconstants as CalculationConstants {
@@ -751,8 +1719,8 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   white_day_carats integer [not null, note: 'Django default: 500. White Day gift. Universal — no toggle. Application validator: MinValueValidator(0).']
   white_day_month integer [not null, note: 'Django default: 3. Month of the White Day gift, 1-12. Application validator: MinValueValidator(1). Application validator: MaxValueValidator(12).']
   white_day_day integer [not null, note: 'Django default: 14. Day of month of the White Day gift. Application validator: MinValueValidator(1). Application validator: MaxValueValidator(31).']
-  monthly_shop_uma_tickets integer [not null, note: 'Django default: 4. Uma tickets in the monthly shop bundle. Off by default per user. Application validator: MinValueValidator(0).']
-  monthly_shop_support_tickets integer [not null, note: 'Django default: 4. Support tickets in the monthly shop bundle. Application validator: MinValueValidator(0).']
+  monthly_shop_uma_tickets integer [not null, note: 'Django default: 4. Uma tickets a player is assumed to buy from the shop each month, until they set their own count. Application validator: MinValueValidator(0).']
+  monthly_shop_support_tickets integer [not null, note: 'Django default: 4. Support tickets a player is assumed to buy from the shop each month, until they set their own count. Application validator: MinValueValidator(0).']
   monthly_shop_uma_tickets_max integer [not null, note: 'Django default: 9. Most uma tickets the shop sells in a month. Caps a player own count. Application validator: MinValueValidator(0).']
   monthly_shop_support_tickets_max integer [not null, note: 'Django default: 9. Most support tickets the shop sells in a month. Caps a player own count. Application validator: MinValueValidator(0).']
   monthly_shop_restock_day integer [not null, note: 'Django default: 2. Day of month the shop restocks. Counting from here rather than the 1st stops a banner ending on the 1st being credited a bundle the player cannot buy yet. Sheet: BG42. Application validator: MinValueValidator(1). Application validator: MaxValueValidator(28).']
@@ -766,14 +1734,26 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   step_up_cost_step_5 integer [not null, note: 'Django default: 1500. Paid carats for step 5, where the player CHOOSES the guaranteed card. The five together total 5,000 for one completed banner. Application validator: MinValueValidator(0).']
   step_up_pulls_per_step integer [not null, note: 'Django default: 10. Pulls per step. Each step is a 10-pull. Application validator: MinValueValidator(1).']
   step_up_target_rate numeric(6,4) [not null, note: 'Django default: "0.0030". Per-pull chance of the ONE card the player is chasing. Derived: the game\'s ~3% total ★3/SSR rate spread across the 10 cards they selected. Change it only if the pool size or the headline rate changes — it is not an independent dial. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
-  step_up_max_rounds integer [not null, note: 'Django default: 7. Safety bound on completed ladders, NOT the live constraint. Real cost and odds clamp at a banner\'s own banner_count x 5, which is always lower. The source sheet\'s 35-step cap is an artifact of its lookup table\'s extent rather than a game rule. Application validator: MinValueValidator(1).']
+  step_up_max_rounds integer [not null, note: 'Django default: 7. Read by nothing today. Real cost and odds clamp at a banner\'s own banner_count x 5, which is always lower. The source sheet\'s 35-step cap is an artifact of its lookup table\'s extent rather than a game rule. Application validator: MinValueValidator(1).']
   rate_up_rate_3 numeric(7,6) [not null, note: 'Django default: "0.007500". Per-pull chance of one rarity-3 rate-up card. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   rate_up_pool_3 numeric(7,6) [not null, note: 'Django default: "0.030000". The most the rarity-3 rate-ups can share between them. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   rate_up_rate_2 numeric(7,6) [not null, note: 'Django default: "0.022500". Per-pull chance of one rarity-2 rate-up card. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   rate_up_pool_2 numeric(7,6) [not null, note: 'Django default: "0.030000". The most the rarity-2 rate-ups can share between them. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   rate_up_rate_1 numeric(7,6) [not null, note: 'Django default: "0.037500". Per-pull chance of one rarity-1 rate-up card. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   rate_up_pool_1 numeric(7,6) [not null, note: 'Django default: "0.050000". The most the rarity-1 rate-ups can share between them. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
+  support_rate_up_rate_2 numeric(7,6) [not null, note: 'Django default: "0.022500". Per-pull chance of one SR support card rate-up (0.0225 = 2.25%). Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
+  support_rate_up_pool_2 numeric(7,6) [not null, note: 'Django default: "0.030000". The most the SR support card rate-ups can share between them (0.03 = 3%: two SRs are 1.5% each). Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
+  support_rate_up_rate_1 numeric(7,6) [not null, note: 'Django default: "0.037500". Per-pull chance of one R support card rate-up (0.0375 = 3.75%). Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
+  support_rate_up_pool_1 numeric(7,6) [not null, note: 'Django default: "0.050000". The most the R support card rate-ups can share between them (0.05 = 5%: two Rs are 2.5% each). Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   prediction_factor numeric(5,3) [not null, note: 'Django default: "0.664". Global covers JP\'s back catalogue faster than real time; each day of JP gap maps to this many days of Global gap. Raising it pushes every unconfirmed banner LATER. Retune if the observed cadence shifts. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(2).']
+  cm_registration_opens_hours integer [not null, note: 'Django default: -72. Hours from a Champions Meeting\'s start to registration opening. Negative = before the start.']
+  cm_round_two_hours integer [not null, note: 'Django default: 48. Hours from a Champions Meeting\'s start to round 2.']
+  cm_finals_registration_closes_hours integer [not null, note: 'Django default: 108. Hours from a Champions Meeting\'s start to finals registration closing.']
+  cm_finals_hours integer [not null, note: 'Django default: 120. Hours from a Champions Meeting\'s start to the finals.']
+  loh_registration_opens_hours integer [null, note: 'As for Champions Meetings. Leave blank until known; the site hides blank ones.']
+  loh_round_two_hours integer [null, note: 'As for Champions Meetings. Leave blank until known.']
+  loh_finals_registration_closes_hours integer [null, note: 'As for Champions Meetings. Leave blank until known.']
+  loh_finals_hours integer [null, note: 'As for Champions Meetings. Leave blank until known.']
 
   Note: 'Django model: calculatorapi.CalculationConstants. Source: calculatorapi/models/calculation_constants.py. Singleton: model save() pins pk=1 and instance delete() does nothing. These are application rules, not database check constraints.'
 }
@@ -784,6 +1764,7 @@ Table calculatorapi_changelogentry as ChangelogEntry {
   version varchar(50) [not null]
   date date [not null]
   key varchar(100) [null, unique, note: 'Leave blank. A key means this entry is written in the repository (calculatorapi/data/changelog.yaml) and edits made here are replaced on the next deploy — edit the file instead.']
+  created_at "timestamp with time zone" [null]
 
   Note: 'Django model: calculatorapi.ChangelogEntry. Source: calculatorapi/models/changelog_entry.py.'
 }
@@ -802,6 +1783,125 @@ Table calculatorapi_changelogchange as ChangelogChange {
   Note: 'Django model: calculatorapi.ChangelogChange. Source: calculatorapi/models/changelog_change.py.'
 }
 
+// Site content and operations
+
+Table calculatorapi_sitepage as SitePage {
+  id bigint [pk, increment, not null]
+  slug varchar(50) [not null, unique, note: 'Django choices: about (About); carat-income-guide (Carat income guide); daily-legend-races (Daily legend races); pvp-guides (PvP guides). Which page this is. Fixed: each one has a route in the site\'s code.']
+  title varchar(120) [not null, note: 'The page heading. Also the browser tab title.']
+  meta_description varchar(300) [not null, note: 'One or two sentences search engines show under the page\'s title. Not shown on the page itself.']
+  body text [not null, note: 'The page text, in markdown. Blank line between paragraphs, ## for a section heading, **bold**, [link text](/faq).']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  Note: 'Django model: calculatorapi.SitePage. Source: calculatorapi/models/site_page.py.'
+}
+
+Table calculatorapi_faqcategory as FaqCategory {
+  id bigint [pk, increment, not null]
+  slug varchar(80) [not null, unique, note: 'Lowercase, hyphens, no spaces: the section\'s anchor on the FAQ page (/faq#the-numbers). Don\'t change it once published.']
+  title varchar(120) [not null, note: 'The section heading.']
+  order integer [not null, check: `"order" >= 0`, note: 'Django default: 0. Sections appear lowest number first.']
+
+  Note: 'Django model: calculatorapi.FaqCategory. Source: calculatorapi/models/faq_category.py.'
+}
+
+Table calculatorapi_faqitem as FaqItem {
+  id bigint [pk, increment, not null]
+  category_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  slug varchar(80) [not null, unique, note: 'Lowercase, hyphens, no spaces: the question\'s anchor (/faq#do-i-need-an-account). Links elsewhere point at it, so don\'t change it once published, even if you reword the question.']
+  question varchar(200) [not null]
+  answer text [not null, note: 'Markdown. Blank line between paragraphs, **bold**, [link text](/privacy-policy).']
+  order integer [not null, check: `"order" >= 0`, note: 'Django default: 0. Questions in a section appear lowest number first.']
+  show_on_homepage boolean [not null, note: 'Django default: False. Show this question in the short FAQ teaser on the homepage.']
+
+  indexes {
+    category_id
+  }
+
+  Note: 'Django model: calculatorapi.FaqItem. Source: calculatorapi/models/faq_item.py.'
+}
+
+Table calculatorapi_discordmessage as DiscordMessage {
+  id bigint [pk, increment, not null]
+  key varchar(120) [not null, unique]
+  channel_id varchar(32) [not null]
+  message_id varchar(32) [not null]
+  sent_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  Note: 'Django model: calculatorapi.DiscordMessage. Source: calculatorapi/models/discord_message.py.'
+}
+
+Table calculatorapi_teamqueueentry as TeamQueueEntry {
+  id bigint [pk, increment, not null]
+  thread_id varchar(32) [not null, unique]
+  position integer [not null, check: `"position" >= 0`]
+  added_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+
+  Note: 'Django model: calculatorapi.TeamQueueEntry. Source: calculatorapi/models/team_queue.py.'
+}
+
+Table calculatorapi_adminchange as AdminChange {
+  id bigint [pk, increment, not null]
+  actor_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  created_at "timestamp with time zone" [not null, note: 'Django default: django.utils.timezone.now().']
+  source varchar(10) [not null, note: 'Django choices: site (The site\'s admin); django (The Django admin); import (An import).']
+  content_type_id integer [null, note: 'Django on_delete: SET_NULL.']
+  object_id varchar(64) [not null]
+  object_label varchar(200) [not null]
+  action varchar(64) [not null]
+  before jsonb [not null, note: 'Django default: {}.']
+  after jsonb [not null, note: 'Django default: {}.']
+  rows jsonb [not null, note: 'Django default: [].']
+  note varchar(200) [not null]
+  batch uuid [null]
+  reverts_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  undo_blocked varchar(200) [not null]
+
+  indexes {
+    (content_type_id, object_id, created_at) [name: 'adminchange_record']
+    actor_id
+    created_at
+    content_type_id
+    batch
+    reverts_id
+  }
+
+  Note: 'Django model: calculatorapi.AdminChange. Source: calculatorapi/models/admin_change.py.'
+}
+
+Table calculatorapi_attentiondismissal as AttentionDismissal {
+  id bigint [pk, increment, not null]
+  check_key varchar(64) [not null]
+  object_id varchar(64) [not null]
+  label varchar(255) [not null]
+  dismissed_by_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  dismissed_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+
+  indexes {
+    (check_key, object_id) [unique, name: 'attentiondismissal_once']
+    dismissed_by_id
+  }
+
+  Note: 'Django model: calculatorapi.AttentionDismissal. Source: calculatorapi/models/attention_dismissal.py.'
+}
+
+Table calculatorapi_labscript as LabScript {
+  id bigint [pk, increment, not null]
+  name varchar(80) [not null]
+  kind varchar(16) [not null, note: 'Django default: "script". Django choices: script (Script); check (Check).']
+  source text [not null]
+  saved_by_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+
+  indexes {
+    saved_by_id
+  }
+
+  Note: 'Django model: calculatorapi.LabScript. Source: calculatorapi/models/lab_script.py.'
+}
+
 // Patreon
 
 Table calculatorapi_patreontier as PatreonTier {
@@ -814,12 +1914,11 @@ Table calculatorapi_patreontier as PatreonTier {
 
 Table calculatorapi_patreonsupporter as PatreonSupporter {
   id bigint [pk, increment, not null]
-  display_name varchar(100) [not null, note: 'The name to thank them by. Use their Patreon handle, never a billing name.']
+  display_name varchar(100) [not null, note: 'Their Patreon name, for telling supporters apart in the admin. Never shown on the website; the public list uses the linked account\'s display_name.']
   email varchar(254) [not null, note: 'Django default: "". Admin only — never shown on the website. Used to tell supporters with similar or changed display names apart.']
   patreon_user_id varchar(64) [not null, note: 'Django default: "". Admin only — never shown on the website. Patreon\'s own id for this person; filled by the API sync and used to match them to a site account.']
   linked_user_id bigint [null, unique, note: 'The site account this patron signed in with, if they have linked one. Django on_delete: SET_NULL.']
   tier_id bigint [null, note: 'Django on_delete: SET_NULL.']
-  is_public boolean [not null, note: 'Django default: False. Off by default. While off they are counted anonymously instead. Only tick this for a name they chose to be shown by.']
   is_active boolean [not null, note: 'Django default: True. Untick when a pledge lapses. Keeps the row instead of deleting it.']
   patron_since date [null, note: 'Optional. Used only to order supporters within a tier, longest-standing first.']
 
@@ -875,6 +1974,51 @@ Table calculatorapi_visitorhash as VisitorHash {
   }
 
   Note: 'Django model: calculatorapi.VisitorHash. Source: calculatorapi/models/site_visit.py. Temporary visitor deduplication rows. Stores month-scoped salted digests, not IP addresses. No user FK.'
+}
+
+Table calculatorapi_landingpagevisit as LandingPageVisit {
+  id bigint [pk, increment, not null]
+  date date [not null]
+  route varchar(40) [not null]
+  page_views integer [not null, check: `"page_views" >= 0`, note: 'Django default: 0.']
+
+  indexes {
+    (date, route) [unique, name: 'one_landing_row_per_day_and_route']
+  }
+
+  Note: 'Django model: calculatorapi.LandingPageVisit. Source: calculatorapi/models/site_visit.py.'
+}
+
+Table calculatorapi_referrervisit as ReferrerVisit {
+  id bigint [pk, increment, not null]
+  date date [not null]
+  host varchar(100) [not null]
+  page_views integer [not null, check: `"page_views" >= 0`, note: 'Django default: 0.']
+
+  indexes {
+    (date, host) [unique, name: 'one_referrer_row_per_day_and_host']
+  }
+
+  Note: 'Django model: calculatorapi.ReferrerVisit. Source: calculatorapi/models/site_visit.py.'
+}
+
+Table calculatorapi_analyticssnapshot as AnalyticsSnapshot {
+  id bigint [pk, increment, not null]
+  date date [not null, unique]
+  shape varchar(40) [not null]
+  report jsonb [not null]
+  created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+
+  Note: 'Django model: calculatorapi.AnalyticsSnapshot. Source: calculatorapi/models/analytics_snapshot.py.'
+}
+
+Table calculatorapi_rankingssnapshot as RankingsSnapshot {
+  id bigint [pk, increment, not null]
+  name varchar(100) [not null, unique]
+  generated_at "timestamp with time zone" [not null]
+  payload jsonb [not null]
+
+  Note: 'Django model: calculatorapi.RankingsSnapshot. Source: calculatorapi/models/rankings_snapshot.py.'
 }
 
 // Django Infrastructure
@@ -993,13 +2137,134 @@ Table django_migrations as Migration {
   Note: 'Django model: migrations.Migration. Django migration bookkeeping model, included explicitly because it lives outside the installed-app model registry.'
 }
 
+Table otp_totp_totpdevice as TOTPDevice {
+  id integer [pk, increment, not null]
+  user_id bigint [not null, note: 'The user that this device belongs to. Django on_delete: CASCADE.']
+  name varchar(64) [not null, note: 'The human-readable name of this device.']
+  confirmed boolean [not null, note: 'Django default: True. Is this device ready for use?']
+  throttling_failure_timestamp "timestamp with time zone" [null, note: 'A timestamp of the last failed verification attempt. Null if last attempt succeeded.']
+  throttling_failure_count integer [not null, check: `"throttling_failure_count" >= 0`, note: 'Django default: 0. Number of successive failed attempts.']
+  created_at "timestamp with time zone" [null, note: 'Django sets this timestamp on creation. The date and time when this device was initially created in the system.']
+  last_used_at "timestamp with time zone" [null, note: 'The most recent date and time this device was used.']
+  key varchar(80) [not null, note: 'Django default: django_otp.plugins.otp_totp.models.default_key(). A hex-encoded secret key of up to 40 bytes. Application validator: key_validator.']
+  step smallint [not null, check: `"step" >= 0`, note: 'Django default: 30. The time step in seconds.']
+  t0 bigint [not null, note: 'Django default: 0. The Unix time at which to begin counting steps.']
+  digits smallint [not null, check: `"digits" >= 0`, note: 'Django default: 6. Django choices: 6; 8. The number of digits to expect in a token.']
+  tolerance smallint [not null, check: `"tolerance" >= 0`, note: 'Django default: 1. The number of time steps in the past or future to allow.']
+  drift smallint [not null, note: 'Django default: 0. The number of time steps the prover is known to deviate from our clock.']
+  last_t bigint [not null, note: 'Django default: -1. The t value of the latest verified token. The next token must be at a higher time step.']
+
+  indexes {
+    user_id
+  }
+
+  Note: 'Django model: otp_totp.TOTPDevice.'
+}
+
+Table otp_static_staticdevice as StaticDevice {
+  id integer [pk, increment, not null]
+  user_id bigint [not null, note: 'The user that this device belongs to. Django on_delete: CASCADE.']
+  name varchar(64) [not null, note: 'The human-readable name of this device.']
+  confirmed boolean [not null, note: 'Django default: True. Is this device ready for use?']
+  throttling_failure_timestamp "timestamp with time zone" [null, note: 'A timestamp of the last failed verification attempt. Null if last attempt succeeded.']
+  throttling_failure_count integer [not null, check: `"throttling_failure_count" >= 0`, note: 'Django default: 0. Number of successive failed attempts.']
+  created_at "timestamp with time zone" [null, note: 'Django sets this timestamp on creation. The date and time when this device was initially created in the system.']
+  last_used_at "timestamp with time zone" [null, note: 'The most recent date and time this device was used.']
+
+  indexes {
+    user_id
+  }
+
+  Note: 'Django model: otp_static.StaticDevice.'
+}
+
+Table otp_static_statictoken as StaticToken {
+  id integer [pk, increment, not null]
+  device_id integer [not null, note: 'Django on_delete: CASCADE.']
+  token varchar(16) [not null]
+
+  indexes {
+    device_id
+    token
+  }
+
+  Note: 'Django model: otp_static.StaticToken.'
+}
+
+Table axes_accessattempt as AccessAttempt {
+  id integer [pk, increment, not null]
+  user_agent varchar(255) [not null]
+  ip_address inet [null]
+  username varchar(255) [null]
+  http_accept varchar(1025) [not null]
+  path_info varchar(255) [not null]
+  attempt_time "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  get_data text [not null]
+  post_data text [not null]
+  failures_since_start integer [not null, check: `"failures_since_start" >= 0`]
+
+  indexes {
+    (username, ip_address, user_agent) [unique]
+    user_agent
+    ip_address
+    username
+  }
+
+  Note: 'Django model: axes.AccessAttempt.'
+}
+
+Table axes_accessattemptexpiration as AccessAttemptExpiration {
+  access_attempt_id integer [pk, not null, note: 'Django on_delete: CASCADE.']
+  expires_at "timestamp with time zone" [not null, note: 'The time when access attempt expires and is no longer valid.']
+
+  Note: 'Django model: axes.AccessAttemptExpiration.'
+}
+
+Table axes_accessfailurelog as AccessFailureLog {
+  id integer [pk, increment, not null]
+  user_agent varchar(255) [not null]
+  ip_address inet [null]
+  username varchar(255) [null]
+  http_accept varchar(1025) [not null]
+  path_info varchar(255) [not null]
+  attempt_time "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  locked_out boolean [not null, note: 'Django default: False.']
+
+  indexes {
+    user_agent
+    ip_address
+    username
+  }
+
+  Note: 'Django model: axes.AccessFailureLog.'
+}
+
+Table axes_accesslog as AccessLog {
+  id integer [pk, increment, not null]
+  user_agent varchar(255) [not null]
+  ip_address inet [null]
+  username varchar(255) [null]
+  http_accept varchar(1025) [not null]
+  path_info varchar(255) [not null]
+  attempt_time "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
+  logout_time "timestamp with time zone" [null]
+  session_hash varchar(64) [not null, note: 'Django default: "".']
+
+  indexes {
+    user_agent
+    ip_address
+    username
+  }
+
+  Note: 'Django model: axes.AccessLog.'
+}
+
 // Foreign keys. One-to-one relationships put the FK on the right.
 // Django on_delete rules are documented on each FK column.
 Ref: CustomUser.club_rank_id > ClubRank.id
 Ref: CustomUser.champions_meeting_rank_id > ChampionsMeetingRank.id
 Ref: CustomUser.team_trials_rank_id > TeamTrialsRank.id
 Ref: CustomUser.league_of_heroes_rank_id > LeagueOfHeroesRank.id
-Ref: CustomUser.avatar_uma_id > Uma.id
 Ref: SocialAccount.user_id > CustomUser.id
 Ref: UserPlannedBanner.user_id > CustomUser.id
 Ref: UserPlannedBanner.banner_uma_id > BannerUma.id
@@ -1064,6 +2329,100 @@ Ref: OwnedSupportCard.support_card_id > SupportCard.id
 Ref: ChangelogChange.entry_id > ChangelogEntry.id
 Ref: CustomUser.id - PatreonSupporter.linked_user_id
 Ref: PatreonSupporter.tier_id > PatreonTier.id
+Ref: Plan.user_id > CustomUser.id
+Ref: Plan.income_profile_id > IncomeProfile.id
+Ref: IncomeProfile.club_rank_id > ClubRank.id
+Ref: IncomeProfile.champions_meeting_rank_id > ChampionsMeetingRank.id
+Ref: IncomeProfile.team_trials_rank_id > TeamTrialsRank.id
+Ref: IncomeProfile.league_of_heroes_rank_id > LeagueOfHeroesRank.id
+Ref: IncomeProfile.user_id > CustomUser.id
+Ref: UserOshi.user_id > CustomUser.id
+Ref: UserOshi.uma_id > Uma.id
+Ref: Notification.recipient_id > CustomUser.id
+Ref: Notification.comment_id > GalleryComment.id
+Ref: ChampionsMeetingRankReward.rank_id > ChampionsMeetingRank.id
+Ref: LeagueOfHeroesRankReward.rank_id > LeagueOfHeroesRank.id
+Ref: StoryEvent.banner_timeline_id > BannerTimeline.id
+Ref: StoryEventCard.story_event_id > StoryEvent.id
+Ref: StoryEventCard.support_card_id > SupportCard.id
+Ref: StoryEventCard.uma_id > Uma.id
+Ref: LegendRaceEntry.event_id > StoryEvent.id
+Ref: LegendRaceEntry.uma_id > Uma.id
+Ref: DailyLegendRaceRelease.banner_timeline_id > BannerTimeline.id
+Ref: DailyLegendRaceUma.release_id > DailyLegendRaceRelease.id
+Ref: DailyLegendRaceUma.uma_id > Uma.id
+Ref: PvpGuideRevision.guide_id > PvpGuide.id
+Ref: PvpGuideRevision.author_id > CustomUser.id
+Ref: PvpCommunityGuide.author_id > CustomUser.id
+Ref: PvpCommunityGuide.champions_meeting_id > ChampionsMeeting.id
+Ref: PvpCommunityGuide.league_of_heroes_id > LeagueOfHeroes.id
+Ref: Skill.evolves_from_id > Skill.id
+Ref: SkillAlias.skill_id > Skill.id
+Ref: SkillEvolutionCondition.skill_id > Skill.id
+Ref: UmaSkill.uma_id > Uma.id
+Ref: UmaSkill.skill_id > Skill.id
+Ref: SupportCardSkill.support_card_id > SupportCard.id
+Ref: SupportCardSkill.skill_id > Skill.id
+Ref: TeamTrialsLineup.user_id > CustomUser.id
+Ref: TeamTrialsSlot.lineup_id > TeamTrialsLineup.id
+Ref: TeamTrialsSlot.uma_id > Uma.id
+Ref: TeamTrialsSlot.trained_uma_id > TrainedUma.id
+Ref: TeamTrialsSlot.planned_runner_id > TeamTrialsPlannedRunner.id
+Ref: TeamTrialsPlannedRunner.user_id > CustomUser.id
+Ref: TeamTrialsPlannedRunner.uma_id > Uma.id
+Ref: TeamTrialsPlannedCard.planned_runner_id > TeamTrialsPlannedRunner.id
+Ref: TeamTrialsPlannedCard.support_card_id > SupportCard.id
+Ref: TeamTrialsPlannedParent.planned_runner_id > TeamTrialsPlannedRunner.id
+Ref: TeamTrialsPlannedParent.uma_id > Uma.id
+Ref: TeamTrialsPlannedParent.trained_uma_id > TrainedUma.id
+Ref: TeamTrialsWeek.user_id > CustomUser.id
+Ref: TeamTrialsWeek.top_uma_id > Uma.id
+Ref: TeamTrialsMatch.user_id > CustomUser.id
+Ref: TeamTrialsMatchRunner.match_id > TeamTrialsMatch.id
+Ref: TeamTrialsMatchRunner.uma_id > Uma.id
+Ref: TeamTrialsMatchRunner.trained_uma_id > TrainedUma.id
+Ref: GalleryPost.author_id > CustomUser.id
+Ref: GalleryPost.champions_meeting_id > ChampionsMeeting.id
+Ref: GalleryPost.league_of_heroes_id > LeagueOfHeroes.id
+Ref: GalleryPost.source_team_id > PvpTeam.id
+Ref: GalleryPost.plan_range_id > Scenario.id
+Ref: GalleryPost.source_plan_id > Plan.id
+Ref: GalleryPost.source_guide_id > PvpCommunityGuide.id
+Ref: GalleryVote.post_id > GalleryPost.id
+Ref: GalleryVote.user_id > CustomUser.id
+Ref: GallerySave.post_id > GalleryPost.id
+Ref: GallerySave.user_id > CustomUser.id
+Ref: GalleryComment.post_id > GalleryPost.id
+Ref: GalleryComment.guide_id > PvpGuide.id
+Ref: GalleryComment.author_id > CustomUser.id
+Ref: GalleryComment.parent_id > GalleryComment.id
+Ref: GalleryCommentVote.comment_id > GalleryComment.id
+Ref: GalleryCommentVote.user_id > CustomUser.id
+Ref: GalleryReport.reporter_id > CustomUser.id
+Ref: GalleryReport.post_id > GalleryPost.id
+Ref: GalleryReport.comment_id > GalleryComment.id
+Ref: GalleryReport.resolved_by_id > CustomUser.id
+Ref: FaqItem.category_id > FaqCategory.id
+Ref: AdminChange.actor_id > CustomUser.id
+Ref: AdminChange.content_type_id > ContentType.id
+Ref: AdminChange.reverts_id > AdminChange.id
+Ref: AttentionDismissal.dismissed_by_id > CustomUser.id
+Ref: LabScript.saved_by_id > CustomUser.id
+Ref: UserPlannedBanner.plan_id > Plan.id
+Ref: UserPlannedPurchase.income_profile_id > IncomeProfile.id
+Ref: UserCampaignNote.user_id > CustomUser.id
+Ref: UserCampaignNote.income_profile_id > IncomeProfile.id
+Ref: UserCampaignNote.anniversary_event_id > AnniversaryEvent.id
+Ref: ChampionsMeeting.course_id > RaceCourse.id
+Ref: LeagueOfHeroes.course_id > RaceCourse.id
+Ref: PvpSkillRecommendation.skill_id > Skill.id
+Ref: PvpRun.team_id > PvpTeam.id
+Ref: PvpRunRace.lost_to_uma_id > Uma.id
+Ref: PvpRunRacePlace.race_id > PvpRunRace.id
+Ref: TOTPDevice.user_id > CustomUser.id
+Ref: StaticDevice.user_id > CustomUser.id
+Ref: StaticToken.device_id > StaticDevice.id
+Ref: AccessAttempt.id - AccessAttemptExpiration.access_attempt_id
 Ref: Permission.content_type_id > ContentType.id
 Ref: Group_permissions.group_id > Group.id
 Ref: Group_permissions.permission_id > Permission.id
@@ -1079,6 +2438,7 @@ TableGroup Accounts_and_Plans {
   SocialAccount
   UserPlannedBanner
   UserPlannedPurchase
+  UserCampaignNote
   UserStepUpSelection
   PvpTeam
   PvpTeamMember
@@ -1086,11 +2446,16 @@ TableGroup Accounts_and_Plans {
   PvpRun
   PvpRunRunner
   PvpRunRace
+  PvpRunRacePlace
   TrainedUma
   TrainedUmaSkill
   OwnedUma
   OwnedSupportCard
   Token
+  Plan
+  IncomeProfile
+  UserOshi
+  Notification
 }
 
 TableGroup Ranks {
@@ -1098,6 +2463,8 @@ TableGroup Ranks {
   TeamTrialsRank
   ChampionsMeetingRank
   LeagueOfHeroesRank
+  ChampionsMeetingRankReward
+  LeagueOfHeroesRankReward
 }
 
 TableGroup Banners_and_Cards {
@@ -1118,6 +2485,12 @@ TableGroup Events_and_Campaigns {
   Scenario
   ChampionsMeeting
   LeagueOfHeroes
+  EventKind
+  StoryEvent
+  StoryEventCard
+  LegendRaceEntry
+  DailyLegendRaceRelease
+  DailyLegendRaceUma
 }
 
 TableGroup PvP_guides {
@@ -1129,6 +2502,8 @@ TableGroup PvP_guides {
   PvpDeck
   PvpDeckSlot
   PvpTeamComp
+  PvpGuideRevision
+  PvpCommunityGuide
 }
 
 TableGroup Configuration_and_Changelog {
@@ -1147,6 +2522,54 @@ TableGroup Analytics {
   DailyVisit
   MonthlyVisit
   VisitorHash
+  LandingPageVisit
+  ReferrerVisit
+  AnalyticsSnapshot
+  RankingsSnapshot
+}
+
+TableGroup Game_data {
+  Skill
+  SkillAlias
+  SkillEvolutionCondition
+  UmaSkill
+  SupportCardSkill
+  Spark
+  RaceCourse
+  CharacterNicknames
+  GameDataVersion
+}
+
+TableGroup Team_Trials {
+  TeamTrialsLineup
+  TeamTrialsSlot
+  TeamTrialsPlannedRunner
+  TeamTrialsPlannedCard
+  TeamTrialsPlannedParent
+  TeamTrialsWeek
+  TeamTrialsMatch
+  TeamTrialsMatchRunner
+}
+
+TableGroup Gallery {
+  GalleryPost
+  GalleryVote
+  GallerySave
+  GalleryComment
+  GalleryCommentVote
+  GalleryReport
+  BlockedTerm
+}
+
+TableGroup Site_content_and_Operations {
+  SitePage
+  FaqCategory
+  FaqItem
+  DiscordMessage
+  TeamQueueEntry
+  AdminChange
+  AttentionDismissal
+  LabScript
 }
 
 TableGroup Django_Infrastructure {
@@ -1159,4 +2582,11 @@ TableGroup Django_Infrastructure {
   LogEntry
   Session
   Migration
+  TOTPDevice
+  StaticDevice
+  StaticToken
+  AccessAttempt
+  AccessAttemptExpiration
+  AccessFailureLog
+  AccessLog
 }

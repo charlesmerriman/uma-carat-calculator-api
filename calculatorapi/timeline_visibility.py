@@ -15,6 +15,11 @@ Legend Race events are never shown here: their place is the Legend Races page.
 `shown_events()` is the one place the rule lives, as one query. PR 8's Admin
 view route asks `hidden_events()` for the rest, so the two always split the
 table between them.
+
+A reader can ask for more than the default: the Timeline's filter has a
+checkbox per kind, and ticking one shows every event of the kind.
+`optional_events()` is what that adds, the events only the AUTOMATIC rule
+leaves out. An editor's No stays a No: those never leave the server.
 """
 
 from bisect import bisect_right
@@ -54,6 +59,13 @@ def hidden_events(queryset=None):
     shown, excluded = _rule()
     queryset = StoryEvent.objects.all() if queryset is None else queryset
     return queryset.exclude(shown).exclude(excluded)
+
+
+def optional_events(queryset=None):
+    """The hidden events a reader may still switch on, kind by kind: hidden by
+    the automatic rule alone (no picture, or a kind whose pictures don't show
+    it), never one an editor set to Hide."""
+    return hidden_events(queryset).filter(show_on_timeline__isnull=True)
 
 
 def banner_placements(events, event_dates, banner_emap):

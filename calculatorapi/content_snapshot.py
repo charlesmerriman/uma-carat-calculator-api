@@ -96,6 +96,8 @@ PRIVATE_MODELS = (
     "Plan",
     "UserPlannedBanner",
     "UserPlannedPurchase",
+    # What a player wrote about a campaign.
+    "UserCampaignNote",
     "UserStepUpSelection",
     "UserOshi",
     "PvpTeam",
@@ -125,6 +127,8 @@ PRIVATE_MODELS = (
     "OwnedSupportCard",
     # A guide's saves name who saved them. The guide itself is content.
     "PvpGuideRevision",
+    # So does a changelog entry an editor reworded.
+    "PvpGuideChangelogEntry",
     # A player's own guide, as they are writing it (community-guides-plan.md).
     # The site's guides are content; a player's are that player's data.
     "PvpCommunityGuide",

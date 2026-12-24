@@ -56,7 +56,8 @@ def owned(user, race=None):
 
 def save_plan(user, key, data):
     """Create or replace `user`'s plan `key` from `data` (as views/team_trials.py
-    validated it: race, uma, style, target_score, cards, parents). Returns
+    validated it: race, uma, style, target_score, cards, parents, and maybe
+    note: a save that leaves it out keeps the plan's, see _replace). Returns
     (plan, created), the plan's deck and parents prefetched.
 
     Refuses (REFUSALS):
@@ -132,12 +133,13 @@ def _create(user, key, data):
         uma_id=data["uma"],
         style=data["style"],
         target_score=data["target_score"],
+        note=data.get("note", ""),
         order=0 if last is None else last + 1,
     )
 
 
 def _replace(plan, data):
-    """Rewrite an existing plan in place: its style and target, and a clean
+    """Rewrite an existing plan in place: its style, target and note, and a clean
     slate for the deck and parents save_plan writes next. Returns the typed
     sparks the old parents held, {(position, uma): [ids]}, read before the
     delete, for a save that leaves the key out (_sparks_to_write)."""
@@ -150,7 +152,13 @@ def _replace(plan, data):
         TeamTrialsSlot.objects.filter(planned_runner=plan).update(style=data["style"])
     plan.style = data["style"]
     plan.target_score = data["target_score"]
-    plan.save(update_fields=["style", "target_score", "updated_at"])
+    fields = ["style", "target_score", "updated_at"]
+    # LEFT OUT is a page older than the field (or a copy that never had one):
+    # the plan keeps its note. Sent, "" included, it replaces it.
+    if "note" in data:
+        plan.note = data["note"]
+        fields.append("note")
+    plan.save(update_fields=fields)
     kept = {
         (parent.position, parent.uma_id): parent.sparks
         for parent in plan.parents.all()
@@ -170,8 +178,10 @@ def _check_parents(user, runner, parents):
         no casual outfit, no NPC);
       * no parent is the runner's own character, in any outfit (the game's
         rule, by Uma.character_id; an uma with no game id is matched by
-        herself alone, the way pvp_teams.check_lineup reads it). Two parents
-        of one character ARE allowed;
+        herself alone, the way pvp_teams.check_lineup reads it);
+      * the two parents are never one character, in any outfit or the same
+        outfit twice (the game's rule, a tester, 2026-12-17; the same test as
+        the runner's);
       * a linked veteran is the player's own and of that parent's outfit
         (trained_umas.check_links);
       * typed sparks follow _check_sparks.
@@ -188,6 +198,12 @@ def _check_parents(user, runner, parents):
         same = uma.id == runner.id or (uma.character_id is not None and uma.character_id == runner.character_id)
         if same:
             raise PlanRefused("An uma can't be her own parent.")
+    # Read from the list, not `umas`: in_bulk took a set, so the same outfit
+    # in both places is one row there.
+    uma_ids = [parent["uma"] for parent in parents]
+    characters = [umas[uma_id].character_id for uma_id in uma_ids if umas[uma_id].character_id is not None]
+    if len(set(uma_ids)) != len(uma_ids) or len(set(characters)) != len(characters):
+        raise PlanRefused("The two parents can't be the same uma.")
     _check_sparks(parents, umas)
     return trained_umas.check_links(user, parents)
 

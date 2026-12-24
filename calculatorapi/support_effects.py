@@ -17,7 +17,7 @@ card doesn't have the effect; after its last it holds flat.
   (20). That is 5 more over 15 levels, a third of a point per level. Level 35
   is 5 levels in: 15 + 5 x 1/3 = 16.67, shown as 16.
 
-Daptrius checked it on 2026-11-12 (board, "Dedicated pages for umas, support
+A teammate checked it on 2026-11-12 (board, "Dedicated pages for umas, support
 cards and skills") with that card at five levels, every one between named
 ones. All 25 values agree with the rule:
 
@@ -41,21 +41,21 @@ help text (the game's own English, text_data 151 and 154) and a `format`.
 Sixteen are confirmed (`format_confirmed`). Seven from the same shots:
 Friendship Bonus, Mood Effect and Hint Frequency are percents, Hint Levels a
 level, Power Bonus, Initial Friendship Gauge and Specialty Priority plain
-numbers. Nine from Daptrius's list on 2026-11-13 (same board post): Training
+numbers. Nine from the teammate's list on 2026-11-13 (same board post): Training
 Effectiveness, Race Bonus, Fan Bonus, Event Recovery, Event Effectiveness,
 Failure Protection and Energy Cost Reduction are percents, Skill Point Bonus
 and Wit Friendship Recovery plain numbers. Every other type (the stat
 bonuses, the initial and max stats) is sent as the plain number the files
 hold, never dressed with a unit by a guess. Minigame Effectiveness is one of
-those: he has never seen it, and no card in either client has it.
+those: the teammate has never seen it, and no card in either client has it.
 
 WHAT THE PAGE DOESN'T ADD UP. The table and the unique effect are shown side
-by side, never summed, because they don't simply add (Daptrius, same reply):
+by side, never summed, because they don't simply add (the same reply):
 a unique Friendship Bonus or Specialty Priority multiplies with the card's
 own. A card with Specialty Priority 35 and a unique 40 behaves like
-(100 + 35) x 1.4 = 189, so 89, not 75. Everything else adds, as far as he
-knows. The API names which of the two a unique multiplies (`multiplies`);
-the page stopped saying so in a line on 2026-11-13 (Daptrius: noise).
+(100 + 35) x 1.4 = 189, so 89, not 75. Everything else adds, as far as we
+know. The API names which of the two a unique multiplies (`multiplies`);
+the page stopped saying so in a line on 2026-11-13 (a teammate found it noise).
 
 WHAT A UNIQUE EFFECT MEANS. Its conditional types (101 to 122) each have a
 reader, in the section "What the unique effects mean" below, with where each
@@ -173,26 +173,26 @@ MULTIPLIED_TYPES = (1, 19)
 #
 # WHERE THE MEANINGS COME FROM. Type 101 was checked against all 33 Global
 # rows' sentences (2026-11-14). Types 102 to 122, and the effect types 33 and
-# 41, come from Daptrius's list and answers on the team board, 2026-11-16
+# 41, come from a teammate's list and answers on the team board, 2026-11-16
 # ("Support Card Uniques"); every Global card of types 102 to 115 also names
 # its effect in the game's own sentence, and the test suite holds that check.
-# His descriptions were GameTora's, so they explain the numbers only: every
+# Those descriptions were GameTora's, so they explain the numbers only: every
 # line here is written from the numbers and the game's own effect names.
 
 FRIENDSHIP_GAUGE = 101
 
 # Two effect types the game files never name, on Global or JP (text_data 151
-# stops at 32). Daptrius, 2026-11-16: 33 is +1 to hint levels, 41 is +1 to
+# stops at 32). The same thread, 2026-11-16: 33 is +1 to hint levels, 41 is +1 to
 # all five training stat bonuses. They're written with the game's names for
 # the types they stand for, and sort under those.
 ALIASES = {33: (17,), 41: (3, 4, 5, 6, 7)}
 
-# Type 116's `value`: which skills it counts (Daptrius, 2026-11-16; 2 is
-# acceleration, which he verified).
+# Type 116's `value`: which skills it counts (same thread, 2026-11-16; 2 is
+# acceleration, which the teammate verified).
 SKILL_KINDS = {1: "speed", 2: "acceleration", 3: "recovery"}
 
 # Up to five support cards train on one facility, and a deck holds six whose
-# Friendship Gauge tops out at 100 (Daptrius's tops for types 109 and 110).
+# Friendship Gauge tops out at 100 (the teammate's tops for types 109 and 110).
 CARDS_PER_TRAINING = 5
 DECK_GAUGE_TOTAL = 600
 # A facility levels up from 1 to 5 (type 111).
@@ -302,7 +302,7 @@ def read_stacks(value, params):
 
 def read_low_energy(value, params):
     """107: effect `value`, from params[3] at full Energy up to params[2] at
-    params[1] Energy or less (Daptrius: 5 at 100 to 15 at 30). 30094:
+    params[1] Energy or less (a teammate: 5 at 100 to 15 at 30). 30094:
     1, [10, 30, 15, 5]. params[0] isn't explained, and isn't shown."""
     low, top, threshold = params[3], params[2], params[1]
     return [part(value, top, effect_line(
@@ -314,7 +314,7 @@ def read_max_energy(value, params):
     """108: effect `value` params[2], plus params[1] / 100 per point of max
     Energy over params[0], up to params[3]. 30095: 8, [100, 75, 5, 20]:
     5 + (120 - 100) x 0.75 = 20 at 120 max Energy. Smooth per point
-    (Daptrius: max Energy comes in steps of 4 anyway)."""
+    (max Energy rises in steps of 4 anyway, a teammate says)."""
     base, rate, top = params[2], params[1] / 100, params[3]
     return [part(value, top, effect_line(
         value, f"{pct(value, base)}, plus {pct(value, rate)} per point of max Energy over {params[0]}, "
@@ -331,7 +331,7 @@ def read_deck_gauge(value, params):
 
 def read_cards_training(value, params):
     """110: effect `value` params[0] per support card on the training, the
-    card itself included, so never below one step (Daptrius, 2026-11-16: 5%
+    card itself included, so never below one step (a teammate, 2026-11-16: 5%
     to 25%). 30102: 8, [5]."""
     step, top = params[0], params[0] * CARDS_PER_TRAINING
     return [part(value, top, effect_line(
@@ -401,7 +401,7 @@ def read_two_trainings(_value, params):
 
 def read_deck_priority(value, params):
     """119: at gauge params[1]+, every card in the deck gets Specialty
-    Priority `value`. 30188: 50, [1, 60]. Daptrius, 2026-11-16: list the
+    Priority `value`. 30188: 50, [1, 60]. A teammate, 2026-11-16: list the
     amount, never say whether it adds or multiplies; params[0] isn't
     explained."""
     return [part(19, value, effect_line(19, f"{pct(19, value)} for every card in the deck"),
@@ -511,7 +511,7 @@ def multiplied(text, effects, amounts=None):
     MULTIPLIED_TYPES that it gives the card itself AND the card's own table
     has (with none of its own there is nothing to multiply with). What it
     gives is read from its numbers when they're known, else from its words. A
-    deck effect never counts: Daptrius asked that Ryoka Tsurugi's Specialty
+    deck effect never counts: a teammate asked that Ryoka Tsurugi's Specialty
     Priority for every card be listed as an amount only (2026-11-16).
     """
     own = {effect["type"] for effect in effects or []}

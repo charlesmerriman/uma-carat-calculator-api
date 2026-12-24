@@ -26,6 +26,8 @@ NEED_ROLE = "You need the Moderator role to do that."
 WRONG_PLACE = "That only works in the moderators' channel of our server."
 SITE_DOWN = "The site didn't answer. Try again in a minute."
 GONE = "That post or comment isn't there any more."
+# /mod post: the site gives a missing post and one nobody reported the same 404.
+NOT_REPORTED = "Nobody has reported that post, or it isn't there any more."
 BAD_ID = "That doesn't look like a post link or id."
 DONE = {
     "keep": "Kept. It's visible again and the card is updated.",
@@ -86,11 +88,20 @@ def quoted(text):
     return f"```\n{cut(text, TEXT_LIMIT)}\n```"
 
 
+def _name(who):
+    return escape(who.get("display_name")) or "no display name"
+
+
 def person(who):
+    """A reporter: display name and handle."""
     if not who:
         return "an account that was deleted"
-    name = escape(who.get("display_name")) or "no display name"
-    return f"{name} ({escape(who.get('handle'))})"
+    return f"{_name(who)} ({escape(who.get('handle'))})"
+
+
+def author(who):
+    """The author: a display name alone, as on the site's card."""
+    return _name(who) if who else "deleted"
 
 
 def already_handled(data):
@@ -103,20 +114,23 @@ def already_handled(data):
 
 
 def item_embed(item):
-    """One item for /mod post, laid out like the site's open card."""
+    """One item for /mod post, laid out like the site's card. The text and the
+    author show only while a report is open, which is also the only time the
+    site sends them."""
     kind = item.get("kind", "post")
+    reports = item.get("open_reports") or []
     embed = discord.Embed(
-        title=f"{kind.capitalize()} reported" if item.get("open_reports") else kind.capitalize(),
+        title=f"{kind.capitalize()} reported" if reports else kind.capitalize(),
         url=item.get("url"),
-        description=quoted(item.get("text")),
-        colour=COLOUR_OPEN if item.get("open_reports") else COLOUR_DONE,
+        description=quoted(item.get("text")) if reports else None,
+        colour=COLOUR_OPEN if reports else COLOUR_DONE,
     )
-    embed.add_field(name="Author", value=person(item.get("author")), inline=True)
+    if reports:
+        embed.add_field(name="Author", value=author(item.get("author")), inline=True)
     status = item.get("status", "")
     if item.get("author_blocked"):
         status += ". Author blocked"
     embed.add_field(name="Status", value=status or "Unknown", inline=True)
-    reports = item.get("open_reports") or []
     if reports:
         lines = []
         for report in reports:

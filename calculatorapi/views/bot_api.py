@@ -25,10 +25,15 @@ moderating from Discord must never become a way into the site.
 
 WHAT THE ITEM PAYLOAD CARRIES
 -----------------------------
-The same as the open card in Discord, and nothing more: the reported text,
-the author's display name and handle, and each open report's reason, note
-and reporter (display name and handle). Never an email, a provider, a linked
-account or a user id. Names go out plain; the worker escapes them for Discord.
+The same as the item's card in Discord, and nothing more. While a report is
+open: the reported text, the author's display name, and each open report's
+reason, note and reporter (display name and handle). Once every report is
+decided: no text, no author and no reporter, only the status and the outcome.
+Never an email, a provider, a linked account or a user id. Names go out plain;
+the worker escapes them for Discord.
+
+GET answers only for an item that has been reported. The actions don't add
+that rule: /mod unblock takes any post by a blocked author, reported or not.
 
 ITEMS ARE NAMED THE WAY THE BOT SEES THEM
 -----------------------------------------
@@ -50,6 +55,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
+import partner_lookup
 from calculatorapi import (
     announcements,
     database_stats,
@@ -147,8 +153,8 @@ def _item(kind, ref, *, lock=False):
 
 
 def _person(user):
-    """A display name and a handle. The handle is the account's site username,
-    which moderators use to find it in the admin; nothing else about it."""
+    """A reporter: a display name and a handle (the account's site username),
+    as on the card, so one person reporting many things can be spotted."""
     if user is None:
         return None
     return {"display_name": user.display_name or "", "handle": user.username}
@@ -163,7 +169,14 @@ def _bad(detail):
     return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
 
 
+def _author(user):
+    """The author: a display name alone, as on the card. The admin has the rest."""
+    return None if user is None else {"display_name": user.display_name or ""}
+
+
 def _item_payload(item):
+    """The item as its card shows it: text and names only while a report is
+    open (moderation_cards, "Why so little stays in Discord")."""
     kind, ref = moderation_cards.item_ref(item)
     # A comment knows its own page: a post's link, or its guide's section.
     path = f"/post/{item.public_id}" if kind == "post" else item.link_path()
@@ -177,12 +190,10 @@ def _item_payload(item):
             "by": moderation_cards.decided_by(last),
             "at": last.resolved_at.isoformat(),
         }
-    return {
+    payload = {
         "kind": kind,
         "ref": ref,
         "url": f"{settings.FRONTEND_URL}{path}",
-        "text": moderation_cards.item_text(item),
-        "author": _person(item.author),
         "author_blocked": bool(item.author and item.author.publishing_blocked),
         "is_hidden": item.is_hidden,
         "status": moderation_cards.status_text(item),
@@ -198,6 +209,12 @@ def _item_payload(item):
         ],
         "decided": decided,
     }
+    # Left out rather than sent empty: a null author already means a comment its
+    # author deleted (the row stays for its replies), a different thing to say.
+    if open_reports:
+        payload["text"] = moderation_cards.item_text(item)
+        payload["author"] = _author(item.author)
+    return payload
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────
@@ -237,8 +254,12 @@ def bot_reports(request):  # pylint: disable=unused-argument
 
 @bot_route(["GET"])
 def bot_item(request, kind, ref):  # pylint: disable=unused-argument
-    """GET /bot/items/<kind>/<ref>: one item as its open card shows it."""
-    return Response(_item_payload(_item(kind, ref)))
+    """GET /bot/items/<kind>/<ref>: one reported item as its card shows it. An
+    item nobody has reported has no card, and is a 404 like a missing one."""
+    item = _item(kind, ref)
+    if not item.reports.exists():
+        raise Http404
+    return Response(_item_payload(item))
 
 
 @bot_route(["POST"])
@@ -348,16 +369,23 @@ def bot_blocked_term(request):
 #                         the worker no longer writes it, the old record stays)
 # weekly:<yyyymmdd>       one Monday summary per week
 # digest:<yyyymmdd>       one daily digest per day
+# database:<yyyymmdd>     one Monday post of the database's numbers per week
 # deploy:<uuid>           one #calc-dev-log line per DigitalOcean deployment
 # announce:<moment key>   one post per banner/event milestone (announcements.py)
+# lookups:stopped         held from the line saying Partner ID lookups stopped to the one
+#                         saying they work again. The one claim that is given back AFTER a
+#                         post, so its message is never recorded (bot/bot/lookups.py)
+# lookups:token-<yyyymmdd>  one warning per Steam token, named by the day it runs out
 _DIGITS = r"[0-9]{5,25}"
 WORKER_KEYS = {
     "promote": _DIGITS,
     "upnext": _DIGITS,
     "weekly": r"[0-9]{8}",
     "digest": r"[0-9]{8}",
+    "database": r"[0-9]{8}",
     "deploy": r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
     "announce": r"(banner|cm|loh|campaign|legend_races)-[0-9]{1,12}-[a-z_]{4,40}",
+    "lookups": r"stopped|token-[0-9]{8}",
 }
 WORKER_KEY_PREFIXES = tuple(f"{prefix}:" for prefix in WORKER_KEYS)
 _SNOWFLAKE = re.compile(f"^{_DIGITS}$")
@@ -494,14 +522,25 @@ def bot_digest(request):  # pylint: disable=unused-argument
 
 # ── The health snapshot (middleware.py) ────────────────────────────────────
 
+def _partner_lookup_health():
+    """How the Partner ID lookups are doing (partner_lookup.health: a state,
+    counts, codes and dates, nothing about a person), or None if that fails.
+    The alert this feeds is about the whole site, so it never costs the answer."""
+    try:
+        return partner_lookup.health()
+    except Exception as error:
+        logger.warning("Partner lookup health failed: %s", type(error).__name__)
+        return None
+
+
 @bot_route(["GET"])
 def bot_health(request):
     """GET /bot/health?minutes=5: what the API has been busy with, for the
     health alert. Per route PATTERN, never a raw path (so no plan or post ids),
     over the last `minutes` (1 to WINDOW_MINUTES): requests, total and slowest
     time, database time and queries; plus how many requests are in progress,
-    whether the guest payload is cached, and the database's connections right
-    now (database_stats.activity). Aggregates only, and only this process's
+    whether the guest payload is cached, the database's connections right now
+    (database_stats.activity), and the Partner ID lookups' state. Aggregates only, and only this process's
     (middleware.py says why that is the whole picture today)."""
     try:
         minutes = int(request.query_params.get("minutes", 5))
@@ -516,6 +555,7 @@ def bot_health(request):
     snapshot["minutes"] = minutes
     snapshot["payload_cached"] = public_payload_cache.is_cached()
     snapshot["database"] = database_stats.activity()
+    snapshot["partner_lookup"] = _partner_lookup_health()
     return Response(snapshot)
 
 

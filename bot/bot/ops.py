@@ -7,7 +7,9 @@ claims `digest:<yyyymmdd>` and each deploy `deploy:<uuid>` on the site before
 posting, the same never-twice records as everything else the bot writes. A
 health alert needs no claim: the state machine in health.py fires once per
 change, and a restart starts it healthy, which at worst repeats one alert. The
-resource warnings (resources.py) work the same way.
+resource warnings (resources.py) work the same way. The Partner ID lookup lines
+(lookups.py) can't: a restart in the middle would lose the "working again" line,
+so the site holds that state for them.
 """
 
 import datetime
@@ -15,7 +17,7 @@ import logging
 
 import discord
 
-from bot import health, resources
+from bot import health, lookups, resources
 from bot.api import SiteUnavailable
 
 logger = logging.getLogger(__name__)
@@ -158,6 +160,8 @@ class Ops:
         self.memory = resources.Gauge(resources.MEMORY_HIGH, resources.MEMORY_CLEAR)
         self.cpu = resources.Gauge(resources.CPU_HIGH, resources.CPU_CLEAR)
         self.restarts = resources.RestartWatch()
+        # Partner ID lookups: stopped, working again, the Steam token's end.
+        self.lookups = lookups.LookupWatch()
 
     # ── The daily digest ──
 
@@ -324,13 +328,18 @@ class Ops:
         # The routes are the last 5 minutes: they explain a jump, not a day's creep.
         routes = await self._busiest_routes() if resources.is_fast_jump(memory) else None
         route_lines = health.render_routes(routes) if routes else []
-        embed = resources.render_memory(memory, history["cpu_percentage"], route_lines)
+        embed = resources.render_memory(
+            memory, history["cpu_percentage"], route_lines, lookups.running_line(self.lookups.last),
+        )
         await ops.send(embed=embed, allowed_mentions=NO_MENTIONS)
 
     async def _post_cpu(self, ops, history, now):
         routes = await self._busiest_routes()
         route_lines = health.render_routes(routes) if routes else []
-        embed = resources.render_cpu(history["cpu_percentage"], now.timestamp(), now.hour, route_lines)
+        embed = resources.render_cpu(
+            history["cpu_percentage"], now.timestamp(), now.hour, route_lines,
+            lookups.running_line(self.lookups.last),
+        )
         await ops.send(embed=embed, allowed_mentions=NO_MENTIONS)
 
     async def _deploy_near(self, restart_ts):
@@ -353,6 +362,86 @@ class Ops:
         except SiteUnavailable:
             return None
         return answer.data if answer.ok else None
+
+    # ── Partner ID lookups ──
+
+    async def partner_lookups(self, now):
+        """One look at the lookups' state (lookups.py has the rules): a line when
+        they stop, a line when they work again, a warning before the Steam token
+        runs out. No pings. Returns what it posted, e.g. ["stopped"]."""
+        try:
+            answer = await self.api.health()
+            block = answer.data.get("partner_lookup") if answer.ok else None
+            # None: an API from before lookups, or one whose own read failed.
+            if not isinstance(block, dict):
+                return []
+            posted = []
+            change = self.lookups.feed(block)
+            if change == "stopped" and await self._lookups_stopped(block):
+                posted.append("stopped")
+            elif change == "recovered" and await self._lookups_recovered():
+                posted.append("recovered")
+            elif change == "off":
+                # Switched off on purpose: no line, and nothing left to recover from.
+                await self.api.release(lookups.STOPPED_KEY)
+                self.lookups.open = False
+            if await self._lookup_token(block, now):
+                posted.append("token")
+            return posted
+        except SiteUnavailable:
+            # The probe says when the site is down. Nothing was settled, so the
+            # next look tries again.
+            return []
+
+    async def _lookups_stopped(self, block):
+        claim = await self.api.claim(lookups.STOPPED_KEY, self.config.ops_channel_id)
+        if claim.status not in (201, 409):
+            return False
+        if claim.status == 201:
+            ops = await self.get_channel(self.config.ops_channel_id)
+            try:
+                await ops.send(lookups.render_stopped(block), allowed_mentions=NO_MENTIONS)
+            except discord.HTTPException:
+                await self._release(lookups.STOPPED_KEY)
+                raise
+        # 409: already said, before this worker started. NEVER RECORDED, unlike
+        # every other claim: a recorded one can't be given back when they recover.
+        self.lookups.open = True
+        return claim.status == 201
+
+    async def _lookups_recovered(self):
+        # 204: a stop had been posted. 404: none had (the usual first success
+        # after a restart), so there is nothing to say.
+        held = (await self.api.release(lookups.STOPPED_KEY)).status == 204
+        if held:
+            ops = await self.get_channel(self.config.ops_channel_id)
+            try:
+                await ops.send(lookups.RECOVERED, allowed_mentions=NO_MENTIONS)
+            except discord.HTTPException:
+                # Taken back, so the next look finds it held and tries again.
+                await self.api.claim(lookups.STOPPED_KEY, self.config.ops_channel_id)
+                raise
+        self.lookups.open = False
+        return held
+
+    async def _lookup_token(self, block, now):
+        """The Steam token's warning, once per token however often this restarts."""
+        ends = self.lookups.token_due(block, now)
+        if ends is None:
+            return False
+        key = lookups.token_key(ends)
+        claim = await self.api.claim(key, self.config.ops_channel_id)
+        if claim.status == 201:
+            ops = await self.get_channel(self.config.ops_channel_id)
+            try:
+                message = await ops.send(lookups.render_token(ends, now), allowed_mentions=NO_MENTIONS)
+            except discord.HTTPException:
+                await self._release(key)
+                raise
+            await self._record(key, message.id)
+        if claim.status in (201, 409):
+            self.lookups.token_said = ends
+        return claim.status == 201
 
     # ── Deploy news ──
 

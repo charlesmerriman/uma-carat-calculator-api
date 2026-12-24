@@ -3,7 +3,7 @@
 A race event used to pay its whole placement reward at one instant (the
 ledger row's `date`). In the game the reward arrives over the event: an LoH
 has paid most of it by day 4 of 9, a CM about 20% before its finals
-(Daptrius, 2026-10-05; his per-day tables of 2026-09-24). So each race row
+(a teammate, 2026-10-05; their per-day tables of 2026-09-24). So each race row
 also carries `payouts`, the instants its days pay, and each rank (and each
 "from event #N" row) may carry `day_amounts`, how much it pays at each.
 
@@ -11,7 +11,7 @@ This module is the ONE place that knows a kind's payout days, so the ledger
 (which dates them) and the models (which check a list's length) never keep
 copies that drift apart. The client only reads the instants and the amounts.
 
-THE DAYS (Daptrius and the owner, 2026-10-29: notes/v2-10-feedback-plan.md)
+THE DAYS (a teammate and the owner, 2026-10-29: notes/v2-10-feedback-plan.md)
 ---------------------------------------------------------------------------
 Every day pays at its START, the reset that opens it (start + N - 1 days):
 day 1 pays the day the event opens, and the last day pays 24 hours before
@@ -33,7 +33,7 @@ their day: a CM showed its rounds a day late and its finals right.
 An earlier day is clamped to the last instant, so a short or odd window can
 never date a day after its own final payout.
 
-TICKETS AND SHARDS (Daptrius, 2026-10-22 and 2026-10-29)
+TICKETS AND SHARDS (a teammate, 2026-10-22 and 2026-10-29)
 --------------------------------------------------------
 A rank's gacha tickets and shards are paid on one day each:
 

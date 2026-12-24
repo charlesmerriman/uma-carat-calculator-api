@@ -15,7 +15,8 @@ the snapshot is refreshed for her. Nobody edits a spark: there is no admin page.
 
 The primary key IS the game's id. Nothing else points at a spark row, a
 veteran's `game_data` keeps the ids as the game wrote them, and a lookup by
-id is the only read (GET /trained-umas/<id>, views/trained_uma.py).
+id is the only read (GET /trained-umas/<id> and its batch, /trained-umas/details,
+in views/trained_uma.py).
 
 `stars` is the game's `rarity` column, 1..3. The export's own `level` field is
 0 on every spark and is never read.

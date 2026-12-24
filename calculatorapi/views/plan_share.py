@@ -69,12 +69,12 @@ def _default_context(public_id):
         "description": SITE_DESCRIPTION,
         "share_url": _site(f"/plan/{public_id}"),
         "app_url": _site(f"/app/{public_id}"),
-        "image_url": _site("/social-card.png"),
+        "image_url": _site("/site-card.png"),
         "image_type": "image/png",
-        "image_width": 512,
-        "image_height": 512,
-        "image_alt": "The Uma Musume Carat Calculator umagon mascot.",
-        "twitter_card": "summary",
+        "image_width": 1200,
+        "image_height": 630,
+        "image_alt": "The Uma Carat Calculator name beside its umagon mascot.",
+        "twitter_card": "summary_large_image",
         "open_label": OPEN_LABEL,
     }
 
@@ -120,7 +120,7 @@ def card(rows, pulls, steps):
     the notes."""
     return plan_preview.Card(
         headline=plan_preview.plan_counts(rows, pulls, steps) if rows else "No banners in it yet",
-        names=plan_preview.banner_list(rows),
+        names=plan_preview.banner_names(rows),
         art=_art(rows),
     )
 

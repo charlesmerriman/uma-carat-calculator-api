@@ -63,11 +63,33 @@ def active_rows():
 STREAM_CHUNK = 10_000
 
 
+def row_amount(number_of_pulls, pulls_already_made, step_up_id=None):
+    """What one planned row stands for: ALL the pulls the person means to make
+    on the banner, those already made plus those still to come.
+
+    The site lowers `number_of_pulls` as "Pulled so far" rises, so on a live
+    banner it is only what is LEFT. Someone 350 pulls into a plan of 600 holds
+    250 and 350: read alone, 250 makes a running banner look less wanted every
+    day it runs. A finished row (0 left, 600 made) is a plan of 600, not of 0.
+
+    A step-up row is its `number_of_pulls` alone: that column holds STEPS there
+    (rules file step-up.md), and pulls are never added to steps.
+
+    Added here, not with F() in SQL: number_of_pulls is an unbounded integer
+    column (see SANE_MAX_PULLS for what people type), and Postgres raises on
+    an integer sum that overflows. So the sane cap is applied to this total, in
+    Python, by whoever reads it.
+    """
+    if step_up_id is not None:
+        return number_of_pulls
+    return number_of_pulls + pulls_already_made
+
+
 def active_people():
     """Every person with a row in their active plan, one at a time, as
-    (user_id, [(key, number_of_pulls), ...]). A key is ("uma" | "support" |
-    "step_up", banner id); on a step-up the number is STEPS (rules file
-    step-up.md).
+    (user_id, [(key, amount), ...]). A key is ("uma" | "support" | "step_up",
+    banner id); the amount is row_amount(): the row's pulls, made and still to
+    make, or on a step-up its STEPS (rules file step-up.md).
 
     Ordered by person and streamed (`iterator()`), so only one person's rows
     are in Python at a time, however many rows the site holds. One query.
@@ -75,11 +97,15 @@ def active_people():
     rows = (
         active_rows()
         .order_by("user_id")
-        .values_list("user_id", "banner_uma_id", "banner_support_id", "banner_step_up_id", "number_of_pulls")
+        .values_list("user_id", "banner_uma_id", "banner_support_id", "banner_step_up_id",
+                     "number_of_pulls", "pulls_already_made")
         .iterator(chunk_size=STREAM_CHUNK)
     )
     for user_id, group in groupby(rows, key=itemgetter(0)):
-        yield user_id, [(_row_key(uma, support, step_up), pulls) for _, uma, support, step_up, pulls in group]
+        yield user_id, [
+            (_row_key(uma, support, step_up), row_amount(planned, made, step_up))
+            for _, uma, support, step_up, planned, made in group
+        ]
 
 
 def _row_key(uma, support, step_up):
@@ -193,6 +219,9 @@ def banner_popularity(fk_name, timeline_dates, tally=None):
     excluded from the two figures that treat the number as a quantity. Filtering
     both would quietly understate demand; filtering neither is what produced a
     447,572 average.
+
+    A row's pulls are row_amount(): the ones already made count too, so a
+    banner's figures don't sink while it runs.
 
     `excluded` reports how many rows were dropped from those two figures, so a
     surprising average can be checked against the count that caused it instead
@@ -354,7 +383,8 @@ def demand_calendar(timeline_dates, tally=None):
 
     Per month: how many banners have planners, how many distinct people plan
     an Uma or Support banner there (someone with two counts once), the pulls
-    they budget (sane rows only, Ignored says how many were not), and how many
+    they budget there in all, already made or not (row_amount; sane rows only,
+    Ignored says how many were not), and how many
     people plan a step-up there. Step-up rows hold STEPS, so they never reach
     the pull total.
 

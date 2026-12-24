@@ -58,16 +58,15 @@ class PatreonEntitlementTests(CalculatorTestCase):
         self.assertTrue(benefits.is_supporter(self.user))
 
     def test_a_lapse_drops_entitlement_and_keeps_the_row(self):
-        """Nothing is deleted and no consent decision is touched — a lapsed
-        patron who resumes must not have to opt in to being thanked again."""
-        supporter = self._supporter(linked_user=self.user, is_public=True)
+        """Nothing is deleted and the link is kept, so a lapsed patron who
+        resumes is entitled again without relinking."""
+        supporter = self._supporter(linked_user=self.user)
 
         supporter.is_active = False
         supporter.save(update_fields=["is_active"])
 
         self.assertFalse(benefits.is_supporter(self.user))
         supporter.refresh_from_db()
-        self.assertTrue(supporter.is_public)
         self.assertEqual(supporter.linked_user_id, self.user.pk)
 
     def test_a_linked_patron_on_no_tier_is_not_a_supporter(self):
@@ -105,6 +104,44 @@ class PatreonEntitlementTests(CalculatorTestCase):
             supporter.save(update_fields=["tier"])
             self.assertTrue(benefits.has_benefit(self.user, "top_only"))
 
+    def test_the_supporter_list_picture_is_order_0_only(self):
+        """Champion Class (order 0 on prod) gets the picture; Senior Class
+        (order 1) does not. Through the real map entry, not a patched one."""
+        senior = PatreonTier.objects.create(name="Senior Class", order=1)
+        supporter = self._supporter(linked_user=self.user, tier=self.top_tier)
+        self.assertTrue(benefits.has_benefit(self.user, benefits.SUPPORTER_LIST_PICTURE))
+        self.assertTrue(benefits.has_benefit_for(supporter, benefits.SUPPORTER_LIST_PICTURE))
+        self.assertIn(benefits.SUPPORTER_LIST_PICTURE, benefits.benefit_keys(self.user))
+
+        supporter.tier = senior
+        supporter.save(update_fields=["tier"])
+        self.assertFalse(benefits.has_benefit(self.user, benefits.SUPPORTER_LIST_PICTURE))
+        self.assertFalse(benefits.has_benefit_for(supporter, benefits.SUPPORTER_LIST_PICTURE))
+        self.assertNotIn(benefits.SUPPORTER_LIST_PICTURE, benefits.benefit_keys(self.user))
+
+    def test_order_0_gets_exactly_order_1s_ladder_values(self):
+        """Champion's on-site perks are Senior's (owner, 2026-12-20): every
+        ladder tops out at order 1, so order 0 lands on the same rung."""
+        senior = PatreonTier.objects.create(name="Senior Class", order=1)
+        champion = self._supporter(tier=self.top_tier)
+        on_senior = self._supporter(tier=senior, patreon_user_id="8", display_name="Other")
+        self.assertEqual(benefits.oshi_slots_for(champion), benefits.oshi_slots_for(on_senior))
+        self.assertEqual(benefits.oshi_slots_for(champion), 7)
+        self.assertEqual(
+            benefits.gallery_style_for(champion), benefits.gallery_style_for(on_senior))
+        self.assertEqual(benefits.gallery_style_for(champion), benefits.GALLERY_STYLE_SSR)
+        self.assertTrue(benefits.oshi_variants_for(champion))
+        self.assertTrue(benefits.ad_free_for(champion))
+
+    def test_a_row_on_no_tier_meets_no_benefit(self):
+        """GET /supporters hands rows in directly, and it names an untiered
+        row, so the one test refuses it instead of reading a missing tier."""
+        untiered = self._supporter(linked_user=self.user, tier=None)
+        for key in benefits.BENEFITS:
+            self.assertFalse(benefits.has_benefit_for(untiered, key))
+        self.assertEqual(benefits.oshi_slots_for(untiered), benefits.FREE_OSHI_SLOTS)
+        self.assertIsNone(benefits.gallery_style_for(untiered))
+
     def test_an_unknown_benefit_key_raises(self):
         """A typo in a gate must fail loudly at the first request, not quietly
         refuse everyone forever."""
@@ -141,28 +178,28 @@ class PatreonEntitlementTests(CalculatorTestCase):
         self.assertIsNone(benefits.link_supporter_to_user(self.user, "7"))
         self.assertFalse(benefits.is_supporter(self.user))
 
-    def test_unlinking_keeps_the_row_and_its_consent(self):
-        supporter = self._supporter(linked_user=self.user, is_public=True,
+    def test_unlinking_keeps_the_row_and_its_history(self):
+        supporter = self._supporter(linked_user=self.user,
                                     patron_since=datetime.date(2025, 1, 1))
 
         self.assertTrue(benefits.unlink_supporter(self.user))
 
         supporter.refresh_from_db()
         self.assertIsNone(supporter.linked_user_id)
-        self.assertTrue(supporter.is_public)
+        self.assertIsNotNone(supporter.tier_id)
         self.assertEqual(supporter.patron_since, datetime.date(2025, 1, 1))
         self.assertFalse(benefits.is_supporter(self.user))
 
     def test_deleting_an_account_keeps_the_supporter_row(self):
         """SET_NULL, not CASCADE. They are still a patron — they just have no
         account here any more."""
-        self._supporter(linked_user=self.user, is_public=True)
+        self._supporter(linked_user=self.user)
 
         self.user.delete()
 
         supporter = PatreonSupporter.objects.get(patreon_user_id="7")
         self.assertIsNone(supporter.linked_user_id)
-        self.assertTrue(supporter.is_public)
+        self.assertIsNotNone(supporter.tier_id)
 
 
 class SupporterAccountEndpointTests(CalculatorTestCase):
@@ -382,7 +419,7 @@ class PatreonLinkEntitlementTests(CalculatorTestCase):
             self._complete()
         supporter = PatreonSupporter.objects.create(
             display_name="Rhondal", patreon_user_id="7", tier=self.tier,
-            is_active=True, is_public=True)
+            is_active=True)
         benefits.link_supporter_to_user(self.user, "7")
 
         response = self.client.delete("/account/link/patreon")
@@ -390,7 +427,7 @@ class PatreonLinkEntitlementTests(CalculatorTestCase):
         self.assertEqual(response.status_code, 204)
         supporter.refresh_from_db()
         self.assertIsNone(supporter.linked_user_id)
-        self.assertTrue(supporter.is_public)
+        self.assertEqual(supporter.tier, self.tier)
 
 
 @override_settings(
@@ -446,7 +483,7 @@ class PurgeClearsSupporterLinkTests(CalculatorTestCase):
         user = CustomUser.objects.create(username="user_abc123")
         supporter = PatreonSupporter.objects.create(
             display_name="Rhondal", patreon_user_id="7", tier=tier,
-            is_active=True, is_public=True, email="r@example.com",
+            is_active=True, email="r@example.com",
             linked_user=user)
 
         call_command("purge_user_pii", "--no-input", stdout=StringIO())
@@ -455,5 +492,4 @@ class PurgeClearsSupporterLinkTests(CalculatorTestCase):
         self.assertIsNone(supporter.linked_user_id)
         # Not behind --include-patreon: severing a link is not touching data.
         self.assertEqual(supporter.email, "r@example.com")
-        self.assertTrue(supporter.is_public)
         self.assertFalse(benefits.is_supporter(user))
