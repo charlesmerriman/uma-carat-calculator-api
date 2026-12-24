@@ -2420,8 +2420,10 @@ blocked accounts not counted, and never below `0` for anyone; the ranking uses t
 a user id, the team's name, notes or pin, a tier order, who voted, viewed or reported.
 
 A comment: `{id, state, body, created_at, edited, earlier_version, is_author, is_mine,
-poster, score, my_vote, split?, replies: [comment]}`, the vote fields as on a post; who voted
-is never sent. A top comment with a negative score comes after the others. On a guide's
+poster, flair, score, my_vote, split?, replies: [comment]}`, the vote fields as on a post; who voted
+is never sent. `flair` is the look the author's comments wear for every reader (`web_developer`) or
+`null`; an account has one by being in a "Comment flair: ..." group in the admin
+(`calculatorapi/comment_flair.py`). A top comment with a negative score comes after the others. On a guide's
 comment `earlier_version` and `is_author` are always false. The guide payload
 (`GET /pvp-guides/<kind>/<event_id>`) carries `comment_counts`, `{section: visible
 comments}` with `""` for the whole guide. `state` is `visible`, `deleted` ("[deleted]"), `removed`
