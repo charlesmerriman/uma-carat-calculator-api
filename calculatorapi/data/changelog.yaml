@@ -32,6 +32,23 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: merry-christmas-team-trials
+  date: 2026-12-24
+  title: "Merry Christmas! Team Trials is open to everyone"
+  version: "v2.41"
+  changes:
+    - added: "Merry Christmas from all of us! The Team Trials planner is our present, and it's open to everyone now. You'll find it beside Events on the PvP page."
+    - added: "Lay out your fifteen runners by race, see your Team Rank, and keep a goal lineup beside your current one. Plan the umas you still have to train, down to their decks and parents. Sign in to use your own veterans, read your umadump match files for averages and who to train next, and keep a weekly log. Without an account, your lineup is saved on your device."
+    - added: "Team Trials: veterans under Ran it before have a Put in a slot button."
+    - added: "The Timeline's compact view puts everything running now in one group."
+    - added: "Filter the Encyclopedia and every uma shows her own numbers. Pick Dirt, Front and Speed growth, and all three are under her name. Support cards do the same with their effects."
+    - added: "The people who make this site have a title beside their name on comments."
+    - added: "The developer remembered he has free will and made something. It shall remain nameless until Henry yells at him to take it down."
+    - changed: "The compact view is easier to read. Umas and support cards each have their own colored box, with every name beside its picture."
+    - changed: "Opening a row in the compact view no longer moves the arrow. Tap the same spot to close it."
+    - fixed: "Using an ad blocker? You won't get a full page asking you to allow ads anymore."
+    - fixed: "Three umas sharing a strategy no longer cover the text in the Team Trials Score check."
+
 - key: compact-timeline
   date: 2026-12-24
   title: "A compact Timeline, and quicker banner boxes"
