@@ -2165,8 +2165,8 @@ and for the events in income (`_income_from_events`), so one event has one date 
 **Where the Timeline puts an event** (`timeline_visibility.banner_placements`): under its linked
 banner, else under the banner running at its resolved start. It is worked out as the payload is
 built, never stored, and an event that can't be placed isn't sent. A Legend Race event ignores
-`show_on_timeline`: it goes out as `legend_race_event_data`, for the Legend Races page and one
-row under the banner running when it starts.
+`show_on_timeline`: it goes out as `legend_race_event_data`, drawn on the Timeline
+under the banner running when it starts. With no banner running then, no page shows it.
 
 **A Legend Race event's races follow a fixed step** (`legend_race_dates`): race 1 opens
 with the event, each later race three days on at 15:00:00, and each closes at 14:59:59
