@@ -94,7 +94,7 @@ class RenderTests(unittest.TestCase):
             post(11, ("Feature", "Normal", "Planned"), "Local times"),
             post(12, ("Feature", "Low", "Planned"), "Frames [beta]"),
             post(13, ("Polish", "High"), "Odds tooltips"),
-            post(14, ("Chore", "Normal"), "Lazy gallery"),
+            post(14, ("Polish", "Normal"), "Lazy gallery"),
             post(15, ("General",), "How this board works"),
             post(16, ("Bug", "Done"), "Old bug"),
             post(17, ("General",), "Priority list", pinned=True),
