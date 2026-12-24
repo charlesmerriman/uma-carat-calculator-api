@@ -6,11 +6,12 @@ routes apply them and send exactly the fields they should.
 """
 
 from django.conf import settings
+from django.contrib.auth.models import Group
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import gallery
+from calculatorapi import comment_flair, gallery
 from calculatorapi.models import (
     BlockedTerm,
     CustomUser,
@@ -426,7 +427,7 @@ class CommentRouteTests(RouteFixture):
     def test_thread_shape(self):
         top = self.comment(self.commenter, "Nice").data
         self.assertEqual(set(top), {"id", "state", "body", "created_at", "edited", "earlier_version",
-                                    "is_author", "is_mine", "poster", "score", "my_vote", "replies"})
+                                    "is_author", "is_mine", "poster", "flair", "score", "my_vote", "replies"})
         reply = self.comment(self.author, "Thanks", top["id"]).data
         self.assertTrue(reply["is_author"])
         thread = APIClient().get(self.url).data
@@ -434,6 +435,50 @@ class CommentRouteTests(RouteFixture):
         self.assertEqual(thread["results"][0]["replies"][0]["body"], "Thanks")
         self.assertEqual(thread["results"][0]["replies"][0]["poster"]["gallery_style"], "ssr")
         self.assertFalse(all_keys(thread) & FORBIDDEN)
+
+    def test_flair_marks_the_groups_comments_and_nobody_elses(self):
+        group = Group.objects.create(name="Comment flair: Web Developer")
+        self.commenter.groups.add(group)
+        # Staff is not flair: only the group is.
+        self.author.is_staff = True
+        self.author.save(update_fields=["is_staff"])
+
+        top = self.comment(self.author, "Ordinary").data
+        self.assertIsNone(top["flair"])
+        reply = self.comment(self.commenter, "Loud", top["id"]).data
+        self.assertEqual(reply["flair"], comment_flair.WEB_DEVELOPER)
+        edited = self.client_for(self.commenter).patch(
+            f"/gallery/comments/{reply['id']}", {"body": "Louder"}, format="json"
+        )
+        self.assertEqual(edited.data["flair"], comment_flair.WEB_DEVELOPER)
+
+        # Everyone sees it, a guest included, and the group's name stays home.
+        response = APIClient().get(self.url)
+        row = response.data["results"][0]
+        self.assertIsNone(row["flair"])
+        self.assertEqual(row["replies"][0]["flair"], comment_flair.WEB_DEVELOPER)
+        self.assertNotIn(b"Comment flair", response.content)
+
+        # Out of the group, the next read is an ordinary comment.
+        self.commenter.groups.clear()
+        self.assertIsNone(APIClient().get(self.url).data["results"][0]["replies"][0]["flair"])
+
+    def test_a_deleted_comment_wears_no_flair(self):
+        self.commenter.groups.add(Group.objects.create(name="Comment flair: Web Developer"))
+        top = self.comment(self.commenter, "Oops").data
+        self.comment(self.author, "Too late", top["id"])
+        self.client_for(self.commenter).delete(f"/gallery/comments/{top['id']}")
+        row = APIClient().get(self.url).data["results"][0]
+        self.assertEqual(row["state"], "deleted")
+        self.assertIsNone(row["flair"])
+
+    def test_nobody_can_give_themselves_flair(self):
+        group = Group.objects.create(name="Comment flair: Web Developer")
+        self.client_for(self.commenter).patch(
+            "/account", {"groups": [group.pk], "flair": comment_flair.WEB_DEVELOPER}, format="json"
+        )
+        self.assertFalse(self.commenter.groups.exists())
+        self.assertIsNone(self.comment(self.commenter, "Nice try").data["flair"])
 
     def test_guests_read_but_cannot_write(self):
         self.assertEqual(APIClient().get(self.url).status_code, 200)

@@ -85,6 +85,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
+    comment_flair,
     gallery, gallery_access, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
     public_identity,
 )
@@ -701,11 +702,12 @@ class GalleryReportThrottle(GalleryThrottle):
     scope = "gallery_report"
 
 
-def _serialize_comment(comment, state, post, viewer, blocks, votes=None):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+def _serialize_comment(comment, state, post, viewer, blocks, flairs, votes=None):  # pylint: disable=too-many-arguments,too-many-positional-arguments
     """One comment. A deleted or removed one keeps its place and its id (so
     replies stay under it) but carries no text and no person. `post` is None
     for a guide's comment, which has no author to mark and no re-post to be
-    "earlier" than. `votes` is gallery.comment_votes() for the page."""
+    "earlier" than. `flairs` is comment_flair.flairs_for() and `votes` is
+    gallery.comment_votes(), both for the whole page."""
     shown = state in ("visible", "under_review")
     tallies, mine = votes or ({}, {})
     ups, downs = tallies.get(comment.pk, (0, 0)) if shown else (0, 0)
@@ -720,6 +722,8 @@ def _serialize_comment(comment, state, post, viewer, blocks, votes=None):  # pyl
         "is_author": shown and post is not None and comment.author_id == post.author_id,
         "is_mine": viewer is not None and viewer.is_authenticated and comment.author_id == viewer.pk,
         "poster": blocks.get(comment.author_id) if shown else None,
+        # The look this author's comments wear, or null (comment_flair.py).
+        "flair": flairs.get(comment.author_id) if shown else None,
         # Thumbs up and down: the score, the viewer's vote. Never who.
         **vote_fields(ups, downs, mine.get(comment.pk) if shown else None, viewer),
     }
@@ -736,12 +740,13 @@ def serialize_thread(post, viewer, entries):
         ids.append(comment.pk)
         ids.extend(reply.pk for reply, _ in replies)
     blocks = public_identity.poster_blocks(people)
+    flairs = comment_flair.flairs_for(people)
     votes = gallery.comment_votes(ids, viewer)
     return [
         {
-            **_serialize_comment(comment, state, post, viewer, blocks, votes),
+            **_serialize_comment(comment, state, post, viewer, blocks, flairs, votes),
             "replies": [
-                _serialize_comment(reply, reply_state, post, viewer, blocks, votes)
+                _serialize_comment(reply, reply_state, post, viewer, blocks, flairs, votes)
                 for reply, reply_state in replies
             ],
         }
@@ -779,8 +784,9 @@ def _new_comment(request, *, post=None, guide=None, section=""):
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
     blocks = public_identity.poster_blocks([comment.author])
+    flairs = comment_flair.flairs_for([comment.author])
     return Response(
-        {**_serialize_comment(comment, "visible", post, request.user, blocks), "replies": []},
+        {**_serialize_comment(comment, "visible", post, request.user, blocks, flairs), "replies": []},
         status=status.HTTP_201_CREATED,
     )
 
@@ -881,10 +887,11 @@ def gallery_comment_detail(request, comment_id):
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
     blocks = public_identity.poster_blocks([comment.author])
+    flairs = comment_flair.flairs_for([comment.author])
     state = "under_review" if comment.is_hidden else "visible"
     votes = gallery.comment_votes([comment.pk], request.user)
     return Response(
-        {**_serialize_comment(comment, state, comment.post, request.user, blocks, votes), "replies": []}
+        {**_serialize_comment(comment, state, comment.post, request.user, blocks, flairs, votes), "replies": []}
     )
 
 
