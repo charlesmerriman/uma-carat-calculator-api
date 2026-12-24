@@ -27,7 +27,7 @@ README describes what the site does for players.
   or posted to a public library with votes and comments.
 - **Runs the PvP side**: staff and community guides with revisions and an editor, a gallery of
   teams with votes, comments, reports and moderation, race logs with win rates, rankings of what
-  players plan and build, and a Team Trials planner (in early access).
+  players plan and build, and a Team Trials planner.
 - **Keeps each player's collection**: owned umas and support cards, and trained veterans, typed in
   or imported from a game export.
 - **Notifies players** about comments, newly confirmed dates and banners on their plan that are

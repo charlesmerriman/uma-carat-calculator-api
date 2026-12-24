@@ -109,9 +109,9 @@ threads are refused **on the server** to anyone without early access
 (`guide_access.can_read`, the 403 on `GET /pvp-guides/<kind>/<id>`). Everything else on the
 page is open on every event since 2026-12-03 (CM Runs still needs an account); the API still
 stores and sends `tools_public`, and the site no longer reads it. The Team Trials planner is
-early access too, refused on the server (`views/team_trials.py`, `EARLY_ACCESS_ONLY`), and so
-is a veteran by Partner ID: looking her up (`/partner-lookups`, all three routes) and adding her
-(`POST /trained-umas/lookup`).
+open to any account (`views/team_trials.py`, `EARLY_ACCESS_ONLY` is off). A veteran by Partner
+ID is early access, refused on the server: looking her up (`/partner-lookups`, all three routes)
+and adding her (`POST /trained-umas/lookup`).
 
 ---
 
