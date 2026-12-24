@@ -670,9 +670,9 @@ def team_trials_payload():
 @permission_classes([permissions.AllowAny])
 @throttle_classes([RankingsThrottle])
 def rankings_team_trials(request):
-    # While the planner is in early access so are its numbers: the page hides
-    # the tab from everyone else, and a direct call gets the planner's own 403.
-    # It opens with the planner (views/team_trials.EARLY_ACCESS_ONLY).
+    # The numbers follow the planner's switch (views/team_trials.EARLY_ACCESS_ONLY,
+    # off): on, the page hides the tab from everyone without early access, and
+    # a direct call gets the planner's own 403.
     refusal = team_trials_refusal(request.user)
     if refusal is not None:
         return refusal

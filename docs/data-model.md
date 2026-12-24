@@ -1449,8 +1449,10 @@ The Team Trials planner's saved state (`models/team_trials.py`, `0170`;
   tab) keeps the plan the old slot held in the same race, the same veteran or the same uma,
   read inside the save's lock before the delete (`team_trials_lineups._plans`); a goal veteran
   that keeps one stays stronger, whatever target the tab sends.
-- **Early access first**: `views/team_trials.EARLY_ACCESS_ONLY` answers 403 to an account
-  without it, the same gate the page has, until the page opens to everyone.
+- **Open to every account** since the page opened (early access first before).
+  `views/team_trials.EARLY_ACCESS_ONLY` is the switch, off: on, it answers 403 to an
+  account without early access. A guest's lineup lives on their device and reaches the server
+  only when they sign in, into a lineup the account has empty.
 - Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`: the page auto-saves), no admin entry.
   Its free text (`label`, `memo`, `note`) is served only to the owner's own routes, and
   `purge_user_pii` handles none of it; `DELETE /account` cascades.
