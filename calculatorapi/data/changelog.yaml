@@ -32,6 +32,18 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: compact-timeline
+  date: 2026-12-24
+  title: "A compact Timeline, and quicker banner boxes"
+  version: "v2.40"
+  changes:
+    - added: "The Timeline has a compact view. Each banner becomes one short row with its dates, umas, cards, free pulls and Stage button. Press the arrow for the full card."
+    - changed: "The boxes under a banner open the same quick buttons as # Pulls: free pulls left, pulled so far, tickets and daily paid pulls. Update to today is easier to spot."
+    - changed: "Legend Races lists only the daily races now. The limited-time events are on the Timeline, with their own box in its filter."
+    - changed: "Where and Collection moved to the top of the Encyclopedia, since they apply to more than one list. Sort is on the left everywhere."
+    - fixed: "Evolved skills are readable again, in the game's own pink."
+    - fixed: "Pictures made in Firefox should come out whole, with every face, the text and the background. If yours doesn't, let us know."
+
 - key: results-pictures-notes-and-filters
   date: 2026-12-23
   title: "Results pictures, notes on your selectors, and better filters"

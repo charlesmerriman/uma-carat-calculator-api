@@ -3300,8 +3300,8 @@ never share an event, and only the Timeline reads this one.
 
 ### `LegendRaceEvent` (from `legend_race_event_data`)
 
-A limited-time Legend Race event and its races, for the Legend Races page and its one row on
-the Timeline. Not a `DailyLegendRaceRelease`: those are the permanent daily races. It is a
+A limited-time Legend Race event and its races, for its rows on the
+Timeline (the Legend Races page lists only the daily races). Not a `DailyLegendRaceRelease`: those are the permanent daily races. It is a
 `StoryEvent` row whose kind's `schedule` is `legend_race`. `start_date` / `is_predicted` follow
 the event's own rule (`StoryEvent` above); each race's dates are the fixed step from it, three
 days apart at the daily reset (`predictions.legend_race_dates`), and `end_date` is the last
