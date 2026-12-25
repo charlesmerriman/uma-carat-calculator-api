@@ -7,6 +7,7 @@ rules."""
 import uuid
 from io import StringIO
 from types import SimpleNamespace
+from unittest import mock
 
 from django.core.management import call_command
 from rest_framework.test import APIClient
@@ -22,6 +23,7 @@ from calculatorapi.models import (
     TeamTrialsSlot,
     TrainedUma,
 )
+from calculatorapi.views import team_trials as team_trials_view
 
 from .base import CalculatorTestCase
 from .factories import auth_client, make_user
@@ -259,13 +261,16 @@ class PlanPutTests(PlanFixture):
         self.refused('"runaway" is not a valid choice.', style="runaway")
         self.refused('"turf" is not a valid choice.', race="turf")
 
-    def test_the_routes_keep_to_early_access_and_a_key(self):
+    def test_the_routes_keep_to_the_switch_and_a_key(self):
+        # Open to every account; the switch still locks them in one line.
         self.user.early_access = False
         self.user.save(update_fields=["early_access"])
-        self.assertEqual(self.put_plan()[1].status_code, 403)
-        self.assertEqual(self.client.delete(f"{PLANS}/{uuid.uuid4()}").status_code, 403)
-        order = self.client.put(f"{PLANS}/order", {"race": "mile", "keys": []}, format="json")
-        self.assertEqual(order.status_code, 403)
+        self.assertEqual(self.put_plan()[1].status_code, 201)
+        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", True):
+            self.assertEqual(self.put_plan()[1].status_code, 403)
+            self.assertEqual(self.client.delete(f"{PLANS}/{uuid.uuid4()}").status_code, 403)
+            order = self.client.put(f"{PLANS}/order", {"race": "mile", "keys": []}, format="json")
+            self.assertEqual(order.status_code, 403)
         self.assertEqual(APIClient().put(f"{PLANS}/{uuid.uuid4()}", self.body(), format="json").status_code, 401)
         self.assertEqual(self.client.put(f"{PLANS}/not-a-key", self.body(), format="json").status_code, 404)
 
@@ -508,10 +513,11 @@ class PlanReadAndAccountTests(PlanFixture):
 
     def test_the_lineups_read_is_a_fixed_number_of_queries(self):
         self.fill()
-        # The token (with its account), the early-access check's supporter
-        # row, lineups, slots (their plans joined), plans, cards, parents: the
-        # same however many plans there are or how many slots hold them.
-        with self.assertNumQueries(7):
+        # The token (with its account), lineups, slots (their plans joined),
+        # plans, cards, parents: the same however many plans there are or how
+        # many slots hold them. (The page is open, so no early-access check
+        # reads the supporter row; with the switch on it is one more.)
+        with self.assertNumQueries(6):
             body = self.client.get("/team-trials/lineups").json()
         self.assertEqual(len(body["planned_runners"]), 6)
         self.assertTrue(all(body[kind]["races"]["mile"][0]["planned_runner"] for kind in ("current", "goal")))

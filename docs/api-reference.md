@@ -1349,7 +1349,8 @@ runner. Public, `Cache-Control: public, max-age=3600`, ordered by id.
 ### `/team-trials/lineups`
 
 A player's two Team Trials lineups (`views/team_trials.py`, `team_trials_lineups.py`). Token
-auth. While the planner is in early access, both routes answer `403` to an account without it.
+auth, any account. (`EARLY_ACCESS_ONLY` in the view is the switch back to early access; it is
+off.) A guest's lineup is kept on their device and never reaches these routes.
 
 | Route | Body | Answer |
 |---|---|---|
@@ -1409,7 +1410,7 @@ auth. While the planner is in early access, both routes answer `403` to an accou
 The umas a player plans for each race, with the deck and the two parents she is to be trained
 with (`views/team_trials.py`, `team_trials_plans.py`; notes/team-trials-plan-2.md PR 5.2). One
 list per race, shared by both lineups; a lineup slot points at one by `key`. The list comes with
-`GET /team-trials/lineups`. Token auth and the same early-access gate. Not `/plans`: `Plan` is
+`GET /team-trials/lineups`. Token auth, any account, behind the same switch. Not `/plans`: `Plan` is
 the pull planner's.
 
 | Route | Body | Answer |
@@ -1458,7 +1459,7 @@ the pull planner's.
 ### `/team-trials/weeks`
 
 A player's Team Trials weekly log (`views/team_trials.py`, `team_trials_weeks.py`): one row a
-week, the week's best match. Token auth, and the same early-access `403` as the lineups.
+week, the week's best match. Token auth, any account, behind the same switch as the lineups.
 
 | Route | Body | Answer |
 |---|---|---|
@@ -1493,8 +1494,8 @@ touches it.
 ### `/team-trials/matches`
 
 A player's stored Team Trials matches, read from umadump files in their browser, for a runner's
-figures over many matches (`views/team_trials.py`, `team_trials_matches.py`). Token auth, and
-the same early-access `403` as the lineups.
+figures over many matches (`views/team_trials.py`, `team_trials_matches.py`). Token auth, any
+account, behind the same `EARLY_ACCESS_ONLY` switch as the lineups. A guest has no stored matches.
 
 | Route | Body | Answer |
 |---|---|---|
@@ -1822,10 +1823,9 @@ Team Trials lineups, from `analytics/team_trials.tally`, the staff dashboard's o
 Current lineups and linked runners only, staff out; a slot with no veteran is a plan and is
 not counted. Shares are `rankings_shares.team_trials_shares`.
 
-**While the planner is in early access** (`views/team_trials.EARLY_ACCESS_ONLY`) this route
-answers `403` with the planner's own `{"error": ...}` to a guest or an account without early
-access, the same gate as the lineup routes (`early_access_refusal`). The two answers above
-are what it gives once the planner opens.
+This route follows the planner's switch (`views/team_trials.EARLY_ACCESS_ONLY`, off). Turned
+on, it answers `403` with the planner's own `{"error": ...}` to a guest or an account without
+early access, as the lineup routes do.
 
 ```json
 { "generated_at": "...", "floor": 30, "needs": 0,

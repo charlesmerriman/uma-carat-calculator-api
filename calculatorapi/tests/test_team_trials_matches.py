@@ -309,13 +309,13 @@ class MatchAccessTests(MatchFixture):
         self.assertEqual(guest.get("/team-trials/matches").status_code, 401)
         self.assertEqual(self.post(self.match(THIS_TUESDAY), client=guest).status_code, 401)
 
-    def test_locked_while_the_page_is_gated_and_open_after(self):
+    def test_open_to_every_account_and_locked_by_the_switch(self):
         client, _ = auth_client(make_user("latecomer"))
-        self.assertEqual(client.get("/team-trials/matches").status_code, 403)
-        self.assertEqual(self.post(self.match(THIS_TUESDAY), client=client).status_code, 403)
-        self.assertEqual(client.delete("/team-trials/matches/1").status_code, 403)
-        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", False):
-            self.assertEqual(client.get("/team-trials/matches").status_code, 200)
+        self.assertEqual(client.get("/team-trials/matches").status_code, 200)
+        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", True):
+            self.assertEqual(client.get("/team-trials/matches").status_code, 403)
+            self.assertEqual(self.post(self.match(THIS_TUESDAY), client=client).status_code, 403)
+            self.assertEqual(client.delete("/team-trials/matches/1").status_code, 403)
 
     def test_matches_are_their_owners_alone(self):
         self.posted(self.match(THIS_TUESDAY))
@@ -497,7 +497,8 @@ class MatchSkillTallyTests(MatchFixture):
         self.posted(self.match(THIS_TUESDAY, runners=[self.ran(self.oguri, 7001, [10], [10])]))
         self.assertEqual(self.client_class().get("/team-trials/matches/skills").status_code, 401)
         latecomer, _ = auth_client(make_user("latecomer"))
-        self.assertEqual(latecomer.get("/team-trials/matches/skills").status_code, 403)
+        with mock.patch.object(team_trials_view, "EARLY_ACCESS_ONLY", True):
+            self.assertEqual(latecomer.get("/team-trials/matches/skills").status_code, 403)
         rival, _ = auth_client(make_user("rival", is_staff=True))
         self.assertEqual(self.tally(client=rival), {})
 

@@ -83,7 +83,7 @@ KNOWN_ROUTES = frozenset({
     "/app/rankings",
     # Community plans: early access first, so not prerendered yet either.
     "/app/plans",
-    # The Team Trials planner: early access first, so not prerendered yet either.
+    # The Team Trials planner, open to everyone and prerendered.
     "/app/team-trials",
     # Account only and not prerendered, like /account, but a landing all the same.
     "/app/collection",

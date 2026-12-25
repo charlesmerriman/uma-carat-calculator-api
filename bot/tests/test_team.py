@@ -160,6 +160,11 @@ class SendToBoardTests(TeamFixture):
         self.assertEqual(names(self.board.created[0]), ["Feature", "Normal", "PvP & gallery"])
         self.assertEqual(names(thread), ["Suggestion", "PvP", "Under review"])
 
+    async def test_an_encyclopedia_question_lands_in_its_own_area(self):
+        _thread, message = self.public(tags=("Question", "Encyclopedia"))
+        await self.team(Answer(201, {}), Answer(200, {})).send_to_board(self.teammate(), message)
+        self.assertEqual(names(self.board.created[0]), ["Feature", "Normal", "Encyclopedia"])
+
     async def test_only_in_the_feedback_forum(self):
         thread = FakeThread(7, 12345)
         interaction = self.teammate()
