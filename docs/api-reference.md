@@ -1500,7 +1500,7 @@ account, behind the same `EARLY_ACCESS_ONLY` switch as the lineups. A guest has 
 | Route | Body | Answer |
 |---|---|---|
 | `GET /team-trials/matches` | | `{"matches": [...]}`, the newest 500, newest first |
-| `POST /team-trials/matches` | `{"matches": [match, ...]}`, 1 to 50 | `{"matches": [{id, played_at, new}], "weeks": [week, ...]}` |
+| `POST /team-trials/matches` | `{"matches": [match, ...]}`, 1 to 50, 60 requests an hour | `{"matches": [{id, played_at, new}], "weeks": [week, ...]}` |
 | `DELETE /team-trials/matches/<id>` | | `204`, also when there was no row; its week stays as it is |
 | `GET /team-trials/matches/skills` | `?since=YYYY-MM-DD`, optional | `{"runners": [{import_key, card, race, skills: [[id, fired, of], ...]}]}` |
 
@@ -1521,6 +1521,11 @@ account, behind the same `EARLY_ACCESS_ONLY` switch as the lineups. A guest has 
   counted. A match never starts a week that is not counted, and a week is never rebuilt from
   stored matches. `weeks` is every week row the save changed, in the `/team-trials/weeks`
   shape.
+- **An account keeps its newest 1,000** (`team_trials_matches.MATCHES_KEPT`). A save past that
+  deletes the oldest for good, and their weeks keep the counts. On a full account a match older
+  than all it keeps is not stored or counted: it is answered `id: null, new: false`.
+- **Past 60 saves an hour** (`MatchSaveThrottle`; reads are not counted): `429 {"error": "<a
+  sentence with the wait>"}` with `Retry-After`, nothing saved.
 - **The server links**: `card` is the outfit's game id and `import_key` the veteran's; the
   answer's runners carry `uma` and `trained_uma` (the caller's own veterans only), `null`
   when the site has no such row. `style` may be `""`.

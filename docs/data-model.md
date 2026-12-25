@@ -1532,6 +1532,8 @@ matches from them (average, median, best).
 - **A record, not a tally**: a new match counts into its `TeamTrialsWeek` once when the server
   first sees it (`team_trials_matches.save_matches`), and typed matches leave no row here, so
   the weekly log is never rebuilt from these. Removing a match leaves its week alone.
+- **Newest 1,000 an account** (`team_trials_matches.MATCHES_KEPT`, owner 2026-12-24): a save past
+  that deletes the oldest, and their weeks keep the counts. The page reads the newest 500.
 - Private (`PRIVATE_MODELS`, `_IRRELEVANT_MODELS`), no admin entry, no personal text;
   `DELETE /account` cascades. `purge_user_pii` keeps them, as it keeps plans and lineups.
 
