@@ -18,6 +18,18 @@ Removing a match leaves its week alone, and reading the same file again after
 that counts it again, as a first read would. That is the price of a week that
 is only ever added to; the page offers removal for a match read by mistake.
 
+AN ACCOUNT KEEPS ITS NEWEST MATCHES_KEPT (owner, 2026-12-24). A save that takes
+it past that deletes the oldest, for good; their weeks keep the counts. The
+page reads only the newest MATCHES_LISTED, so nothing on screen changes. Once
+an account is full, a match older than all it keeps is left out: not stored,
+not counted, answered with no id and `new` false. Stored, it would be the next
+one deleted; counted, a file whose match was dropped would add to its week
+again every time it was read.
+
+  Worked example, had the cap been 3: the account holds the 10th, 11th and
+  12th. The 13th arrives: stored and counted, and the 10th goes. The file of
+  the 10th is read again: older than the 11th, so nothing happens.
+
 THE SERVER LINKS, THE PAGE NEVER DOES. A runner arrives with the game's ids
 only: `card` (the outfit) and `import_key` (the veteran). The uma and the
 veteran are looked up here, one query each for the whole request, and the
@@ -26,9 +38,10 @@ stored with no uma rather than refused.
 
 The query count does not grow with the request: the account row is locked
 first (two tabs posting the same file wait for each other), then one read
-each for the stored moments, the umas, the veterans and the weeks, and one
-write each for new matches, updated matches, old runners, new runners, and
-each week that changed.
+each for the stored moments, the oldest match a full account keeps, the umas,
+the veterans and the weeks, and one write each for new matches, updated
+matches, old runners, new runners, and each week that changed. Then one read
+for matches past the cap, and the delete when there are any.
 """
 
 from django.db import transaction
@@ -38,8 +51,12 @@ from django.utils import timezone
 from calculatorapi import team_trials_weeks
 from calculatorapi.models import CustomUser, TeamTrialsMatch, TeamTrialsMatchRunner, TeamTrialsWeek, TrainedUma, Uma
 
-# A size cap on one request, not on how many an account keeps.
+# A size cap on one request. How many an account keeps is MATCHES_KEPT.
 MATCHES_PER_SAVE = 50
+# How many an account keeps, newest first (the module docstring). Twice what the
+# page reads, so removing a few recent ones still leaves a full list. A match is
+# about 19 KB with its runners and indexes, so an account tops out near 19 MB.
+MATCHES_KEPT = 1000
 # The list route's newest-first page. Two months of play, and the figures the
 # page works out are for the runners fielded lately.
 MATCHES_LISTED = 500
@@ -194,16 +211,46 @@ def _links(user, matches):
     return umas, veterans
 
 
+def _left_out(user, matches, stored):
+    """The new matches a full account has no room for: those older than all it
+    keeps, as {played_at: (unsaved row, False)}. Empty while there is room."""
+    # When the last match that fits was played; None on an account below the cap.
+    oldest_kept = (
+        TeamTrialsMatch.objects.filter(user=user).order_by("-played_at")
+        .values_list("played_at", flat=True)[MATCHES_KEPT - 1:MATCHES_KEPT].first()
+    )
+    if oldest_kept is None:
+        return {}
+    return {
+        match["played_at"]: (_row_for(user, match, stored)[0], False)
+        for match in matches
+        if match["played_at"] < oldest_kept and match["played_at"] not in stored
+    }
+
+
+def _drop_past_the_cap(user):
+    """Delete all but the account's newest MATCHES_KEPT, runners included."""
+    past = list(
+        TeamTrialsMatch.objects.filter(user=user).order_by("-played_at")
+        .values_list("id", flat=True)[MATCHES_KEPT:]
+    )
+    if past:
+        TeamTrialsMatch.objects.filter(pk__in=past).delete()
+
+
 def save_matches(user, matches, now=None):
     """Store `matches` (as views/team_trials.py validated them) for `user` and
     count each new one into its week. Returns (stored, weeks): each match as
-    (row, new), in the order sent, and the week rows that changed."""
+    (row, new), in the order sent, and the week rows that changed. `row` has no
+    id for a match a full account left out (the module docstring)."""
     weeks_of = _weeks_of(matches, now)
     with transaction.atomic():
         # Two tabs posting the same file wait for each other here, so a match
         # is new to exactly one of them.
         CustomUser.objects.select_for_update().filter(pk=user.pk).first()
         stored = {row.played_at: row for row in TeamTrialsMatch.objects.filter(user=user, played_at__in=weeks_of)}
+        # Each match's answer by its moment: these now, the saved ones below.
+        answers = _left_out(user, matches, stored)
         umas, veterans = _links(user, matches)
         weeks = {
             row.week_start: row
@@ -214,6 +261,8 @@ def save_matches(user, matches, now=None):
 
         results, changed = [], {}
         for match in sorted(matches, key=lambda each: each["played_at"]):
+            if match["played_at"] in answers:
+                continue
             row, new = _row_for(user, match, stored)
             week_row = team_trials_weeks.tally(
                 weeks, user, weeks_of[match["played_at"]], _for_week(match, umas),
@@ -226,10 +275,10 @@ def save_matches(user, matches, now=None):
         _write(results, umas, veterans)
         for week_row in changed.values():
             week_row.save()
+        _drop_past_the_cap(user)
 
-    # In the order sent; `results` is oldest first.
-    order = {match["played_at"]: index for index, match in enumerate(matches)}
-    return [(row, new) for match, row, new in sorted(results, key=lambda each: order[each[0]["played_at"]])], sorted(
+    answers.update({match["played_at"]: (row, new) for match, row, new in results})
+    return [answers[match["played_at"]] for match in matches], sorted(
         changed.values(), key=lambda row: row.week_start, reverse=True
     )
 

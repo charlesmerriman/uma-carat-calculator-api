@@ -580,6 +580,10 @@ REST_FRAMEWORK = {
         # apart, so 12 an hour at most. This is for the browser that doesn't.
         "veteran_import": "30/hour",
         "roster_import": "30/hour",
+        # Saving read Team Trials matches (views/team_trials.py, POST only), up to
+        # 50 a request. The folder watch sends one request per match played, and a
+        # match takes minutes; a first read of a 1,000 file folder is 20 requests.
+        "team_trials_match_save": "60/hour",
         # Asking for a veteran by Partner ID (views/partner_lookup.py, POST only:
         # the page asks how it is getting on once a second, unthrottled). Ten in
         # ten minutes: the game takes about 30 a minute for the whole site.

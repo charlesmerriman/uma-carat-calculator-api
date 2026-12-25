@@ -154,7 +154,8 @@ again. Out:
 
     {matches: [{id, played_at, new}], weeks: [week, ...]}
 
-in the order sent, `new` true for a match the account had not stored, and
+in the order sent, `new` true for a match the account had not stored, `id`
+null for one a full account left out (it keeps its newest 1,000), and
 `weeks` the weekly log's rows the save changed (the shape above), so the page
 needs no second read.
 
@@ -186,6 +187,7 @@ without early access.) A refusal is a 400 with
 """
 
 import datetime
+import math
 
 from rest_framework import permissions, serializers, status
 from rest_framework.decorators import api_view, permission_classes
@@ -215,6 +217,7 @@ from calculatorapi.models import (
     TeamTrialsWeekEnd,
 )
 from calculatorapi import pvp_teams
+from calculatorapi.views.gallery import GalleryThrottle
 from calculatorapi.views.pvp_team import _first_error
 
 # The tables change only with a game update, which reaches the site as a
@@ -656,6 +659,26 @@ def serialize_match(match):
     }
 
 
+class MatchSaveThrottle(GalleryThrottle):
+    """Saving matches, per account (settings, DEFAULT_THROTTLE_RATES). Asked by
+    hand in the view: the same route's GET is every planner load and not counted."""
+
+    scope = "team_trials_match_save"
+
+
+def _too_many_saves(throttle):
+    """The 429 in the player's words. `error`, not DRF's `detail`, which the web
+    words for the gallery."""
+    wait = throttle.wait() or 60
+    minutes = max(1, math.ceil(wait / 60))
+    unit = "minute" if minutes == 1 else "minutes"
+    return Response(
+        {"error": f"That's a lot of matches at once. Try again in about {minutes} {unit}."},
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+        headers={"Retry-After": str(math.ceil(wait))},
+    )
+
+
 @api_view(["GET", "POST"])
 @permission_classes([permissions.IsAuthenticated])
 def team_trials_match_list(request):
@@ -663,6 +686,10 @@ def team_trials_match_list(request):
         return Response(_EARLY_ACCESS, status=status.HTTP_403_FORBIDDEN)
     if request.method == "GET":
         return Response({"matches": [serialize_match(match) for match in team_trials_matches.owned(request.user)]})
+    # Before the body is read, so a refused save costs nothing.
+    throttle = MatchSaveThrottle()
+    if not throttle.allow_request(request, None):
+        return _too_many_saves(throttle)
     payload = _MatchesInput(data=request.data)
     if not payload.is_valid():
         return Response({"error": _first_error(payload.errors)}, status=status.HTTP_400_BAD_REQUEST)
