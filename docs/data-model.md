@@ -407,7 +407,7 @@ live before a release must work on the database after it**, and a column leaves 
 | Release | Code | Database |
 |---|---|---|
 | Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`) |
-| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0201`) |
+| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`) |
 
 A column the live version uses to **find** rows takes one release more, before both: the code
 that finds them another way, still writing the old column.
@@ -1064,7 +1064,7 @@ would mix those anchors. The fields are duplicated rather than pulled into an ab
 The course columns are non-null, so "not announced yet" is encoded as a **sentinel**:
 `"TBD"`. The frontend translates it into a pending state rather than rendering it raw.
 The five `*_recommendation` int columns are gone (out of the models in `0186`, dropped in
-`0201`): the PvP guide's stat rows replaced them.
+`0202`): the PvP guide's stat rows replaced them.
 
 Both carry a nullable `course` FK to `RaceCourse` (below), `on_delete=PROTECT`, set by the
 admin's "Link courses". The typed course columns stay beside it until every event has a
@@ -1197,7 +1197,7 @@ erDiagram
   replaced `pvp_gate.py`, a hand-kept copy of the frontend's old rule (the rolling free
   guide, `PVP_OPEN_CM_NUMBER`). `PvpGuide.objects.published()` and
   `PUBLISHED_VISIBILITIES` are "out of draft", what the retired `is_published=True`
-  meant. `is_published` left the model in `0185` and its column went in `0201`.
+  meant. `is_published` left the model in `0185` and its column went in `0202`.
 - **`has_guide`, `guide_visibility`, `guide_tools_public`, `guide_under_construction`** on
   both race serializers are annotations over the guide
   (`views.pvp_guide.annotate_has_guide`). That is why `PvpGuide` is NOT in
@@ -2999,7 +2999,7 @@ name nor un-publish one. **This is the rule that makes the unattended daily sync
 safe**: without it, an automated job would put a stranger's legal name on the home
 page at 06:17 UTC with nobody watching. (Before 2026-12-11 an editor's
 "Show name publicly" tick, `is_public`, did this job. Migration `0184` took it out
-of the model and `0201` dropped the column, ticks included.)
+of the model and `0202` dropped the column, ticks included.)
 
 **`patron_since` is filled, never overwritten.** Only the API supplies it; a date
 an editor corrected by hand survives every later sync.
