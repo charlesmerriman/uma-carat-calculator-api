@@ -44,7 +44,7 @@ GENERATION_KEY = "skills:generation"
 LIST_KEY = "skills:list:v4:{generation}"
 DETAIL_KEY = "skills:detail:v7:{generation}:{game_id}"
 # An Encyclopedia page: `kind` is "uma" or "card" (views/encyclopedia.py).
-PAGE_KEY = "skills:page:v10:{generation}:{kind}:{game_id}"
+PAGE_KEY = "skills:page:v11:{generation}:{kind}:{game_id}"
 # The lookups every skill page shares (views/skills.SharedLookups), one entry.
 SHARED_KEY = "skills:shared:v1:{generation}"
 

@@ -1258,12 +1258,14 @@ type any card has (`type`, `name`, `format`), in type order. `cards` is keyed by
 list's id from `/pvp-catalogue`): `caps` (the level cap at limit break 0 to 4), `effects` (type to
 its value at each of those caps, `null` before it unlocks; `support_effects.at_caps`) and `unique`
 (`level`, `values`: type to the most the unique gives the card itself, deck effects left out,
+`varies`: the types in `values` that depend on a condition or a scale, at least in part, so that value is
+a most and Compare writes "up to",
 `conditional`: true when a part no reader can read was left out; null for no unique). A card with no effects is left out.
 
 ```json
 {"types": [{"type": 19, "name": "Specialty Priority", "format": "number"}],
  "cards": {"42": {"caps": [30, 35, 40, 45, 50], "effects": {"19": [20, 25, 30, 35, 35]},
-                  "unique": {"level": 30, "values": {"19": 40}, "conditional": false}}}}
+                  "unique": {"level": 30, "values": {"19": 40}, "varies": [], "conditional": false}}}}
 ```
 
 ### `GET /encyclopedia/index`
