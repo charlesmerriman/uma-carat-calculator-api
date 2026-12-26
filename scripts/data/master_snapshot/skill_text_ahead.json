@@ -75,16 +75,6 @@
   "description": "Moderately increase velocity for a duration based on remaining endurance when in midpack on a second-half corner. If the race is medium, also very slightly increase acceleration."
  },
  {
-  "id": 110691,
-  "name": "Watch! Me! BLOOM!",
-  "description": "If the skill user engaged in a challenge mid-race, her determination to realize her dreams increases acceleration continuously when well-positioned with 650m remaining."
- },
- {
-  "id": 110711,
-  "name": "Danser le Présent",
-  "description": "Expend endurance to increase velocity and slightly surge ahead when well-positioned on the final straight late-race with another runner close behind."
- },
- {
   "id": 200184,
   "name": "Summer Gust",
   "description": "Increase performance in summer races, increasing Speed and Power."
@@ -98,16 +88,6 @@
   "id": 201602,
   "name": "Solid Preparation",
   "description": "Increase acceleration when many skills activate early-race."
- },
- {
-  "id": 202581,
-  "name": "Light-Footed as a Hare",
-  "description": "Recover endurance and moderately increase velocity mid-race. (Long)"
- },
- {
-  "id": 202582,
-  "name": "Undistracted",
-  "description": "Slightly recover endurance and very slightly increase velocity mid-race. (Long)"
  },
  {
   "id": 202591,
@@ -290,16 +270,6 @@
   "description": "Very slightly increase velocity for a duration based on remaining endurance when in midpack on a second-half corner. If the race is medium, also very minimally increase acceleration."
  },
  {
-  "id": 910691,
-  "name": "Watch! Me! BLOOM!",
-  "description": "If the skill user engaged in a challenge mid-race, slightly increase acceleration continuously when well-positioned with 650m remaining."
- },
- {
-  "id": 910711,
-  "name": "Danser le Présent",
-  "description": "Expend endurance to slightly increase velocity and minimally surge ahead when well-positioned on the final straight late-race with another runner close behind."
- },
- {
   "id": 1000014,
   "name": "Carnival Bonus",
   "description": "Increase attributes by +{0}％ in the Racing Carnival. {1}％ chance to also raise runner's mood to Great. This skill will disappear when the event ends."
@@ -430,16 +400,6 @@
   "description": "Increase acceleration for a medium duration when positioned midpack or further back in the early part of late-race. (Medium)"
  },
  {
-  "id": 106902111,
-  "name": "Bloom Down the Branch",
-  "description": "Greatly increase velocity on a straight."
- },
- {
-  "id": 106902211,
-  "name": "I Don't Wanna Lose!",
-  "description": "Recover endurance and increase velocity when engaging in a challenge midpack mid-race. (Medium)"
- },
- {
   "id": 107001111,
   "name": "Unyielding Aster",
   "description": "Greatly increase velocity when well-positioned on a straight in the last spurt. (Medium)"
@@ -448,16 +408,6 @@
   "id": 107001211,
   "name": "Arabesque of the Brightest Star",
   "description": "Greatly increase velocity when positioned toward the front mid-race. (Medium)"
- },
- {
-  "id": 107102111,
-  "name": "Elegant Phosphorescence",
-  "description": "Recover endurance and slightly increase velocity upon approaching late-race. (Pace Chaser)"
- },
- {
-  "id": 107102211,
-  "name": "Fleeting Afterglow",
-  "description": "Moderately expend endurance to massively increase velocity on a straight during the last spurt. (Pace, Medium)"
  },
  {
   "id": 107601111,

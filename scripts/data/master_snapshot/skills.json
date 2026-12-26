@@ -5613,6 +5613,92 @@
   ]
  },
  {
+  "id": 110691,
+  "name": "Watch! Me! BLOOM!",
+  "description": "If the skill user engaged in a challenge mid-race, her determination to realize her dreams increases acceleration continuously when well-positioned with 650m remaining.",
+  "rarity": 5,
+  "group_id": 11069,
+  "group_rate": 1,
+  "icon_id": 20043,
+  "skill_category": 5,
+  "cost": null,
+  "precondition_1": "phase==1&blocked_side_continuetime>=2",
+  "condition_1": "remain_distance<=651&remain_distance>=649&order_rate<=40&order_rate>=30",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 0,
+  "effects": [
+   {
+    "duration": 50000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 31,
+      "value": 4000,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 110711,
+  "name": "Danser le Présent",
+  "description": "Expend endurance to increase velocity and slightly surge ahead when well-positioned on the final straight late-race with another runner close behind.",
+  "rarity": 5,
+  "group_id": 11071,
+  "group_rate": 1,
+  "icon_id": 20013,
+  "skill_category": 5,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "phase>=2&is_finalcorner==1&corner==0&order_rate>=20&order_rate<=40&bashin_diff_behind<=1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 0,
+  "effects": [
+   {
+    "duration": 50000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 22,
+      "value": 1500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 9,
+      "value": -300,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
   "id": 120011,
   "name": "Dreams Donned with Pride!",
   "description": "If the user activates another skill on the final corner late-race, take the crowd's cheers to heart and moderately increase velocity. If racing at Nakayama Racecourse, greatly increase velocity instead.",
@@ -22567,6 +22653,92 @@
   ]
  },
  {
+  "id": 202581,
+  "name": "Light-Footed as a Hare",
+  "description": "Recover endurance and moderately increase velocity mid-race. (Long)",
+  "rarity": 2,
+  "group_id": 20258,
+  "group_rate": 2,
+  "icon_id": 20022,
+  "skill_category": 2,
+  "cost": 200,
+  "precondition_1": "",
+  "condition_1": "distance_type==4&phase_random==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 24000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 9,
+      "value": 550,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 27,
+      "value": 2500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 202582,
+  "name": "Undistracted",
+  "description": "Slightly recover endurance and very slightly increase velocity mid-race. (Long)",
+  "rarity": 1,
+  "group_id": 20258,
+  "group_rate": 1,
+  "icon_id": 20021,
+  "skill_category": 2,
+  "cost": 200,
+  "precondition_1": "",
+  "condition_1": "distance_type==4&phase_random==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 24000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 9,
+      "value": 150,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 27,
+      "value": 500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
   "id": 210011,
   "name": "Burning Spirit SPD",
   "description": "Burn bright with team spirit, increasing velocity in proportion to the total Speed of racing team members mid-race.",
@@ -24079,7 +24251,7 @@
  },
  {
   "id": 300141,
-  "name": "Indomitable",
+  "name": "The Unyielding",
   "description": "I'll rise up to the challenge!",
   "rarity": 5,
   "group_id": 30014,
@@ -28982,6 +29154,92 @@
      {
       "type": 31,
       "value": 500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 910691,
+  "name": "Watch! Me! BLOOM!",
+  "description": "If the skill user engaged in a challenge mid-race, slightly increase acceleration continuously when well-positioned with 650m remaining.",
+  "rarity": 1,
+  "group_id": 91069,
+  "group_rate": 2,
+  "icon_id": 20041,
+  "skill_category": 5,
+  "cost": 200,
+  "precondition_1": "phase==1&blocked_side_continuetime>=2",
+  "condition_1": "remain_distance<=651&remain_distance>=649&order_rate<=40&order_rate>=30",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 31,
+      "value": 2000,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 910711,
+  "name": "Danser le Présent",
+  "description": "Expend endurance to slightly increase velocity and minimally surge ahead when well-positioned on the final straight late-race with another runner close behind.",
+  "rarity": 1,
+  "group_id": 91071,
+  "group_rate": 2,
+  "icon_id": 20011,
+  "skill_category": 5,
+  "cost": 200,
+  "precondition_1": "",
+  "condition_1": "phase>=2&is_finalcorner==1&corner==0&order_rate>=20&order_rate<=40&bashin_diff_behind<=1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 1500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 22,
+      "value": 350,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 9,
+      "value": -300,
       "value_usage": 1,
       "value_level_usage": 1,
       "additional_activate_type": 0,
@@ -38118,6 +38376,83 @@
   ]
  },
  {
+  "id": 106902111,
+  "name": "Bloom Down the Branch",
+  "description": "Greatly increase velocity on a straight.",
+  "rarity": 6,
+  "group_id": 10690211,
+  "group_rate": 1,
+  "icon_id": 20016,
+  "skill_category": 4,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "straight_random==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 300000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 4500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 106902211,
+  "name": "I Don't Wanna Lose!",
+  "description": "Recover endurance and increase velocity when engaging in a challenge midpack mid-race. (Medium)",
+  "rarity": 6,
+  "group_id": 10690221,
+  "group_rate": 1,
+  "icon_id": 20016,
+  "skill_category": 2,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "distance_type==3&phase==1&order_rate<=80&order_rate>=30&blocked_side_continuetime>=2",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 24000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 9,
+      "value": 550,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
   "id": 107101111,
   "name": "Eternal Light",
   "description": "Recover endurance and slightly increase velocity when positioned toward the front mid-race. (Pace Chaser)",
@@ -38184,6 +38519,92 @@
      {
       "type": 27,
       "value": 4500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 107102111,
+  "name": "Elegant Phosphorescence",
+  "description": "Recover endurance and slightly increase velocity upon approaching late-race. (Pace Chaser)",
+  "rarity": 6,
+  "group_id": 10710211,
+  "group_rate": 1,
+  "icon_id": 20026,
+  "skill_category": 2,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "running_style==2&phase_laterhalf_random==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 9,
+      "value": 550,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 27,
+      "value": 1500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 107102211,
+  "name": "Fleeting Afterglow",
+  "description": "Moderately expend endurance to massively increase velocity on a straight during the last spurt. (Pace, Medium)",
+  "rarity": 6,
+  "group_id": 10710221,
+  "group_rate": 1,
+  "icon_id": 20016,
+  "skill_category": 3,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "running_style==2&distance_type==3&corner==0&is_lastspurt==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 5500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 9,
+      "value": -200,
       "value_usage": 1,
       "value_level_usage": 1,
       "additional_activate_type": 0,
