@@ -1331,7 +1331,7 @@ shape on the device (frontend `services/guestPvpTeamStore.ts`).
   Unique per member on slot. The same card twice is refused in code (`pvp_teams.check_deck`),
   the borrow slot included (the game refuses a borrowed copy of a card already in the deck);
   only a placeholder card may repeat (`0121` dropped the constraint).
-- **`PvpTeamParent`** (`0205`; `notes/pvp-parents-plan.md`): a member's planned parents and
+- **`PvpTeamParent`** (`0207`; `notes/pvp-parents-plan.md`): a member's planned parents and
   grandparents. `position` 1 and 2 are the parents, 11 and 12 parent 1's own two, 21 and 22
   parent 2's; `uma`; `trained_uma`, a nullable `SET_NULL` LINK to the player's veteran; and
   `sparks`, the ids typed for one who isn't (`TeamTrialsPlannedParent`'s shape). Unique per
