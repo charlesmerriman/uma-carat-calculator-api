@@ -135,8 +135,8 @@ class TeamTrialsPlannedParent(models.Model):
     # game's factor ids, which are Spark's primary keys, so each one already
     # says its kind, name and stars (101 is Speed 1 star, 103 Speed 3 stars).
     # Empty on a linked veteran: her sparks come from her own game_data, and
-    # team_trials_plans._check_sparks refuses both at once. What the list may
-    # hold is that function's docstring. `db_default` so an insert from the
+    # parents.check_families refuses both at once. What the list may hold is
+    # parents.sparks_refusal's docstring. `db_default` so an insert from the
     # app still running during `migrate` (which knows no such column) gets [].
     sparks = models.JSONField(default=list, db_default=[], blank=True)
 

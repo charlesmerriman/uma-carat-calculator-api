@@ -544,7 +544,7 @@ class PlanReadAndAccountTests(PlanFixture):
 
 class TypedSparkTests(PlanFixture):
     """A parent who is not the player's veteran carries the sparks the player
-    typed from the game's screen (team_trials_plans._check_sparks)."""
+    typed from the game's screen (parents.sparks_refusal)."""
 
     # The game's factor ids: the spark's own number then its stars.
     SPEED_1, SPEED_3, STAMINA_2 = 101, 103, 202

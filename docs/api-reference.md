@@ -1932,7 +1932,9 @@ A team, both ways (catalogue ids only):
 { "id": 5, "kind": "cm", "event": 12, "name": "", "is_focus": false,
   "notes": [{"text": "Pull Kitasan", "color": "yellow"}],
   "members": [{"position": 0, "uma": 41, "style": "front", "is_debuffer": false, "trained_uma": null,
-               "cards": [{"slot": 1, "support_card": 302}, {"slot": 6, "support_card": 88}]}],
+               "cards": [{"slot": 1, "support_card": 302}, {"slot": 6, "support_card": 88}],
+               "parents": [{"position": 1, "uma": 12, "trained_uma": null, "sparks": [103, 3202]},
+                           {"position": 11, "uma": 40, "trained_uma": 7, "sparks": []}]}],
   "updated_at": "ISO8601", "post": null }
 ```
 
@@ -1944,6 +1946,15 @@ members may be one); left out on the way in means no. Posting a team needs six c
 every member but a debuffer, whose deck is optional (`gallery.snapshot_from_team`). A post's
 snapshot member, its feed row's `umas` entry and a copy carry `"is_debuffer": true` only for
 a debuffer; a missing key means no (posts from before the flag have none).
+
+`parents` are the ones planned for that member, one flat list: `position` 1 and 2, then 11 and
+12 (parent 1's own two), 21 and 22 (parent 2's). `trained_uma` is the caller's veteran of that
+outfit or `null`; `sparks` are game ids (`GET /team-trials/sparks`) typed for a parent who isn't
+one, at most 30. Out, always a list. In, **a member without the key keeps the parents that uma
+has on the team** (a tab older than the field), and `[]` clears them; `null` is a `400`. The
+refusals are a Team Trials plan's (never her own parent, never one character twice, the spark
+rules), again one level down, plus a grandparent with no parent above her and anybody under a
+veteran from the game (`parents.py`). A parent edit moves no CM Runs ticket.
 
 `kind` is `cm` or `loh`. `style` is `runaway` / `front` / `pace` / `late` / `end`. A draft
 may leave positions and slots empty (no entry). **`400 {"error": "<one sentence>"}`**,

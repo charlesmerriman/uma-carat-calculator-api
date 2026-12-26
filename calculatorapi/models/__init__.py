@@ -79,6 +79,8 @@ from .pvp_team import (
     PvpTeam,
     PvpTeamMember,
     PvpTeamCard,
+    PvpTeamParent,
+    PVP_PARENT_POSITIONS,
     PvpNoteColor,
     PVP_TEAM_CAP_PER_EVENT,
     PVP_TEAM_SIZE,
