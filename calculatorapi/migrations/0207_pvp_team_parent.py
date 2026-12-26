@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('calculatorapi', '0204_retire_pvpguide_tools_public'),
+        ('calculatorapi', '0206_cm_rank_finishes'),
     ]
 
     operations = [
