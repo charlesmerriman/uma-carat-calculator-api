@@ -2492,7 +2492,7 @@ comment item:
             "tier_name": null, "gallery_style": null},
     "snippet": "Why Pace first?",
     "where": {"kind": "team", "own": true, "event": "CM 21", "section": ""},
-    "link": "/app/pvp?event=cm-21&view=gallery&post=k3Df8aQ2"
+    "link": "/app/pvp?event=cm-21&view=gallery&post=k3Df8aQ2&comment=481"
   }]
 }
 ```
@@ -2503,7 +2503,9 @@ comment item:
 - `where.kind`: `team`, `plan` or `guide` (a post), or `official_guide`; `own` is whether the
   post is the caller's; `event` the CM or LoH name (`null` on a plan); `section` an official
   guide's running style, `""` for the whole guide.
-- `link`: the in-app path that opens the thread (`gallery.app_path`, or the guide's section).
+- `link`: the in-app path that opens the thread (`gallery.app_path`, or the guide's section) at
+  the comment. `comment` is the comment's own id, the one the thread's route sends, and a
+  reply's link names the reply. Only the bell adds it.
 
 The site's news (`site_news.py`, only confirmed Global dates, the last 14 days). A news item
 is read when it is older than the account's `notifications_seen_at` (blank: `date_joined`).

@@ -478,6 +478,8 @@ about comments on their posts and replies to them. It discloses nothing new:
 - A row holds a recipient, a comment id, a reason and a read time. **No name, text or
   picture is copied**: they're read off the comment when the list loads, through
   `public_identity.poster_block`, the same block shown beside the comment.
+- A row's link names the comment by the id its thread already sends, and nothing about who
+  wrote it. Following it is still the thread's own request, with the thread's own checks.
 - A comment the thread wouldn't show the reader (hidden, deleted, a blocked author, a hidden
   post) is left out, and so is a post or guide the reader may no longer open
   (`gallery_access.can_open`, `guide_access.can_read`).

@@ -9,7 +9,14 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from calculatorapi import gallery, gallery_access, notifications
-from calculatorapi.models import GalleryComment, GalleryPostKind, Notification, NotificationReason, PvpGuide
+from calculatorapi.models import (
+    GalleryComment,
+    GalleryPost,
+    GalleryPostKind,
+    Notification,
+    NotificationReason,
+    PvpGuide,
+)
 from calculatorapi.tests.base import PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import auth_client
 from calculatorapi.tests.test_gallery import GalleryFixture
@@ -153,7 +160,7 @@ class BellRouteTests(GalleryFixture):
                 self.assertEqual(getattr(APIClient(), method)(url).status_code, 401)
 
     def test_the_list_reads_the_comment_and_its_post(self):
-        gallery.add_comment(self.alice, self.post_row, "x" * 200)
+        comment = gallery.add_comment(self.alice, self.post_row, "x" * 200)
         body = self.client_.get("/notifications").json()
         self.assertEqual(body["unread"], 1)
         [item] = self.items()
@@ -162,8 +169,24 @@ class BellRouteTests(GalleryFixture):
         self.assertEqual(item["who"]["display_name"], "Alice")
         self.assertEqual(item["snippet"], "x" * 140 + "…")
         self.assertEqual(item["where"], {"kind": "team", "own": True, "event": str(self.cm), "section": ""})
-        self.assertEqual(item["link"], gallery.app_path(self.post_row))
+        self.assertEqual(item["link"], f"{gallery.app_path(self.post_row)}&comment={comment.pk}")
         self.assertIn(f"post={self.post_row.public_id}", item["link"])
+
+    def test_every_kind_of_post_links_to_the_comment_itself(self):
+        # A row opens its thread at the comment it is about: a reply names the
+        # reply, never the comment it answers.
+        guide_post = GalleryPost.objects.create(
+            public_id=gallery.generate_unique_post_id(), kind=GalleryPostKind.PVP_GUIDE, author=self.author,
+            champions_meeting=self.cm, caption="My guide",
+        )
+        for post in (self.post_row, make_plan_post(self.author), guide_post):
+            with self.subTest(kind=post.kind):
+                top = gallery.add_comment(self.alice, post, f"Top {post.kind}")
+                reply = gallery.add_comment(self.person(), post, "Reply", top.pk)
+                links = {item["snippet"]: item["link"] for item in self.items()}
+                self.assertEqual(links[top.body], f"{gallery.app_path(post)}&comment={top.pk}")
+                self.assertEqual(links["Reply"], f"{gallery.app_path(post)}&comment={reply.pk}")
+                Notification.objects.all().delete()
 
     def test_the_account_carries_the_count_and_the_switches(self):
         gallery.add_comment(self.alice, self.post_row, "Nice team")
@@ -226,11 +249,17 @@ class BellRouteTests(GalleryFixture):
     def test_an_official_guide_row_links_to_its_section(self):
         guide = PvpGuide.objects.create(champions_meeting=self.cm, visibility="public")
         top = gallery.add_comment(self.author, None, "Why Pace first?", guide=guide, section="pace")
-        gallery.add_comment(self.alice, None, "The course", top.pk, guide=guide, section="pace")
+        answer = gallery.add_comment(self.alice, None, "The course", top.pk, guide=guide, section="pace")
         [item] = self.items()
         self.assertEqual(item["where"], {"kind": "official_guide", "own": False, "event": str(self.cm),
                                          "section": "pace"})
-        self.assertEqual(item["link"], top.link_path())
+        # The guide's own path (what moderators' cards open) with the reply on it.
+        self.assertEqual(item["link"], f"{top.link_path()}&comment={answer.pk}")
+        # The whole guide's thread is the one with no style in its link.
+        whole = gallery.add_comment(self.author, None, "Thanks for this", guide=guide)
+        self_answer = gallery.add_comment(self.alice, None, "Any time", whole.pk, guide=guide)
+        newest = self.items()[0]
+        self.assertEqual(newest["link"], f"/app/pvp?event=cm-{self.cm.id}&comment={self_answer.pk}")
         # A guide made Private (a draft again) closes its rows.
         PvpGuide.objects.filter(pk=guide.pk).update(visibility="private")
         self.assertEqual(self.items(), [])

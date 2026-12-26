@@ -110,10 +110,16 @@ def _where(user, comment):
 
 def _link(comment):
     """Where the row goes in the app: the post opened in its gallery, or the
-    guide at the comment's section."""
-    if comment.post_id is not None:
-        return gallery.app_path(comment.post)
-    return comment.link_path()
+    guide at the comment's section, and there the comment itself.
+
+    `comment` is the row's own comment, so a reply names the reply and not the
+    comment above it. The id is one the thread's own route already sends, and
+    the page ignores one it can't find, so an older page still opens the post.
+    Only the bell adds it: the share redirect, the moderation cards and the bot
+    read the same two paths and mean the whole thread. Both always carry a
+    query string, hence the "&"."""
+    path = gallery.app_path(comment.post) if comment.post_id is not None else comment.link_path()
+    return f"{path}&comment={comment.pk}"
 
 
 def _snippet(body):
