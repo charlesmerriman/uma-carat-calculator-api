@@ -118,7 +118,7 @@ class PatreonSupporter(models.Model):
     )
     # No `is_public` field: the list names people only by the display name they
     # set on their own account (NAMED_ON_SUPPORTER_LIST), never the Patreon-side
-    # name. The column went in migration 0201.
+    # name. The column went in migration 0202.
     #
     # Lapsed patrons are deactivated rather than deleted, so a returning
     # supporter keeps their `patron_since` date and their account link

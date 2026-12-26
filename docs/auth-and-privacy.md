@@ -71,7 +71,7 @@ to be seen by it) and who is not `publishing_blocked`. That rule is ONE `Q`,
 `NAMED_ON_SUPPORTER_LIST` in `models/patreon_supporter.py`, shared with the admin
 analytics. Everyone else is counted. The Patreon-side name is never shown (it is often a
 billing name), so `PatreonSupporter` has no publish flag (its old `is_public` column was
-dropped in migration `0201`).
+dropped in migration `0202`).
 
 **A Champion Class row also carries the person's picture** (`portrait` and
 `portrait_layers`): for a named row whose tier clears

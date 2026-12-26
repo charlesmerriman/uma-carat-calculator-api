@@ -49,9 +49,9 @@ class MigrationTestCase(TransactionTestCase):
 
 
 class DropRetiredColumnsTests(MigrationTestCase):
-    """0201 and the helper every column drop uses (migrations/_retired_columns.py)."""
+    """0202 and the helper every column drop uses (migrations/_retired_columns.py)."""
 
-    migrate_from = "0200_game_gacha"
+    migrate_from = "0201_pull_record"
     STATS = {f"{stat}_recommendation" for stat in ("speed", "stamina", "power", "guts", "wit")}
     RETIRED = {
         "calculatorapi_patreonsupporter": {"is_public"},
@@ -72,7 +72,7 @@ class DropRetiredColumnsTests(MigrationTestCase):
             cursor.execute("SELECT is_public FROM calculatorapi_patreonsupporter")
             self.assertFalse(cursor.fetchone()[0])
 
-        apps = self.migrate("0201_drop_retired_columns")
+        apps = self.migrate("0202_drop_retired_columns")
 
         for table, retired in self.RETIRED.items():
             self.assertFalse(retired & columns_of(table))
@@ -83,6 +83,6 @@ class DropRetiredColumnsTests(MigrationTestCase):
         with connection.cursor() as cursor:
             cursor.execute("ALTER TABLE calculatorapi_pvpguide DROP COLUMN is_published")
 
-        self.migrate("0201_drop_retired_columns")
+        self.migrate("0202_drop_retired_columns")
 
         self.assertNotIn("is_published", columns_of("calculatorapi_pvpguide"))
