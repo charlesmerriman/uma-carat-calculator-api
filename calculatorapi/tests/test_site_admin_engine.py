@@ -223,7 +223,8 @@ class GateTests(EngineTestCase):
             [group["label"] for group in schema["groups"]],
             ["Banners", "Events", "Characters", "PvP", "Income", "Site"])
         banners = schema["groups"][0]
-        self.assertEqual(banners["resources"], ["bannertimeline", "banneruma", "bannersupport", "bannerstepup"])
+        self.assertEqual(
+            banners["resources"], ["bannertimeline", "banneruma", "bannersupport", "bannerstepup", "gamegacha"])
         # The constants are tier B: no resource yet, so not in their group's list.
         income = next(group for group in schema["groups"] if group["key"] == "income")
         self.assertNotIn("calculationconstants", income["resources"])
