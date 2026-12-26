@@ -57,18 +57,26 @@ See patreon-accounts-plan.md, Phase 2.
 
 ACCOUNT PREFERENCES
 -------------------
-PATCH takes `display_name` and/or `oshis` and nothing else. The serializer's
+PATCH writes the preferences and nothing else. The serializer's
 field list is the whitelist: `username` is the row's identity and is never
 editable, and every calculator stat has its own route (/calculator-data). One
 write route for account preferences rather than one per field, so the account
 page has one form to submit and one error shape to show.
 
-Neither preference is provider data. The display name is something the person
-typed and the oshis are the site's own art, so the OAuth scopes and
-oauth.Identity are untouched by this — the no-profile-attribute rule in
-models/social_account.py is about what we LEARN from a provider, and these are
-things the person TELLS us. The display name is still personal data (a chosen
-name is), so purge_user_pii blanks it; the oshis are not, and survive.
+None of it is provider data. The display name and a content creator's channel
+link are something the person typed and the oshis are the site's own art, so
+the OAuth scopes and oauth.Identity are untouched by this — the
+no-profile-attribute rule in models/social_account.py is about what we LEARN
+from a provider, and these are things the person TELLS us. The display name is still personal data (a chosen
+name is), and so is the channel link, so purge_user_pii blanks both; the oshis
+are not, and survive.
+
+THE CHANNEL LINK
+----------------
+`channel_url` is written only by somebody staff marked a content creator, and
+only as an address channel_links.clean() built from the one they pasted. It is
+public on their profile card and nowhere else. GET answers with `channel`, the
+same shape the card gets.
 
 The display name is public in two places only: beside the gallery posts and
 comments the person makes (public_identity.py), and on GET /supporters while
@@ -126,7 +134,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from calculatorapi import (
-    benefits, gallery, gallery_moderation, notifications, public_identity, pvp_guide_editing,
+    benefits, channel_links, gallery, gallery_moderation, notifications, public_identity, pvp_guide_editing,
 )
 from calculatorapi.save_only import save_only
 from calculatorapi.site_admin import access as site_admin_access
@@ -177,6 +185,8 @@ _ZERO_WIDTH_JOINER = "\u200d"
 # One message for both the pre-check and the constraint backstop, so a race
 # reads the same as an ordinary collision.
 DISPLAY_NAME_TAKEN = "That name is taken."
+# The same pairing for the channel link.
+CREATORS_ONLY = "Only content creators can add a channel."
 
 
 class AccountPreferencesSerializer(serializers.ModelSerializer):
@@ -204,6 +214,10 @@ class AccountPreferencesSerializer(serializers.ModelSerializer):
         required=False,
         max_length=OSHI_SLOT_CAP,
     )
+    # Declared, so the column's 100 characters don't judge what was PASTED: a
+    # name in another script arrives percent-encoded and longer than that. What
+    # is stored is what channel_links builds, which always fits.
+    channel_url = serializers.CharField(required=False, allow_blank=True)
 
     class Meta:
         model = CustomUser
@@ -213,9 +227,11 @@ class AccountPreferencesSerializer(serializers.ModelSerializer):
         # show_name_on_supporters: whether the home page's supporter list
         # thanks them by their display name (views/patreon_supporters.py).
         # notifications_off: the bell's kinds this person switched off.
+        # channel_url: a content creator's link. `content_creator` itself is
+        # staff's to set and must never join this list.
         fields = [
             "display_name", "oshis", "show_supporter_badge", "show_shared_plans_on_card",
-            "show_name_on_supporters", "notifications_off",
+            "show_name_on_supporters", "notifications_off", "channel_url",
         ]
 
     def validate_notifications_off(self, keys):
@@ -287,6 +303,23 @@ class AccountPreferencesSerializer(serializers.ModelSerializer):
                     for position, uma in enumerate(umas)
                 )
         return instance
+
+    def validate_channel_url(self, value):
+        """The channel, rebuilt by channel_links.clean(). Blank removes it, and
+        is all somebody who isn't a creator may send."""
+        if not value:
+            return ""
+        if not self.instance.content_creator:
+            raise serializers.ValidationError(CREATORS_ONLY)
+        try:
+            url = channel_links.clean(value)
+            # The name is public beside a display name, so it passes the same
+            # words list. Not the whole address: a channel id is random letters
+            # nobody chose.
+            gallery_moderation.check_text(channel_links.describe(url)["label"], allow_links=True)
+        except (channel_links.NotAChannel, gallery_moderation.TextRefused) as refusal:
+            raise serializers.ValidationError(str(refusal)) from refusal
+        return url
 
     def validate_display_name(self, value):
         """Refuse invisible and control characters, and a name someone else has.
@@ -469,6 +502,8 @@ def _account_summary(request):
         # their own Account page; what it opens is already in the fields
         # above, and `supporter` below stays about the pledge alone.
         "content_creator": user.content_creator,
+        # Their channel link as their profile card shows it, or null.
+        "channel": public_identity.channel_for(user),
         # Whether the PvP page offers this account the guide editor (staff
         # only: pvp_guide_editing.can_edit). The client draws the tab on it;
         # every write is checked again server side, so a spoofed flag opens
@@ -504,11 +539,17 @@ def _update_preferences(request):
     try:
         serializer.save()
     except IntegrityError:
-        # Two people claimed the same display name in the same instant and the
-        # pre-check in validate_display_name saw neither. The constraint
-        # decided; answer as the pre-check would have. (The oshi write cannot
-        # collide: its constraints are per user, and the rows are replaced
-        # inside one transaction.)
+        # A pre-check passed and the database then said no, because something
+        # changed in between. Either staff took the creator switch off while
+        # this link was being saved,
+        if serializer.validated_data.get("channel_url") and not CustomUser.objects.filter(
+            pk=request.user.pk, content_creator=True
+        ).exists():
+            return Response({"channel_url": [CREATORS_ONLY]}, status=status.HTTP_400_BAD_REQUEST)
+        # or two people claimed the same display name in the same instant and
+        # validate_display_name saw neither. Answer as the pre-check would have.
+        # (The oshi write cannot collide: its constraints are per user, and the
+        # rows are replaced inside one transaction.)
         return Response(
             {"display_name": [DISPLAY_NAME_TAKEN]}, status=status.HTTP_400_BAD_REQUEST
         )

@@ -11,6 +11,7 @@ For every user with is_staff=False it:
   - blanks display_name, the name they chose on their account page. A chosen
     name is personal data in a way the generated handle is not. The oshis they
     picked (models/user_oshi.py) are the site's own art and are left alone.
+  - blanks channel_url, a content creator's YouTube or Twitch link
   - turns off content_creator. Staff know which person each creator is, so the
     mark ties the account to somebody the way a Patreon link does. Marking them
     again is one click on the Users page
@@ -79,9 +80,9 @@ from calculatorapi.models import (
 CONFIRM_PHRASE = "purge"
 
 # Blanked rather than nulled: AbstractUser declares the first three as non-null
-# CharFields with blank=True, and display_name follows the same shape, so ""
-# is the correct empty value for all four.
-PII_FIELDS = ["email", "first_name", "last_name", "display_name"]
+# CharFields with blank=True, and the other two follow the same shape, so ""
+# is the correct empty value for all five.
+PII_FIELDS = ["email", "first_name", "last_name", "display_name", "channel_url"]
 
 
 class Command(BaseCommand):
@@ -141,6 +142,9 @@ class Command(BaseCommand):
         self.stdout.write(
             f"  marked content creator:  {targets.filter(content_creator=True).count()}"
         )
+        self.stdout.write(
+            f"  holding a channel link:  {targets.exclude(channel_url='').count()}"
+        )
         self.stdout.write(f"  holding a usable password: {with_password}")
         self.stdout.write(f"  API tokens to delete:    {token_count}")
         self.stdout.write(f"  Patreon links to clear:  {linked_supporters}")
@@ -193,6 +197,7 @@ class Command(BaseCommand):
                 user.first_name = ""
                 user.last_name = ""
                 user.display_name = ""
+                user.channel_url = ""
                 user.content_creator = False
                 # Writes the "!" marker; check_password() then rejects every
                 # input, including "!" itself.

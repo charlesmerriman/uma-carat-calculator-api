@@ -584,7 +584,11 @@ their name. They don't have to pledge, and they don't join the supporter list.
 4. In the admin site open **Users**, search for that username, tick the row and run
    **Mark as content creator**.
 
-**Remove content creator** takes it all away again. Anyone who pays on Patreon as well keeps
+They can then add one link to their YouTube or Twitch channel on their Account page. It shows on
+their profile card, the one that opens when somebody clicks their name. The Users list has a
+column with every creator's link. If a link shouldn't be there, open the user and clear it.
+
+**Remove content creator** takes it all away again, their link too. Anyone who pays on Patreon as well keeps
 what their pledge gives. To see every creator, use the **content creator** filter on the
 right of the Users list.
 

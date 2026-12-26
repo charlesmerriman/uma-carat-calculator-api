@@ -65,7 +65,7 @@ class ProfileCardTests(CalculatorTestCase):  # pylint: disable=too-many-public-m
     def test_the_whole_shape_and_nothing_about_the_account(self):
         self.favorite(0, "Oguri Cap")
         body = self.card().json()
-        self.assertEqual(set(body), {"favorites", "posts", "plans"})
+        self.assertEqual(set(body), {"favorites", "posts", "plans", "channel"})
         self.assertEqual(set(body["posts"][0]), {"public_id", "kind", "caption", "score", "event"})
         raw = self.card().content.decode()
         self.assertNotIn("user_author1", raw)

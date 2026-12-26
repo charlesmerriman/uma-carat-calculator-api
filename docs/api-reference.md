@@ -117,6 +117,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "ad_free": true,
   "early_access": true,
   "content_creator": false,
+  "channel": null,
   "guide_editor": false,
   "site_admin": { "on": false, "sections": [], "pages": [], "unlock": "none" },
   "unread_notifications": 0,
@@ -181,6 +182,11 @@ meaning anything instead of rendering a signed-in shell around nothing.
   (`CustomUser.content_creator`). It is for drawing the label on the person's own Account
   page; what it opens is already resolved in the four fields above. `supporter` describes the
   pledge alone and is unaffected. Not settable through `PATCH`.
+- **`channel`** is a content creator's own link, `{ "platform": "youtube", "label": "@SomeName",
+  "url": "https://www.youtube.com/@SomeName" }`, or `null`. `platform` is `youtube` or `twitch`;
+  `label` is `""` for a YouTube address that carries only a channel id. The same shape is on
+  their profile card and nowhere else (`public_identity.channel_for`). Set through `PATCH` as
+  `channel_url`.
 - **`guide_editor`** is whether the PvP page offers this account the guide
   editor: `true` for a staff account and nobody else (`pvp_guide_editing.can_edit`;
   the content-editor permission alone does not count). The client draws the Edit
@@ -231,7 +237,7 @@ entitlement must never be answerable from.
 
 ### `PATCH /account`
 
-Protected. Changes the preferences an account has. Partial: send any of the six
+Protected. Changes the preferences an account has. Partial: send any of the seven
 fields below. **Responds `200` with the same body as `GET /account`**, already
 reflecting the write.
 
@@ -271,6 +277,12 @@ reflecting the write.
   clear the list, but nobody can *add* past their count. Messages:
   "Free accounts get one favorite. Patreon supporters get more." /
   "Your tier covers 3 favorites."
+- **`channel_url`** — a content creator's YouTube or Twitch channel as pasted, `""` to remove it.
+  What is stored is an address rebuilt from the name in it (`channel_links.clean`), read back as
+  `channel`. `400` `"Use your YouTube or Twitch channel link, like youtube.com/@name or
+  twitch.tv/name."` for anything else, and for a name with a blocked term the display name's
+  message. From an account that isn't a content creator only `""` is accepted: `400` `"Only
+  content creators can add a channel."`
 - **The field list is the whitelist.** Any other key in the body — `username`,
   `is_staff`, a calculator stat — is ignored, not applied. Calculator stats
   have their own route (`PATCH /calculator-data`).
@@ -2505,10 +2517,12 @@ through what they posted because an account has no public id.
 { "favorites": [{"uma": 41, "label": "Oguri Cap", "image": "url", "layers": null}],
   "posts": [{"public_id": "aB3dE5gH", "kind": "pvp_team", "caption": "Pace core", "score": 12,
              "event": {"kind": "cm", "id": 21, "label": "Capricorn Cup"}}],
+  "channel": null,
   "plans": [] }
 ```
 
-`favorites` is every favorite the account's slots cover, in order. `posts` is their visible posts
+`channel` is a content creator's YouTube or Twitch link in the shape `GET /account` gives it, or
+`null`. This card is the only place it is public. `favorites` is every favorite the account's slots cover, in order. `posts` is their visible posts
 of every kind, newest 10; a plan's has `totals: {row_count, pull_count, step_count}` in place of
 `event`. `plans` is always empty since 2026-12-01: the old share links are listed nowhere, and
 a plan in the Library is already in `posts` (the key goes when no client reads it). The name, picture and tier aren't sent: the client

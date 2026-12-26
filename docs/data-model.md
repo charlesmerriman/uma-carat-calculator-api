@@ -472,6 +472,15 @@ for the label beside the name.
   (`calculatorapi/save_only.py`), so a save in flight while staff remove the mark can't undo that.
 - `purge_user_pii` turns it off: staff know which person each creator is.
 
+**`CustomUser.channel_url`** (`0203`) is the YouTube or Twitch link a creator may add, blank for
+everybody else. It holds only what `channel_links.clean` built, never what was pasted. The check
+constraint `channel_only_for_creators` (the switch is on, or the link is blank) ties it to the
+switch, and `CustomUser.save` clears it when the switch goes off. That lives in `save()` and not
+only in the admin's form because Admin mode puts back every field its editor didn't touch after
+the form has run (`site_admin/engine.py`, `_keep_untouched`). A `queryset.update()` that turns the
+switch off has to blank the link itself, or the constraint refuses it.
+→ [auth-and-privacy.md](auth-and-privacy.md)
+
 ### `UserOshi` — favourite umas, the first of which is the picture
 
 The umas a person picked as favourites ("oshis" in the code and on the wire,

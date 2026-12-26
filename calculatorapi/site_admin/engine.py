@@ -637,7 +637,9 @@ def _keep_untouched(form, originals, edited):
     Only fields ON the form are put back. A form whose clean() sets columns
     that are not its fields (the guide form's "event" sets champions_meeting
     or league_of_heroes) keeps those. A clean() that rewrote another field of
-    its own form from an edited one would be undone here; none does."""
+    its own form from an edited one is undone here, so that rule has to live
+    in the model's save() as well. One does: turning a content creator off
+    clears their channel (CustomUser.save)."""
     instance = form.instance
     model = type(instance)
     for name in form.fields:
