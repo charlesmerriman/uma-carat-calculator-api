@@ -1840,6 +1840,7 @@ CALCULATOR_STATS_FIELDS = (
     "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
     "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
     "include_purchases_in_projection", "webstore_bonus",
+    "balances_at",
     "current_carat", "current_paid_carat",
     "uma_ticket", "support_ticket",
     "uma_selector_ticket", "support_selector_ticket",

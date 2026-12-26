@@ -250,7 +250,8 @@ def attach_income_profile(plan, *, seed_from=None):
     would empty and the projection would move the moment it was flipped.
     The campaign notes are copied beside them, but only within one account:
     they are private text, so another person's plan never seeds them, whatever
-    its owner shares.
+    its owner shares. The date the balances are from (balances_at) is the same:
+    it is about the person, so a block seeded from someone else's has none.
 
     `seed_from` is another PLAN whose block (its stats AND its purchases,
     through stats_target() and purchase_scope()) seeds the new profile
@@ -265,6 +266,8 @@ def attach_income_profile(plan, *, seed_from=None):
     seed_plan = seed_from if seed_from is not None else plan
     source = stats_target(seed_plan)
     values = {name: getattr(source, name) for name in GameStats.field_names()}
+    if seed_plan.user_id != plan.user_id:
+        values["balances_at"] = None
     # Read BEFORE the pointer moves: the scope is the block the seed plan
     # reads today, and after an attach to that same plan it would be the new,
     # empty profile.

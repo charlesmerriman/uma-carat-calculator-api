@@ -221,7 +221,9 @@ def _guest_copy(request, source):
     ).data
     stats = purchases = None
     if source.share_stats and include_stats:
-        stats = stats_serializer(plans.stats_target(source)).data
+        # The sharer's own balance date stays theirs, as in an account copy
+        # (plans.attach_income_profile).
+        stats = {**stats_serializer(plans.stats_target(source)).data, "balances_at": None}
         # The same block's purchases (plans.purchase_scope), so a plan with
         # its own resources hands out its own, not the account's.
         purchases = SharedPlannedPurchaseSerializer(

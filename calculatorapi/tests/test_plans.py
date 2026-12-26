@@ -4,12 +4,14 @@
 # and plans touch enough of the app that one module covering them runs long.
 # pylint: disable=too-many-instance-attributes,too-many-lines
 
+import datetime
 from importlib import import_module
 from unittest import mock
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from calculatorapi import plans
@@ -765,6 +767,21 @@ class IncomeProfileTests(CalculatorTestCase):
         profile.save()
         self.user.refresh_from_db()
         self.assertEqual(self.user.skipped_race_events, {"champions_meeting": [4]})
+
+    def test_attach_keeps_the_balance_date_and_they_diverge_after(self):
+        """Turning "separate resources" on changes no number, so the date the
+        balances are from comes along; after that each block has its own."""
+        moment = timezone.make_aware(datetime.datetime(2026, 12, 7, 12))
+        self.user.balances_at = moment
+        self.user.save()
+        plans.attach_income_profile(self.plan)
+        profile = self.plan.income_profile
+        self.assertEqual(profile.balances_at, moment)
+
+        profile.balances_at = None
+        profile.save()
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.balances_at, moment)
 
     def test_attach_from_a_plan_that_shares_a_profile_seeds_from_that_profile(self):
         """Duplicate keeps the pointer; turning it "on" for the copy (a no-op)

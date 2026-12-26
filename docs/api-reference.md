@@ -495,6 +495,7 @@ exits it normally, so Django would otherwise commit the accepted half.
     "support_ticket":         0,
     "uma_selector_ticket":    0,
     "support_selector_ticket": 0,
+    "balances_at":            "2026-12-07T23:59:59Z",
     "daily_carat":            false,
     "training_pass":          false,
     "misc_earnings":          true,
@@ -2779,6 +2780,7 @@ moderators clicking at once get one `200` and one `409`.
   "support_ticket":         0,
   "uma_selector_ticket":    0,
   "support_selector_ticket": 0,
+  "balances_at":            null,
   "daily_carat":            false,
   "training_pass":          false,
   "misc_earnings":          true,
@@ -2815,6 +2817,12 @@ everything. Either key may be absent; lists come back de-duplicated and sorted, 
 empty one is not stored. Ids are deliberately not checked against the event tables (an
 editor deleting an event must not 400 the owner's next save); an unknown kind, a non-list,
 a non-positive or boolean id, or more than 500 ids per kind is a `400`.
+
+`balances_at` is the moment the balances in the block are from, or `null` for "now" (the
+default). The client projects from it: income paid after it is added, and banners that ended
+before it take nothing. Any date is accepted, future ones included, so a bad one never `400`s
+the rest of the block; the client reads a future date as `null`. It is never on a community
+post, and a copy of someone else's shared plan always carries `null`.
 
 `uma_selector_ticket` / `support_selector_ticket` are **not** gacha tickets. A gacha
 ticket is worth one pull and is spent by the pull strategy; a selector takes a specific

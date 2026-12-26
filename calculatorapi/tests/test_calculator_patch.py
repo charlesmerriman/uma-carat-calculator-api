@@ -207,6 +207,31 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
             {'champions_meeting': [3, 12]},
         )
 
+    def test_patch_stats_saves_and_clears_the_balance_date(self):
+        # Nobody has a date until they set one: the balances are from now.
+        self.assertIsNone(self.client.get('/calculator-data').json()['user_stats_data']['balances_at'])
+
+        # A date still ahead is stored too. The client reads it as "now", and
+        # refusing it here would refuse the carats saved in the same body.
+        for sent in ('2026-12-07T22:59:59Z', '2099-01-01T00:00:00Z'):
+            res = self.client.patch(
+                '/calculator-data',
+                {'user_stats_data': {'current_carat': 6040, 'balances_at': sent}},
+                format='json',
+            )
+            self.assertEqual(res.status_code, 200)
+            stats = self.client.get('/calculator-data').json()['user_stats_data']
+            self.assertEqual(stats['balances_at'], sent)
+            self.assertEqual(stats['current_carat'], 6040)
+
+        # A body without the key keeps it; null clears it.
+        self.client.patch('/calculator-data', {'user_stats_data': {'current_carat': 1}}, format='json')
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.balances_at)
+        self.client.patch('/calculator-data', {'user_stats_data': {'balances_at': None}}, format='json')
+        self.user.refresh_from_db()
+        self.assertIsNone(self.user.balances_at)
+
     def test_patch_skipped_race_events_accepts_ids_of_no_event(self):
         # Ids are deliberately not checked against the event tables: an editor
         # deleting an event must not turn the owner's next save into a 400.

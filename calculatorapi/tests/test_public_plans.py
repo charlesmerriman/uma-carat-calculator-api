@@ -406,6 +406,16 @@ class GuestCopyTests(CalculatorTestCase):
             [row["quantity"] for row in res.data["user_planned_purchase_data"]], [4]
         )
 
+    def test_the_sharers_balance_date_stays_theirs(self):
+        self.sharer.balances_at = timezone.now()
+        self.sharer.save()
+        _share(self.plan, share_stats=True)
+
+        stats = self._copy(include_stats=True).data["user_stats_data"]
+
+        self.assertEqual(stats["current_carat"], 4321)
+        self.assertIsNone(stats["balances_at"])
+
     def test_a_guest_copy_is_counted_without_touching_the_plan(self):
         _share(self.plan)
         # Pin updated_at in the past so a bump would be visible.
@@ -514,6 +524,18 @@ class AccountCopyTests(CalculatorTestCase):
         self.assertEqual(res.data["user_stats_data"]["current_carat"], 100)
         # The copier's own (empty) purchases, not the sharer's.
         self.assertEqual(res.data["user_planned_purchase_data"], [])
+
+    def test_an_account_copy_leaves_the_sharers_balance_date_behind(self):
+        self.sharer.balances_at = timezone.now()
+        self.sharer.save()
+        _share(self.plan, share_stats=True)
+
+        res = self._copy()
+
+        self.assertIsNone(self._copied_plan(res).income_profile.balances_at)
+        self.assertIsNone(res.data["user_stats_data"]["balances_at"])
+        self.sharer.refresh_from_db()
+        self.assertIsNotNone(self.sharer.balances_at)
 
     def test_shared_resources_seed_a_profile_the_copier_owns(self):
         _share(self.plan, share_stats=True)

@@ -70,7 +70,8 @@ stays the reader's own.
     resources box    POSTED_BALANCE_FIELDS
     no box at all    every other GameStats field: the spending switches,
                      the webstore bonus, the skipped races, the two
-                     selector tickets (no page shows them to their owner)
+                     selector tickets (no page shows them to their owner),
+                     and the date the author's balances are from
 
 A test pins every GameStats field to one of the three, so a new field cannot
 slip onto a post unnoticed.

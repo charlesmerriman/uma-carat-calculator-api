@@ -128,6 +128,20 @@ class GameStats(models.Model):
     # JP cutoff). Tickets projected from campaigns carry their campaign's cutoff.
     uma_selector_ticket = models.IntegerField(default=0)
     support_selector_ticket = models.IntegerField(default=0)
+    # The moment the balances above are from: the projection adds only what is
+    # paid after it. NULL is "now", which is how every plan counted before this
+    # existed and how one with no date set still does. Never required, so an
+    # account made by code that does not know the column is a plain "now".
+    #
+    # Deliberately NOT checked for range here. It travels in the same PATCH as
+    # the whole stats block, and a date the client should not have sent must not
+    # stop that save; the client reads a date still ahead as "now" and one
+    # before launch as launch day (frontend utils/projectionAnchor.ts).
+    #
+    # A fact about its owner that goes to nobody else: plan_gallery.py never
+    # posts it, and both ways of copying a shared plan leave it out
+    # (plans.attach_income_profile, views/plan_public.py _guest_copy).
+    balances_at = models.DateTimeField(null=True, blank=True)
     # Race events the player will NOT take part in, so the projection credits
     # nothing for them: {"champions_meeting": [ids], "league_of_heroes": [ids]},
     # keyed by the income ledger's row kinds (ledger.KIND_*), ids being the
