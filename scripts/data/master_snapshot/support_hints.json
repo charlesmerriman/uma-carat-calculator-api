@@ -8680,6 +8680,126 @@
   "hint_group": 6
  },
  {
+  "support_card_id": 30138,
+  "skill_id": 200122,
+  "hint_group": 1
+ },
+ {
+  "support_card_id": 30138,
+  "skill_id": 200332,
+  "hint_group": 2
+ },
+ {
+  "support_card_id": 30138,
+  "skill_id": 200362,
+  "hint_group": 3
+ },
+ {
+  "support_card_id": 30138,
+  "skill_id": 200442,
+  "hint_group": 4
+ },
+ {
+  "support_card_id": 30138,
+  "skill_id": 200512,
+  "hint_group": 5
+ },
+ {
+  "support_card_id": 30138,
+  "skill_id": 200602,
+  "hint_group": 6
+ },
+ {
+  "support_card_id": 30138,
+  "skill_id": 201591,
+  "hint_group": 7
+ },
+ {
+  "support_card_id": 30138,
+  "skill_id": 201651,
+  "hint_group": 8
+ },
+ {
+  "support_card_id": 30139,
+  "skill_id": 200062,
+  "hint_group": 1
+ },
+ {
+  "support_card_id": 30139,
+  "skill_id": 200162,
+  "hint_group": 2
+ },
+ {
+  "support_card_id": 30139,
+  "skill_id": 200352,
+  "hint_group": 3
+ },
+ {
+  "support_card_id": 30139,
+  "skill_id": 200382,
+  "hint_group": 4
+ },
+ {
+  "support_card_id": 30139,
+  "skill_id": 200762,
+  "hint_group": 5
+ },
+ {
+  "support_card_id": 30139,
+  "skill_id": 201172,
+  "hint_group": 6
+ },
+ {
+  "support_card_id": 30139,
+  "skill_id": 201182,
+  "hint_group": 7
+ },
+ {
+  "support_card_id": 30139,
+  "skill_id": 202012,
+  "hint_group": 8
+ },
+ {
+  "support_card_id": 30139,
+  "skill_id": 202582,
+  "hint_group": 9
+ },
+ {
+  "support_card_id": 30140,
+  "skill_id": 200452,
+  "hint_group": 1
+ },
+ {
+  "support_card_id": 30140,
+  "skill_id": 200492,
+  "hint_group": 2
+ },
+ {
+  "support_card_id": 30140,
+  "skill_id": 200502,
+  "hint_group": 3
+ },
+ {
+  "support_card_id": 30140,
+  "skill_id": 201132,
+  "hint_group": 4
+ },
+ {
+  "support_card_id": 30140,
+  "skill_id": 201142,
+  "hint_group": 5
+ },
+ {
+  "support_card_id": 30140,
+  "skill_id": 201332,
+  "hint_group": 6
+ },
+ {
+  "support_card_id": 30140,
+  "skill_id": 202432,
+  "hint_group": 7
+ },
+ {
   "support_card_id": 30145,
   "skill_id": 200152,
   "hint_group": 1
