@@ -281,7 +281,7 @@ class AccountEndpointTests(CalculatorTestCase):
             {'username', 'display_name', 'show_supporter_badge', 'show_shared_plans_on_card',
              'show_name_on_supporters', 'avatar_url',
              'avatar_layers', 'oshis',
-             'oshi_slots', 'oshi_uma_ids', 'oshi_variants', 'ad_free', 'early_access',
+             'oshi_slots', 'oshi_uma_ids', 'oshi_variants', 'ad_free', 'early_access', 'content_creator',
              'guide_editor', 'site_admin', 'unread_notifications', 'notifications_off',
              'linked_providers', 'supporter'},
         )

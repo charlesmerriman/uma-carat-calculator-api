@@ -466,6 +466,23 @@ actions; both write a row on each account's History page, so who granted what an
 is always on record. The person cannot set it themselves (`PATCH /account` ignores it),
 and `purge_user_pii` leaves it in place.
 
+## Content creators
+
+**Users** carry a "Content creator" fieldset too: one switch, `content_creator`, for
+somebody who makes videos or streams about the game. Ticked, the account has every paid
+feature with no pledge (`benefits.is_complimentary`: no ads, early access, 7 favorites,
+costume variants) and a **Content Creator** label beside its name on posts, comments and
+its profile card. It never counts as a Patreon supporter: no tier, no look, no row on the
+home page's list, and nothing in the Patreon tables changes. A creator who also pledges
+shows both.
+
+The changelist filters on it and has "Mark as content creator" / "Remove content creator"
+actions; both write a row on each account's History page. Like the early-access actions,
+they need the **change** permission on users (Django runs an action that names none for
+anyone who may view the list). The person can't set it themselves, and `purge_user_pii`
+turns it off. How to check a request: [content-editing.md](content-editing.md),
+"Content creators".
+
 ## Analytics dashboard
 
 `/admin/analytics/` (staff-only, linked from the admin index) shows aggregate usage

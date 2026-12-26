@@ -1895,11 +1895,18 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
-    list_display = ("username", "display_name", "is_staff", "early_access", "date_joined")
-    # UserAdmin's defaults plus the early-access switch, so "who has it" is
-    # one click rather than a scroll through every account.
-    list_filter = ("is_staff", "is_superuser", "is_active", "early_access", "groups")
-    actions = ("grant_early_access", "revoke_early_access")
+    list_display = (
+        "username", "display_name", "is_staff", "early_access", "content_creator", "date_joined",
+    )
+    # UserAdmin's defaults plus the two switches staff give out, so "who has
+    # it" is one click rather than a scroll through every account.
+    list_filter = (
+        "is_staff", "is_superuser", "is_active", "early_access", "content_creator", "groups",
+    )
+    actions = (
+        "grant_early_access", "revoke_early_access",
+        "mark_content_creator", "remove_content_creator",
+    )
     # UserAdmin's default searches email and the real-name fields, which
     # ordinary accounts never hold. The handle and the chosen name are the
     # two things a person can quote from their account page.
@@ -1926,8 +1933,8 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         ("Permissions", {
             "fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions"),
         }),
-        # The owner's grant of early access: the third way in beside a live
-        # pledge and staff (benefits.early_access_for). A field here and not a
+        # The owner's grant of early access: one more way in beside a live
+        # pledge, staff and creators (benefits.early_access_for). A field here and not a
         # Group, because it is a site entitlement rather than an admin
         # permission, and a group costs a query on every request. Its own
         # fieldset, directly under Permissions, so the eye lands on it before
@@ -1939,6 +1946,17 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
                 "the same as a live pledge or staff. Use this for testers instead "
                 "of making them staff: staff can sign in to this admin and skip "
                 "every supporter limit. It gives nothing else a supporter gets."
+            ),
+        }),
+        # The same kind of field for the same reasons, giving every paid
+        # feature and the label (benefits.is_complimentary).
+        ("Content creator", {
+            "fields": ("content_creator",),
+            "description": (
+                "For someone who makes videos or streams about the game, once you "
+                "have checked the channel is theirs. They get no ads, every "
+                "supporter feature, and a Content Creator label beside their name. "
+                "They don't count as a Patreon supporter anywhere."
             ),
         }),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
@@ -1966,30 +1984,39 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
             return (*self.inlines, TOTPDeviceInline, StaticDeviceInline)
         return self.inlines
 
-    def _set_early_access(self, request, queryset, value, verb):
-        """Flip the switch on every selected account that is not already
-        there, and write a history row for each. The change form logs through
-        the admin's own machinery; a bulk action has to say so itself, or the
-        account's History page stays silent about who granted what. One save
-        per row rather than a queryset update() for the same reason, and
-        because the list is a handful of testers, never thousands."""
+    # The four list actions below each name the change permission. Django runs
+    # an action that names none for anyone who may VIEW the list.
+    def _set_switch(self, request, queryset, field, value, did):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+        """Flip one of the switches staff give out (`field`) on every selected
+        account that is not already there, and write a history row for each.
+        The change form logs through the admin's own machinery; a bulk action
+        has to say so itself, or the account's History page stays silent about
+        who granted what. One save per row rather than a queryset update() for
+        the same reason, and because the list is a handful of people, never
+        thousands. `did` is what happened, for the history and the message."""
         changed = 0
-        for user in queryset.exclude(early_access=value):
-            user.early_access = value
-            user.save(update_fields=["early_access"])
-            self.log_change(request, user, f"{verb} early access.")
+        for user in queryset.exclude(**{field: value}):
+            setattr(user, field, value)
+            user.save(update_fields=[field])
+            self.log_change(request, user, f"{did}.")
             changed += 1
-        self.message_user(
-            request, f"{verb} early access for {changed} account(s).", messages.SUCCESS
-        )
+        self.message_user(request, f"{did} for {changed} account(s).", messages.SUCCESS)
 
-    @admin.action(description="Grant early access to selected users")
+    @admin.action(description="Grant early access to selected users", permissions=["change"])
     def grant_early_access(self, request, queryset):
-        self._set_early_access(request, queryset, True, "Granted")
+        self._set_switch(request, queryset, "early_access", True, "Granted early access")
 
-    @admin.action(description="Revoke early access from selected users")
+    @admin.action(description="Revoke early access from selected users", permissions=["change"])
     def revoke_early_access(self, request, queryset):
-        self._set_early_access(request, queryset, False, "Revoked")
+        self._set_switch(request, queryset, "early_access", False, "Revoked early access")
+
+    @admin.action(description="Mark as content creator", permissions=["change"])
+    def mark_content_creator(self, request, queryset):
+        self._set_switch(request, queryset, "content_creator", True, "Turned on content creator")
+
+    @admin.action(description="Remove content creator", permissions=["change"])
+    def remove_content_creator(self, request, queryset):
+        self._set_switch(request, queryset, "content_creator", False, "Turned off content creator")
 
 
 @admin.register(SocialAccount)

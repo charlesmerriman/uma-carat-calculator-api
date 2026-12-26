@@ -98,6 +98,28 @@ class CustomUser(GameStats, AbstractUser):
             "pledge or staff would. Nothing else a supporter gets."
         ),
     )
+    # Admin only, never settable through PATCH /account. Staff mark somebody who
+    # makes videos or streams about the game as a content creator
+    # (notes/content-creators-plan.md). It gives the paid features with no
+    # pledge, through benefits.is_complimentary, and a "Content Creator" label
+    # beside their name (public_identity's `creator`). It gives no tier, no
+    # tier look and no row on the supporter list: those say somebody pays.
+    #
+    # It breaks no "entitlement is derived, never stored" rule. A pledge is
+    # Patreon's fact, so a copy here could go stale. That this person was
+    # accepted as a creator is the site's own fact, and this is its only home.
+    #
+    # db_default as well as default: for a few minutes of every deploy the code
+    # from before this column still creates accounts, and its INSERT leaves the
+    # column out.
+    content_creator = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "Marks a content creator: a label beside their name, no ads and "
+            "every supporter feature, with no pledge needed."
+        ),
+    )
     # The 25 stat fields (ranks, income toggles, balances) come from GameStats.
     # They are THIS ACCOUNT'S numbers. A plan can read an IncomeProfile's set
     # instead (models/income_profile.py); plans.stats_target() decides which.
