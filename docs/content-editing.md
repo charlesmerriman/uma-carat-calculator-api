@@ -48,8 +48,9 @@ record's full page in the Admin panel or in the admin site, and holds Delete.
 
 **The admin bar** (along the bottom while Admin view is on) holds what has nothing to
 click. **Add** and **Tools** are the page's own: on the Timeline, **Add a banner window**
-and the other adds, and **Confirm global dates**, which takes a run of predicted banners
-at once. On the PvP page, **Add a Champions Meeting** (its number filled in) and the
+and the other adds, **Confirm global dates**, which takes a run of predicted banners
+at once, and **JP dates**, a switch that shows when each banner, Champions Meeting and
+League of Heroes ran on the JP server, beside its Global dates. On the PvP page, **Add a Champions Meeting** (its number filled in) and the
 other adds, **Edit this course**, **Rank rewards** and **Edit this guide**. On the
 Encyclopedia, **Add an uma**, **Add a support card** and **Add a skill**: after you
 save, the new page opens. **On this page** counts each kind of record the page shows and
