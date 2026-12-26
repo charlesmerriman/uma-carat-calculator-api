@@ -175,9 +175,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   comments are refused on the server to an account without it (`guide_access.can_read`);
   `/team-trials/*` refuses the same way for a player's own data, and `/rankings/*` sends
   everyone else a shortened list. My team, CM Runs and the Gallery are not held back for early
-  access on any event, since 2026-12-03 (CM Runs still needs an account);
-  `guide_tools_public`, the switch that used to open them, is still sent, no longer read by the
-  site.
+  access on any event, since 2026-12-03 (CM Runs still needs an account).
 - **`content_creator`** is whether staff marked this account a content creator
   (`CustomUser.content_creator`). It is for drawing the label on the person's own Account
   page; what it opens is already resolved in the four fields above. `supporter` describes the
@@ -845,8 +843,7 @@ now.", "supporters_only": true}` for a **Supporters** guide to a reader without 
 access (`guide_access.can_read`; the payload's `guide_visibility` already says the guide
 exists, and a page loaded before the guide closed draws the early-access card from it).
 **Staff** (`pvp_guide_editing.can_edit`, by token) get any guide, a draft with
-`visibility: "private"`, so an editor can preview it on the site. `tools_public` is still
-sent, no longer read by the site (since 2026-12-03).
+`visibility: "private"`, so an editor can preview it on the site.
 
 Every section is optional and may be an empty array. Rows come sorted: by style in the
 order everyone, runaway, front, pace, late, end; then stat rows and decks by the editor's
@@ -902,7 +899,7 @@ markdown (`short_description`, `meta_analysis`, style note `body`) or one-line n
 may hold `==highlight==` spans the client renders red.
 
 ```json
-{ "event_type": "champions_meeting", "event": 12, "visibility": "public", "tools_public": false,
+{ "event_type": "champions_meeting", "event": 12, "visibility": "public",
   "updated_at": "ISO8601",
   "scenario": {"id": 3, "name": "Grand Live", "image": "url | null"},
   "style_ranking": "Front >> Runaway >= End > Late > Pace",
@@ -1102,11 +1099,11 @@ on create and the actions, `guide_editor_changelog` (300/hour) on both changelog
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /pvp-guides/editable` | | `{guides: [{id, kind, event, name, visibility, tools_public, version, updated_at, filled: [styles]}], events: [{kind, event, name}]}`: every guide, newest edit first, and the events with no guide yet |
+| `GET /pvp-guides/editable` | | `{guides: [{id, kind, event, name, visibility, version, updated_at, filled: [styles]}], events: [{kind, event, name}]}`: every guide, newest edit first, and the events with no guide yet |
 | `POST /pvp-guides` | `{kind, event, scenario?, copy_from?}` | `201` the document of a new draft; with `copy_from` every section of that guide is copied in. `400` for an event with a guide, an unknown event or source |
 | `GET /pvp-guides/<id>/document` | | the document |
 | `PUT /pvp-guides/<id>/document` | `{version, ...document}` | `{document, guide}`: the saved document and the public route's shape, so the client primes the page's cache. `400 {error, errors: [{path, message}]}`; `409 {error, current}` when `version` is behind the guide's (someone else saved) |
-| `PATCH /pvp-guides/<id>` | `{visibility: "private" \| "supporters" \| "public", tools_public?}` | the document; drops the public payload (`has_guide`, `guide_visibility`, `guide_tools_public`, `guide_under_construction`). `tools_public: true` with anything but `"public"` is a 400 on `tools_public`; left out it is stored as `false`, and the site's editor no longer sends it |
+| `PATCH /pvp-guides/<id>` | `{visibility: "private" \| "supporters" \| "public"}` | the document; drops the public payload (`has_guide`, `guide_visibility`, `guide_under_construction`) |
 | `DELETE /pvp-guides/<id>` | | `204`; `400` for a Supporters or Public guide (make it Private first) |
 | `GET /pvp-guides/<id>/revisions` | | `[{number, saved_at, by, is_you, source, counts}]`, newest first; `by` is the author's handle (never a display name) or `null` |
 | `GET /pvp-guides/<id>/revisions/<n>` | | `{number, source, saved_at, document}` |
@@ -1145,7 +1142,7 @@ Nothing names who edited it.
 
 ```json
 { "id": 7, "version": 12, "event_type": "champions_meeting", "event": 20,
-  "visibility": "private", "tools_public": false, "updated_at": "…", "scenario": 3,
+  "visibility": "private", "updated_at": "…", "scenario": 3,
   "style_ranking": "Front >> End", "short_description": "markdown", "meta_analysis": "markdown",
   "under_construction": false, "admin_comments": "never public",
   "stat_configs": [{"style": "everyone", "label": "", "speed": "1100+", "stamina": "578*",
@@ -1160,7 +1157,7 @@ Nothing names who edited it.
                        {"slot": 1, "order": 1, "is_borrow": false, "support_card": null, "note": "or any speed"}]}] }
 ```
 
-On a `PUT`, `id`, `event_type`, `event`, `visibility`, `tools_public` and `updated_at` are ignored;
+On a `PUT`, `id`, `event_type`, `event`, `visibility` and `updated_at` are ignored;
 every section key is required (a missing one is a `400`, never a wiped section); **order is
 the array position** (the client never sends `order`, except a slot's, which says card or
 alternative); leaf rows are replaced and a deck keeps its `id` when the body names one of
@@ -3770,7 +3767,7 @@ summarise them (`zones` merged, `spread` the whole stretch, `spurt.useful` and `
 no odds or shares). `straight_front_type==2` is a place (the course's `front: 2` straights,
 the backstretch); `lastspurt==2` ("still going strong") is a state, worded in `needs`.
 
-**`has_guide`**: whether the event has a PvP guide out of draft, Supporters or Public (`GET /pvp-guides/cm/<id>`); a Private guide counts as none. **`guide_visibility`**: `"supporters"`, `"public"`, or `null` (no guide, or a Private one). The page reads it to draw the early-access card on a Supporters guide; the API refuses that guide itself. **`guide_tools_public`**: still sent, no longer read by the site. It said whether My team and the Gallery opened to everyone with a Public guide; since 2026-12-03 they are open on every event. **`guide_under_construction`**: whether that guide's editors marked it unfinished; `false` with no guide or a Private one. The early-access card says so to a reader who can't open the guide. Annotations (`views.pvp_guide.annotate_has_guide`), so changing who may read a guide, or turning its under construction switch on or off, drops the cached payload. The five `*_recommendation` stat fields left the wire with the PvP guide (2026-10); the guide's `stat_configs` replace them.
+**`has_guide`**: whether the event has a PvP guide out of draft, Supporters or Public (`GET /pvp-guides/cm/<id>`); a Private guide counts as none. **`guide_visibility`**: `"supporters"`, `"public"`, or `null` (no guide, or a Private one). The page reads it to draw the early-access card on a Supporters guide; the API refuses that guide itself. **`guide_under_construction`**: whether that guide's editors marked it unfinished; `false` with no guide or a Private one. The early-access card says so to a reader who can't open the guide. Annotations (`views.pvp_guide.annotate_has_guide`), so changing who may read a guide, or turning its under construction switch on or off, drops the cached payload. The five `*_recommendation` stat fields left the wire with the PvP guide (2026-10); the guide's `stat_configs` replace them.
 
 ```json
 {
@@ -3793,7 +3790,6 @@ the backstretch); `lastspurt==2` ("still going strong") is a state, worded in `n
   "course": "RaceCourse (above) | null",
   "has_guide": false,
   "guide_visibility": null,
-  "guide_tools_public": false,
   "guide_under_construction": false
 }
 ```
@@ -3825,7 +3821,6 @@ Same resolved-date contract as above, with its own anchor set (schedule offsets 
   "course": "RaceCourse (above) | null",
   "has_guide": false,
   "guide_visibility": null,
-  "guide_tools_public": false,
   "guide_under_construction": false
 }
 ```

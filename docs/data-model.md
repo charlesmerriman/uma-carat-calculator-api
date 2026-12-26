@@ -406,7 +406,7 @@ live before a release must work on the database after it**, and a column leaves 
 
 | Release | Code | Database |
 |---|---|---|
-| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`) |
+| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`) |
 | Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`) |
 
 A column the live version uses to **find** rows takes one release more, before both: the code
@@ -1199,15 +1199,16 @@ erDiagram
   "(All)" placeholder uma out of `PvpUmaRecommendation.uma` (`limit_choices_to`).
 - **Who may read a guide is `PvpGuide.visibility`** (`0126`, owner 2026-11-02,
   `notes/guide-visibility-plan.md`): `private` (staff only), `supporters` (early access),
-  `public`. My team and the Gallery are open to everyone on every event since 2026-12-03, so
-  the site no longer reads `tools_public`, the switch that used to open them; it is still
-  stored and sent, and `tools_public_only_when_public` keeps it on Public guides only.
+  `public`. My team and the Gallery are open to everyone on every event since 2026-12-03.
+  The switch that used to open them, `tools_public`, left the model in `0204`, together with the
+  rule that kept it on Public guides only. Its column stays, with a database default of false,
+  until the release after that one drops it.
   `guide_access.py` is the one place the API decides (`can_read`, `open_to_everyone`); it
   replaced `pvp_gate.py`, a hand-kept copy of the frontend's old rule (the rolling free
   guide, `PVP_OPEN_CM_NUMBER`). `PvpGuide.objects.published()` and
   `PUBLISHED_VISIBILITIES` are "out of draft", what the retired `is_published=True`
   meant. `is_published` left the model in `0185` and its column went in `0202`.
-- **`has_guide`, `guide_visibility`, `guide_tools_public`, `guide_under_construction`** on
+- **`has_guide`, `guide_visibility`, `guide_under_construction`** on
   both race serializers are annotations over the guide
   (`views.pvp_guide.annotate_has_guide`). That is why `PvpGuide` is NOT in
   `public_payload_cache._IRRELEVANT_MODELS` while its seven children are. The last one lets

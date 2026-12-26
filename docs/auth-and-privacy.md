@@ -136,8 +136,7 @@ What early access opens on the PvP page is each guide's own setting since 2026-1
 (`PvpGuide.visibility`: Private, Supporters, Public). A Supporters guide and its comment
 threads are refused **on the server** to anyone without early access
 (`guide_access.can_read`, the 403 on `GET /pvp-guides/<kind>/<id>`). Everything else on the
-page is open on every event since 2026-12-03 (CM Runs still needs an account); the API still
-stores and sends `tools_public`, and the site no longer reads it. The Team Trials planner is
+page is open on every event since 2026-12-03 (CM Runs still needs an account). The Team Trials planner is
 open to any account (`views/team_trials.py`, `EARLY_ACCESS_ONLY` is off). A veteran by Partner
 ID is early access, refused on the server: looking her up (`/partner-lookups`, all three routes)
 and adding her (`POST /trained-umas/lookup`).

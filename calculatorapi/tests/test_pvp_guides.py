@@ -186,11 +186,9 @@ class GuideEndpointTests(CalculatorTestCase):
                 self.assertEqual(res.status_code, 200)
                 self.assertEqual(res.json()["visibility"], "supporters")
 
-    def test_a_public_guide_reads_for_a_guest_with_its_switch(self):
-        self.guide.tools_public = True
-        self.guide.save()
+    def test_a_public_guide_reads_for_a_guest(self):
         body = self.client.get(url("cm", self.cm.id)).json()
-        self.assertEqual((body["visibility"], body["tools_public"]), ("public", True))
+        self.assertEqual(body["visibility"], "public")
 
     def test_league_of_heroes_guides_answer_on_loh(self):
         loh = make_league_of_heroes()
@@ -220,7 +218,7 @@ class GuideEndpointTests(CalculatorTestCase):
         body = self.client.get(url("cm", self.cm.id)).json()
 
         self.assertEqual(set(body), {
-            "event_type", "event", "visibility", "tools_public", "updated_at", "scenario",
+            "event_type", "event", "visibility", "updated_at", "scenario",
             "style_ranking",
             "short_description", "meta_analysis", "under_construction", "team_comps",
             "stat_configs", "uma_recommendations", "skill_recommendations", "style_notes",
@@ -323,7 +321,7 @@ class GuideEndpointTests(CalculatorTestCase):
 
 class HasGuideTests(CalculatorTestCase):
     """The guide on both race arrays: has_guide for a guide out of draft, and
-    who may read it (guide_visibility, guide_tools_public) and whether it is
+    who may read it (guide_visibility) and whether it is
     unfinished (guide_under_construction), never a Private guide's existence."""
 
     def setUp(self):
@@ -333,7 +331,7 @@ class HasGuideTests(CalculatorTestCase):
         self.cm_none = make_champions_meeting(name="None", cm_number=3)
         self.cm_supporters = make_champions_meeting(name="Supporters", cm_number=4)
         self.loh = make_league_of_heroes()
-        PvpGuide.objects.create(champions_meeting=self.cm_published, visibility="public", tools_public=True)
+        PvpGuide.objects.create(champions_meeting=self.cm_published, visibility="public")
         PvpGuide.objects.create(champions_meeting=self.cm_draft)
         PvpGuide.objects.create(champions_meeting=self.cm_supporters, visibility="supporters")
         PvpGuide.objects.create(league_of_heroes=self.loh, visibility="public")
@@ -341,19 +339,17 @@ class HasGuideTests(CalculatorTestCase):
     def test_calculator_data_carries_has_guide(self):
         body = self.client.get("/calculator-data").json()
         flags = {
-            cm["name"]: (cm["has_guide"], cm["guide_visibility"], cm["guide_tools_public"])
+            cm["name"]: (cm["has_guide"], cm["guide_visibility"])
             for cm in body["champions_meeting_data"]
         }
         self.assertEqual(flags, {
-            "Published": (True, "public", True),
-            "Draft": (False, None, False),
-            "None": (False, None, False),
-            "Supporters": (True, "supporters", False),
+            "Published": (True, "public"),
+            "Draft": (False, None),
+            "None": (False, None),
+            "Supporters": (True, "supporters"),
         })
         loh = body["league_of_heroes_event_data"][0]
-        self.assertEqual(
-            (loh["has_guide"], loh["guide_visibility"], loh["guide_tools_public"]), (True, "public", False),
-        )
+        self.assertEqual((loh["has_guide"], loh["guide_visibility"]), (True, "public"))
 
     def test_a_locked_guide_says_it_is_under_construction_and_nothing_else(self):
         # The early-access card says so (nobody should pledge for a guide and
@@ -376,7 +372,7 @@ class HasGuideTests(CalculatorTestCase):
         )
         self.assertEqual(
             {key for key in rows["Supporters"] if "guide" in key},
-            {"has_guide", "guide_visibility", "guide_tools_public", "guide_under_construction"},
+            {"has_guide", "guide_visibility", "guide_under_construction"},
         )
         self.assertNotIn("Secret", json.dumps(res.json()))
         loh = res.json()["league_of_heroes_event_data"][0]
@@ -407,7 +403,6 @@ class HasGuideTests(CalculatorTestCase):
         self.assertIsNotNone(public_payload_cache.read(), "a guide child dropped the cache")
 
         guide.visibility = "private"
-        guide.tools_public = False
         guide.save()
         self.assertIsNone(public_payload_cache.read(), "unpublishing kept a stale has_guide")
         flags = {cm["name"]: cm["has_guide"]

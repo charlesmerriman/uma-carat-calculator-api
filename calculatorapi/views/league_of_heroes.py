@@ -10,10 +10,9 @@ from .pvp_guide import annotate_has_guide
 class LeagueOfHeroesSerializer(EventTypeMixin, EffectiveDateMixin, serializers.ModelSerializer):
     # Whether the event has a published PvP guide (views/pvp_guide.py).
     has_guide = serializers.SerializerMethodField()
-    # Who may read that guide, whether My team and the Gallery open with it, and
-    # whether it is still being written (annotate_has_guide; guide-visibility-plan.md).
+    # Who may read that guide, and whether it is still being written
+    # (annotate_has_guide; guide-visibility-plan.md).
     guide_visibility = serializers.SerializerMethodField()
-    guide_tools_public = serializers.SerializerMethodField()
     guide_under_construction = serializers.SerializerMethodField()
     # The course the map draws, or null (views/race_course.py).
     course = serializers.SerializerMethodField()
@@ -32,7 +31,7 @@ class LeagueOfHeroesSerializer(EventTypeMixin, EffectiveDateMixin, serializers.M
             "track", "surface_type", "distance", "length",
             "track_condition", "season", "weather", "direction",
             "course",
-            "has_guide", "guide_visibility", "guide_tools_public", "guide_under_construction",
+            "has_guide", "guide_visibility", "guide_under_construction",
         )
 
     def get_has_guide(self, obj):
@@ -42,9 +41,6 @@ class LeagueOfHeroesSerializer(EventTypeMixin, EffectiveDateMixin, serializers.M
 
     def get_guide_visibility(self, obj):
         return getattr(obj, "guide_visibility", None)
-
-    def get_guide_tools_public(self, obj):
-        return bool(getattr(obj, "guide_tools_public", False))
 
     def get_guide_under_construction(self, obj):
         # bool(): the annotation is NULL for an event with no guide.

@@ -807,7 +807,7 @@ class PvpGuideForm(MentionAwareForm):
     class Meta:
         model = PvpGuide
         fields = (
-            "scenario", "visibility", "tools_public", "under_construction", "style_ranking",
+            "scenario", "visibility", "under_construction", "style_ranking",
             "short_description", "meta_analysis", "admin_comments",
         )
 
@@ -895,12 +895,10 @@ class PvpGuideAdmin(ModelAdmin):
 
     list_display = (
         "event_name", "kind", "starts", "scenario", "filled", "deck_count",
-        "visibility", "tools_public", "updated_at",
+        "visibility", "updated_at",
     )
     list_display_links = ("event_name",)
-    # The model's constraint is checked on these too: ticking My team and
-    # Gallery on a Supporters row is a form error, not a database one.
-    list_editable = ("visibility", "tools_public")
+    list_editable = ("visibility",)
     list_filter = ("visibility", EventKindFilter, "scenario")
     list_select_related = ("champions_meeting", "league_of_heroes", "scenario")
     search_fields = ("champions_meeting__name", "league_of_heroes__name")
@@ -910,7 +908,7 @@ class PvpGuideAdmin(ModelAdmin):
     readonly_fields = ("site_link", "updated_at")
     fieldsets = (
         (None, {
-            "fields": ("event", "scenario", "visibility", "tools_public", "under_construction", "site_link"),
+            "fields": ("event", "scenario", "visibility", "under_construction", "site_link"),
         }),
         ("Overview", {
             "fields": ("style_ranking", "short_description", "meta_analysis"),
@@ -1002,10 +1000,7 @@ class PvpGuideAdmin(ModelAdmin):
         if obj is None or obj.pk is None:
             return "Save the guide first. Then it can be opened on the site."
         state = {
-            PvpGuideVisibility.PUBLIC: (
-                "Public, everyone sees it, My team and Gallery too." if obj.tools_public
-                else "Public, everyone sees it."
-            ),
+            PvpGuideVisibility.PUBLIC: "Public, everyone sees it.",
             PvpGuideVisibility.SUPPORTERS: "Supporters: Patreon supporters and early access see it.",
             PvpGuideVisibility.PRIVATE: "Private: only signed-in staff see it on the site.",
         }[obj.visibility]
@@ -1038,14 +1033,14 @@ class PvpGuideAdmin(ModelAdmin):
         return response
 
     def save_related(self, request, form, formsets, change):
-        """Every admin save (the page, and the list's visibility columns,
+        """Every admin save (the page, and the list's visibility column,
         which Django routes here too with no formsets) records a revision,
         so the site's editor and this page share one history
         (pvp_guide_revisions.py). A change of who sees it is recorded as a
         publish or an unpublish, as pvp_guide_editing.set_visibility does."""
         super().save_related(request, form, formsets, change)
         guide = form.instance
-        if {"visibility", "tools_public"} & set(form.changed_data):
+        if "visibility" in form.changed_data:
             pvp_guide_editing.stamp_public(guide)
             source = (
                 PvpGuideRevisionSource.PUBLISH if guide.is_out_of_draft
@@ -1066,10 +1061,7 @@ class PvpGuideAdmin(ModelAdmin):
     def _set_visibility(self, request, queryset, visibility, label):
         count = 0
         for guide in queryset:
-            # Public keeps each guide's My team and Gallery switch; the other
-            # two clear it (it only exists on a Public guide).
-            tools = guide.tools_public and visibility == PvpGuideVisibility.PUBLIC
-            pvp_guide_editing.set_visibility(guide, request.user, visibility, tools)
+            pvp_guide_editing.set_visibility(guide, request.user, visibility)
             # A history row each (Django's and the change trail's): the
             # action writes with update(), which no form or signal reports.
             self.log_change(request, guide, f"Set to {label}.")

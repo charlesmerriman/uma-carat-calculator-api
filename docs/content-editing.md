@@ -752,8 +752,7 @@ or straight from the PvP guides list) and save:
 - **Public**: everyone, signed in or not.
 
 My team, CM Runs (once signed in) and the Gallery are open to everyone on every event,
-whatever you pick here. The **My team and Gallery open to everyone** box on this page is
-left over and no longer does anything.
+whatever you pick here.
 
 Nothing opens by itself any more: a guide stays on its setting until someone
 changes it, even when its event starts. Out of Private, the event's card on the

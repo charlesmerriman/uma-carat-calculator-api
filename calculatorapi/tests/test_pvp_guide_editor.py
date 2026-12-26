@@ -17,7 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import public_payload_cache, pvp_guide_document, pvp_guide_editing, pvp_guide_revisions
+from calculatorapi import public_payload_cache, pvp_guide_document, pvp_guide_revisions
 from calculatorapi.models import (
     PvpDeck,
     PvpDeckSlot,
@@ -95,7 +95,7 @@ def put_body(document, **changes):
     """A PUT body from a GET's document: the version it carries, the fields
     the server takes, and `changes` on top."""
     body = {key: copy.deepcopy(value) for key, value in document.items()
-            if key not in ("id", "event_type", "event", "visibility", "tools_public", "updated_at")}
+            if key not in ("id", "event_type", "event", "visibility", "updated_at")}
     body.update(changes)
     return body
 
@@ -190,7 +190,7 @@ class DocumentRoundTripTests(CalculatorTestCase):
     def test_the_document_shape(self):
         body = self.client.get(doc_url(self.guide)).json()
         self.assertEqual(set(body), {
-            "id", "version", "event_type", "event", "visibility", "tools_public", "updated_at", "scenario",
+            "id", "version", "event_type", "event", "visibility", "updated_at", "scenario",
             "style_ranking", "short_description", "meta_analysis", "under_construction",
             "admin_comments", "stat_configs", "team_comps", "uma_recommendations", "skill_recommendations",
             "style_notes", "decks",
@@ -356,8 +356,8 @@ class DocumentRoundTripTests(CalculatorTestCase):
         body = res.json()
         self.assertEqual([g["id"] for g in body["guides"]], [self.guide.id])
         row = body["guides"][0]
-        self.assertEqual((row["kind"], row["event"], row["visibility"], row["tools_public"], row["version"]),
-                         ("cm", self.fixture.cm.id, "private", False, 0))
+        self.assertEqual((row["kind"], row["event"], row["visibility"], row["version"]),
+                         ("cm", self.fixture.cm.id, "private", 0))
         self.assertEqual(row["filled"], ["front"])
         self.assertEqual(body["events"], [{"kind": "loh", "event": loh.id, "name": str(loh)}])
 
@@ -636,19 +636,22 @@ class PublishTests(CalculatorTestCase):
 
         res = self.patch(visibility="supporters")
         self.assertEqual(res.status_code, 200, res.content)
-        self.assertEqual((res.json()["visibility"], res.json()["tools_public"]), ("supporters", False))
+        self.assertEqual(res.json()["visibility"], "supporters")
         self.assertEqual(res.json()["version"], 1)
         self.assertIsNone(public_payload_cache.read(), "a new setting kept a stale payload")
         self.assertEqual(visitor.get(public).status_code, 403)
 
         visitor.get("/calculator-data")
+        # A page from before the switch retired may still send it: ignored.
         res = self.patch(visibility="public", tools_public=True)
-        self.assertEqual((res.json()["visibility"], res.json()["tools_public"]), ("public", True))
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.json()["visibility"], "public")
+        self.assertNotIn("tools_public", res.json())
         self.assertIsNone(public_payload_cache.read())
         self.assertEqual(visitor.get(public).status_code, 200)
 
         res = self.patch(visibility="private")
-        self.assertEqual((res.json()["visibility"], res.json()["tools_public"]), ("private", False))
+        self.assertEqual(res.json()["visibility"], "private")
         self.assertEqual(visitor.get(public).status_code, 404)
         self.assertEqual(
             list(self.guide.revisions.values_list("source", flat=True)), ["unpublish", "publish", "publish"],
@@ -659,7 +662,6 @@ class PublishTests(CalculatorTestCase):
             ({"visibility": "maybe"}, "visibility"),
             ({}, "visibility"),
             ({"is_published": True}, "visibility"),
-            ({"visibility": "supporters", "tools_public": True}, "tools_public"),
         ):
             with self.subTest(body=body):
                 res = self.patch(**body)
@@ -667,10 +669,6 @@ class PublishTests(CalculatorTestCase):
                 self.assertEqual(res.json()["errors"][0]["path"], path)
         self.guide.refresh_from_db()
         self.assertEqual((self.guide.visibility, self.guide.version), ("private", 0))
-
-    def test_the_switch_is_refused_off_public_in_the_service_too(self):
-        with self.assertRaises(pvp_guide_editing.GuideRefused):
-            pvp_guide_editing.set_visibility(self.guide, self.user, "supporters", tools_public=True)
 
 
 # ── Revisions ────────────────────────────────────────────────────────────────
@@ -765,15 +763,8 @@ class RevisionTests(CalculatorTestCase):
                          ("admin", admin.id, "From the admin"))
         self.guide.refresh_from_db()
         self.assertEqual(self.guide.version, 1)
-        # The switch on a Supporters guide is a form error, and nothing is saved.
+        # Out of Private on the page is recorded as a publish.
         data["visibility"] = "supporters"
-        data["tools_public"] = "on"
-        res = self.client.post(change_url, data)
-        self.assertEqual(res.status_code, 200)
-        self.assertContains(res, "My team and the Gallery can only be opened on a Public guide.")
-        self.assertEqual(self.guide.revisions.count(), 1)
-        # Out of Private on the page is recorded as a publish, the old column kept in step.
-        del data["tools_public"]
         self.client.post(change_url, data)
         self.assertEqual(self.guide.revisions.order_by("-number").first().source, "publish")
         self.guide.refresh_from_db()
