@@ -225,6 +225,8 @@ _IRRELEVANT_MODELS = frozenset({
     # by an import. Served by /roster, never here.
     "owneduma",
     "ownedsupportcard",
+    # What the player pulled on each banner. Served by /pull-records, never here.
+    "pullrecord",
     # The gallery. A vote, a view or a comment is a write on every click, so
     # the same lesson applies; none of it is on /calculator-data.
     "gallerypost",

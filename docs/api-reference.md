@@ -2180,6 +2180,27 @@ route, checked on the server: `403` without it. Nothing here is saved; keeping h
 - **The `GET`s have no limit of their own.** The per-visitor one (240 a minute, 1,200 in ten minutes)
   holds: ten lookups each waited on for a minute are 610 requests.
 
+### `/pull-records`
+
+What a signed-in player pulled on each banner, for the Collection's Pulls tab (`views/pull_record.py`,
+rules in `pull_records.py`). All `IsAuthenticated` and scoped to the caller. Writes: 600 an hour.
+
+| Route | Body | Returns |
+|---|---|---|
+| `GET /pull-records` | | `{records: [record]}` |
+| `PUT /pull-records/gacha/<id>`, `PUT /pull-records/product/<id>` | `{full_price_pulls?, daily_pulls?, free_pulls?, ticket_pulls?, cards?: [{card, pulled?, exchanged?}]}` | the record, written whole: what is left out is 0 or none |
+| `DELETE` on the same two | | `204`, whether or not there was one |
+| `DELETE /pull-records` | | `204`, every record gone (start over) |
+
+`record` = `{gacha, product, full_price_pulls, daily_pulls, free_pulls, ticket_pulls, cards: [{card, pulled,
+exchanged}], updated_at}`. `gacha` is the game's banner id (`GET /game-gachas`), `product` a campaign's
+selector; one is null. **`card` is a game id** (`game_id` on an uma or a card).
+
+- `404` for an unknown banner, one that hasn't started, or a product that is no selector.
+- `400` `{"error": "<a sentence>"}`: a count past 9,999, a card count past 999, more than 60 cards or 32 KB, a
+  card twice, a card of the other kind or below ★3/SSR (★2/SR on a ticket scout), pulls on a selector. A
+  card already in the record is always accepted.
+
 ### `/roster`
 
 What a signed-in player owns, for the Collection's Umas and Support cards tabs
