@@ -368,6 +368,13 @@ Table calculatorapi_championsmeetingrank as ChampionsMeetingRank {
   sr_shard_amount integer [not null, note: 'Django default: 0.']
   day_amounts jsonb [not null, note: 'Django default: []. Carats paid on each payout day, in order, adding up to the carats above. Champions Meeting: 5 (days 1 to 4, then the finals). League of Heroes: 8 (days 1 to 6, then second stage 1 and 2). Blank on a rank: everything on the last day.']
   sort_order integer [not null, note: 'Django default: 0.']
+  finals_league varchar(6) [not null, default: '', note: 'graded | open | blank. The Finals result this finish is; all three or none (cm_rank_finish_whole_or_blank).']
+  finals_group varchar(1) [not null, default: '', note: 'A | B | blank.']
+  finals_place smallint [null, note: '1..3.']
+
+  indexes {
+    (finals_league, finals_group, finals_place) [unique, name: 'one_cm_rank_per_finish', note: 'Partial: only where finals_place is set.']
+  }
 
   Note: 'Django model: calculatorapi.ChampionsMeetingRank. Source: calculatorapi/models/champions_meeting_rank.py.'
 }
@@ -1811,6 +1818,19 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   loh_round_two_hours integer [null, note: 'As for Champions Meetings. Leave blank until known.']
   loh_finals_registration_closes_hours integer [null, note: 'As for Champions Meetings. Leave blank until known.']
   loh_finals_hours integer [null, note: 'As for Champions Meetings. Leave blank until known.']
+  cm_carats_graded_round1 jsonb [not null, note: 'Django default: [10, 15, 20, 30, 40, 50]. Graded League, Round 1: carats for a ticket with 0, 1, 2, 3, 4 and 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_graded_round2_a jsonb [not null, note: 'Django default: [20, 30, 40, 50, 75, 150]. Graded League, Round 2, Group A: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_graded_round2_b jsonb [not null, note: 'Django default: [15, 20, 30, 40, 50, 100]. Graded League, Round 2, Group B: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_open_round1 jsonb [not null, note: 'Django default: [5, 10, 15, 20, 25, 30]. Open League, Round 1: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_open_round2_a jsonb [not null, note: 'Django default: [15, 20, 30, 40, 50, 100]. Open League, Round 2, Group A: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_open_round2_b jsonb [not null, note: 'Django default: [10, 15, 20, 30, 40, 50]. Open League, Round 2, Group B: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_free_tickets_a_day smallint [not null, check: `"cm_free_tickets_a_day" >= 0`, note: 'Django default: 3. Champions Meeting tickets a day that cost nothing to use.']
+  cm_extra_ticket_carats integer [not null, check: `"cm_extra_ticket_carats" >= 0`, note: 'Django default: 30. Carats each ticket used past the free ones costs.']
+  cm_finals_open_b_carats jsonb [not null, note: 'Django default: [700, 600, 500]. Open League, Group B Finals: carats for 1st, 2nd and 3rd. Application validator: WholeNumbers(3).']
+  cm_finals_open_b_later_carats jsonb [not null, note: 'Django default: [1200, 1050, 900]. The same three from the later Champions Meeting on (the number below). Application validator: WholeNumbers(3).']
+  cm_finals_open_b_later_from integer [not null, check: `"cm_finals_open_b_later_from" >= 0`, note: 'Django default: 30. The first Champions Meeting that pays the later amounts.']
+  cm_finals_open_b_uma_tickets jsonb [not null, note: 'Django default: [2, 2, 1]. Open League, Group B Finals: uma tickets for 1st, 2nd and 3rd. Application validator: WholeNumbers(3).']
+  cm_finals_open_b_support_tickets jsonb [not null, note: 'Django default: [1, 0, 0]. Open League, Group B Finals: support tickets for 1st, 2nd and 3rd. Application validator: WholeNumbers(3).']
 
   Note: 'Django model: calculatorapi.CalculationConstants. Source: calculatorapi/models/calculation_constants.py. Singleton: model save() pins pk=1 and instance delete() does nothing. These are application rules, not database check constraints.'
 }

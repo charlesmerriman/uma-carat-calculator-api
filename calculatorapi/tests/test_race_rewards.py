@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 
 from calculatorapi import public_payload_cache
 from calculatorapi.models import (
+    CalculationConstants,
     ChampionsMeetingRank,
     ChampionsMeetingRankReward,
     CustomUser,
@@ -135,6 +136,78 @@ class RaceRankRewardApiTests(CalculatorTestCase):
         self.assertFalse(LeagueOfHeroesRankReward.objects.exists())
 
 
+class CmTicketCaratsTests(CalculatorTestCase):
+    """What a logged ticket pays, and which Finals result each rank row is."""
+
+    TABLE = {
+        "cm_carats_graded_round1": [10, 15, 20, 30, 40, 50],
+        "cm_carats_graded_round2_a": [20, 30, 40, 50, 75, 150],
+        "cm_carats_graded_round2_b": [15, 20, 30, 40, 50, 100],
+        "cm_carats_open_round1": [5, 10, 15, 20, 25, 30],
+        "cm_carats_open_round2_a": [15, 20, 30, 40, 50, 100],
+        "cm_carats_open_round2_b": [10, 15, 20, 30, 40, 50],
+        "cm_free_tickets_a_day": 3,
+        "cm_extra_ticket_carats": 30,
+        "cm_finals_open_b_carats": [700, 600, 500],
+        "cm_finals_open_b_later_carats": [1200, 1050, 900],
+        "cm_finals_open_b_later_from": 30,
+        "cm_finals_open_b_uma_tickets": [2, 2, 1],
+        "cm_finals_open_b_support_tickets": [1, 0, 0],
+    }
+
+    def test_calculator_data_carries_every_cell(self):
+        constants = _calculator_data(APIClient())["calculation_constants"]
+        self.assertEqual({name: constants[name] for name in self.TABLE}, self.TABLE)
+
+    def test_a_row_of_the_table_is_six_whole_numbers(self):
+        constants = CalculationConstants.load()
+        constants.full_clean()
+        for wrong in ([10, 15, 20, 30, 40], [10, 15, 20, 30, 40, -1], [10, 15, 20, 30, 40, 2.5],
+                      [10, 15, 20, 30, 40, True], [], {"0": 10}, "10"):
+            with self.subTest(value=wrong):
+                constants.cm_carats_open_round1 = wrong
+                with self.assertRaises(ValidationError) as caught:
+                    constants.full_clean()
+                self.assertEqual(list(caught.exception.message_dict), ["cm_carats_open_round1"])
+
+    def test_two_rows_never_share_a_default_list(self):
+        one, other = CalculationConstants(), CalculationConstants()
+        self.assertEqual(one.cm_carats_open_round1, other.cm_carats_open_round1)
+        self.assertIsNot(one.cm_carats_open_round1, other.cm_carats_open_round1)
+
+    def test_a_cm_rank_says_which_finals_result_it_is(self):
+        ChampionsMeetingRank.objects.create(
+            name="Champion", income_amount=3300, finals_league="graded", finals_group="A", finals_place=1
+        )
+        ChampionsMeetingRank.objects.create(name="None", income_amount=0)
+        LeagueOfHeroesRank.objects.create(name="Platinum 4", income_amount=3450)
+        data = _calculator_data(APIClient())
+        finishes = {
+            rank["name"]: (rank["finals_league"], rank["finals_group"], rank["finals_place"])
+            for rank in data["champions_meeting_rank_data"]
+        }
+        self.assertEqual(finishes, {"Champion": ("graded", "A", 1), "None": ("", "", None)})
+        self.assertNotIn("finals_league", data["league_of_heroes_rank_data"][0])
+
+    def test_a_finish_is_whole_or_blank_and_belongs_to_one_row(self):
+        ChampionsMeetingRank.objects.create(name="None", income_amount=0)
+        ChampionsMeetingRank.objects.create(name="Also none", income_amount=0)  # Blanks never clash.
+        ChampionsMeetingRank.objects.create(
+            name="Champion", income_amount=3300, finals_league="graded", finals_group="A", finals_place=1
+        )
+        for wrong in (
+            {"finals_league": "graded"},
+            {"finals_league": "graded", "finals_group": "A"},
+            {"finals_place": 1},
+            {"finals_league": "graded", "finals_group": "A", "finals_place": 1},
+        ):
+            with self.subTest(finish=wrong):
+                with self.assertRaises(ValidationError):
+                    ChampionsMeetingRank(name="Another", income_amount=1, **wrong).full_clean()
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    ChampionsMeetingRank.objects.create(name="Another", income_amount=1, **wrong)
+
+
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)
 class RaceRankRewardAdminTests(CalculatorTestCase):
     """The rows are edited inline on the rank's own page."""
@@ -157,3 +230,13 @@ class RaceRankRewardAdminTests(CalculatorTestCase):
                 res = self.client.get(reverse(f"admin:calculatorapi_{name}_change", args=[rank.pk]))
                 self.assertEqual(res.status_code, 200)
                 self.assertContains(res, related, msg_prefix=name, status_code=200)
+
+    def test_the_constants_page_lists_every_constant(self):
+        # The page's fieldsets are typed by hand, and a constant missing from
+        # them can't be edited anywhere.
+        constants = CalculationConstants.load()
+        res = self.client.get(reverse("admin:calculatorapi_calculationconstants_change", args=[constants.pk]))
+        self.assertEqual(res.status_code, 200)
+        # pylint: disable-next=protected-access
+        editable = {field.name for field in CalculationConstants._meta.fields if field.name != "id"}
+        self.assertEqual(editable - set(res.context["adminform"].form.fields), set())

@@ -3416,9 +3416,13 @@ under `IncomeLedgerRow`):
   "id": 1, "name": "string", "income_amount": 3800,
   "uma_ticket_amount": 0, "support_ticket_amount": 0, "ssr_shard_amount": 0, "sr_shard_amount": 0,
   "day_amounts": [],
-  "rewards": [ { "from_event_number": 30, "income_amount": 3800, "day_amounts": [] } ]
+  "rewards": [ { "from_event_number": 30, "income_amount": 3800, "day_amounts": [] } ],
+  "finals_league": "graded", "finals_group": "A", "finals_place": 1
 }
 ```
+
+The last three are on a Champions Meeting rank only: the Finals result the finish is
+(`graded` / `open`, `A` / `B`, 1 to 3), or `""`, `""` and `null` on a rank that is none.
 
 ### `IncomeLedgerRow` (from `income_ledger`)
 
@@ -3471,8 +3475,13 @@ saying what it is. The frontend mirrors the shape in
 `src/types/constants.ts` and falls back to `DEFAULT_CONSTANTS` when the key is
 absent.
 
-Three things to know:
+Four things to know:
 
+- **The Champions Meeting ticket table is lists**: `cm_carats_graded_round1`,
+  `cm_carats_graded_round2_a`, `cm_carats_graded_round2_b` and the three `cm_carats_open_...`
+  are carats for 0 to 5 wins (six numbers each); `cm_finals_open_b_carats`, `..._later_carats`,
+  `..._uma_tickets` and `..._support_tickets` are 1st to 3rd (three each).
+  → `docs/income-calculation.md` ("What a logged Champions Meeting ticket paid")
 - **The decimal fields arrive as numbers, not strings.** DRF serialises
   `DecimalField` as a string by default; these are coerced to floats because the
   client feeds them straight into arithmetic, and `"0.664" * 2` is a silent `NaN`

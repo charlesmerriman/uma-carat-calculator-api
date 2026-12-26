@@ -336,6 +336,43 @@ counts the days already paid. Worked example, LoH #2-5 at Platinum 4 (390, 300, 
 500, 500, 100, 60): a banner ending after day 4 gets 390 + 300 + 600 + 1000 = 2,290 of the
 3,450, and the other 1,160 go to the next banner.
 
+---
+
+## What a logged Champions Meeting ticket paid
+
+The rank rows above are a TYPICAL day per finish, and the projection reads only those. A player
+who logs their tickets in CM Runs is shown what they really earned, from the constants
+(`models/calculation_constants.py`, "Champions Meeting ticket carats"). **The projection reads
+none of this.** A teammate's table, carats per ticket by races won:
+
+| League, round | 0 | 1 | 2 | 3 | 4 | 5 | Constant |
+|---|---|---|---|---|---|---|---|
+| Graded, Round 1 | 10 | 15 | 20 | 30 | 40 | 50 | `cm_carats_graded_round1` |
+| Graded, Round 2 Group A | 20 | 30 | 40 | 50 | 75 | 150 | `cm_carats_graded_round2_a` |
+| Graded, Round 2 Group B | 15 | 20 | 30 | 40 | 50 | 100 | `cm_carats_graded_round2_b` |
+| Open, Round 1 | 5 | 10 | 15 | 20 | 25 | 30 | `cm_carats_open_round1` |
+| Open, Round 2 Group A | 15 | 20 | 30 | 40 | 50 | 100 | `cm_carats_open_round2_a` |
+| Open, Round 2 Group B | 10 | 15 | 20 | 30 | 40 | 50 | `cm_carats_open_round2_b` |
+
+- A ticket stopped early pays for the wins it has. A skipped ticket pays nothing and costs nothing.
+- Three tickets a day are free to use (`cm_free_tickets_a_day`); the fourth one USED costs 30
+  carats (`cm_extra_ticket_carats`), whichever number it has.
+- A Finals result pays its rank row's last `day_amounts` (at the row's "from #30" amounts from CM
+  30 on) and its tickets. The row is found by `finals_league` / `finals_group` / `finals_place`,
+  never by its name; the site's Open League rows are Group A.
+- **The Open League's Group B Finals have no rank row**, because a row is also a choice in the
+  planner's finish picker and needs a typical day nobody has given. They are constants:
+
+| Finish | CM 5-29 | CM 30 on | Uma tickets | Support tickets |
+|---|---|---|---|---|
+| 1st | 700 | 1,200 | 2 | 1 |
+| 2nd | 600 | 1,050 | 2 | 0 |
+| 3rd | 500 | 900 | 1 | 0 |
+
+  (`cm_finals_open_b_carats`, `cm_finals_open_b_later_carats`, `cm_finals_open_b_later_from`,
+  `cm_finals_open_b_uma_tickets`, `cm_finals_open_b_support_tickets`.)
+- CM 1 to 4 paid less. The site has no amounts for them, so it shows none.
+
 ## Event Rewards
 
 Event income comes from the event rows (`StoryEvent`, every kind), each paid on the days the
