@@ -546,7 +546,7 @@ An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the acti
 | Planned banner rows (`number_of_pulls`, `reserved_copies`, `note`, `primary_card`, `second_card`, `primary_target`, the row options) | `Plan` | the choices |
 | Which of the owner's stats blocks to read (`income_profile`, nullable) | `Plan` | a pointer, not a fact; dropped when a copy changes owner |
 | Its share link and what a copy carries (`public_id`, `is_shared`, `share_stats`, `share_notes`, `copy_count`) | `Plan` | about the plan, not the person; a copy starts with all five at their defaults |
-| Carats, tickets, selector tickets, shards, crystals, ranks | `CustomUser`, or an `IncomeProfile` the account owns | facts about the person (or about their other game account) |
+| Carats, tickets, selector tickets, shards, crystals, the date they are from (`balances_at`), ranks | `CustomUser`, or an `IncomeProfile` the account owns | facts about the person (or about their other game account) |
 | The income toggles | same row as the balances | income side |
 | `UserPlannedPurchase` | the same stats block as the balances (`income_profile`, nullable) | money the person spends; it feeds income, so it follows the income it feeds |
 | `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
@@ -684,7 +684,8 @@ What a copy (`plans.copy_shared_plan`) carries, and why:
   the owner's own words and numbers. "Resources" is the whole stats block AND its planned
   purchases (`attach_income_profile(seed_from=source)`): purchases fund the stats they sit
   beside, so they go together or not at all. Until 2026-10-12 purchases never travelled; the
-  owner reversed that.
+  owner reversed that. One field of the block stays behind: `balances_at`, the date the
+  sharer's balances are from, is `null` on every copy to someone else.
 - **The plan name, never.** The copier names the copy.
 - **Nothing that points back.** No `copied_from` FK: it would tie the copier's account to the
   sharer's. The count is what the owner asked for, and it survives either plan being deleted.
@@ -728,7 +729,7 @@ for this window is marked `TRANSITIONAL` in the code.
 
 ### `IncomeProfile` — a second stats block, for a plan that reads its own numbers
 
-The stat columns (rank FKs, income toggles, balances, skipped races) are defined once,
+The stat columns (rank FKs, income toggles, balances and the date they are from, skipped races) are defined once,
 on the abstract `GameStats` model in `models/game_stats.py`, and inherited by both
 `CustomUser` (the account's own numbers, as always) and `IncomeProfile` (the numbers of
 another game account the same person plays). Moving the fields off `CustomUser` into the

@@ -39,7 +39,7 @@ class GameStatsSerializer(serializers.ModelSerializer):
     class Meta:
         fields = [
             "current_carat", "current_paid_carat", "uma_ticket", "support_ticket",
-            "uma_selector_ticket", "support_selector_ticket",
+            "uma_selector_ticket", "support_selector_ticket", "balances_at",
             "daily_carat", "training_pass", "misc_earnings", "custom_misc_earnings_monthly",
             "monthly_shop_tickets", "shop_uma_tickets_bought", "shop_support_tickets_bought",
             "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
