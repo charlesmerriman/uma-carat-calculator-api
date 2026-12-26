@@ -79,6 +79,8 @@ KNOWN_ROUTES = frozenset({
     "/app/skills",
     "/app/umas",
     "/app/cards",
+    # Compare, the Encyclopedia's fourth tab: support cards side by side.
+    "/app/compare",
     # Early access only and not prerendered.
     "/app/rankings",
     # Community plans: early access first, so not prerendered yet either.
