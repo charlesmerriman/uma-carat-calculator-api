@@ -21,6 +21,7 @@ Concretely, a non-staff `CustomUser` row carries:
 - and, since 2026-09-13, **preferences** the person may set on their account
   page: `display_name` (see below), and on/off switches for the supporter badge, the
   supporter list and the bell
+- for a content creator, `channel_url`, a YouTube or Twitch link they may add there (below)
 - their calculator stats, when they last opened the bell, and three switches only the admin
   sets (`publishing_blocked`, `early_access`, `content_creator`)
 
@@ -102,6 +103,25 @@ beside posts and comments, never on a share page or the supporter list. The requ
 reaches staff on Discord and is never stored by the site. Nothing about it reads or writes
 Patreon data, and `PATCH /account` can't reach it. It says staff know whose account this is,
 so `purge_user_pii` turns it off.
+
+**A creator's channel link is the one thing on an account that can say who somebody is**
+(`CustomUser.channel_url`). They type it on the Account page; no provider payload ever fills it
+and no scope is asked for. The rules:
+
+- **The pasted text is never stored, shown or logged.** `channel_links.clean` takes the channel's
+  name out of it and builds a new address in one of three shapes, on `www.youtube.com` or
+  `www.twitch.tv`. Anything else is refused. The site never contacts either one.
+- **It is public in one place**, the profile card (`public_identity.channel_for`), and never in
+  `poster_block`, which feeds, comments, the bell and the supporter list all send.
+- **It cannot outlive the switch.** `CustomUser.save` clears it when `content_creator` goes off,
+  the `channel_only_for_creators` check constraint refuses the pair to any other writer, and
+  `channel_for` asks again before showing it.
+- It goes with the account, `purge_user_pii` blanks it, and the admin's change trail records that
+  it changed, never what it was.
+
+**Somebody who asks for their data** gets it by hand; there is no export button and no command.
+Send what `GET /account` answers for them with their plan data: it holds the switch
+(`content_creator`) and the link (`channel`).
 → [data-model.md](data-model.md), "`CustomUser.content_creator`"
 
 Staff accounts are the exception: they keep password login so `/admin` and the
@@ -568,8 +588,8 @@ python manage.py purge_user_pii --dry-run   # report only
 python manage.py purge_user_pii             # prompts for confirmation
 ```
 
-Strips email, name, password and the chosen `display_name` from all non-staff
-accounts, and turns off `content_creator`. The `SocialAccount` rows survive untouched — the `(provider,
+Strips email, name, password, the chosen `display_name` and a creator's `channel_url` from all
+non-staff accounts, and turns off `content_creator`. The `SocialAccount` rows survive untouched — the `(provider,
 subject_id)` pair identifies nobody without the provider's own database — and
 so do the oshis: they are the site's art, not personal data. **Irreversible.**
 It deletes every purged account's API token, so everyone is signed out. An account with a

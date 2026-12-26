@@ -282,7 +282,7 @@ class AccountEndpointTests(CalculatorTestCase):
              'show_name_on_supporters', 'avatar_url',
              'avatar_layers', 'oshis',
              'oshi_slots', 'oshi_uma_ids', 'oshi_variants', 'ad_free', 'early_access', 'content_creator',
-             'guide_editor', 'site_admin', 'unread_notifications', 'notifications_off',
+             'channel', 'guide_editor', 'site_admin', 'unread_notifications', 'notifications_off',
              'linked_providers', 'supporter'},
         )
         self.assertEqual(res.data['username'], 'accountuser')
@@ -863,6 +863,17 @@ class AccountDeleteTests(CalculatorTestCase):
         self.assertFalse(IncomeProfile.objects.exists())
         # The catalogue itself is untouched — only the plan that referenced it.
         self.assertTrue(BannerUma.objects.filter(pk=banner.pk).exists())
+
+    def test_a_creators_label_and_channel_go_with_them(self):
+        """Columns on the account's own row. Signing in again starts without
+        either: staff marked the old account, not the person's login."""
+        CustomUser.objects.filter(pk=self.user.pk).update(
+            content_creator=True, channel_url='https://www.twitch.tv/somename')
+
+        self.assertEqual(self.client.delete('/account').status_code, 204)
+
+        self.assertFalse(CustomUser.objects.filter(channel_url__contains='somename').exists())
+        self.assertFalse(CustomUser.objects.filter(content_creator=True).exists())
 
     def test_signing_in_again_creates_a_fresh_account(self):
         """The (provider, subject_id) pair went with the account, so the same

@@ -206,7 +206,7 @@ class SchemaTests(CreatorFixture):
         """While a deploy runs, the old code signs people up against the new
         table with an INSERT that names none of the new columns."""
         self.person()
-        new = {"id", "username", "content_creator"}
+        new = {"id", "username", "content_creator", "channel_url"}
         columns = [
             connection.ops.quote_name(field.column) for field in CustomUser._meta.concrete_fields
             if field.column not in new
@@ -219,7 +219,8 @@ class SchemaTests(CreatorFixture):
                 f"INSERT INTO {table} (username, {', '.join(columns)}) "
                 f"SELECT 'user_old', {', '.join(columns)} FROM {table}"
             )
-        self.assertFalse(CustomUser.objects.get(username="user_old").content_creator)
+        old = CustomUser.objects.get(username="user_old")
+        self.assertEqual((old.content_creator, old.channel_url), (False, ""))
 
 
 class QueryCountTests(CreatorFixture):

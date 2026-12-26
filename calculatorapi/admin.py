@@ -79,7 +79,7 @@ from .admin_pvp import PVP_GUIDE_FIELDSET, PicturePickersMixin, PvpGuideLinkMixi
 from . import admin_gallery  # noqa: F401  pylint: disable=unused-import
 from . import admin_race_course  # noqa: F401  pylint: disable=unused-import
 from . import admin_game_data  # noqa: F401  pylint: disable=unused-import
-from . import digitalocean_api, patreon_api, skill_text
+from . import channel_links, digitalocean_api, patreon_api, skill_text
 from .admin_patreon_import import (
     PatreonCsvImportForm,
     PatreonSyncForm,
@@ -1919,6 +1919,36 @@ class StaticDeviceInline(_ReadOnlyDeviceInline):
         return obj.token_set.count()
 
 
+class CustomUserChangeForm(UserChangeForm):
+    """The user form, holding a content creator's channel to the same rule as
+    the Account page (channel_links)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Absent when the account may only view users.
+        if "channel_url" in self.fields:
+            # With maxlength the browser cuts a long pasted address short, and
+            # half a name can be somebody else's. Too long is refused instead.
+            self.fields["channel_url"].widget.attrs.pop("maxlength", None)
+
+    def clean_channel_url(self):
+        try:
+            return channel_links.clean(self.cleaned_data["channel_url"])
+        except channel_links.NotAChannel as refusal:
+            raise forms.ValidationError(str(refusal)) from refusal
+
+    def clean(self):
+        """No channel without the switch. A link that was already there goes
+        with it; typing a new one without it is a mistake worth saying."""
+        cleaned = super().clean()
+        if "channel_url" in self.fields and cleaned.get("channel_url") and not cleaned.get("content_creator"):
+            if "channel_url" in self.changed_data:
+                self.add_error("channel_url", "Turn on content creator first.")
+            else:
+                cleaned["channel_url"] = ""
+        return cleaned
+
+
 @admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin, ModelAdmin):
     """
@@ -1926,11 +1956,12 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
     extended with a collapsed section for the calculator's stat fields.
     """
     # Unfold's variants of the auth forms — same behavior, themed widgets.
-    form = UserChangeForm
+    form = CustomUserChangeForm
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
     list_display = (
-        "username", "display_name", "is_staff", "early_access", "content_creator", "date_joined",
+        "username", "display_name", "is_staff", "early_access", "content_creator", "channel_url",
+        "date_joined",
     )
     # UserAdmin's defaults plus the two switches staff give out, so "who has
     # it" is one click rather than a scroll through every account.
@@ -1985,12 +2016,14 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         # The same kind of field for the same reasons, giving every paid
         # feature and the label (benefits.is_complimentary).
         ("Content creator", {
-            "fields": ("content_creator",),
+            "fields": ("content_creator", "channel_url"),
             "description": (
                 "For someone who makes videos or streams about the game, once you "
                 "have checked the channel is theirs. They get no ads, every "
                 "supporter feature, and a Content Creator label beside their name. "
-                "They don't count as a Patreon supporter anywhere."
+                "They don't count as a Patreon supporter anywhere. They set the "
+                "channel themselves, on their Account page. Clear it here if it "
+                "should not stand. Turning the switch off removes it too."
             ),
         }),
         ("Important dates", {"fields": ("last_login", "date_joined")}),

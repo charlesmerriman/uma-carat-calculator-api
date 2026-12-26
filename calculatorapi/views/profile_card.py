@@ -17,6 +17,8 @@ WHAT IT HOLDS, AND WHY NOTHING ELSE
     favorites  every favorite uma their tier covers (public_identity)
     posts      their visible gallery posts, teams and Community plans, newest
                POSTS_SHOWN; a team says its event, a plan its totals
+    channel    a content creator's YouTube or Twitch channel, or null: the one
+               thing here that can say who somebody is (public_identity.channel_for)
     plans      always [] since 2026-12-01 (the old share links are listed nowhere)
 
 The name, picture and tier aren't here: the card opens from a post or comment
@@ -93,6 +95,7 @@ def _card(user, viewer):
     return Response({
         "favorites": public_identity.favorite_umas(user),
         "posts": _posts(user, viewer),
+        "channel": public_identity.channel_for(user),
         # Always empty since 2026-12-01: the old share links are listed
         # nowhere, and a plan in the Library is already in `posts`
         # (notes/pull-plan-database-plan-3.md; the owner retired the

@@ -55,6 +55,15 @@ class PurgeUserPiiTests(CalculatorTestCase):
         self.user.refresh_from_db()
         self.assertFalse(self.user.content_creator)
 
+    def test_purge_blanks_a_creators_channel(self):
+        """The one thing on an account that can say who somebody is."""
+        CustomUser.objects.filter(pk=self.user.pk).update(
+            content_creator=True, channel_url="https://www.twitch.tv/somename")
+        self.assertRegex(self._run(dry_run=True), r"holding a channel link: +1")
+        self._run()
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.content_creator, self.user.channel_url), (False, ""))
+
     def test_purge_makes_password_unusable(self):
         self._run()
         self.user.refresh_from_db()

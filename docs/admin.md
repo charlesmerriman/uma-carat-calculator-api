@@ -486,6 +486,11 @@ anyone who may view the list). The person can't set it themselves, and `purge_us
 turns it off. How to check a request: [content-editing.md](content-editing.md),
 "Content creators".
 
+Under the switch is their **channel**, the YouTube or Twitch link they set on their Account page,
+also a column in the list. Staff can correct or clear it, held to the same rule as the person
+(`channel_links.clean`). Turning the switch off, by the box or the action, deletes it. History says
+it changed and never what it was.
+
 ## Analytics dashboard
 
 `/admin/analytics/` (staff-only, linked from the admin index) shows aggregate usage

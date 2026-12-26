@@ -24,6 +24,10 @@ WHAT A BLOCK HOLDS, AND WHY NOTHING ELSE
 A profile card adds the rest of their favorites (favorite_umas): choosing them
 is the person's own, and the Privacy Policy and the post dialog both say so.
 
+It also adds a content creator's channel link (channel_for), which is on the
+card alone and never in a block: a feed, a comment, the bell and the supporter
+list all send blocks.
+
 Never the generated username, a user id, a Patreon handle, an email, a tier
 ORDER. The dict below is the field list, the role
 PatreonSupporterSerializer's explicit fields play for the supporter email.
@@ -45,7 +49,7 @@ the list can never show a different uma from the gallery. It takes the
 picture and nothing else from a block: the list carries its own name and tier.
 """
 
-from calculatorapi import benefits
+from calculatorapi import benefits, channel_links
 from calculatorapi.models import PatreonSupporter, UserOshi
 
 
@@ -110,6 +114,16 @@ def favorite_umas(user):
         for row in oshi_rows(user)[:benefits.oshi_slots(user)]
         if row["image"]
     ]
+
+
+def channel_for(user):
+    """A content creator's channel as {"platform", "label", "url"}, or None.
+
+    For the profile card and the person's own Account page. The database
+    already refuses a link without the switch; asked again here so that taking
+    the switch away is enough on its own, whatever is stored.
+    """
+    return channel_links.describe(user.channel_url) if user.content_creator else None
 
 
 # What to select_related from a user before shown_tier(), so that asking it of

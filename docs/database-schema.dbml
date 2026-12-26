@@ -70,6 +70,7 @@ Table calculatorapi_customuser as CustomUser {
   publishing_blocked boolean [not null, note: 'Django default: False. Stops this account posting, commenting, voting or reporting in the gallery, and hides what it already posted until unblocked.']
   early_access boolean [not null, note: 'Django default: False. Opens features still in early access to this account, as a live pledge or staff would. Nothing else a supporter gets.']
   content_creator boolean [not null, default: false, note: 'Django default: False, and a database default. Set by staff. Every paid feature with no pledge, and the Content Creator label. Turned off by purge_user_pii.']
+  channel_url varchar(100) [not null, default: '', note: 'Django default: empty string, and a database default. A content creator\'s YouTube or Twitch address as channel_links.clean built it. Public on the profile card only.']
 
   indexes {
     club_rank_id
@@ -78,7 +79,7 @@ Table calculatorapi_customuser as CustomUser {
     league_of_heroes_rank_id
   }
 
-  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE (LOWER("display_name")) WHERE NOT ("display_name" = \'\').'
+  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE (LOWER("display_name")) WHERE NOT ("display_name" = \'\'). Check constraint channel_only_for_creators: content_creator OR channel_url = \'\'.'
 }
 
 Table calculatorapi_socialaccount as SocialAccount {
