@@ -44,9 +44,6 @@ class ChampionsMeeting(SourceNotes):
         "RaceCourse", null=True, blank=True, on_delete=models.PROTECT,
         related_name="champions_meetings", verbose_name="course (the map)",
     )
-    # The five *_recommendation stat columns left the model in 0186 (the PvP
-    # guide's stat rows, PvpStatConfig, replaced them). Their columns stay in
-    # the database, with a default of 0, until a later release drops them.
 
     class Meta:
         # Proper-noun casing (default capfirst would render "Champions meetings").
