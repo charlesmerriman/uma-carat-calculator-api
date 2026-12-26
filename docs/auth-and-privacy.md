@@ -21,8 +21,8 @@ Concretely, a non-staff `CustomUser` row carries:
 - and, since 2026-09-13, **preferences** the person may set on their account
   page: `display_name` (see below), and on/off switches for the supporter badge, the
   supporter list and the bell
-- their calculator stats, when they last opened the bell, and two switches only the admin
-  sets (`publishing_blocked`, `early_access`)
+- their calculator stats, when they last opened the bell, and three switches only the admin
+  sets (`publishing_blocked`, `early_access`, `content_creator`)
 
 The linked `SocialAccount` row stores `(provider, subject_id)` — unique together —
 and two dates, when it was linked and when it last signed in. No name, no email, no
@@ -84,16 +84,25 @@ user id) reaches the list.
 
 **Extra oshi slots are entitlement-gated, and entitlement is derived.** How
 many a person may hold is `benefits.oshi_slots(user)` — 1 for any signed-in
-account (`FREE_OSHI_SLOTS`), 3 / 5 / 7 by tier via `OSHI_SLOT_LADDER`, 7 for staff — resolved
+account (`FREE_OSHI_SLOTS`), 3 / 5 / 7 by tier via `OSHI_SLOT_LADDER`, 7 for staff and content creators — resolved
 on every request from the linked `PatreonSupporter` row, never stored. A lapse
 or a downgrade **keeps every row** and simply stops covering some of them:
 `GET /account` still lists them all, the picture is the first one (always
 covered, since the free slot), and `PATCH` refuses only a list that **adds**
 past the slot count (reordering and removing among what is already held is
 always allowed). Adding a **costume variant** (`Uma.is_costume_variant`) is
-gated the same way (`benefits.oshi_variants`: any paid tier, or staff) and
+gated the same way (`benefits.oshi_variants`: any paid tier, a content creator, or staff) and
 reported as `oshi_variants`; a held one is never taken away.
 → `views/account.py`, `models/user_oshi.py`
+
+**A content creator is a switch staff set on the account** (`CustomUser.content_creator`,
+2026-12-26). It gives the paid features with no pledge (`benefits.is_complimentary`) and is
+public as `creator` in `public_identity.poster_block`, wherever that block already goes:
+beside posts and comments, never on a share page or the supporter list. The request itself
+reaches staff on Discord and is never stored by the site. Nothing about it reads or writes
+Patreon data, and `PATCH /account` can't reach it. It says staff know whose account this is,
+so `purge_user_pii` turns it off.
+→ [data-model.md](data-model.md), "`CustomUser.content_creator`"
 
 Staff accounts are the exception: they keep password login so `/admin` and the
 analytics dashboard remain reachable. Since 2026-10-15 that login takes a second
@@ -550,7 +559,7 @@ python manage.py purge_user_pii             # prompts for confirmation
 ```
 
 Strips email, name, password and the chosen `display_name` from all non-staff
-accounts. The `SocialAccount` rows survive untouched — the `(provider,
+accounts, and turns off `content_creator`. The `SocialAccount` rows survive untouched — the `(provider,
 subject_id)` pair identifies nobody without the provider's own database — and
 so do the oshis: they are the site's art, not personal data. **Irreversible.**
 It deletes every purged account's API token, so everyone is signed out. An account with a

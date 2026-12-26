@@ -85,7 +85,7 @@ class PatreonEntitlementTests(CalculatorTestCase):
         """The resolved answer GET /account sends: a pledge or the staff flag,
         and a lapse ends it like every other benefit."""
         self.assertFalse(benefits.ad_free_for(None))
-        self.assertTrue(benefits.ad_free_for(None, is_staff=True))
+        self.assertTrue(benefits.ad_free_for(None, complimentary=True))
         supporter = self._supporter(linked_user=self.user, tier=self.tier)
         self.assertTrue(benefits.ad_free_for(supporter))
         supporter.is_active = False

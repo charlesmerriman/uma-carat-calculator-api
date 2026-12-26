@@ -14,6 +14,19 @@ and silently does not get them back. The daily Patreon sync already keeps the
 supporter row honest, so deriving from it costs one indexed query and cannot go
 stale.
 
+THE PAID FEATURES WITHOUT A PLEDGE
+----------------------------------
+Staff and content creators hold every paid feature with no pledge. That is ONE
+question, is_complimentary(user), and the four `*_for` functions below take its
+answer as `complimentary=`. Nothing about Patreon is read or written by it, so
+a creator who also pledges keeps everything when either one ends.
+
+A content creator is a field on the account (CustomUser.content_creator) and
+never a made-up PatreonSupporter row: the daily sync would switch the row off,
+and the home page and the analytics would count somebody who doesn't pay. What
+says "this person pays" stays with the pledge alone: `supporter` on GET
+/account, the tier pill and look, and the supporter list.
+
 WHY THE BENEFIT MAP LIVES IN CODE AND NOT IN THE ADMIN
 ------------------------------------------------------
 A paywall boundary should move through a reviewable diff. As an admin form it is
@@ -184,21 +197,29 @@ def benefit_keys(user):
     return benefit_keys_for(entitled_supporter(user))
 
 
-def oshi_slots_for(supporter, *, is_staff=False):
+def is_complimentary(user):
+    """Whether `user` holds the paid features without a pledge: staff, or a
+    content creator (module docstring).
+
+    Both are CustomUser's own fields and not copies of Patreon's, so reading
+    them creates no second truth to drift. For a signed-in account: the callers
+    answer for a guest before they ask.
+    """
+    return user.is_staff or user.content_creator
+
+
+def oshi_slots_for(supporter, *, complimentary=False):
     """How many oshis an already-resolved supporter row is entitled to.
 
     FREE_OSHI_SLOTS for None: a signed-in account with no pledge (or a lapsed
     one) still holds its one favourite.
 
-    `is_staff` is a full bypass of the ladder, capped at OSHI_SLOT_CAP rather
-    than at the top rung's 5 for the same reason the ladder asserts against
-    the cap on import: if the top rung ever grows, staff access grows with it
-    without a second number to keep in sync here. This is NOT a case of the
-    "entitlement is derived, never stored" rule bending -- `is_staff` is
-    already CustomUser's own single source of truth for staff-ness, not a
-    copy of Patreon's, so reading it here creates no second truth to drift.
+    `complimentary` (is_complimentary above) is a full bypass of the ladder,
+    capped at OSHI_SLOT_CAP rather than at a number of its own for the same
+    reason the ladder asserts against the cap on import: if the top rung ever
+    grows, this grows with it.
     """
-    if is_staff:
+    if complimentary:
         return OSHI_SLOT_CAP
     for threshold, slots in OSHI_SLOT_LADDER:
         if _meets(supporter, threshold):
@@ -208,55 +229,52 @@ def oshi_slots_for(supporter, *, is_staff=False):
 
 def oshi_slots(user):
     """How many oshis `user` may hold right now: the free slot for any
-    signed-in account, more for supporters and staff. 0 only for nobody at
+    signed-in account, more for supporters, creators and staff. 0 only for nobody at
     all (anonymous), who has no account to hold one on."""
     if user is None or not user.is_authenticated:
         return 0
-    return oshi_slots_for(entitled_supporter(user), is_staff=user.is_staff)
+    return oshi_slots_for(entitled_supporter(user), complimentary=is_complimentary(user))
 
 
-def oshi_variants_for(supporter, *, is_staff=False):
+def oshi_variants_for(supporter, *, complimentary=False):
     """Whether an already-resolved supporter row may ADD a costume variant
-    ("Special Week (Summer)") as a favourite: any paid tier, or staff.
+    ("Special Week (Summer)") as a favourite: any paid tier, or the
+    `complimentary` bypass oshi_slots_for has.
 
-    The staff bypass is the same one oshi_slots_for has, for the same reason:
-    `is_staff` is CustomUser's own truth, not a copy of Patreon's. A base uma
-    needs no entitlement at all, and a variant already held is never refused
-    (the serializer tests only what a save adds).
+    A base uma needs no entitlement at all, and a variant already held is
+    never refused (the serializer tests only what a save adds).
     """
-    return is_staff or _meets(supporter, BENEFITS[OSHI])
+    return complimentary or _meets(supporter, BENEFITS[OSHI])
 
 
 def oshi_variants(user):
     """Whether `user` may add a costume variant as a favourite right now."""
     if user is None or not user.is_authenticated:
         return False
-    return oshi_variants_for(entitled_supporter(user), is_staff=user.is_staff)
+    return oshi_variants_for(entitled_supporter(user), complimentary=is_complimentary(user))
 
 
-def ad_free_for(supporter, *, is_staff=False):
+def ad_free_for(supporter, *, complimentary=False):
     """Whether the ad script should load no ads for this account: a supporter
-    on any paid tier (the AD_FREE key) or staff.
+    on any paid tier (the AD_FREE key), or the `complimentary` bypass.
 
-    Staff is the same bypass as oshi_variants_for and early_access_for: their
-    own CustomUser flag, not a second copy of the pledge. Sent as `ad_free` on
-    GET /account; the client turns it into a body class that Raptive's ad
-    layout is configured to honour (notes/raptive-install-plan.md). A client
-    gate, and so spoofable, which is fine: the worst a spoof buys is fewer
-    ads for the spoofer.
+    Sent as `ad_free` on GET /account; the client turns it into a body class
+    that Raptive's ad layout is configured to honour
+    (notes/raptive-install-plan.md). A client gate, and so spoofable, which is
+    fine: the worst a spoof buys is fewer ads for the spoofer.
     """
-    return is_staff or _meets(supporter, BENEFITS[AD_FREE])
+    return complimentary or _meets(supporter, BENEFITS[AD_FREE])
 
 
-def early_access_for(supporter, *, is_staff=False, granted=False):
-    """Whether an already-resolved supporter row, staff, or an account the
-    owner granted it gets the features that open to supporters first: any
-    paid tier, staff (the same bypass as oshi_variants_for), or
+def early_access_for(supporter, *, complimentary=False, granted=False):
+    """Whether an already-resolved supporter row, staff, a content creator, or
+    an account the owner granted it gets the features that open to supporters
+    first: any paid tier, the `complimentary` bypass, or
     `CustomUser.early_access` ticked in the admin.
 
-    `granted` is the third way in (2026-10-15), so a tester can try early
+    `granted` is the last way in (2026-10-15), so a tester can try early
     features without being made staff, which opens the admin login and every
-    ladder in this module. Like `is_staff` it is CustomUser's own field, not a
+    ladder in this module. Like the other two it is CustomUser's own field, not a
     copy of Patreon's, so reading it creates no second truth to drift. And it
     opens THIS and nothing else: not the oshi ladder, not the gallery look.
     Those stay with the pledge.
@@ -268,7 +286,7 @@ def early_access_for(supporter, *, is_staff=False, granted=False):
     change here. A client gate, and so spoofable: nothing that must be
     enforced rests on it.
     """
-    return granted or is_staff or supporter is not None
+    return granted or complimentary or supporter is not None
 
 
 def early_access(user):
@@ -276,7 +294,7 @@ def early_access(user):
     if user is None or not user.is_authenticated:
         return False
     return early_access_for(
-        entitled_supporter(user), is_staff=user.is_staff, granted=user.early_access
+        entitled_supporter(user), complimentary=is_complimentary(user), granted=user.early_access
     )
 
 

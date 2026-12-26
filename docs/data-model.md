@@ -426,8 +426,8 @@ attribute, and [api-reference.md](api-reference.md) for the route.
 
 A plain boolean (`0093`, 2026-10-15), ticked in the admin and nowhere else:
 `PATCH /account`'s serializer field list is the whitelist and does not carry it.
-It is the **third way into `benefits.early_access_for`**, beside a live pledge
-and `is_staff`, and it opens ONLY that: not the oshi ladder, not the gallery
+It is one of the **four ways into `benefits.early_access_for`**, beside a live pledge,
+`is_staff` and `content_creator` (below), and it opens ONLY that: not the oshi ladder, not the gallery
 look, not `ad_free`. It exists so a tester or a friend can
 try features still in early access without being made staff, which used to be
 the habit: staff can sign in to the admin, bypass every supporter ladder, and
@@ -435,6 +435,28 @@ are excluded from analytics. No end date: revoking it is unticking it, and the
 admin history says who did what when (the two bulk actions on the user
 changelist log through `log_change` for the same reason). Not personal data, so
 `purge_user_pii` leaves it alone.
+
+### `CustomUser.content_creator`: the paid features without a pledge
+
+A plain boolean (`0199`, 2026-12-26), set by staff on the Users page and nowhere else. With
+`is_staff` it is what `benefits.is_complimentary` answers, and that opens all four paid
+features: `ad_free`, early access, `OSHI_SLOT_CAP` favourites and costume variants. It opens
+nothing that says somebody pays: no tier name, no gallery look, no supporter-list row, and
+`supporter` on `GET /account` stays about the pledge. `public_identity` sends it as `creator`,
+for the label beside the name.
+
+- **It is not a copy of anything**, so it breaks no "entitlement is derived, never stored"
+  rule: Patreon owns the pledge, this site owns "we accepted this person as a creator". Never
+  model a creator as a `PatreonSupporter` row: the daily sync would switch it off, and the
+  home page and analytics would count it.
+- A field and not a Django group, because it is read on every request that asks about ads or
+  early access, and a group costs a query each time.
+- **`db_default`** because the code from before the column still creates accounts for a few
+  minutes of a deploy, with an INSERT that leaves it out.
+- **A player's own save never writes it back.** `PATCH /account` and the stats half of
+  `PATCH /calculator-data` write the columns they changed and nothing else
+  (`calculatorapi/save_only.py`), so a save in flight while staff remove the mark can't undo that.
+- `purge_user_pii` turns it off: staff know which person each creator is.
 
 ### `UserOshi` — favourite umas, the first of which is the picture
 
@@ -472,7 +494,7 @@ top rung of `benefits.OSHI_SLOT_LADDER` (asserted at import).
   *with an image* and *not the `(All)` placeholder* (`Uma.ALL_PLACEHOLDER_NAME`,
   exact match). **Costume variants** (`Uma.is_costume_variant`: a `(` in the
   name, `Special Week (Summer)`) are listed for everyone but may be *added*
-  only by a supporter on any paid tier or by staff (`benefits.oshi_variants`,
+  only by a supporter on any paid tier, a content creator or staff (`benefits.oshi_variants`,
   sent as `oshi_variants` on `/account` so the picker locks the tiles). Owner's
   call, 2026-10-07. Both checks are on what a save **adds**, like the slot
   check: a held variant survives a lapse and may still be kept or reordered.
