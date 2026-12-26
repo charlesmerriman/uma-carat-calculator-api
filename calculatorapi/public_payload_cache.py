@@ -198,6 +198,7 @@ _IRRELEVANT_MODELS = frozenset({
     "pvpteam",
     "pvpteammember",
     "pvpteamcard",
+    "pvpteamparent",
     # Logged CM / LoH results: the CM Runs view auto-saves on every
     # dropdown change. Served by /pvp-runs, never here.
     "pvprun",

@@ -13,6 +13,10 @@
 
 This document records the game mechanics behind every carat and ticket income source the frontend projection engine counts. Update this file whenever real game values change.
 
+**"Today" on this page** is the day the calculator is opened, unless the player set "Balances as
+of": then every schedule below counts from that date instead (`balances_at`,
+`frontend/docs/resource-projection-logic.md`, "The date the balances are from").
+
 ---
 
 ## Daily Base Income

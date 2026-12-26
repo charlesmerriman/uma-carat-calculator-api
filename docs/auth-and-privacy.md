@@ -597,7 +597,7 @@ before the cutover) cannot sign in at all, and its plans stay in the database bu
 unreachable. Intended to be run once in production.
 
 **It is not a deletion.** The account row stays with everything saved to it: plans, campaign
-notes, teams, runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
+notes, teams (the parents planned for their umas included), runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
 there and the raw game object an import stored (`TrainedUma.game_data`). `DELETE /account`
 is what removes those.
 

@@ -12,6 +12,7 @@ views/pvp_team.py.
 from django.db import transaction
 from django.utils import timezone
 
+from calculatorapi import parents as parent_rules
 from calculatorapi import trained_umas
 
 from calculatorapi.models import (
@@ -26,6 +27,7 @@ from calculatorapi.models import (
     PvpRun,
     PvpRunRunner,
     PvpTeamMember,
+    PvpTeamParent,
     Uma,
     UmaKind,
 )
@@ -42,6 +44,10 @@ class TeamRefused(Exception):
     it is written as copy (.claude/rules/copy.md), not as a developer error."""
 
 
+# Everything a team save can raise for the player to read.
+REFUSALS = (TeamRefused, parent_rules.ParentRefused, trained_umas.VeteranRefused)
+
+
 def get_owned_team(user, team_id):
     """The team with this id IF it belongs to `user`, else PvpTeam.DoesNotExist.
 
@@ -56,11 +62,11 @@ def get_owned_team(user, team_id):
 
 
 def owned_teams(user):
-    """Every team `user` holds, with members, cards and any gallery post
-    copied from it, in three prefetches."""
+    """Every team `user` holds, with members, cards, parents and any gallery
+    post copied from it, in four prefetches."""
     return (
         PvpTeam.objects.filter(user=user)
-        .prefetch_related("members__cards", "gallery_posts")
+        .prefetch_related("members__cards", "members__parents", "gallery_posts")
     )
 
 
@@ -77,8 +83,8 @@ def resolve_event(kind, event_id):
 
 
 def create_team(user, *, kind, event_id, name="", members=(), notes=()):  # pylint: disable=too-many-arguments
-    """A new team for one event. Raises TeamRefused at the per-event cap or
-    when `members` break a rule.
+    """A new team for one event. Raises TeamRefused at the per-event cap, and
+    any of REFUSALS when `members` break a rule.
 
     The cap is checked HERE and only here, on creation, like PLAN_CAP: a save
     to a team that already exists is never refused for it.
@@ -107,11 +113,15 @@ def replace_team(team, *, members, notes=None):
     write leaves the team exactly as it was.
 
     `notes=None` leaves the notes alone, so a client that only edits cards
-    cannot wipe them by leaving the key out.
+    cannot wipe them by leaving the key out. A member's PARENTS work the same
+    way: one sent without the key keeps the parents that uma has on this team
+    (_kept_parents), since a tab opened before the field autosaves whole teams
+    and knows nothing about them. `[]` clears them.
     """
     with transaction.atomic():
-        team.members.all().delete()  # CASCADE takes the cards
-        _write_members(team, members)
+        kept = _kept_parents(team, members)  # before the delete takes them
+        team.members.all().delete()  # CASCADE takes the cards and the parents
+        _write_members(team, members, kept)
         if notes is not None:
             team.notes = list(notes)
         # Saved even with no column changed, so updated_at says "edited now".
@@ -120,6 +130,18 @@ def replace_team(team, *, members, notes=None):
         # transaction, so a phone and a desktop never see them disagree.
         team.tickets_followed = sync_followers(team)
     return team
+
+
+def _kept_parents(team, members):
+    """{uma id: [PvpTeamParent]} the team holds for the members sent without a
+    `parents` key. By uma, not by place: a team never holds one twice, and an
+    old tab may have moved her. No query when every member names its parents.
+    """
+    silent = {member["uma"] for member in members if "parents" not in member}
+    if not silent:
+        return {}
+    held = team.members.filter(uma_id__in=silent).prefetch_related("parents")
+    return {member.uma_id: list(member.parents.all()) for member in held}
 
 
 def unraced_runs():
@@ -172,7 +194,9 @@ def sync_followers(team, exclude_run=None):
 def _lineup_entry(row):
     """A team member or a ticket's runner as a lineup entry: (position, uma,
     style, is_debuffer, veteran). The veteran is LAST, so `entry[:-1]` is
-    "everything but the veteran" (pvp_runs._follow_or_unlink)."""
+    "everything but the veteran" (pvp_runs._follow_or_unlink). Her planned
+    parents are NOT part of it: they are how she will be trained, and a ticket
+    that followed them would be rewritten, with a toast, on every parent edit."""
     return (row.position, row.uma_id, row.style, row.is_debuffer, row.trained_uma_id)
 
 
@@ -264,19 +288,26 @@ def check_cards_on_site(card_ids):
         raise TeamRefused("One of those support cards isn't on the site any more.")
 
 
-def _write_members(team, members):
-    """Create the member and card rows for already-shaped `members`.
+def _write_members(team, members, kept_parents=None):
+    """Create the member, card and parent rows for already-shaped `members`.
+    `kept_parents` (_kept_parents) serves the members sent without a `parents` key.
 
     The serializer has checked each row on its own (positions, slots, styles,
     and each deck through check_deck). What only the whole team can say is
     checked here: the same uma twice, two outfits of one character, that a
     linked veteran is the owner's own and of the member's outfit
-    (trained_umas.VeteranRefused), and that every card in every deck is on the
-    site (check_cards_on_site, one query for the team).
+    (trained_umas.VeteranRefused), that every card in every deck is on the site
+    (check_cards_on_site, one query for the team), and each uma's parents
+    (parents.check_families). Kept parents passed those rules when they were
+    saved, for this same uma, so they are written back unasked: an old tab
+    could do nothing about a refusal.
     """
     umas = check_lineup([member["uma"] for member in members])
     veterans = trained_umas.check_links(team.user, members)
     check_cards_on_site(card["support_card"] for member in members for card in member["cards"])
+    parent_veterans = parent_rules.check_families(
+        team.user, [(umas[member["uma"]], member["parents"]) for member in members if "parents" in member]
+    )
 
     for member in members:
         row = PvpTeamMember.objects.create(
@@ -291,6 +322,29 @@ def _write_members(team, members):
             PvpTeamCard(member=row, slot=card["slot"], support_card_id=card["support_card"])
             for card in member["cards"]
         )
+        PvpTeamParent.objects.bulk_create(_parent_rows(row, member, parent_veterans, kept_parents or {}))
+
+
+def _parent_rows(row, member, veterans, kept):
+    """The unsaved PvpTeamParent rows for one member: what she was sent with,
+    or, sent without the key, copies of the ones she had."""
+    if "parents" in member:
+        return [
+            PvpTeamParent(
+                member=row,
+                position=parent["position"],
+                uma_id=parent["uma"],
+                trained_uma=veterans.get(parent["trained_uma"]),
+                sparks=parent["sparks"],
+            )
+            for parent in member["parents"]
+        ]
+    return [
+        PvpTeamParent(
+            member=row, position=old.position, uma_id=old.uma_id, trained_uma_id=old.trained_uma_id, sparks=old.sparks
+        )
+        for old in kept.get(member["uma"], [])
+    ]
 
 
 def set_focus(team, focused):

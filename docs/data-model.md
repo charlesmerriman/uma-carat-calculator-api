@@ -1331,6 +1331,16 @@ shape on the device (frontend `services/guestPvpTeamStore.ts`).
   Unique per member on slot. The same card twice is refused in code (`pvp_teams.check_deck`),
   the borrow slot included (the game refuses a borrowed copy of a card already in the deck);
   only a placeholder card may repeat (`0121` dropped the constraint).
+- **`PvpTeamParent`** (`0207`; `notes/pvp-parents-plan.md`): a member's planned parents and
+  grandparents. `position` 1 and 2 are the parents, 11 and 12 parent 1's own two, 21 and 22
+  parent 2's; `uma`; `trained_uma`, a nullable `SET_NULL` LINK to the player's veteran; and
+  `sparks`, the ids typed for one who isn't (`TeamTrialsPlannedParent`'s shape). Unique per
+  member on position. The rules are `parents.check_families`, shared with Team Trials plans:
+  the same ones one level down, and nobody under a veteran from the game, whose file names her
+  parents. **A save whose member has no `parents` key keeps that uma's parents**
+  (`pvp_teams._kept_parents`: every save recreates the members, and a tab older than the field
+  autosaves without it). Parents are no part of the lineup CM Runs tickets follow
+  (`_lineup_entry`), and stay saved while the member has a linked veteran.
 - **Two outfits of one character** (`game_id // 100`) may not share a team. That rule spans
   rows, so `pvp_teams.py` checks it on every save, not only on posting: a draft can be
   incomplete but never unpostable.
@@ -1548,7 +1558,7 @@ own rows, not slot columns, because `save_lineup` recreates every slot on each a
   character twice (by `Uma.character_id`).
   `sparks` (`0183`, JSON list, `default=list`, `db_default=[]`) is a BORROWED parent's own
   sparks as the player typed them: `Spark` ids, so each carries its kind and stars. Empty on a
-  linked veteran (the save refuses both). `team_trials_plans._check_sparks` has the rules:
+  linked veteran (the save refuses both). `parents.sparks_refusal` has the rules:
   each spark once, at most one blue, one pink and one green (her own unique's), up to
   `TEAM_TRIALS_TYPED_SPARKS_MAX` (30).
 - Every write locks the account row, as `save_lineup` does. Private (`PRIVATE_MODELS`,

@@ -105,6 +105,7 @@ PRIVATE_MODELS = (
     "PvpTeam",
     "PvpTeamMember",
     "PvpTeamCard",
+    "PvpTeamParent",
     # A player's logged CM / LoH results (the CM Runs view).
     "PvpRun",
     "PvpRunRunner",

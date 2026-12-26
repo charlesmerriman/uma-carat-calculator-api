@@ -1024,6 +1024,21 @@ Table calculatorapi_pvpteamcard as PvpTeamCard {
   }
 }
 
+Table calculatorapi_pvpteamparent as PvpTeamParent {
+  id bigint [pk, increment, not null]
+  member_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  position smallint [not null, check: `"position" IN (1, 2, 11, 12, 21, 22)`, note: '1 and 2 the parents, 11 and 12 parent 1\'s own two, 21 and 22 parent 2\'s.']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  trained_uma_id bigint [null, note: 'The player\'s veteran, never a copy. Django on_delete: SET_NULL.']
+  sparks jsonb [not null, default: '[]', note: 'Typed spark ids; empty on a linked veteran (parents.py).']
+
+  indexes {
+    (member_id, position) [unique]
+  }
+
+  Note: 'PRIVATE. The parents and grandparents planned for one uma on a team.'
+}
+
 Table calculatorapi_pvprun as PvpRun {
   id bigint [pk, increment, not null]
   user_id bigint [not null, note: 'Django on_delete: CASCADE.']
@@ -2391,6 +2406,9 @@ Ref: PvpTeamMember.team_id > PvpTeam.id
 Ref: PvpTeamMember.uma_id > Uma.id
 Ref: PvpTeamCard.member_id > PvpTeamMember.id
 Ref: PvpTeamCard.support_card_id > SupportCard.id
+Ref: PvpTeamParent.member_id > PvpTeamMember.id
+Ref: PvpTeamParent.uma_id > Uma.id
+Ref: PvpTeamParent.trained_uma_id > TrainedUma.id
 Ref: PvpRun.user_id > CustomUser.id
 Ref: PvpRun.champions_meeting_id > ChampionsMeeting.id
 Ref: PvpRun.league_of_heroes_id > LeagueOfHeroes.id
@@ -2528,6 +2546,7 @@ TableGroup Accounts_and_Plans {
   PvpTeam
   PvpTeamMember
   PvpTeamCard
+  PvpTeamParent
   PvpRun
   PvpRunRunner
   PvpRunRace
