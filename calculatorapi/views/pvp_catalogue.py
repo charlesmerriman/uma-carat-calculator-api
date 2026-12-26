@@ -19,10 +19,13 @@ Fetched once by the builder the first time a picker opens, never on /app load.
                    out on Global also has gold_skills (below)
     skills         skills ON GLOBAL only: id, name, description, image,
                    rarity, tier, group_id, cost, game_id, version (the
-                   label "○ white" / "◎ gold" / ..., for the guide editor)
-                   and other_names (Skill.search_names: the translation,
-                   aliases including GameTora's names, the Japanese name),
-                   which every skill search box matches but never shows
+                   label "○ white" / "◎ gold" / ..., for the guide editor),
+                   availability ("global", or "announced" for one coming to
+                   Global and not out yet: on_global() has both, and the course
+                   map's search offers only what is out) and other_names
+                   (Skill.search_names: the translation, aliases including
+                   GameTora's names, the Japanese name), which every skill
+                   search box matches but never shows
 
     skill_count    how many skills GET /skills lists, for the Encyclopedia's
                    Skills tab
@@ -214,6 +217,7 @@ def build_catalogue():
             "cost": skill.cost,
             "game_id": skill.game_id,
             "version": skill.version_label,
+            "availability": skill.availability,
             "other_names": skill.search_names,
         })
     global_ids = {skill["id"] for skill in skills}
