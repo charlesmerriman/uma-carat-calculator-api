@@ -398,6 +398,20 @@ erDiagram
 
 ## Key Constraints and Design Notes
 
+### Removing a column takes two releases
+
+A push to `master` runs `migrate` while the old containers are still answering, and a deploy
+that fails afterwards rolls the code back and keeps the migration (v2.35). So **the version
+live before a release must work on the database after it**, and a column leaves in two steps:
+
+| Release | Code | Database |
+|---|---|---|
+| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`) |
+| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0201`) |
+
+A column the live version uses to **find** rows takes one release more, before both: the code
+that finds them another way, still writing the old column.
+
 ### `CustomUser.display_name` — a preference beside the handle
 
 The generated `user_xxxxxx` username is the row's identity (the admin, every
@@ -1049,9 +1063,8 @@ would mix those anchors. The fields are duplicated rather than pulled into an ab
 
 The course columns are non-null, so "not announced yet" is encoded as a **sentinel**:
 `"TBD"`. The frontend translates it into a pending state rather than rendering it raw.
-The five `*_recommendation` int columns left both models in `0186` (Django's state only:
-the columns stay, with a database default of 0, for the release before it); the PvP
-guide's stat rows replaced them, and a later release drops the columns.
+The five `*_recommendation` int columns are gone (out of the models in `0186`, dropped in
+`0201`): the PvP guide's stat rows replaced them.
 
 Both carry a nullable `course` FK to `RaceCourse` (below), `on_delete=PROTECT`, set by the
 admin's "Link courses". The typed course columns stay beside it until every event has a
@@ -1184,9 +1197,7 @@ erDiagram
   replaced `pvp_gate.py`, a hand-kept copy of the frontend's old rule (the rolling free
   guide, `PVP_OPEN_CM_NUMBER`). `PvpGuide.objects.published()` and
   `PUBLISHED_VISIBILITIES` are "out of draft", what the retired `is_published=True`
-  meant. `is_published` left the model in `0185` (Django's state only: the column stays,
-  with a database default of false, for the release before it); a later release drops the
-  column (`notes/guide-visibility-plan.md`, PR 3).
+  meant. `is_published` left the model in `0185` and its column went in `0201`.
 - **`has_guide`, `guide_visibility`, `guide_tools_public`, `guide_under_construction`** on
   both race serializers are annotations over the guide
   (`views.pvp_guide.annotate_has_guide`). That is why `PvpGuide` is NOT in
@@ -2988,8 +2999,7 @@ name nor un-publish one. **This is the rule that makes the unattended daily sync
 safe**: without it, an automated job would put a stranger's legal name on the home
 page at 06:17 UTC with nobody watching. (Before 2026-12-11 an editor's
 "Show name publicly" tick, `is_public`, did this job. Migration `0184` took it out
-of the model; the column stays in the database, with a default, until a release
-later drops it: `notes/supporter-names-plan.md`, PR 3.)
+of the model and `0201` dropped the column, ticks included.)
 
 **`patron_since` is filled, never overwritten.** Only the API supplies it; a date
 an editor corrected by hand survives every later sync.

@@ -57,7 +57,6 @@ class LeagueOfHeroes(SourceNotes):
         "RaceCourse", null=True, blank=True, on_delete=models.PROTECT,
         related_name="league_of_heroes_events", verbose_name="course (the map)",
     )
-    # The five *_recommendation columns: see the note on ChampionsMeeting.
 
     class Meta:
         # Fixes the auto-generated plural "league of heroess".
