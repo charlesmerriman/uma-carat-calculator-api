@@ -78,6 +78,7 @@ from calculatorapi.views.bot_api import (
 )
 from calculatorapi.views.patreon_supporters import patreon_sync
 from calculatorapi.views.game_data_versions import game_data_versions_view
+from calculatorapi.views.game_gacha import game_gacha_list
 from calculatorapi.views.site_content import site_content
 from calculatorapi.views.pvp_guide import pvp_guide_detail
 from calculatorapi.views.pvp_guide_editor import (
@@ -344,6 +345,8 @@ urlpatterns = [
     path("rankings/pvp/<str:kind>/<int:event_id>", rankings_pvp, name="rankings-pvp"),
     path("rankings/players", rankings_players, name="rankings-players"),
     path("rankings/team-trials", rankings_team_trials, name="rankings-team-trials"),
+    # The game's own banner list, for the pull history. → views/game_gacha.py
+    path("game-gachas", game_gacha_list, name="game-gachas"),
     # Team Trials' rule tables as the game's files give them: score lines,
     # bonuses, aptitude rates, Team Rank steps, classes. Public, browser-cached.
     # → views/team_trials.py

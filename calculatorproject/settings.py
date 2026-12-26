@@ -178,6 +178,12 @@ UNFOLD = {
                         "icon": "stairs",
                         "link": reverse_lazy("admin:calculatorapi_bannerstepup_changelist"),
                     },
+                    {
+                        # The game's own banner list, filled by the deploy.
+                        "title": _("Game banners"),
+                        "icon": "tag",
+                        "link": reverse_lazy("admin:calculatorapi_gamegacha_changelist"),
+                    },
                 ],
             },
             {

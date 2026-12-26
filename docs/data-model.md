@@ -1580,6 +1580,27 @@ carry exactly one stat, one aptitude and one unique spark, and every id in it an
 lineage is in the table. Design: `notes/collection-redesign-plan.md`. `GET /team-trials/sparks`
 serves the whole table for typing a borrowed parent's sparks (`TeamTrialsPlannedParent.sparks`).
 
+### `GameGacha`: the game's own list of banners
+
+`models/game_gacha.py`, CONTENT and in `_IRRELEVANT_MODELS` (its own route, `GET /game-gachas`). One
+row per banner Global has run, keyed by the GAME's id: the normal ones, the paid ones each player can
+pull once (`paid_once`) and the guaranteed ticket scouts (`ticket`); a type the game adds later is
+`other` until it has a name. The last three have no site banner and shouldn't: a `BannerUma` or
+`BannerSupport` is a thing to plan. A player's pull history hangs off this table, so nothing deletes a
+row, and both links are `SET_NULL`.
+
+- **Filled by `import_game_data`** from `gachas.json` (`gacha_import.py`): `GAME_COLUMNS` are
+  overwritten on every deploy, a missing row is created, and `banner_uma` / `banner_support` are
+  filled only while both are blank, so an editor's link stays.
+- **The match**, for a normal banner: the site banner of its kind that starts on the same UTC day and
+  holds every card the game rates up, else the only one of its kind that day (reported). On 2026-12-26
+  that placed all 151 past site banners, 149 by their cards. `30130` and `30131` (July 13 to 16, 2025)
+  have no site banner. A linked banner that lacks a card the game rates up is reported on every run.
+- `starts_at` is blank where the game's date is before launch, `ends_at` where it is 2050. `featured`
+  is game ids, and empty when the banner marks its whole ★3 pool.
+- An editor can add a banner by hand before a release's game file knows it; the import takes it over
+  by its id. On a row that exists only the two links can be edited.
+
 ### `OwnedUma` / `OwnedSupportCard`: what a player owns
 
 `models/roster.py`, PRIVATE and in `_IRRELEVANT_MODELS`. The Collection's Umas and Support
@@ -2625,6 +2646,7 @@ are from early extracts; `meta.json` has the current ones for the files it count
 | group card members | `support_card_group` | one row per (`support_card_id`, `chara_id`): every uma a group card stands for. `support_card_data.chara_id` files the card under just one of them (Team Sirius under Special Week). Written as names (`text_data` category 6), because the team builder's deck rules match cards to umas by name |
 | support card hints | `single_mode_hint_gain` (2063) | **keyed per card by `support_card_id`**, not by the card's `skill_set_id` (several cards of one character share that as `hint_id`, with different rows each). `hint_gain_type` 0 rows are skills (`hint_value_1`); type 1 are stat hints, skipped. The cards with none are friend, group and Haru Urara cards |
 | support card text | `text_data` cat 75 (full), 76 (title), 77 (character) | |
+| the game's banners | `gacha_data` (187), `gacha_available`, titles in `text_data` cat 26 | `type` 1 tutorial (left out), 2 guaranteed ticket, 3 normal, 5 paid once; `card_type` 1 uma, 2 support; `recommend_order` above 0 marks a rate-up, which on a banner with no feature is the whole ★3 pool. Written to `gachas.json`, global only |
 | sparks | `succession_factor` (1,205), names in `text_data` cat 147 | keyed by `factor_id`, which a veteran's export uses. `rarity` is the stars (1..3); `factor_type` the kind: 1 stat (blue), 2 aptitude (pink), 3 unique (green), 4 skill, 5 race, 6 scenario, 7 carnival. Written to `sparks.json`, global only |
 
 What the ids encode, which the import asserts on: an outfit id `100101` is character

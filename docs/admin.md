@@ -155,6 +155,9 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
   an uma's or a card's Encyclopedia page opens it. Nothing on the site shows a nickname: they
   ride `/pvp-catalogue` and `/calculator-data` as the `character_nicknames` map, for search only
   (`notes/character-nicknames-plan.md`).
+- `GameGacha` ("Game banners") is the game's own banner list, filled by the deploy. On a saved row
+  only the two links to a site banner can be edited, a new one can be typed in by hand, and nothing
+  can be deleted (players' pull history hangs off it). To place one, set its uma or support banner.
 - `BannerStepUp` is registered top-level, not as an inline. It hangs off **two** parents
   (a `BannerTimeline` and an `AnniversaryEvent`) that have to agree, so an inline under
   either one would hide half of what the editor has to get right. `clean()` rejects a

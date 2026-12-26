@@ -50,6 +50,8 @@ CONTENT_MODELS = (
     "BannerStepUp",
     "UmasOnUmaBanner",
     "SupportsOnSupportBanner",
+    # The game's own banner list, tied to the two above.
+    "GameGacha",
     # Before the events, which point at it (models/race_course.py).
     "RaceCourse",
     "ChampionsMeeting",
