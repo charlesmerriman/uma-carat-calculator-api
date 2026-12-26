@@ -39,6 +39,12 @@ from calculatorapi.models import (
 RunRefused = pvp_teams.TeamRefused
 
 
+# What the player says about the whole Champions Meeting, kept on its final's
+# row (models/pvp_run.py). A save that leaves one out keeps it, and so does
+# clearing the final: only sending it blank takes an answer back.
+_KEPT_ANSWERS = ("finals_league", "round_two_group", "missed_finals")
+
+
 class NoSuchSlot(Exception):
     """A day, ticket or final the event kind does not have. A 404: the client
     never builds one, so it is a wrong URL, not a player's mistake."""
@@ -94,7 +100,8 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
     view's validated body: runners, races, finals_group, placement, note,
     skipped, and `team` when the client names the team it filled the ticket
     from (left out: the link stays as it is, so an older client's race saves
-    never drop it; null: no team). `finals_league` left out is kept the same way.
+    never drop it; null: no team). `finals_league`, `round_two_group` and
+    `missed_finals` left out are kept the same way.
 
     The link lasts while the ticket holds that team's lineup (models/pvp_run.py).
     A veteran picked on an unraced ticket that otherwise holds its team goes
@@ -129,13 +136,12 @@ def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-ma
     lost_to = _lost_to_umas(races)
     umas = pvp_teams.check_lineup([runner["uma"] for runner in runners])
     veterans = trained_umas.check_links(user, runners)
-    if not is_final and (
-        data.get("finals_group") or data.get("finals_league") or data.get("placement") is not None
-    ):
+    cm_only = [key for key in ("finals_group", *_KEPT_ANSWERS) if data.get(key)]
+    if not is_final and (cm_only or data.get("placement") is not None):
         raise RunRefused("Only the final has a league, a group and a placement.")
     placement = data.get("placement")
     if is_final and kind == "loh":
-        if races or data.get("finals_group") or data.get("finals_league"):
+        if races or cm_only:
             raise RunRefused("A League of Heroes placement keeps your team, the placement and a note.")
         if placement is not None and not 1 <= placement <= PVP_LOH_MAX_PLACEMENT:
             raise RunRefused(f"A League of Heroes placement is 1st to {PVP_LOH_MAX_PLACEMENT:,}th.")
@@ -172,24 +178,42 @@ def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-ma
         )
         _write_races(run, races, stored, lost_to, positions)
         run.finals_group = data.get("finals_group", "")
-        # Left out = kept, so a tab opened before the league existed can't
-        # blank it with its next save. An explicit "" clears it.
-        if "finals_league" in data:
-            run.finals_league = data["finals_league"]
+        # Left out = kept, so a tab opened before the field existed can't
+        # blank it with its next save. An explicit "" (or false) clears it.
+        for key in _KEPT_ANSWERS:
+            if key in data:
+                setattr(run, key, data[key])
+        _check_missed(run, races, placement, said_now="missed_finals" in data)
         run.placement = placement
         run.note = data.get("note", "")
         run.skipped = skipped
-        # The run's league, not the body's: a kept one counts as logged too.
-        # The same rule as pvp_teams.unraced_runs.
+        # The run's answer, not the body's: a kept one counts as logged too.
+        # The same rule as pvp_teams.unraced_runs, which says why the league
+        # and the Round 2 group aren't in it.
         unraced = (
-            not races and not skipped and placement is None and not run.finals_group and not run.finals_league
+            not races and not skipped and placement is None and not run.finals_group and not run.missed_finals
         )
         _follow_or_unlink(run, runners, unraced)
         # Saved even with no column changed, so updated_at says "edited now".
         run.save(update_fields=[
-            "finals_group", "finals_league", "placement", "note", "skipped", "team", "updated_at",
+            "finals_group", *_KEPT_ANSWERS, "placement", "note", "skipped", "team", "updated_at",
         ])
     return run
+
+
+def _check_missed(run, races, placement, *, said_now):
+    """RunRefused when a final that was missed also has a result. `said_now`:
+    this save says it was missed. Otherwise it was said before, and the save
+    comes from a tab too old to know the field: refused as well, since taking
+    the race would throw the answer away, and that tab can't show it."""
+    if not run.missed_finals or not (races or placement is not None or run.finals_group):
+        return
+    if not said_now:
+        raise RunRefused("You marked that you did not qualify for the Finals. Reload the page to change it.")
+    raise RunRefused(
+        "You logged a Finals race, so you qualified." if races
+        else "You logged a Finals group or placement, so you qualified."
+    )
 
 
 def _update_gallery_post(user, event, *, finals_saved):
@@ -368,8 +392,10 @@ def _check_races(races, is_final, positions):
 
 
 def clear_run(user, kind, event_id, *, day=None, ticket=None):
-    """Delete one slot's row. Clearing a slot that was never logged is fine:
-    the view answers 204 either way, so a double tap is harmless."""
+    """Clear one slot: its row goes, except a final that holds one of the
+    player's answers, which is emptied down to them (_clear_slot). Clearing a
+    slot that was never logged is fine: the view answers 204 either way, so a
+    double tap is harmless."""
     check_slot(kind, day, ticket)
     event = pvp_teams.resolve_event(kind, event_id)
     with transaction.atomic():
@@ -379,8 +405,21 @@ def clear_run(user, kind, event_id, *, day=None, ticket=None):
 
 def _clear_slot(user, event, day, ticket):
     """clear_run for a slot already checked, in an event already resolved.
-    Shared with write_slots, like _write_slot."""
-    PvpRun.objects.filter(**_slot_filter(user, event, day, ticket)).delete()
+    Shared with write_slots, like _write_slot.
+
+    A final keeps the league, the Round 2 group and "did not qualify": they
+    are about the whole event, and Days 1 to 4 are counted with them. Kept
+    here and not by the client, so a tab from before they existed can't lose
+    them either."""
+    rows = PvpRun.objects.filter(**_slot_filter(user, event, day, ticket))
+    run = rows.select_for_update().first() if day is None else None
+    if run is None or not any(getattr(run, key) for key in _KEPT_ANSWERS):
+        rows.delete()
+        return
+    run.runners.all().delete()
+    run.races.all().delete()
+    run.finals_group, run.placement, run.note, run.team = "", None, "", None
+    run.save(update_fields=["finals_group", "placement", "note", "team", "updated_at"])
 
 
 # ── Many slots in one request ────────────────────────────────────────────────
