@@ -1286,6 +1286,22 @@ an id here never 404s.
 {"umas": [100101, 100102], "cards": [20001, 30001], "skills": [100011, 200011]}
 ```
 
+### `GET /game-gachas`
+
+Every banner Global has run so far, by the game's own id, newest first (`GameGacha`,
+`views/game_gacha.py`). Public, `Cache-Control: public, max-age=300`. A banner that hasn't started is
+left out; one with no `starts_at` was there from launch and is listed.
+
+```json
+{"gachas": [{"id": 30151, "kind": "rate_up", "card_type": "support", "title": "2nd Anniversary Support Card Scout",
+             "starts_at": "2026-12-14T22:00:00Z", "ends_at": "2026-12-20T21:59:59Z", "once_only": false,
+             "pull_cost": 150, "daily_cost": 50, "featured": [30101], "banner_uma": null, "banner_support": 75}]}
+```
+
+- `kind`: `rate_up`, `paid_once`, `ticket` or `other`. `card_type`: `uma` or `support`.
+- `featured` is GAME ids (`game_id` on an uma or a card). `banner_uma` / `banner_support` are the site's.
+- `pull_cost` and `daily_cost` are carats, 0 where there is none.
+
 ### `GET /team-trials/rules`
 
 Team Trials' rule tables as the game's own files give them (`views/team_trials.py`). Public,

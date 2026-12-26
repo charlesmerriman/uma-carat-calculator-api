@@ -444,6 +444,32 @@ Table calculatorapi_bannersupport as BannerSupport {
   Note: 'Django model: calculatorapi.BannerSupport. Source: calculatorapi/models/banner_support.py.'
 }
 
+Table calculatorapi_gamegacha as GameGacha {
+  id integer [pk, not null, check: `"id" >= 0`, note: 'The game\'s own banner id.']
+  card_type varchar(8) [not null, note: 'Django choices: uma (Uma); support (Support card).']
+  kind varchar(16) [not null, note: 'Django default: rate_up. Django choices: rate_up (Banner); paid_once (Paid, once per player); ticket (Guaranteed ticket); other (Other).']
+  title varchar(255) [not null, note: 'Django default: "".']
+  starts_at "timestamp with time zone" [null, note: 'NULL: there from launch.']
+  ends_at "timestamp with time zone" [null, note: 'NULL: no end.']
+  once_only boolean [not null, note: 'Django default: False.']
+  pull_cost smallint [not null, check: `"pull_cost" >= 0`, note: 'Django default: 150.']
+  daily_cost smallint [not null, check: `"daily_cost" >= 0`, note: 'Django default: 50.']
+  featured jsonb [not null, note: 'Django default: []. Game ids of the featured cards.']
+  banner_uma_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  banner_support_id bigint [null, note: 'Django on_delete: SET_NULL.']
+
+  indexes {
+    banner_uma_id
+    banner_support_id
+  }
+
+  checks {
+    `"banner_uma_id" IS NULL OR "banner_support_id" IS NULL` [name: 'game_gacha_at_most_one_banner']
+  }
+
+  Note: 'Django model: calculatorapi.GameGacha. Source: calculatorapi/models/game_gacha.py.'
+}
+
 Table calculatorapi_bannerstepup as BannerStepUp {
   id bigint [pk, increment, not null]
   banner_timeline_id bigint [not null, note: 'The campaign part this step-up runs alongside — normally Part 2. Supplies the dates the projection uses. Django on_delete: CASCADE.']
@@ -2285,6 +2311,8 @@ Ref: UserStepUpSelection.support_id > SupportCard.id
 Ref: CustomUser.id - Token.user_id
 Ref: BannerUma.banner_timeline_id > BannerTimeline.id
 Ref: BannerSupport.banner_timeline_id > BannerTimeline.id
+Ref: GameGacha.banner_uma_id > BannerUma.id
+Ref: GameGacha.banner_support_id > BannerSupport.id
 Ref: BannerStepUp.banner_timeline_id > BannerTimeline.id
 Ref: BannerStepUp.anniversary_event_id > AnniversaryEvent.id
 Ref: UmasOnUmaBanner.banner_uma_id > BannerUma.id
@@ -2476,6 +2504,7 @@ TableGroup Banners_and_Cards {
   BannerUma
   BannerSupport
   BannerStepUp
+  GameGacha
   Uma
   SupportCard
   UmasOnUmaBanner

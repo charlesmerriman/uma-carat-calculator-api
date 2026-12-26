@@ -97,7 +97,7 @@ from .models import (
     Plan, IncomeProfile,
     TeamTrialsRank, ClubRank, ChampionsMeetingRank, LeagueOfHeroesRank,
     ChampionsMeetingRankReward, LeagueOfHeroesRankReward,
-    BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
+    BannerTimeline, BannerUma, BannerSupport, BannerStepUp, GameGacha,
     ChampionsMeeting,
     SupportsOnSupportBanner, UmasOnUmaBanner,
     LeagueOfHeroes, Scenario,
@@ -708,6 +708,40 @@ class BannerSupportAdmin(PlannedByColumnMixin, ModelAdmin):
     search_fields = ("name",)
     autocomplete_fields = ("banner_timeline",)
     inlines = (SupportOnBannerInline,)
+
+
+@admin.register(GameGacha)
+class GameGachaAdmin(ModelAdmin):
+    """The game's own list of banners, which players' pull history is kept
+    against. The deploy fills it (gacha_import.py); what an editor does here is
+    fix which site banner one is, or add one the game file doesn't have yet."""
+
+    list_display = ("id", "title", "kind", "card_type", "starts_at", "banner_uma", "banner_support")
+    list_filter = ("kind", "card_type")
+    list_select_related = ("banner_uma", "banner_support")
+    search_fields = ("=id", "title", "banner_uma__name", "banner_support__name")
+    autocomplete_fields = ("banner_uma", "banner_support")
+    fieldsets = (
+        (None, {
+            "description": (
+                "Filled from the game's files on every deploy. The two links are yours: "
+                "set the one that fits, and the deploy leaves it alone."
+            ),
+            "fields": ("banner_uma", "banner_support"),
+        }),
+        ("From the game", {
+            "fields": ("id", "title", "kind", "card_type", "starts_at", "ends_at", "once_only",
+                       "pull_cost", "daily_cost", "featured"),
+        }),
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        # The game's columns are typed once, on a banner added by hand.
+        return self.fieldsets[1][1]["fields"] if obj is not None else ()
+
+    def has_delete_permission(self, request, obj=None):
+        # A player's record may hang off any of them.
+        return False
 
 
 @admin.register(BannerStepUp)

@@ -243,6 +243,8 @@ _IRRELEVANT_MODELS = frozenset({
     # Their own endpoints; absent from /calculator-data entirely.
     # A spark is named only on a veteran's own GET (/trained-umas/<id>, /trained-umas/details).
     "spark",
+    # The game's own banner list: its own route (/game-gachas).
+    "gamegacha",
     "changelogentry",
     "changelogchange",
     # Admin mode's "Mark as fine" (site_admin/attention.py): written by an
