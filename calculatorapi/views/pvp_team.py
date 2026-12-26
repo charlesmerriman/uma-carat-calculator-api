@@ -18,8 +18,15 @@ client draws them from GET /pvp-catalogue):
 
     {id, kind: "cm" | "loh", event, name, is_focus, notes: [{text, color}],
      members: [{position, uma, style, is_debuffer, trained_uma,
-                cards: [{slot, support_card}]}],
+                cards: [{slot, support_card}],
+                parents: [{position, uma, trained_uma, sparks}]}],
      updated_at, post}    (post: the gallery post's public id, or null; out only)
+
+`parents` are the ones planned for that uma (parents.py): positions 1 and 2,
+then 11 and 12 under parent 1, 21 and 22 under parent 2, in one flat list.
+`trained_uma` is the player's veteran of that outfit, or null; `sparks` are the
+game's ids typed for one who isn't. In, a member WITHOUT the key keeps the
+parents that uma has on the team (a tab older than the field); `[]` clears them.
 
 A refusal is a 400 with {"error": "<one sentence for the player>"}; the builder
 shows it as a toast. Never through PATCH /calculator-data: teams save on their
@@ -32,12 +39,14 @@ from rest_framework import permissions, serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from calculatorapi import pvp_teams, trained_umas
+from calculatorapi import pvp_teams
 from calculatorapi.models import (
     PVP_DECK_SIZE,
     PVP_NOTE_CAP,
     PVP_NOTE_MAX_LENGTH,
+    PVP_PARENT_POSITIONS,
     PVP_TEAM_SIZE,
+    TEAM_TRIALS_TYPED_SPARKS_MAX,
     PvpNoteColor,
     PvpStyle,
     PvpTeam,
@@ -64,6 +73,18 @@ class _CardInput(serializers.Serializer):  # pylint: disable=abstract-method
     support_card = serializers.IntegerField(min_value=1)
 
 
+class _ParentInput(serializers.Serializer):  # pylint: disable=abstract-method
+    position = serializers.ChoiceField(choices=PVP_PARENT_POSITIONS)
+    uma = serializers.IntegerField(min_value=1)
+    # The player's veteran of this outfit, or null for the outfit alone.
+    trained_uma = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
+    # Typed for a parent who isn't a veteran of theirs: the game's spark ids.
+    sparks = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), max_length=TEAM_TRIALS_TYPED_SPARKS_MAX,
+        required=False, default=list,
+    )
+
+
 class _MemberInput(serializers.Serializer):  # pylint: disable=abstract-method
     position = serializers.IntegerField(min_value=0, max_value=PVP_TEAM_SIZE - 1)
     uma = serializers.IntegerField(min_value=1)
@@ -73,6 +94,15 @@ class _MemberInput(serializers.Serializer):  # pylint: disable=abstract-method
     cards = _CardInput(many=True, required=False, default=list)
     # The veteran that is this uma (R2), or null. Left out = none.
     trained_uma = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
+    # The parents planned for her. NO DEFAULT: a key left out stays out, which
+    # is how the save tells a tab older than the field (keep them) from an
+    # emptied list (pvp_teams._kept_parents). A default would wipe them.
+    parents = _ParentInput(many=True, required=False, max_length=len(PVP_PARENT_POSITIONS))
+
+    def validate_parents(self, parents):
+        if len({parent["position"] for parent in parents}) != len(parents):
+            raise serializers.ValidationError("Two parents are in the same place.")
+        return parents
 
     def validate_cards(self, cards):
         # The deck rules are pvp_teams.check_deck's (shared with a Team Trials
@@ -132,7 +162,7 @@ def _bad_request(message):
 # ── Output ───────────────────────────────────────────────────────────────────
 
 def serialize_team(team):
-    """One team on the wire. Reads `members` and their `cards` through
+    """One team on the wire. Reads `members`, their `cards` and their `parents` through
     whatever the caller prefetched (pvp_teams.owned_teams)."""
     return {
         "id": team.id,
@@ -151,6 +181,15 @@ def serialize_team(team):
                 "cards": [
                     {"slot": card.slot, "support_card": card.support_card_id}
                     for card in member.cards.all()
+                ],
+                "parents": [
+                    {
+                        "position": parent.position,
+                        "uma": parent.uma_id,
+                        "trained_uma": parent.trained_uma_id,
+                        "sparks": parent.sparks,
+                    }
+                    for parent in member.parents.all()
                 ],
             }
             for member in team.members.all()
@@ -192,7 +231,7 @@ def pvp_team_list(request):
             members=data["members"],
             notes=data.get("notes", []),
         )
-    except (pvp_teams.TeamRefused, trained_umas.VeteranRefused) as refusal:
+    except pvp_teams.REFUSALS as refusal:
         return _bad_request(str(refusal))
     return Response(serialize_team(_fresh(team)), status=status.HTTP_201_CREATED)
 
@@ -204,7 +243,7 @@ def _replace(request, team):
     data = payload.validated_data
     try:
         pvp_teams.replace_team(team, members=data["members"], notes=data.get("notes"))
-    except (pvp_teams.TeamRefused, trained_umas.VeteranRefused) as refusal:
+    except pvp_teams.REFUSALS as refusal:
         return _bad_request(str(refusal))
     # How many unraced CM Runs tickets took the new lineup, for the client's toast.
     return Response({**serialize_team(_fresh(team)), "tickets_followed": getattr(team, "tickets_followed", 0)})
