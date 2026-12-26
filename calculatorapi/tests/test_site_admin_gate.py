@@ -196,19 +196,21 @@ class AccountBlockTests(CalculatorTestCase):
 
     def test_a_player_gets_it_switched_off(self):
         self.assertEqual(
-            self.get_block(make_user("player")), {"on": False, "sections": [], "pages": [], "unlock": "none"})
+            self.get_block(make_user("player")),
+            {"on": False, "sections": [], "pages": [], "code": "off", "unlock": "none"})
 
     def test_staff_get_it_on_with_their_pages(self):
         self.assertEqual(
             self.get_block(_superuser()),
             {"on": True, "sections": ["today", "content", "site", "history"],
-             "pages": ["today", "schedule", "library", "lab", "history"], "unlock": "none"},
+             "pages": ["today", "schedule", "library", "lab", "history"], "code": "on", "unlock": "none"},
         )
 
     @override_settings(SITE_ADMIN_ENABLED=False)
     def test_the_kill_switch_turns_it_off_for_staff_too(self):
         self.assertEqual(
-            self.get_block(_superuser()), {"on": False, "sections": [], "pages": [], "unlock": "none"})
+            self.get_block(_superuser()),
+            {"on": False, "sections": [], "pages": [], "code": "off", "unlock": "none"})
 
 
 @override_settings(STORAGES=PLAIN_TEST_STORAGES)

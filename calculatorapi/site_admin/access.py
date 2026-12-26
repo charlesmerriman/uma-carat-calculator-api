@@ -10,7 +10,7 @@ THE ANSWER, IN ORDER
 2. The account is active and staff. The staff flag is required; a permission
    held without it opens nothing, as in the Django admin.
 3. The table's tier allows it (tiers.py): A always, B only after the
-   authenticator unlock (release 3, so never yet), C never.
+   shorter unlock release 3 brings (so never yet), C never.
 4. The table's own Django admin page says yes: its has_view_permission,
    has_add_permission, has_change_permission or has_delete_permission. So an
    account can do on the site exactly what it can do in the Django admin and
@@ -18,10 +18,11 @@ THE ANSWER, IN ORDER
    a change-only page (SitePage, CalculationConstants) stays change-only. No
    second permission system exists to drift from the first.
 
-WHAT IT DOES NOT ASK: the Django admin's second factor. The site is signed in
-through Google, Discord or Patreon, never a password (nothing on the API takes
-one), and tier A is the guide editor's arrangement widened to all content.
-The authenticator comes back for tier B, as its own unlock.
+THE AUTHENTICATOR CODE IS ASKED BESIDE IT, NOT IN IT. Every /site-admin/ route
+refuses a request with no proof of a code before `can()` is ever reached
+(views/site_admin.py `_gate`, unlock.py). `can()` stays a question about the
+account, because GET /account asks it too, to say what to draw, before any
+code has been typed.
 
 HOW THIS DIFFERS FROM THE GUIDE EDITOR, ON PURPOSE
 --------------------------------------------------
@@ -34,7 +35,7 @@ decide which tables open.
 from django.conf import settings
 from django.contrib import admin
 
-from . import registry, tiers
+from . import registry, tiers, unlock
 
 VIEW = "view"
 ADD = "add"
@@ -63,9 +64,9 @@ def is_site_admin(user):
 
 
 def unlocked(request):  # pylint: disable=unused-argument
-    """Whether this request carries a live authenticator unlock (tier B).
-    The unlock arrives in release 3 (`POST /site-admin/unlock`); until then
-    nothing is unlocked, so nothing in tier B opens on the site."""
+    """Whether tier B (people and settings) is open to this request. Not yet,
+    for anyone, whatever code they typed: release 3 opens it, by reading
+    unlock.py's proof with a shorter age than content's 14 days."""
     return False
 
 
@@ -116,9 +117,10 @@ def pages_for(request):
 
 def account_block(request):
     """GET /account's `site_admin`: whether to offer Admin mode at all, which
-    panel pages to draw, and the unlock's state ("none" until release 3).
-    Every write is checked again server side, so a spoofed block opens
-    nothing.
+    panel pages to draw, whether to ask for the authenticator code (`code`:
+    unlock.state_for, "off" for everyone else), and tier B's own unlock
+    ("none" until release 3). Every request is checked again server side, so a
+    spoofed block opens nothing.
 
     `sections` is the shape the web has read since release 1; `pages` is the
     overhaul's (registry.py). Both are sent until the web that reads `pages`
@@ -128,5 +130,6 @@ def account_block(request):
         "on": on,
         "sections": sections_for(request) if on else [],
         "pages": pages_for(request) if on else [],
+        "code": unlock.state_for(request.user) if on else "off",
         "unlock": "none",
     }

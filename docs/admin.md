@@ -36,10 +36,31 @@ backup codes keep working until the new set replaces them.
 on the API component in the DigitalOcean dashboard (the app restarts), sign in with the
 password, delete the lost authenticator on your user page, remove the variable again (the
 default is on), and enrol at the next login. The variable is the whole recovery path on
-purpose: it takes DigitalOcean access, a higher bar than the admin's own login.
+purpose: it takes DigitalOcean access, a higher bar than the admin's own login. Admin mode
+on the site keeps asking for the code while it is `False`: no password stands in front of it.
+
+**Admin mode on the site asks for the same app's code** (`site_admin/unlock.py`,
+`notes/admin-mode-code-plan.md`), once every 14 days in each browser. Both check one
+authenticator through `calculatorapi/second_factor.py`, so a code typed in one is spent in
+the other, and wrong codes count together: each one in a row doubles the wait (1 second, 2,
+4, 8 ...). If someone else's wrong codes keep an account waiting, its backup codes still open
+the Django admin (the site never takes one), and signing out on the site ends the sign-in
+being used. Deleting the authenticator row ends Admin mode on every browser at once.
+
+**A first code for someone who signs in with Google, Discord or Patreon.** That account has
+no password, so it cannot reach the setup page alone, and the site has none on purpose: a
+stolen sign-in could enrol its own phone. An owner opens the person's user page here, sets a
+password (**Set password**, beside "No password set"), and gives it to them privately, to be
+used at once: until the app is set up, that password alone could set up someone else's. They
+sign in at `/admin` with their handle (`user_...`, on their account page) and that password,
+leave the code blank, and do the first login above. Then they turn Admin mode on on the site
+with the NEXT code the app shows, because the first one is spent. They should change the
+password afterwards (press the name at the foot of the sidebar, **Change password**).
+`test_site_admin_unlock.FirstCodeTests` walks it.
 
 **Locally.** `ADMIN_REQUIRE_OTP=False` in `backend/.env` keeps the local admin
-password-only. Leave it unset to walk through the real flow.
+password-only, and Admin mode too while `DEBUG` is on. Leave it unset to walk through the
+real flow.
 
 **How the gate works.** `CalculatorAdminSite.has_permission` is `AdminSite`'s (staff and
 active) and then `request.user.is_verified()`, which `django_otp.middleware.OTPMiddleware`

@@ -613,7 +613,8 @@ CORS_ALLOWED_ORIGINS = os.getenv("CORS_ORIGIN_WHITELIST", "http://localhost:5173
 # The library's defaults plus Content-Encoding: the veteran import is gzipped
 # (views/trained_uma.GzipJSONParser), and a cross-origin page (local dev,
 # `npm run dev:live` against prod) is refused at the preflight without it.
-CORS_ALLOW_HEADERS = (*default_headers, "content-encoding")
+# X-Admin-Unlock, likewise: Admin mode's proof of an authenticator code.
+CORS_ALLOW_HEADERS = (*default_headers, "content-encoding", "x-admin-unlock")
 
 # --- Social sign-in (Google / Discord) -------------------------------------
 # Ordinary accounts authenticate through a provider instead of a password, so
@@ -753,6 +754,8 @@ OAUTH_STATE_MAX_AGE_SECONDS = 600
 # its backup codes are both lost: set False in the DigitalOcean dashboard,
 # sign in, delete the lost authenticator on the user page, set it back to
 # True, enrol again. -> docs/admin.md ("Signing in and two-factor")
+# Admin mode on the site asks for the same code, and there False counts only
+# with DEBUG on, i.e. never in production (calculatorapi/second_factor.py).
 ADMIN_REQUIRE_OTP = os.getenv("ADMIN_REQUIRE_OTP", "True") == "True"
 
 # Admin mode: staff editing the site from the site (calculatorapi/site_admin/,

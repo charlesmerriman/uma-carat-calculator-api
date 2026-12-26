@@ -208,7 +208,7 @@ this file, which would overwrite every secret with an empty string.
 | `GOOGLE_OAUTH_*`, `DISCORD_OAUTH_*`, `PATREON_OAUTH_*` | The sign-in apps |
 | `PATREON_CLIENT_*`, `PATREON_SYNC_SECRET` | The creator app and the shared secret behind the supporters sync |
 | `GAME_DATA_SYNC_SECRET` | The shared secret behind the daily masterdata check; blank turns its route off |
-| `ADMIN_REQUIRE_OTP`, `SITE_ADMIN_ENABLED` | Off switches: `False` drops the admin's second factor, or turns Admin mode off. Both on when unset |
+| `ADMIN_REQUIRE_OTP`, `SITE_ADMIN_ENABLED` | Off switches: `False` drops the Django admin's second factor (and Admin mode's, with `DEBUG` on only), or turns Admin mode off. Both on when unset |
 | `DISCORD_*`, `BOT_API_SECRET` | The Discord bot's token, its channels and the worker's key. Blank: nothing is posted |
 | `DO_SPACES_*` | Media storage |
 | `API_PUBLIC_PREFIX` | The path the API is served under (`/api` in production), so the docs page's "Try it out" calls the API |

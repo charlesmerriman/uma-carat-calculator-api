@@ -119,7 +119,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "content_creator": false,
   "channel": null,
   "guide_editor": false,
-  "site_admin": { "on": false, "sections": [], "pages": [], "unlock": "none" },
+  "site_admin": { "on": false, "sections": [], "pages": [], "code": "off", "unlock": "none" },
   "unread_notifications": 0,
   "notifications_off": [],
   "linked_providers": [
@@ -196,10 +196,13 @@ meaning anything instead of rendering a signed-in shell around nothing.
   the keys of the Admin panel pages this account may open, in order (`today`,
   `content`, `site`, `people`, `history`; `site_admin/registry.py`): a page opens when
   the account's own Django admin permissions let it view one table on it. `people` is
-  tier B and opens for nobody until the authenticator unlock exists. **`pages`** is the same
-  answer in the panel's newer page list ("Admin mode" below). **`unlock`** is
-  that unlock's state, `"none"` until then. Every Admin mode route checks again server
-  side through `site_admin/access.can`.
+  tier B and opens for nobody yet. **`pages`** is the same
+  answer in the panel's newer page list ("Admin mode" below). **`code`** is whether Admin
+  mode asks this account for its authenticator code: `"on"`, `"setup"` (it has no
+  authenticator yet; the Django admin's first login sets one up), or `"off"` (not a site
+  admin, or a local server that switched it off). It says nothing about whether this browser
+  has typed one. **`unlock`** is tier B's own state, `"none"` until it opens. Every Admin mode
+  route checks again server side (the code, then `site_admin/access.can`).
 - **`avatar_url`** (top level) is the picture to show in the navbar: the first
   oshi's `image` **while `oshi_slots >= 1`** (skipping any whose picture was
   cleared), else **`null`** — null rather than `""`, so a client draws its
@@ -2262,8 +2265,14 @@ written **through that page's own form classes** (`site_admin/engine.py`): its f
 validation, read-only fields, inline rows, permissions and save hooks. All
 `IsAuthenticated`, then `site_admin.access`: Admin mode switched on (`SITE_ADMIN_ENABLED`)
 and an active staff account. Anyone else, a resource the caller may not open (including
-every tier B table until the authenticator unlock is built, and tier C always), and a missing
-id all get the same `404 {"error": "Not found."}`. Refusals otherwise use the guide editor's shape:
+every tier B table, and tier C always), and a missing
+id all get the same `404 {"error": "Not found."}`.
+
+**Every route but `unlock` also needs the authenticator code, reads included**: the header
+`X-Admin-Unlock` with the string `POST /site-admin/unlock` answered, good for 14 days
+(`site_admin/unlock.py`; what ends it sooner is in `auth-and-privacy.md`). Without a good one:
+`403 {"code": "code_required", "error"}`, before anything is read or written, so the same
+request can be sent again after the code. Refusals otherwise use the guide editor's shape:
 `{error, errors: [{path, message}]}`, a `path` like `fields.name` or
 `inlines.uma_banners.12.free_pulls` (`new.0` for an added row). Every write to a record leaves an
 `AdminChange` row with `source: "site"`. Throttles: `site_admin` (600/hour) on saves,
@@ -2304,6 +2313,7 @@ is kept exactly as stored.
 
 | Route | Body | Answer |
 |---|---|---|
+| `POST /site-admin/unlock` | `{code}`, the six digits as a string | `{unlock, expires_at}`. `400 {code: "wrong_code"}` for a wrong or used code, a backup code, or anything but six digits; `429 {code: "wait", retry_after}` (seconds) during the wait after a wrong one, when no code is looked at; `403 {code: "setup_required"}` with no authenticator. Each carries `error`, one sentence |
 | `GET /site-admin/schema` | | `{sections, pages, groups: [{key, label, resources: [name]}], resources: [{name, label, label_plural, section, page, group, count, tier, can: {view, add, change, delete}, actions: [{name, label}], bulk: [{name, label, type, choices?}]}]}`: what this account may open; `bulk` the fields set-field may set on many rows |
 | `GET /site-admin/<resource>` | `?q=&o=&p=` and each filter's own parameter | the Django admin list's own result: `{columns: [{name, label, sortable, order_index}], rows: [{id, label, cells}], count, total, page, pages, search, query, filters: [{title, choices: [{label, query, selected}]}], editable}`. A cell is a value, `{image: url}` or `null`; `o` takes a column's `order_index` (`-` for descending); a filter choice's `query` is the query string to send. `400` for a filter or sort the page does not have. A table with source links (windows, CMs, LoHs, events) also gives each row `sources: [{label, url}]`. `?attention=<check>` lists that needs-attention check's rows (`attention` in the answer names it, and every filter choice's `query` keeps it); `400` for a check of another table |
 | `GET /site-admin/<resource>/new` | | the add form: as a record below, with a null `id` and no `version` or `changes`. The query string fills fields in (`?cm_number=22`), and `?from=<id>` on `storyevent` starts from another event's kind and rewards |
