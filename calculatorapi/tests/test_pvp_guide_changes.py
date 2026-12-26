@@ -20,7 +20,7 @@ from calculatorapi.tests.test_pvp_guides import make_skill
 def document(**sections):
     """A guide document with nothing in it but `sections`."""
     empty = {
-        "id": 1, "version": 1, "visibility": "public", "tools_public": False, "under_construction": False,
+        "id": 1, "version": 1, "visibility": "public", "under_construction": False,
         "admin_comments": "", "scenario": None, "style_ranking": "", "short_description": "", "meta_analysis": "",
         "stat_configs": [], "team_comps": [], "uma_recommendations": [], "skill_recommendations": [],
         "style_notes": [], "decks": [],
@@ -379,7 +379,7 @@ class SilentTests(ChangesTestCase):
         self.assertEqual(diff(before, before), [])
         # The fields nobody named, all changed at once.
         after = copy.deepcopy(before)
-        after.update(visibility="public", tools_public=True, under_construction=True, version=9,
+        after.update(visibility="public", under_construction=True, version=9,
                      admin_comments="Ask about the pace deck", updated_at="2027-01-01", event=99, a_later_field="x")
         self.assertEqual(diff(before, after), [])
         self.assertNotIn("private", json.dumps(compared(before)))

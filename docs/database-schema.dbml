@@ -2,7 +2,7 @@
 // Generated 2026-09-10 from the Django model definitions, without database access; hand-updated since.
 // Last checked against every model 2026-12-21, at migration 0187.
 // Covers the application models, their automatic join tables and the framework tables.
-// It describes the models, not the physical production tables.
+// It describes the models, not the physical production tables, where calculatorapi_pvpguide still holds tools_public (retired in 0204).
 // Physical PostgreSQL table/column names; aliases are the Django model names.
 // PostgreSQL types are used; local development may use SQLite.
 // Django defaults, choices, validators and on_delete behavior are application rules,
@@ -872,14 +872,13 @@ Table calculatorapi_pvpguide as PvpGuide {
   short_description text [not null, note: 'Markdown.']
   meta_analysis text [not null, note: 'Markdown.']
   visibility varchar(10) [not null, note: 'Django default: "private". Django choices: private (Private (staff only)); supporters (Supporters); public (Public). Private: only signed-in staff see it. Supporters: Patreon supporters and anyone with early access. Public: everyone.']
-  tools_public boolean [not null, note: 'Django default: False. Public guides only. Not read by the site since 2026-12-03, when My team and the Gallery opened to everyone; still stored and sent.']
   under_construction boolean [not null, note: 'Django default: False. Shows a banner on the guide saying it is still being updated. Turn it off once the guide is done.']
   admin_comments text [not null, note: 'Never serialized.']
   version integer [not null, check: `"version" >= 0`, note: 'Django default: 0. Bumped by every revision (pvp_guide_revisions.record()); the guide page is cached by it.']
   updated_at "timestamp with time zone" [not null]
   public_at "timestamp with time zone" [null]
 
-  Note: 'Django model: calculatorapi.PvpGuide. Check constraint exactly_one_pvp_event: exactly one of champions_meeting_id / league_of_heroes_id is set. Check constraint tools_public_only_when_public: tools_public needs visibility public.'
+  Note: 'Django model: calculatorapi.PvpGuide. Check constraint exactly_one_pvp_event: exactly one of champions_meeting_id / league_of_heroes_id is set.'
 }
 
 Table calculatorapi_pvpstatconfig as PvpStatConfig {

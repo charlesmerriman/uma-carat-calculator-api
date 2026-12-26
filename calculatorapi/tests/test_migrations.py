@@ -86,3 +86,32 @@ class DropRetiredColumnsTests(MigrationTestCase):
         self.migrate("0202_drop_retired_columns")
 
         self.assertNotIn("is_published", columns_of("calculatorapi_pvpguide"))
+
+
+class RetireToolsPublicTests(MigrationTestCase):
+    """0204: the switch leaves the model, its column stays, and its rule goes."""
+
+    migrate_from = "0202_drop_retired_columns"
+
+    def test_a_guide_ticked_before_it_can_leave_public(self):
+        old = self.migrate("0202_drop_retired_columns")
+        meeting = old.get_model(APP, "ChampionsMeeting").objects.create(name="CM", cm_number=1)
+        guide = old.get_model(APP, "PvpGuide").objects.create(
+            champions_meeting=meeting, visibility="public", tools_public=True,
+        )
+
+        guides = self.migrate("0204_retire_pvpguide_tools_public").get_model(APP, "PvpGuide").objects
+
+        # What pvp_guide_editing.set_visibility writes. The rule would refuse it.
+        guides.filter(pk=guide.pk).update(visibility="supporters")
+        self.assertEqual(guides.get().visibility, "supporters")
+
+    def test_a_guide_made_without_the_column_gets_its_default(self):
+        """The new code never names the column; the version before it reads it."""
+        new = self.migrate("0204_retire_pvpguide_tools_public")
+        meeting = new.get_model(APP, "ChampionsMeeting").objects.create(name="CM", cm_number=1)
+        new.get_model(APP, "PvpGuide").objects.create(champions_meeting=meeting)
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT tools_public FROM calculatorapi_pvpguide")
+            self.assertIs(bool(cursor.fetchone()[0]), False)
