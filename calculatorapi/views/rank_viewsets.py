@@ -16,6 +16,9 @@ _COMPETITIVE_RANK_FIELDS = (
     "ssr_shard_amount", "sr_shard_amount",
     "day_amounts", "rewards",
 )
+# A CM rank also says which Finals result it is, for the CM Runs view to find
+# what a logged one paid. A LoH has no such columns.
+_CM_RANK_FIELDS = (*_COMPETITIVE_RANK_FIELDS, "finals_league", "finals_group", "finals_place")
 
 
 class RaceRankRewardSerializer(serializers.Serializer):  # pylint: disable=abstract-method
@@ -42,12 +45,12 @@ def _make_rank_serializer(model, fields=_RANK_FIELDS, declared=None):
     )
 
 
-def _competitive_rank_serializer(model):
+def _competitive_rank_serializer(model, fields=_COMPETITIVE_RANK_FIELDS):
     """A CM or LoH rank's serializer: the competitive fields plus `rewards`.
     Each gets its own nested field instance rather than sharing one."""
     return _make_rank_serializer(
         model,
-        _COMPETITIVE_RANK_FIELDS,
+        fields,
         declared={"rewards": RaceRankRewardSerializer(many=True, read_only=True)},
     )
 
@@ -77,7 +80,7 @@ def _make_rank_viewset(model, serializer_class, ordering="income_amount", prefet
 
 ClubRankSerializer = _make_rank_serializer(ClubRank)
 TeamTrialsRankSerializer = _make_rank_serializer(TeamTrialsRank)
-ChampionsMeetingRankSerializer = _competitive_rank_serializer(ChampionsMeetingRank)
+ChampionsMeetingRankSerializer = _competitive_rank_serializer(ChampionsMeetingRank, _CM_RANK_FIELDS)
 LeagueOfHeroesRankSerializer = _competitive_rank_serializer(LeagueOfHeroesRank)
 
 ClubRankViewSet = _make_rank_viewset(ClubRank, ClubRankSerializer)

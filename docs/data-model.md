@@ -1056,6 +1056,14 @@ Both the rank and each row carry **`day_amounts`** (`0106`): carats per payout d
 CM and 8 for an LoH, checked in `clean()` to have that length and to add up to the row's
 carats; blank is allowed. → `docs/income-calculation.md` ("Rewards paid day by day")
 
+**A Champions Meeting rank also says which Finals result it is** (`finals_league` `graded` /
+`open`, `finals_group` `A` / `B`, `finals_place` 1..3; `0205`, filled by exact name in `0206`),
+so a logged Finals finds what it paid without matching a display name. All three or none
+(`cm_rank_finish_whole_or_blank`; "None" has none), and one row per result
+(`one_cm_rank_per_finish`). The codes are `PvpRun`'s. The Open League's Group B finishes have
+no row: they are constants. → `docs/income-calculation.md` ("What a logged Champions Meeting
+ticket paid")
+
 ### `ChampionsMeeting` and `LeagueOfHeroes` are the same shape
 
 The two hold identical data — course details (`track` … `direction`) — differing only in

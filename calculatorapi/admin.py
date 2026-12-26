@@ -2379,6 +2379,32 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "loh_finals_hours",
             ),
         }),
+        ("Champions Meeting ticket carats", {
+            "description": (
+                "What a logged ticket and a logged day earned, in CM Runs and on the Timeline. "
+                "The calculator's own forecast uses the Champions Meeting ranks instead."
+            ),
+            "fields": (
+                "cm_carats_graded_round1",
+                "cm_carats_graded_round2_a",
+                "cm_carats_graded_round2_b",
+                "cm_carats_open_round1",
+                "cm_carats_open_round2_a",
+                "cm_carats_open_round2_b",
+                "cm_free_tickets_a_day",
+                "cm_extra_ticket_carats",
+            ),
+        }),
+        ("Open League, Group B Finals", {
+            "description": "Every other Finals result is a Champions Meeting rank.",
+            "fields": (
+                "cm_finals_open_b_carats",
+                "cm_finals_open_b_later_carats",
+                "cm_finals_open_b_later_from",
+                "cm_finals_open_b_uma_tickets",
+                "cm_finals_open_b_support_tickets",
+            ),
+        }),
     )
 
     def has_add_permission(self, request):

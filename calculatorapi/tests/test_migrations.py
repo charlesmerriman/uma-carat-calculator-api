@@ -115,3 +115,69 @@ class RetireToolsPublicTests(MigrationTestCase):
         with connection.cursor() as cursor:
             cursor.execute("SELECT tools_public FROM calculatorapi_pvpguide")
             self.assertIs(bool(cursor.fetchone()[0]), False)
+
+
+class CmRankFinishTests(MigrationTestCase):
+    """0205 and 0206: the ticket table reaches a constants row that is already
+    there, and the nine finishes learn which Finals result they are."""
+
+    migrate_from = "0204_retire_pvpguide_tools_public"
+    NAMES = (
+        "Champion", "Second", "Third", "Group B 1st", "Group B 2nd", "Group B 3rd",
+        "Open League 1st", "Open League 2nd", "Open League 3rd", "None",
+    )
+
+    def _finishes(self, apps):
+        return {
+            rank.name: (rank.finals_league, rank.finals_group, rank.finals_place, rank.income_amount)
+            for rank in apps.get_model(APP, "ChampionsMeetingRank").objects.all()
+        }
+
+    def test_the_nine_rows_are_filled_and_nothing_else_changes(self):
+        before = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        before.get_model(APP, "CalculationConstants").objects.create(pk=1, daily_base_carats=80)
+        for order, name in enumerate(self.NAMES):
+            before.get_model(APP, "ChampionsMeetingRank").objects.create(name=name, income_amount=order)
+
+        apps = self.migrate("0206_cm_rank_finishes")
+
+        self.assertEqual(self._finishes(apps), {
+            "Champion": ("graded", "A", 1, 0), "Second": ("graded", "A", 2, 1), "Third": ("graded", "A", 3, 2),
+            "Group B 1st": ("graded", "B", 1, 3), "Group B 2nd": ("graded", "B", 2, 4),
+            "Group B 3rd": ("graded", "B", 3, 5),
+            "Open League 1st": ("open", "A", 1, 6), "Open League 2nd": ("open", "A", 2, 7),
+            "Open League 3rd": ("open", "A", 3, 8),
+            "None": ("", "", None, 9),
+        })
+        constants = apps.get_model(APP, "CalculationConstants").objects.get()
+        self.assertEqual(constants.daily_base_carats, 80)
+        self.assertEqual(constants.cm_carats_graded_round2_a, [20, 30, 40, 50, 75, 150])
+        self.assertEqual(constants.cm_finals_open_b_support_tickets, [1, 0, 0])
+
+    def test_an_answer_already_there_and_a_shared_name_are_left_alone(self):
+        ranks = self.migrate("0205_cm_ticket_carats").get_model(APP, "ChampionsMeetingRank").objects
+        # An editor typed these in between; the fill keeps them.
+        ranks.create(name="Champion", income_amount=1, finals_league="open", finals_group="B", finals_place=1)
+        ranks.create(name="My own winner", income_amount=2, finals_league="graded", finals_group="A", finals_place=2)
+        ranks.create(name="Second", income_amount=3)
+        ranks.create(name="Third", income_amount=4)
+        ranks.create(name="Third", income_amount=5)
+        # The version live during the deploy inserts without the new columns.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO calculatorapi_championsmeetingrank (name, income_amount, uma_ticket_amount,"
+                " support_ticket_amount, ssr_shard_amount, sr_shard_amount, day_amounts, sort_order)"
+                " VALUES ('Group B 1st', 6, 0, 0, 0, 0, '[]', 0)"
+            )
+
+        apps = self.migrate("0206_cm_rank_finishes")
+
+        found = sorted(
+            apps.get_model(APP, "ChampionsMeetingRank").objects.values_list(
+                "income_amount", "finals_league", "finals_group", "finals_place"
+            )
+        )
+        self.assertEqual(found, [
+            (1, "open", "B", 1), (2, "graded", "A", 2), (3, "", "", None), (4, "", "", None), (5, "", "", None),
+            (6, "graded", "B", 1),
+        ])
