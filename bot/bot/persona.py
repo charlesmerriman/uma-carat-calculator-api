@@ -37,7 +37,6 @@ PREDICTED_NOTE = "This is the site's prediction, so it may move. The Timeline up
 REQUEST_POSTED = "Posted to the team board: {link}. Thanks."
 PUBLIC_RECEIVED = "Thank you for this. It's on the team's list now. We'll come back to this post when it moves."
 PUBLIC_PLANNED = "The team has planned this. We'll do our best with it."
-PUBLIC_IN_PROGRESS = "The team is working on this now."
 PUBLIC_DONE = "This is done now. Thank you for suggesting it."
 # A "no" stays plain: it shouldn't sound cheerful.
 PUBLIC_WONT = "The team has decided not to do this one, at least for now. Thanks for suggesting it."

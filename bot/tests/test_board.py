@@ -221,13 +221,13 @@ class MirrorTests(BoardFixture):
                 self.assertEqual(self.public_names(), ["Feature", "Low", "Planner", status])
                 self.assertEqual(self.public.sent, [reply])
 
-    async def test_planned_then_in_progress_keeps_not_done_and_replies_to_each(self):
+    async def test_planned_then_in_progress_keeps_not_done_and_replies_once(self):
         await self.move("Planned")
         self.assertEqual(self.public_names(), ["Feature", "Not Done", "Planned"])
         await self.move("In progress")
         # The public forum's own spelling, and Planned is gone.
         self.assertEqual(self.public_names(), ["Feature", "Not Done", "In Progress"])
-        self.assertEqual(self.public.sent, [fmt.PUBLIC_PLANNED, fmt.PUBLIC_IN_PROGRESS])
+        self.assertEqual(self.public.sent, [fmt.PUBLIC_PLANNED])
 
     async def test_a_status_already_there_is_not_announced_again(self):
         self.public = FakeThread(self.public.id, FEEDBACK, ("Feature", "In Progress"))

@@ -33,8 +33,8 @@ THE MIRROR
 A team copy made by "Send to team board" carries the public post it came from
 (the site's `promote:<public post>` record, whose message is the copy). When
 the copy's status changes, the public post takes the same one (Planned, In
-progress, Done or Won't do) and keeps its other tags, with one short reply each
-time its status actually changes. Not Done stays beside Planned and In
+progress, Done or Won't do) and keeps its other tags, with one short reply when
+that is news (Planned to In progress changes the tag alone). Not Done stays beside Planned and In
 progress, and goes when the post becomes Done or Won't do.
 """
 
@@ -53,9 +53,10 @@ logger = logging.getLogger(__name__)
 
 QUEUED = ("Planned", "In progress")
 FINISHED = ("Done", "Won't do")
+# In progress says what Planned does, so a post that goes through both is told once.
 PUBLIC_REPLY = {
     "Planned": fmt.PUBLIC_PLANNED,
-    "In progress": fmt.PUBLIC_IN_PROGRESS,
+    "In progress": fmt.PUBLIC_PLANNED,
     "Done": fmt.PUBLIC_DONE,
     "Won't do": fmt.PUBLIC_WONT,
 }
@@ -272,10 +273,11 @@ class Board:
                 return None
             forum = await self.get_channel(self.config.feedback_forum_id)
             await public.edit(archived=False, applied_tags=resolve_tags(forum, wanted))
-            # Someone may have set the status by hand and left Not Done on:
-            # that's tidied above, and it isn't news to the author.
-            if status not in names:
-                await public.send(PUBLIC_REPLY[status], allowed_mentions=NO_MENTIONS)
+            # Nothing to say when the status it had says the same: Planned before
+            # In progress, or one set by hand with Not Done left on.
+            reply = PUBLIC_REPLY[status]
+            if reply not in {PUBLIC_REPLY.get(name) for name in names}:
+                await public.send(reply, allowed_mentions=NO_MENTIONS)
         except discord.HTTPException:
             logger.warning("Could not mirror %s onto %s", status, key, exc_info=True)
             return None

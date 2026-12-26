@@ -66,7 +66,6 @@ NOTHING_NEXT = "Nothing is planned yet."
 # What the public post that a team copy came from is told when the copy moves.
 # In the bot's voice (bot/persona.py).
 PUBLIC_PLANNED = persona.PUBLIC_PLANNED
-PUBLIC_IN_PROGRESS = persona.PUBLIC_IN_PROGRESS
 PUBLIC_DONE = persona.PUBLIC_DONE
 PUBLIC_WONT = persona.PUBLIC_WONT
 
