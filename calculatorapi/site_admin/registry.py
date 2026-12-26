@@ -56,7 +56,7 @@ class Section(NamedTuple):
 SECTIONS = (
     Section("today", always=True),
     Section("content", (
-        "BannerTimeline", "BannerUma", "BannerSupport", "BannerStepUp",
+        "BannerTimeline", "BannerUma", "BannerSupport", "BannerStepUp", "GameGacha",
         "ChampionsMeeting", "LeagueOfHeroes", "RaceCourse", "PvpGuide",
         "StoryEvent", "EventKind", "Scenario", "DailyLegendRaceRelease", "AnniversaryEvent",
         "Uma", "SupportCard", "Skill", "CharacterNicknames",
@@ -118,7 +118,9 @@ class Group(NamedTuple):
 # The Library's list, by job, in the order it is drawn. Every table on the
 # Library page is in exactly one group; a test fails for a new one until it is.
 GROUPS = (
-    Group("banners", "Banners", ("BannerTimeline", "BannerUma", "BannerSupport", "BannerStepUp")),
+    Group("banners", "Banners", (
+        "BannerTimeline", "BannerUma", "BannerSupport", "BannerStepUp", "GameGacha",
+    )),
     Group("events", "Events", (
         "ChampionsMeeting", "LeagueOfHeroes", "StoryEvent", "Scenario",
         "DailyLegendRaceRelease", "AnniversaryEvent", "EventKind",

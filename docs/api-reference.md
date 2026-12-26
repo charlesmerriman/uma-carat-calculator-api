@@ -116,6 +116,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "oshi_variants": true,
   "ad_free": true,
   "early_access": true,
+  "content_creator": false,
   "guide_editor": false,
   "site_admin": { "on": false, "sections": [], "pages": [], "unlock": "none" },
   "unread_notifications": 0,
@@ -146,7 +147,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   the catalogue to pick from is `GET /umas`.
 - **`oshi_slots`** is how many favourites the account covers: **1 for any
   signed-in account**, 3 / 5 / 7 by Patreon tier (the free slot plus 2, 4 or
-  6), 7 for staff. A count the server has already resolved from
+  6), 7 for staff and content creators. A count the server has already resolved from
   `benefits.OSHI_SLOT_LADDER`, not a tier order — a client should draw that
   many tiles and do no arithmetic. Top-level rather than inside `supporter`
   because a free account has a count too.
@@ -157,15 +158,15 @@ meaning anything instead of rendering a signed-in shell around nothing.
   outfits share a character; a client tests membership and nothing else. `oshis`
   stays the exact picks (the picker and the account page read it).
 - **`oshi_variants`** is whether a costume variant (`is_variant` on `GET /umas`)
-  may be *added*: `true` for a supporter on any paid tier and for staff. The
+  may be *added*: `true` for a supporter on any paid tier, a content creator and staff. The
   picker locks those tiles on `false`; the rule itself is in the `PATCH` check.
 - **`ad_free`** is whether the ad script should show this account no ads:
-  `true` for a supporter on any paid tier (the `ad_free` benefit key) and for
-  staff (`benefits.ad_free_for`). The client adds the `ad-free-member` body
+  `true` for a supporter on any paid tier (the `ad_free` benefit key), a content
+  creator and staff (`benefits.ad_free_for`). The client adds the `ad-free-member` body
   class on `true`, which Raptive's ad layout is configured to honour
   (`notes/raptive-install-plan.md`); the API serves the same content either way.
 - **`early_access`** is whether features that open to supporters first are open
-  to this account: `true` for a supporter on any paid tier, for staff, and for an
+  to this account: `true` for a supporter on any paid tier, a content creator, staff, and an
   account the owner granted it in the admin (`CustomUser.early_access`, which
   opens nothing else a supporter gets) (`benefits.early_access_for`). It says
   WHO; each PvP guide says WHAT is still early (`PvpGuide.visibility`, sent per event as
@@ -176,6 +177,10 @@ meaning anything instead of rendering a signed-in shell around nothing.
   access on any event, since 2026-12-03 (CM Runs still needs an account);
   `guide_tools_public`, the switch that used to open them, is still sent, no longer read by the
   site.
+- **`content_creator`** is whether staff marked this account a content creator
+  (`CustomUser.content_creator`). It is for drawing the label on the person's own Account
+  page; what it opens is already resolved in the four fields above. `supporter` describes the
+  pledge alone and is unaffected. Not settable through `PATCH`.
 - **`guide_editor`** is whether the PvP page offers this account the guide
   editor: `true` for a staff account and nobody else (`pvp_guide_editing.can_edit`;
   the content-editor permission alone does not count). The client draws the Edit
@@ -795,7 +800,7 @@ The rank tables and the site's other small public lists. All are public and read
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus the YouTube channel's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
-| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
+| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
 
 All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object of `pages`, `faq` and `latest_video`; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters`, `/site-content` and `/leagueofheroes` have no retrieve action.
 
@@ -1280,6 +1285,22 @@ an id here never 404s.
 ```json
 {"umas": [100101, 100102], "cards": [20001, 30001], "skills": [100011, 200011]}
 ```
+
+### `GET /game-gachas`
+
+Every banner Global has run so far, by the game's own id, newest first (`GameGacha`,
+`views/game_gacha.py`). Public, `Cache-Control: public, max-age=300`. A banner that hasn't started is
+left out; one with no `starts_at` was there from launch and is listed.
+
+```json
+{"gachas": [{"id": 30151, "kind": "rate_up", "card_type": "support", "title": "2nd Anniversary Support Card Scout",
+             "starts_at": "2026-12-14T22:00:00Z", "ends_at": "2026-12-20T21:59:59Z", "once_only": false,
+             "pull_cost": 150, "daily_cost": 50, "featured": [30101], "banner_uma": null, "banner_support": 75}]}
+```
+
+- `kind`: `rate_up`, `paid_once`, `ticket` or `other`. `card_type`: `uma` or `support`.
+- `featured` is GAME ids (`game_id` on an uma or a card). `banner_uma` / `banner_support` are the site's.
+- `pull_cost` and `daily_cost` are carats, 0 where there is none.
 
 ### `GET /team-trials/rules`
 
@@ -2350,7 +2371,7 @@ older comments are flagged `earlier_version`.
   "stats": {"views": 212, "score": 14, "comments": 5},
   "my_vote": "up", "my_save": false,
   "poster": {"display_name": "MooncakeMile", "portrait": "https://...png", "portrait_layers": null,
-             "tier_name": "Senior Class", "gallery_style": "ssr"} }
+             "tier_name": "Senior Class", "gallery_style": "ssr", "creator": false} }
 ```
 
 **"Load more" asks for a longer `limit`, never a next page.** Hot and Top are re-ranked on
@@ -2427,7 +2448,8 @@ League of Heroes, and for a win whose uma has left the catalogue.
 blocked accounts not counted, and never below `0` for anyone; the ranking uses the real number
 (`gallery_ranking.py`). Staff also get `stats.split`, `{up, down}`. `poster` is
 `public_identity.poster_block`: `tier_name` and `gallery_style` (`ssr` / `sr` / `rose`) are
-`null` without a live pledge or with the badge off. Never in any gallery payload: a username,
+`null` without a live pledge or with the badge off, and `creator` is whether staff marked them a
+content creator, pledge or not. Never in any gallery payload: a username,
 a user id, the team's name, notes or pin, a tier order, who voted, viewed or reported.
 
 A comment: `{id, state, body, created_at, edited, earlier_version, is_author, is_mine,
@@ -2492,7 +2514,7 @@ comment item:
     "id": "comment-12", "kind": "comments", "reason": "post",
     "created_at": "2026-11-30T12:00:00Z", "read": false,
     "who": {"display_name": "Alice", "portrait": "...", "portrait_layers": null,
-            "tier_name": null, "gallery_style": null},
+            "tier_name": null, "gallery_style": null, "creator": false},
     "snippet": "Why Pace first?",
     "where": {"kind": "team", "own": true, "event": "CM 21", "section": ""},
     "link": "/app/pvp?event=cm-21&view=gallery&post=k3Df8aQ2&comment=481"

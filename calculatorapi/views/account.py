@@ -82,7 +82,7 @@ OSHIS: ONE FOR EVERYONE, MORE FOR SUPPORTERS (AND STAFF)
 their picture. The UI calls them "your favorite uma musume"; the wire keeps
 the name it shipped with. How many they may hold is `benefits.oshi_slots(user)`
 — 1 for any signed-in account, 3 / 5 / 7 by tier (the free slot plus 2, 4 or
-6), and OSHI_SLOT_CAP for staff regardless of tier — and GET reports it as
+6), and OSHI_SLOT_CAP for staff and content creators regardless of tier — and GET reports it as
 `oshi_slots` so the page can draw that many tiles. It is a count the server
 has already resolved, not a tier order for the client to do arithmetic on.
 Staff get full oshi access on top of, not instead of, a real Patreon
@@ -128,6 +128,7 @@ from rest_framework.response import Response
 from calculatorapi import (
     benefits, gallery, gallery_moderation, notifications, public_identity, pvp_guide_editing,
 )
+from calculatorapi.save_only import save_only
 from calculatorapi.site_admin import access as site_admin_access
 from calculatorapi.views import notifications as notification_views
 from calculatorapi.models import (
@@ -269,7 +270,7 @@ class AccountPreferencesSerializer(serializers.ModelSerializer):
         return umas
 
     def update(self, instance, validated_data):
-        """Write the display name through the ModelSerializer, the oshis by hand.
+        """Write the account's own columns (save_only), then the oshis.
 
         Replace-all rather than a diff: the list is at most five long, the
         positions have to be renumbered from 0 anyway so that "the first" is
@@ -278,7 +279,7 @@ class AccountPreferencesSerializer(serializers.ModelSerializer):
         """
         umas = validated_data.pop("oshis", None)
         with transaction.atomic():
-            instance = super().update(instance, validated_data)
+            save_only(instance, validated_data)
             if umas is not None:
                 instance.oshis.all().delete()
                 UserOshi.objects.bulk_create(
@@ -414,7 +415,8 @@ def _account_summary(request):
     # One entitlement lookup feeds the supporter block, the slot count and the
     # picture, so the three can never disagree within one response.
     supporter = benefits.entitled_supporter(user)
-    slots = benefits.oshi_slots_for(supporter, is_staff=user.is_staff)
+    complimentary = benefits.is_complimentary(user)
+    slots = benefits.oshi_slots_for(supporter, complimentary=complimentary)
     oshis = public_identity.oshi_rows(user)
 
     return {
@@ -450,19 +452,23 @@ def _account_summary(request):
         # `oshis` keeps the exact picks, for the picker and the account page.
         "oshi_uma_ids": Uma.outfit_ids(row["id"] for row in oshis[:slots]),
         # Whether a costume variant may be ADDED. Resolved here like the slot
-        # count (supporter or staff), so the picker locks the right tiles
+        # count (supporter, creator or staff), so the picker locks the right tiles
         # without a second copy of the rule.
-        "oshi_variants": benefits.oshi_variants_for(supporter, is_staff=user.is_staff),
-        # Whether the ad script should show this account no ads (supporter or
-        # staff). The client adds a body class on true and Raptive's layout
+        "oshi_variants": benefits.oshi_variants_for(supporter, complimentary=complimentary),
+        # Whether the ad script should show this account no ads (supporter,
+        # creator or staff). The client adds a body class on true and Raptive's layout
         # honours it; nothing here changes what the API serves.
-        "ad_free": benefits.ad_free_for(supporter, is_staff=user.is_staff),
+        "ad_free": benefits.ad_free_for(supporter, complimentary=complimentary),
         # Whether features still in early access open for them (supporter,
-        # staff, or granted in the admin); the client knows which features
+        # creator, staff, or granted in the admin); the client knows which features
         # those are.
         "early_access": benefits.early_access_for(
-            supporter, is_staff=user.is_staff, granted=user.early_access
+            supporter, complimentary=complimentary, granted=user.early_access
         ),
+        # Whether staff marked them a content creator. Draws the label on
+        # their own Account page; what it opens is already in the fields
+        # above, and `supporter` below stays about the pledge alone.
+        "content_creator": user.content_creator,
         # Whether the PvP page offers this account the guide editor (staff
         # only: pvp_guide_editing.can_edit). The client draws the tab on it;
         # every write is checked again server side, so a spoofed flag opens

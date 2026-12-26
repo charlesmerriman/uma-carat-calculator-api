@@ -19,6 +19,7 @@ from rest_framework.test import APIClient
 from calculatorapi import benefits, gallery, gallery_moderation, gallery_ranking, public_identity
 from calculatorapi.models import (
     BlockedTerm,
+    CustomUser,
     GalleryComment,
     GalleryHiddenReason,
     GalleryPost,
@@ -238,9 +239,21 @@ class PosterBlockTests(GalleryFixture):
 
     def test_exactly_the_public_keys(self):
         block = public_identity.poster_block(self.person(SENIOR, display_name="Mooncake"))
-        self.assertEqual(set(block), {"display_name", "portrait", "portrait_layers", "tier_name", "gallery_style"})
+        self.assertEqual(set(block), {
+            "display_name", "portrait", "portrait_layers", "tier_name", "gallery_style", "creator"})
         self.assertEqual(block["display_name"], "Mooncake")
         self.assertEqual((block["tier_name"], block["gallery_style"]), (SENIOR, "ssr"))
+
+    def test_creator_is_the_accounts_own_switch(self):
+        """With or without a pledge, and whatever the tier's own switch says."""
+        self.assertIs(public_identity.poster_block(self.person(SENIOR))["creator"], False)
+        creator, paying = self.person(), self.person(CLASSIC)
+        CustomUser.objects.filter(pk__in=[creator.pk, paying.pk]).update(
+            content_creator=True, show_supporter_badge=False)
+        for user in CustomUser.objects.filter(pk__in=[creator.pk, paying.pk]):
+            block = public_identity.poster_block(user)
+            self.assertIs(block["creator"], True)
+            self.assertEqual((block["tier_name"], block["gallery_style"]), (None, None))
 
     def test_badge_off_hides_tier_and_look(self):
         user = self.person(CLASSIC)

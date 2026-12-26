@@ -71,6 +71,9 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
                       end and each rate-up card with its rarity and odds (see
                       extract_support_gachas). The import adds the SRs and Rs
                       to the site's banner with the same day and SSRs
+  gachas.json         global only: every banner the game has ever run, the paid
+                      one-time and guaranteed ticket ones included, by the
+                      game's id (see extract_gachas)
   characters.json     each character's two UI colours (see extract_characters).
                       Writing it also rewrites the API's merged copy,
                       calculatorapi/data/character_colours.json
@@ -218,10 +221,24 @@ FREE_REWARD_TYPES = {51: "card", 50: "uma"}
 TEXT_MAIN_STORY_CHAPTER = 93
 TEXT_MISSION_EVENT = 187
 TEXT_FAN_EVENT = 248
+# A gacha's own title ("Spotlight Pretty Derby Scout"), by gacha_data.id.
+TEXT_GACHA_NAME = 26
+# gacha_data.type -> what kind of banner it is, read off the Global client on
+# 2026-12-26: 3 the normal banners, 5 the paid ones each player can pull once,
+# 2 the guaranteed ticket scouts. 1 is the tutorial's, never written. A type
+# the game adds later comes out as "other", which is still a banner with a
+# title a player can keep a record of.
+GACHA_TUTORIAL = 1
+GACHA_KINDS = {3: "rate_up", 5: "paid_once", 2: "ticket"}
 STORY_EVENT_REPLAY_MISSIONS = 28
 # A main story part dated before this was in the game at launch (the client
 # dates parts 1 and 2 to 2017), so it carries no start of its own.
 LAUNCH_CUTOFF = datetime.datetime(2020, 1, 1, tzinfo=datetime.timezone.utc)
+# The gacha tables date the banners that were there from the start to 2021 and
+# 2023, before Global existed, and the ones with no end to 2050. Neither is a
+# real date, so extract_gachas writes none.
+GLOBAL_LAUNCH = datetime.datetime(2025, 6, 26, tzinfo=datetime.timezone.utc)
+NO_END = datetime.datetime(2049, 1, 1, tzinfo=datetime.timezone.utc)
 # mission_data's dates are text in the client's own clock: Global's starts read
 # 22:00:00, the UTC reset, and JP's read 12:00:00, noon in Japan.
 MISSION_TEXT_ZONE = {
@@ -1315,6 +1332,50 @@ def extract_support_gachas(conn):
     return gachas
 
 
+def extract_gachas(conn):
+    """
+    Every banner this client has run, by the game's own id: what a player's
+    pull history hangs off (models/game_gacha.py, notes/pull-history-plan.md).
+    Global only: JP's ids are the same, but its banners haven't run here.
+
+    `rate_ups` is every ★3 or SSR the banner marks as recommended, which is what
+    finds the site's banner. On a banner with no feature of its own (the
+    launch pool, the paid and ticket ones) the game marks the WHOLE ★3 pool,
+    up to 97 cards; `whole_pool` says so, and the import then features none.
+    """
+    if not (has_table(conn, "gacha_data") and has_table(conn, "gacha_available")):
+        return []
+    titles = text_map(conn, TEXT_GACHA_NAME)
+    rate_ups, pools = {}, {}
+    for row in conn.execute(
+        "SELECT gacha_id, card_id, recommend_order FROM gacha_available WHERE rarity = 3 ORDER BY gacha_id, card_id"
+    ):
+        gacha_id = int(row["gacha_id"])
+        pools[gacha_id] = pools.get(gacha_id, 0) + 1
+        if int(row["recommend_order"] or 0) > 0:
+            rate_ups.setdefault(gacha_id, []).append(int(row["card_id"]))
+    gachas = []
+    for row in conn.execute("SELECT * FROM gacha_data WHERE type != ? ORDER BY id", (GACHA_TUTORIAL,)):
+        gacha_id = int(row["id"])
+        start, end = _unix(row["start_date"]), _unix(row["end_date"])
+        cards = rate_ups.get(gacha_id, [])
+        gachas.append({
+            "id": gacha_id,
+            "kind": GACHA_KINDS.get(int(row["type"]), "other"),
+            "card_type": "support" if int(row["card_type"]) == 2 else "uma",
+            # Some titles are broken over two lines for the game's own banner.
+            "title": " ".join(titles.get(gacha_id, "").split()),
+            "start": start.isoformat() if start and start >= GLOBAL_LAUNCH else None,
+            "end": end.isoformat() if end and end < NO_END else None,
+            "once": bool(row["only_once_flag"]),
+            "pull_cost": int(row["cost_single"] or 0),
+            "daily_cost": int(row["daily_pay_cost"] or 0),
+            "rate_ups": cards,
+            "whole_pool": bool(cards) and len(cards) == pools[gacha_id],
+        })
+    return gachas
+
+
 # text_data categories that name Team Trials' rows. Each is keyed by the
 # row's own id: raw score 19 is "Nose", and text 141/19 is "Score obtained for
 # winning by a nose".
@@ -1560,6 +1621,8 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
                     if text.strip()
                 },
                 "sparks.json": extract_sparks(conn),
+                # Every banner Global has run, for the pull history.
+                "gachas.json": extract_gachas(conn),
                 "race_names.json": {
                     str(race_id): text
                     for race_id, text in sorted(text_map(conn, TEXT_RACE_INSTANCE).items())

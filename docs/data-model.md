@@ -407,7 +407,7 @@ live before a release must work on the database after it**, and a column leaves 
 | Release | Code | Database |
 |---|---|---|
 | Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`) |
-| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0199`) |
+| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0201`) |
 
 A column the live version uses to **find** rows takes one release more, before both: the code
 that finds them another way, still writing the old column.
@@ -440,8 +440,8 @@ attribute, and [api-reference.md](api-reference.md) for the route.
 
 A plain boolean (`0093`, 2026-10-15), ticked in the admin and nowhere else:
 `PATCH /account`'s serializer field list is the whitelist and does not carry it.
-It is the **third way into `benefits.early_access_for`**, beside a live pledge
-and `is_staff`, and it opens ONLY that: not the oshi ladder, not the gallery
+It is one of the **four ways into `benefits.early_access_for`**, beside a live pledge,
+`is_staff` and `content_creator` (below), and it opens ONLY that: not the oshi ladder, not the gallery
 look, not `ad_free`. It exists so a tester or a friend can
 try features still in early access without being made staff, which used to be
 the habit: staff can sign in to the admin, bypass every supporter ladder, and
@@ -449,6 +449,28 @@ are excluded from analytics. No end date: revoking it is unticking it, and the
 admin history says who did what when (the two bulk actions on the user
 changelist log through `log_change` for the same reason). Not personal data, so
 `purge_user_pii` leaves it alone.
+
+### `CustomUser.content_creator`: the paid features without a pledge
+
+A plain boolean (`0199`, 2026-12-26), set by staff on the Users page and nowhere else. With
+`is_staff` it is what `benefits.is_complimentary` answers, and that opens all four paid
+features: `ad_free`, early access, `OSHI_SLOT_CAP` favourites and costume variants. It opens
+nothing that says somebody pays: no tier name, no gallery look, no supporter-list row, and
+`supporter` on `GET /account` stays about the pledge. `public_identity` sends it as `creator`,
+for the label beside the name.
+
+- **It is not a copy of anything**, so it breaks no "entitlement is derived, never stored"
+  rule: Patreon owns the pledge, this site owns "we accepted this person as a creator". Never
+  model a creator as a `PatreonSupporter` row: the daily sync would switch it off, and the
+  home page and analytics would count it.
+- A field and not a Django group, because it is read on every request that asks about ads or
+  early access, and a group costs a query each time.
+- **`db_default`** because the code from before the column still creates accounts for a few
+  minutes of a deploy, with an INSERT that leaves it out.
+- **A player's own save never writes it back.** `PATCH /account` and the stats half of
+  `PATCH /calculator-data` write the columns they changed and nothing else
+  (`calculatorapi/save_only.py`), so a save in flight while staff remove the mark can't undo that.
+- `purge_user_pii` turns it off: staff know which person each creator is.
 
 ### `UserOshi` — favourite umas, the first of which is the picture
 
@@ -486,7 +508,7 @@ top rung of `benefits.OSHI_SLOT_LADDER` (asserted at import).
   *with an image* and *not the `(All)` placeholder* (`Uma.ALL_PLACEHOLDER_NAME`,
   exact match). **Costume variants** (`Uma.is_costume_variant`: a `(` in the
   name, `Special Week (Summer)`) are listed for everyone but may be *added*
-  only by a supporter on any paid tier or by staff (`benefits.oshi_variants`,
+  only by a supporter on any paid tier, a content creator or staff (`benefits.oshi_variants`,
   sent as `oshi_variants` on `/account` so the picker locks the tiles). Owner's
   call, 2026-10-07. Both checks are on what a save **adds**, like the slot
   check: a held variant survives a lapse and may still be kept or reordered.
@@ -1042,7 +1064,7 @@ would mix those anchors. The fields are duplicated rather than pulled into an ab
 The course columns are non-null, so "not announced yet" is encoded as a **sentinel**:
 `"TBD"`. The frontend translates it into a pending state rather than rendering it raw.
 The five `*_recommendation` int columns are gone (out of the models in `0186`, dropped in
-`0199`): the PvP guide's stat rows replaced them.
+`0201`): the PvP guide's stat rows replaced them.
 
 Both carry a nullable `course` FK to `RaceCourse` (below), `on_delete=PROTECT`, set by the
 admin's "Link courses". The typed course columns stay beside it until every event has a
@@ -1175,7 +1197,7 @@ erDiagram
   replaced `pvp_gate.py`, a hand-kept copy of the frontend's old rule (the rolling free
   guide, `PVP_OPEN_CM_NUMBER`). `PvpGuide.objects.published()` and
   `PUBLISHED_VISIBILITIES` are "out of draft", what the retired `is_published=True`
-  meant. `is_published` left the model in `0185` and its column went in `0199`.
+  meant. `is_published` left the model in `0185` and its column went in `0201`.
 - **`has_guide`, `guide_visibility`, `guide_tools_public`, `guide_under_construction`** on
   both race serializers are annotations over the guide
   (`views.pvp_guide.annotate_has_guide`). That is why `PvpGuide` is NOT in
@@ -1568,6 +1590,27 @@ when missing, never deleted. Checked 2026-10-27 against the owner's export: all 
 carry exactly one stat, one aptitude and one unique spark, and every id in it and in each
 lineage is in the table. Design: `notes/collection-redesign-plan.md`. `GET /team-trials/sparks`
 serves the whole table for typing a borrowed parent's sparks (`TeamTrialsPlannedParent.sparks`).
+
+### `GameGacha`: the game's own list of banners
+
+`models/game_gacha.py`, CONTENT and in `_IRRELEVANT_MODELS` (its own route, `GET /game-gachas`). One
+row per banner Global has run, keyed by the GAME's id: the normal ones, the paid ones each player can
+pull once (`paid_once`) and the guaranteed ticket scouts (`ticket`); a type the game adds later is
+`other` until it has a name. The last three have no site banner and shouldn't: a `BannerUma` or
+`BannerSupport` is a thing to plan. A player's pull history hangs off this table, so nothing deletes a
+row, and both links are `SET_NULL`.
+
+- **Filled by `import_game_data`** from `gachas.json` (`gacha_import.py`): `GAME_COLUMNS` are
+  overwritten on every deploy, a missing row is created, and `banner_uma` / `banner_support` are
+  filled only while both are blank, so an editor's link stays.
+- **The match**, for a normal banner: the site banner of its kind that starts on the same UTC day and
+  holds every card the game rates up, else the only one of its kind that day (reported). On 2026-12-26
+  that placed all 151 past site banners, 149 by their cards. `30130` and `30131` (July 13 to 16, 2025)
+  have no site banner. A linked banner that lacks a card the game rates up is reported on every run.
+- `starts_at` is blank where the game's date is before launch, `ends_at` where it is 2050. `featured`
+  is game ids, and empty when the banner marks its whole ★3 pool.
+- An editor can add a banner by hand before a release's game file knows it; the import takes it over
+  by its id. On a row that exists only the two links can be edited.
 
 ### `OwnedUma` / `OwnedSupportCard`: what a player owns
 
@@ -2614,6 +2657,7 @@ are from early extracts; `meta.json` has the current ones for the files it count
 | group card members | `support_card_group` | one row per (`support_card_id`, `chara_id`): every uma a group card stands for. `support_card_data.chara_id` files the card under just one of them (Team Sirius under Special Week). Written as names (`text_data` category 6), because the team builder's deck rules match cards to umas by name |
 | support card hints | `single_mode_hint_gain` (2063) | **keyed per card by `support_card_id`**, not by the card's `skill_set_id` (several cards of one character share that as `hint_id`, with different rows each). `hint_gain_type` 0 rows are skills (`hint_value_1`); type 1 are stat hints, skipped. The cards with none are friend, group and Haru Urara cards |
 | support card text | `text_data` cat 75 (full), 76 (title), 77 (character) | |
+| the game's banners | `gacha_data` (187), `gacha_available`, titles in `text_data` cat 26 | `type` 1 tutorial (left out), 2 guaranteed ticket, 3 normal, 5 paid once; `card_type` 1 uma, 2 support; `recommend_order` above 0 marks a rate-up, which on a banner with no feature is the whole ★3 pool. Written to `gachas.json`, global only |
 | sparks | `succession_factor` (1,205), names in `text_data` cat 147 | keyed by `factor_id`, which a veteran's export uses. `rarity` is the stars (1..3); `factor_type` the kind: 1 stat (blue), 2 aptitude (pink), 3 unique (green), 4 skill, 5 race, 6 scenario, 7 carnival. Written to `sparks.json`, global only |
 
 What the ids encode, which the import asserts on: an outfit id `100101` is character
@@ -2936,7 +2980,7 @@ name nor un-publish one. **This is the rule that makes the unattended daily sync
 safe**: without it, an automated job would put a stranger's legal name on the home
 page at 06:17 UTC with nobody watching. (Before 2026-12-11 an editor's
 "Show name publicly" tick, `is_public`, did this job. Migration `0184` took it out
-of the model and `0199` dropped the column, ticks included.)
+of the model and `0201` dropped the column, ticks included.)
 
 **`patron_since` is filled, never overwritten.** Only the API supplies it; a date
 an editor corrected by hand survives every later sync.

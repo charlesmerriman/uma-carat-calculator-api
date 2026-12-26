@@ -18,6 +18,8 @@ WHAT A BLOCK HOLDS, AND WHY NOTHING ELSE
                    null: the same picture, drawn in layers where it is framed
     tier_name      their Patreon tier's NAME, or null
     gallery_style  the look key (benefits.GALLERY_STYLE_LADDER), or null
+    creator        whether staff marked them a content creator, for the label
+                   beside the name
 
 A profile card adds the rest of their favorites (favorite_umas): choosing them
 is the person's own, and the Privacy Policy and the post dialog both say so.
@@ -28,7 +30,8 @@ PatreonSupporterSerializer's explicit fields play for the supporter email.
 
 `tier_name` and `gallery_style` are both null when the person turned
 `show_supporter_badge` off, and both null without a live pledge (a lapse
-takes them away on the next request, like every benefit).
+takes them away on the next request, like every benefit). `creator` has
+nothing to do with either: it is the account's own switch, set by staff.
 
 THE SECOND PUBLIC PLACE: THE SUPPORTER LIST, CHAMPION CLASS ONLY
 -----------------------------------------------------------------
@@ -142,12 +145,13 @@ def _tier_fields(user, supporter):
 
 
 def _block(user, supporter, oshis):
-    slots = benefits.oshi_slots_for(supporter, is_staff=user.is_staff)
+    slots = benefits.oshi_slots_for(supporter, complimentary=benefits.is_complimentary(user))
     return {
         "display_name": user.display_name,
         "portrait": current_avatar_url(oshis, slots),
         "portrait_layers": current_avatar_layers(oshis, slots),
         **_tier_fields(user, supporter),
+        "creator": user.content_creator,
     }
 
 

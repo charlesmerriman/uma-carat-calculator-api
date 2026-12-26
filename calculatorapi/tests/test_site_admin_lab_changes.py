@@ -12,10 +12,12 @@ from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from calculatorapi import free_card_event_import, game_data_values, public_payload_cache, story_event_import
+from calculatorapi import (
+    free_card_event_import, gacha_import, game_data_values, public_payload_cache, story_event_import,
+)
 from calculatorapi.management.commands.import_game_data import skill_values, support_values
 from calculatorapi.models import (
-    AdminChange, BannerTimeline, CalculationConstants, ClubRank, Skill, StoryEvent, SupportCard, Uma,
+    AdminChange, BannerTimeline, CalculationConstants, ClubRank, GameGacha, Skill, StoryEvent, SupportCard, Uma,
 )
 from calculatorapi.site_admin import lab, lab_changes
 from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
@@ -385,6 +387,7 @@ class ImportOwnedTests(LabChangesTestCase):
         listed = {
             **lab.IMPORT_OWNED,
             StoryEvent: (*story_event_import.GAME_COLUMNS, *free_card_event_import.GAME_COLUMNS),
+            GameGacha: gacha_import.GAME_COLUMNS,
         }
         for model, names in listed.items():
             columns = {field.name for field in model._meta.concrete_fields}  # pylint: disable=protected-access
@@ -405,6 +408,11 @@ class ImportOwnedTests(LabChangesTestCase):
     def test_the_skill_list_holds_what_the_import_writes(self):
         for skill in self.snapshot("skills")[:20]:
             self.assertLessEqual(set(skill_values(skill, {skill["id"]: "detail"})), set(lab.SKILL_IMPORT_COLUMNS))
+
+    def test_the_game_banner_list_is_what_the_import_writes(self):
+        for gacha in self.snapshot("gachas"):
+            self.assertEqual(set(gacha_import.game_values(gacha)), set(gacha_import.GAME_COLUMNS))
+        self.assertEqual(lab.import_owned(GameGacha, GameGacha(id=30154)), gacha_import.GAME_COLUMNS)
 
     def test_only_a_record_the_import_matches_is_owned(self):
         matched = Uma(name="A", game_id=100101)

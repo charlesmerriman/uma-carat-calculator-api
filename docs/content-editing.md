@@ -571,6 +571,23 @@ so a change you make to either by hand on somebody Patreon lists is put back the
 day. Don't delete the row of someone whose pledge ended: keeping it means that if they
 come back you still have their details, instead of starting over.
 
+### Content creators
+
+Somebody who makes videos or streams about the game can ask to be marked as a content
+creator. They get no ads, every supporter feature, and a **Content Creator** label beside
+their name. They don't have to pledge, and they don't join the supporter list.
+
+1. **Check the channel**: at least 1,000 YouTube subscribers, or a Twitch Partner.
+2. **Check that it's theirs.** Their Discord profile shows the channel as a connection, or
+   they put a word you choose in the channel's description for a minute.
+3. Ask for the username on their Account page. It looks like `user_a3f9c1`.
+4. In the admin site open **Users**, search for that username, tick the row and run
+   **Mark as content creator**.
+
+**Remove content creator** takes it all away again. Anyone who pays on Patreon as well keeps
+what their pledge gives. To see every creator, use the **content creator** filter on the
+right of the Users list.
+
 ### Importing the monthly CSV
 
 You rarely need this. To refresh the list without waiting for the daily one, press

@@ -6,7 +6,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.admin.models import LogEntry
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import connection
@@ -318,6 +318,79 @@ class EarlyAccessAdminTests(CalculatorTestCase):
         self.testers[1].refresh_from_db()
         self.assertFalse(self.testers[0].early_access)
         self.assertTrue(self.testers[1].early_access)
+
+    def test_an_account_that_may_only_view_users_cannot_run_the_actions(self):
+        """A list action needs the change permission, like the form does.
+        Django draws the list for anyone who may view it, and runs an action
+        that names no permission for them too."""
+        viewer = make_user('viewer', is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(codename='view_customuser'))
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.get(self.changelist).status_code, 200)
+
+        self._run('grant_early_access', self.testers[:1])
+        self.testers[0].refresh_from_db()
+        self.assertFalse(self.testers[0].early_access)
+
+        self.testers[1].early_access = True
+        self.testers[1].save(update_fields=['early_access'])
+        self._run('revoke_early_access', self.testers[1:])
+        self.testers[1].refresh_from_db()
+        self.assertTrue(self.testers[1].early_access)
+
+
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class ContentCreatorAdminTests(CalculatorTestCase):
+    """The content creator switch: on the user form, as a filter, and as two
+    list actions that leave a history row each."""
+
+    def setUp(self):
+        self.superuser = CustomUser.objects.create_superuser(username='root', password='x')
+        self.client.force_login(self.superuser)
+        self.people = [make_user('user_creator1'), make_user('user_creator2')]
+        self.changelist = reverse('admin:calculatorapi_customuser_changelist')
+
+    def _run(self, action, users):
+        return self.client.post(
+            self.changelist, {'action': action, '_selected_action': [u.pk for u in users]}, follow=True)
+
+    def _marked(self):
+        return set(CustomUser.objects.filter(content_creator=True).values_list('username', flat=True))
+
+    def test_the_form_and_the_filter(self):
+        res = self.client.get(reverse('admin:calculatorapi_customuser_change', args=[self.people[0].pk]))
+        self.assertContains(res, 'name="content_creator"')
+        CustomUser.objects.filter(pk=self.people[0].pk).update(content_creator=True)
+        res = self.client.get(self.changelist, {'content_creator__exact': '1'})
+        self.assertContains(res, 'user_creator1')
+        self.assertNotContains(res, 'user_creator2')
+
+    def test_the_actions_flip_the_switch_and_write_history(self):
+        res = self._run('mark_content_creator', self.people)
+        self.assertContains(res, 'Turned on content creator for 2 account(s).')
+        self.assertEqual(self._marked(), {'user_creator1', 'user_creator2'})
+        res = self._run('remove_content_creator', self.people[:1])
+        self.assertContains(res, 'Turned off content creator for 1 account(s).')
+        self.assertEqual(self._marked(), {'user_creator2'})
+        notes = [row.get_change_message() for row in LogEntry.objects.order_by('pk')]
+        self.assertEqual(notes, ['Turned on content creator.'] * 2 + ['Turned off content creator.'])
+
+    def test_marking_someone_makes_them_nothing_else(self):
+        """No admin login, no permission, no early-access grant left behind."""
+        self._run('mark_content_creator', self.people[:1])
+        person = CustomUser.objects.get(pk=self.people[0].pk)
+        self.assertFalse(person.is_staff or person.is_superuser or person.early_access)
+        self.assertFalse(person.groups.exists() or person.user_permissions.exists())
+
+    def test_an_account_that_may_only_view_users_cannot_run_them(self):
+        viewer = make_user('viewer', is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(codename='view_customuser'))
+        self.client.force_login(viewer)
+        self._run('mark_content_creator', self.people[:1])
+        self.assertEqual(self._marked(), set())
+        CustomUser.objects.filter(pk=self.people[1].pk).update(content_creator=True)
+        self._run('remove_content_creator', self.people[1:])
+        self.assertEqual(self._marked(), {'user_creator2'})
 
 
 class ImageLibraryTests(CalculatorTestCase):

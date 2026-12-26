@@ -27,7 +27,7 @@ class Migration(migrations.Migration):
     atomic = False
 
     dependencies = [
-        ("calculatorapi", "0198_balances_at"),
+        ("calculatorapi", "0200_game_gacha"),
     ]
 
     operations = [

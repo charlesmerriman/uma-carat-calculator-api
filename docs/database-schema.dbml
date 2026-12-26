@@ -69,6 +69,7 @@ Table calculatorapi_customuser as CustomUser {
   notifications_seen_at "timestamp with time zone" [null, note: 'When they last opened the bell. NULL = since date_joined.']
   publishing_blocked boolean [not null, note: 'Django default: False. Stops this account posting, commenting, voting or reporting in the gallery, and hides what it already posted until unblocked.']
   early_access boolean [not null, note: 'Django default: False. Opens features still in early access to this account, as a live pledge or staff would. Nothing else a supporter gets.']
+  content_creator boolean [not null, default: false, note: 'Django default: False, and a database default. Set by staff. Every paid feature with no pledge, and the Content Creator label. Turned off by purge_user_pii.']
 
   indexes {
     club_rank_id
@@ -77,7 +78,7 @@ Table calculatorapi_customuser as CustomUser {
     league_of_heroes_rank_id
   }
 
-  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE (LOWER("display_name")) WHERE NOT ("display_name" = \'\').'
+  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE (LOWER("display_name")) WHERE NOT ("display_name" = \'\').'
 }
 
 Table calculatorapi_socialaccount as SocialAccount {
@@ -441,6 +442,32 @@ Table calculatorapi_bannersupport as BannerSupport {
   }
 
   Note: 'Django model: calculatorapi.BannerSupport. Source: calculatorapi/models/banner_support.py.'
+}
+
+Table calculatorapi_gamegacha as GameGacha {
+  id integer [pk, not null, check: `"id" >= 0`, note: 'The game\'s own banner id.']
+  card_type varchar(8) [not null, note: 'Django choices: uma (Uma); support (Support card).']
+  kind varchar(16) [not null, note: 'Django default: rate_up. Django choices: rate_up (Banner); paid_once (Paid, once per player); ticket (Guaranteed ticket); other (Other).']
+  title varchar(255) [not null, note: 'Django default: "".']
+  starts_at "timestamp with time zone" [null, note: 'NULL: there from launch.']
+  ends_at "timestamp with time zone" [null, note: 'NULL: no end.']
+  once_only boolean [not null, note: 'Django default: False.']
+  pull_cost smallint [not null, check: `"pull_cost" >= 0`, note: 'Django default: 150.']
+  daily_cost smallint [not null, check: `"daily_cost" >= 0`, note: 'Django default: 50.']
+  featured jsonb [not null, note: 'Django default: []. Game ids of the featured cards.']
+  banner_uma_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  banner_support_id bigint [null, note: 'Django on_delete: SET_NULL.']
+
+  indexes {
+    banner_uma_id
+    banner_support_id
+  }
+
+  checks {
+    `"banner_uma_id" IS NULL OR "banner_support_id" IS NULL` [name: 'game_gacha_at_most_one_banner']
+  }
+
+  Note: 'Django model: calculatorapi.GameGacha. Source: calculatorapi/models/game_gacha.py.'
 }
 
 Table calculatorapi_bannerstepup as BannerStepUp {
@@ -2284,6 +2311,8 @@ Ref: UserStepUpSelection.support_id > SupportCard.id
 Ref: CustomUser.id - Token.user_id
 Ref: BannerUma.banner_timeline_id > BannerTimeline.id
 Ref: BannerSupport.banner_timeline_id > BannerTimeline.id
+Ref: GameGacha.banner_uma_id > BannerUma.id
+Ref: GameGacha.banner_support_id > BannerSupport.id
 Ref: BannerStepUp.banner_timeline_id > BannerTimeline.id
 Ref: BannerStepUp.anniversary_event_id > AnniversaryEvent.id
 Ref: UmasOnUmaBanner.banner_uma_id > BannerUma.id
@@ -2475,6 +2504,7 @@ TableGroup Banners_and_Cards {
   BannerUma
   BannerSupport
   BannerStepUp
+  GameGacha
   Uma
   SupportCard
   UmasOnUmaBanner

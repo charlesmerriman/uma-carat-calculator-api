@@ -43,10 +43,10 @@ from datetime import timedelta
 
 from django.db import models
 
-from .. import free_card_event_import, game_data_values, predictions, story_event_import
+from .. import free_card_event_import, gacha_import, game_data_values, predictions, story_event_import
 from ..models import (
-    AdminChange, BannerTimeline, CalculationConstants, ChampionsMeeting, EventKind, LeagueOfHeroes, Skill,
-    StoryEvent, SupportCard, Uma,
+    AdminChange, BannerTimeline, CalculationConstants, ChampionsMeeting, EventKind, GameGacha,
+    LeagueOfHeroes, Skill, StoryEvent, SupportCard, Uma,
 )
 from . import access, codec, engine, registry, tiers
 
@@ -465,6 +465,8 @@ IMPORT_OWNED = {Uma: UMA_IMPORT_COLUMNS, SupportCard: CARD_IMPORT_COLUMNS, Skill
 def import_owned(model, record):
     """The columns of `record` the deploy's import rewrites, or None when it
     leaves the record alone (no game id: the import matches on it)."""
+    if model is GameGacha:  # its key IS the game's id
+        return gacha_import.GAME_COLUMNS
     if getattr(record, "game_id", None) is None:
         return None
     if model is StoryEvent:

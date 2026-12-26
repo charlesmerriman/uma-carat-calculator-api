@@ -5,6 +5,7 @@ from rest_framework import serializers
 from calculatorapi.models import CustomUser as User
 from calculatorapi.models import ClubRank, TeamTrialsRank, ChampionsMeetingRank, LeagueOfHeroesRank
 from calculatorapi.ledger import KIND_CHAMPIONS_MEETING, KIND_LEAGUE_OF_HEROES
+from calculatorapi.save_only import save_only
 
 # The keys GameStats.skipped_race_events accepts: the ledger's race row kinds,
 # so the client can match a skip to a ledger row without translating names.
@@ -93,6 +94,10 @@ class UserStatsSerializer(GameStatsSerializer):
 
     class Meta(GameStatsSerializer.Meta):
         model = User
+
+    def update(self, instance, validated_data):
+        """The stats alone: this row also holds what staff set."""
+        return save_only(instance, validated_data)
 
 
 # Public sign-up was removed when ordinary accounts moved to Google/Discord

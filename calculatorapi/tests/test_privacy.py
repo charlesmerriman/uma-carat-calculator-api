@@ -44,6 +44,17 @@ class PurgeUserPiiTests(CalculatorTestCase):
         self.assertEqual(self.user.first_name, '')
         self.assertEqual(self.user.last_name, '')
 
+    def test_purge_turns_off_the_content_creator_mark(self):
+        """Staff know who each creator is, so the mark says whose account it is."""
+        CustomUser.objects.filter(pk=self.user.pk).update(content_creator=True)
+        output = self._run(dry_run=True)
+        self.assertRegex(output, r"marked content creator: +1")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.content_creator)
+        self._run()
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.content_creator)
+
     def test_purge_makes_password_unusable(self):
         self._run()
         self.user.refresh_from_db()
