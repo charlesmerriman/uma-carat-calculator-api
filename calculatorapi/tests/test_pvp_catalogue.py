@@ -186,6 +186,14 @@ class CatalogueTests(CalculatorTestCase):  # pylint: disable=too-many-public-met
         jp_card = next(card for card in body["support_cards"] if card["name"] == "JP Card")
         self.assertEqual(jp_card["skills"], [])
 
+    def test_a_skill_says_whether_it_is_out_or_only_announced(self):
+        """The course map's skill search offers only what is out on Global."""
+        make_skill("Soon", 200051, availability="announced")
+        self.assertEqual(
+            {skill["name"]: skill["availability"] for skill in self.fetch()["skills"]},
+            {"Groundwork": "global", "Soon": "announced"},
+        )
+
     def test_skills_not_on_global_are_left_out_with_their_links(self):
         body = self.fetch()
         self.assertEqual([skill["name"] for skill in body["skills"]], ["Groundwork"])

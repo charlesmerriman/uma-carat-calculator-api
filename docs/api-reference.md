@@ -1587,7 +1587,7 @@ the Team Trials page draws it, in place of its drawn ring, so this is the one ro
                      "skills": [{"skill": 88, "source": "hint"}]}],
   "skills": [{"id": 88, "name": "Groundwork", "description": "string", "image": "url | null",
               "rarity": 1, "tier": 1, "group_id": 2001, "cost": 120,
-              "game_id": 200061, "version": "○ white",
+              "game_id": 200061, "version": "○ white", "availability": "global",
               "other_names": ["Ground Work", "下準備"]}] }
 ```
 
@@ -1617,7 +1617,9 @@ with art. `released_at` is `SupportCard.global_release_at`, null for a card not 
 Collection's and the Encyclopedia's Release date sorts read it, and selectors never do. A card's
 `character_id` is the game's 4-digit character (null when unknown), the same number an uma's
 `game_id` starts with; the Encyclopedia's search matches it. `skills` holds skills on global only, and a uma's or card's skill link to any
-other skill is left out. Aptitudes are 1..8 = G..S, `null` when not imported. A uma's
+other skill is left out. Each says so in `availability`: `global`, or `announced` for one coming to
+Global and not out yet (guides for upcoming events name those), which the course map's skill search
+leaves out. Aptitudes are 1..8 = G..S, `null` when not imported. A uma's
 `source` is `unique` / `innate` / `awakening` / `evolved` (`level` means different things
 per source, `models/uma_skill.py`); a card's is `hint` / `event`. `on_global` (umas and cards): out
 on Global right now, by `global_release.py`: a confirmed global banner has started, or the game's
