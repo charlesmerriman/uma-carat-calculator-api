@@ -206,13 +206,15 @@ class SummaryRouteTests(CalculatorTestCase):
         row.pulls_already_made = 17
         row.free_pulls_left = 50
         row.daily_pulls_to_use = 18
+        row.count_to = "start"
         row.save()
         _share(self.plan)
         shown = self._get().data["rows"][0]
         self.assertNotIn("pulls_already_made", shown)
         self.assertNotIn("free_pulls_left", shown)
-        # The daily limit is a choice, so it does show.
+        # The daily limit and the date counted to are choices, so they do show.
         self.assertEqual(shown["daily_pulls_to_use"], 18)
+        self.assertEqual(shown["count_to"], "start")
 
     def test_a_step_up_row_counts_steps_not_pulls(self):
         """number_of_pulls carries STEPS on a step-up row; the totals keep them apart."""
@@ -318,7 +320,7 @@ class GuestCopyTests(CalculatorTestCase):
             set(row),
             {"number_of_pulls", "reserved_copies", "primary_card", "second_card",
              "primary_target", "tickets_to_use", "paid_carat_use",
-             "daily_pulls_to_use", "excluded_from_projection",
+             "daily_pulls_to_use", "count_to", "excluded_from_projection",
              "banner_uma", "banner_support", "banner_step_up"},
         )
         # Never the sharer's own pull history or free pulls.

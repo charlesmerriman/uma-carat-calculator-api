@@ -566,6 +566,7 @@ value), and each one's unset value is the behaviour from before it existed:
 | `pulls_already_made` | 0..9999, default 0 | Pulls already made on this live banner. Cost nothing; they move the 200-pull exchange for the odds. Blanked when a plan is copied to another account, and never sent in a guest copy. |
 | `free_pulls_left` | `null` or 0..9999 | How many of the banner's free pulls the player still has. `null` = all of them, 0 = none. Ignored on a step-up row. Blanked (to `null`) when a plan is copied to another account, and never sent in a guest copy or a shared plan. |
 | `daily_pulls_to_use` | `null` or 0..9999 | At most this many daily paid pulls on the row. `null` = one for each day of the banner. Ignored on a step-up row. |
+| `count_to` | `null`, `"start"`, `"free_pulls"` | The date the row's carats and tickets are estimated for: the banner's start, or when its last free pulls are handed out. `null` = the banner's end. `"free_pulls"` reads as the end on a banner with no free pulls (every step-up). |
 | `excluded_from_projection` | boolean, default `false` | The row spends nothing (and leaves the shared-plan totals), but stays in the plan. |
 
 For a planned purchase, **at most one** of `target_uma` / `target_support` may be set, it
@@ -759,7 +760,7 @@ on the device. The source's `copy_count` goes up by one.
   "user_planned_banner_data": [
     { "number_of_pulls": 40, "reserved_copies": 1, "note": "pity here",
       "primary_card": null, "second_card": null, "primary_target": null,
-      "tickets_to_use": null, "paid_carat_use": null, "daily_pulls_to_use": null,
+      "tickets_to_use": null, "paid_carat_use": null, "daily_pulls_to_use": null, "count_to": null,
       "excluded_from_projection": false,
       "banner_uma": 31, "banner_support": null, "banner_step_up": null }
   ],
@@ -2875,6 +2876,7 @@ On GET, `banner_uma`, `banner_support` and `banner_step_up` are expanded to nest
   "pulls_already_made": 0,
   "free_pulls_left": null,
   "daily_pulls_to_use": null,
+  "count_to": null,
   "excluded_from_projection": false,
   "banner_uma": { ... BannerUma object ... },
   "banner_support": null,

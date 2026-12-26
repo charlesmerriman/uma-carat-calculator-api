@@ -449,6 +449,7 @@ def copy_plan(source, *, owner, name, carry_notes=None):
                     tickets_to_use=row.tickets_to_use,
                     paid_carat_use=row.paid_carat_use,
                     daily_pulls_to_use=row.daily_pulls_to_use,
+                    count_to=row.count_to,
                     excluded_from_projection=row.excluded_from_projection,
                     # Facts about the AUTHOR'S game account (pulls they made,
                     # free pulls they have left), so they stay within one
@@ -508,7 +509,8 @@ def copy_shared_plan(source, *, owner, name):
 # a side here, in copy_plan and in that serializer (backend-models.md).
 _SNAPSHOT_ROW_FIELDS = (
     "number_of_pulls", "reserved_copies", "primary_card", "second_card", "primary_target",
-    "tickets_to_use", "paid_carat_use", "daily_pulls_to_use", "excluded_from_projection",
+    "tickets_to_use", "paid_carat_use", "daily_pulls_to_use", "count_to",
+    "excluded_from_projection",
 )
 
 

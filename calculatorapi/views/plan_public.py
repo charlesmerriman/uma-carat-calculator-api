@@ -112,6 +112,7 @@ class SharedPlannedBannerSerializer(serializers.ModelSerializer):
             "tickets_to_use",
             "paid_carat_use",
             "daily_pulls_to_use",
+            "count_to",
             "excluded_from_projection",
             "banner_uma",
             "banner_support",

@@ -98,6 +98,7 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
             "pulls_already_made",
             "free_pulls_left",
             "daily_pulls_to_use",
+            "count_to",
             "excluded_from_projection",
             "banner_uma",
             "banner_support",

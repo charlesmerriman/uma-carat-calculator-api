@@ -605,6 +605,11 @@ none) is a fact, so it follows `pulls_already_made`: blanked to null across acco
 in a shared plan or a post. `daily_pulls_to_use` (at most this many daily paid pulls; null =
 one per day of the banner) is a choice and copies everywhere, like `tickets_to_use`.
 
+Migration `0197` adds `count_to` (nullable `start`/`free_pulls`): the date the row's carats
+and tickets are estimated for. Null is the banner's end, what every row did before. A choice,
+so it copies everywhere and goes on shared plans and posts; a post from before it has no such
+key and reads as the end.
+
 Accepted consequence: purchases are shared by every plan that reads the same stats block.
 A pack planned to fund a step-up in one plan still credits its carats while another plan
 on the same block is open. Since 2026-09-24 a plan with its own `IncomeProfile` reads that

@@ -517,6 +517,20 @@ class CopyTests(PlanGalleryFixture):
         self.assertEqual(
             [(row.free_pulls_left, row.daily_pulls_to_use) for row in rows], [(None, 18), (None, None), (None, 18)])
 
+    def test_the_date_counted_to_is_posted_and_copied(self):
+        author, copier = self.member(), self.member()
+        plan = self.plan(author)
+        plan.banners.update(count_to="start")
+        post = self.publish(author, plan)
+        self.assertEqual(post.plan_snapshot["rows"][0]["count_to"], "start")
+        # A post from before the field has no such key, and copies as the end.
+        del post.plan_snapshot["rows"][1]["count_to"]
+        post.save(update_fields=["plan_snapshot"])
+        response = self.client_for(copier).post(
+            f"/plan-gallery/posts/{post.public_id}/copy", {"name": "Borrowed"}, format="json")
+        rows = Plan.objects.get(id=response.data["plan"]["id"]).banners.order_by("id")
+        self.assertEqual([row.count_to for row in rows], ["start", None, "start"])
+
     def test_the_authors_own_copy_is_not_counted(self):
         self.client_for(self.author).post(self.url, {"name": "Again"}, format="json")
         self.post_row.refresh_from_db()

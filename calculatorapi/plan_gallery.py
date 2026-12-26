@@ -20,7 +20,7 @@ WHAT A POST FREEZES
 -------------------
 snapshot_from_plan(): the plan's rows through SharedPlannedBannerSerializer,
 the share link's own whitelist (catalogue ids and the row's choices,
-daily_pulls_to_use among them; never pulls_already_made or free_pulls_left,
+daily_pulls_to_use and count_to among them; never pulls_already_made or free_pulls_left,
 never an id of the plan or the person), with `note` only when the author
 ticked "Include my notes". Plus, per row, the banner's end date when it was
 posted (`ends`), so a row can show the banners still ahead without working

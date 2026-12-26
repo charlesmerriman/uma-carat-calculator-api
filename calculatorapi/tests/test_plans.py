@@ -221,14 +221,15 @@ class CopyPlanTests(CalculatorTestCase):
         self.source.banners.filter(banner_uma=self.uma_banner).update(
             tickets_to_use=3, paid_carat_use="discount",
             excluded_from_projection=True, pulls_already_made=120,
-            free_pulls_left=50, daily_pulls_to_use=18)
+            free_pulls_left=50, daily_pulls_to_use=18, count_to="start")
 
         duplicate = plans.copy_plan(self.source, owner=self.user, name="Copy")
         row = duplicate.banners.get(banner_uma=self.uma_banner)
         self.assertEqual(
             (row.tickets_to_use, row.paid_carat_use, row.excluded_from_projection,
-             row.pulls_already_made, row.free_pulls_left, row.daily_pulls_to_use),
-            (3, "discount", True, 120, 50, 18),
+             row.pulls_already_made, row.free_pulls_left, row.daily_pulls_to_use,
+             row.count_to),
+            (3, "discount", True, 120, 50, 18, "start"),
         )
 
         taker = make_user(username="options-taker")
@@ -236,8 +237,8 @@ class CopyPlanTests(CalculatorTestCase):
             banner_uma=self.uma_banner)
         self.assertEqual(
             (row.tickets_to_use, row.paid_carat_use, row.excluded_from_projection,
-             row.daily_pulls_to_use),
-            (3, "discount", True, 18),
+             row.daily_pulls_to_use, row.count_to),
+            (3, "discount", True, 18, "start"),
         )
         self.assertEqual(row.pulls_already_made, 0)
         # None, not 0: the copier has every free pull, not none of them.

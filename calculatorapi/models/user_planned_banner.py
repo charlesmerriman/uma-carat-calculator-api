@@ -132,10 +132,26 @@ class UserPlannedBanner(models.Model):
     #   tickets_to_use, so it travels with every copy. Ignored on a step-up.
     daily_pulls_to_use = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    # count_to: the date the row's carats and tickets are estimated for. NULL =
+    #   the banner's end, what every row did before it existed; "start" = the
+    #   moment the banner opens; "free_pulls" = when its last free pulls are
+    #   handed out. A CHOICE, like tickets_to_use, so it travels with every
+    #   copy. The client reads "free_pulls" as the end on a banner with no free
+    #   pulls, a step-up included.
+    COUNT_TO_START = "start"
+    COUNT_TO_FREE_PULLS = "free_pulls"
+    COUNT_TO_CHOICES = [
+        (COUNT_TO_START, "The banner's start"),
+        (COUNT_TO_FREE_PULLS, "The end of its free pulls"),
+    ]
+    count_to = models.CharField(
+        max_length=10, choices=COUNT_TO_CHOICES, null=True, blank=True
+    )
+
     # excluded_from_projection: the row stays in the plan (greyed) but spends
     #   nothing, so a "maybe" banner can be weighed without deleting it. Income
-    #   is unaffected either way: it is a pure function of each banner's end
-    #   date, never of the rows around it.
+    #   is unaffected either way: it is a pure function of the one date each
+    #   row is counted to, never of the rows around it.
     excluded_from_projection = models.BooleanField(default=False)
 
     class Meta:
