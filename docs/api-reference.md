@@ -1967,20 +1967,26 @@ auto-save is idempotent; every query is scoped to the caller.
 | `GET /pvp-runs` | | every run the caller logged in every event, grouped by event (the Collection's CM history); each run names its `kind` and `event` |
 | `GET /pvp-runs/<kind>/<event_id>` | | every run the caller logged for the event, days first, then the final |
 | `PUT /pvp-runs/<kind>/<event_id>/day/<d>/ticket/<t>` | `{runners?, races?, note?, skipped?, team?}` | the run. Creates it on the first save; replaces its runners and races after. `team`: the caller's team it was filled from; left out keeps the link, `null` drops it |
-| `PUT /pvp-runs/<kind>/<event_id>/final` | `{runners?, races?, finals_league?, finals_group?, placement?, note?}` | the run. `finals_league`: `graded` / `open`, a Champions Meeting only; left out keeps what is stored, `""` clears it. On LoH this is the Top 96: `{runners?, placement?, note?}`, no races |
-| `DELETE` either path | | `204`, also when nothing was logged there |
+| `PUT /pvp-runs/<kind>/<event_id>/final` | `{runners?, races?, finals_league?, round_two_group?, missed_finals?, finals_group?, placement?, note?}` | the run. `finals_league` (`graded` / `open`), `round_two_group` (`A` / `B`) and `missed_finals`: a Champions Meeting only; left out keeps what is stored, `""` (or `false`) clears it. On LoH this is the Top 96: `{runners?, placement?, note?}`, no races |
+| `DELETE` either path | | `204`, also when nothing was logged there. A final that holds a league, a Round 2 group or a missed Finals keeps those and loses the rest |
 | `PUT /pvp-runs/<kind>/<event_id>/slots` | `{slots: [{stage, day?, ticket?, run}]}` | the event's runs afterwards, as the `GET` returns them. Writes or clears many slots, all or nothing (below) |
 
 A run, out (a `PUT` body is the part the URL does not already say):
 
 ```json
 { "kind": "cm", "event": 21, "stage": "day", "day": 1, "ticket": 2,
-  "finals_league": "", "finals_group": "", "placement": null, "note": "", "skipped": false, "team": 7,
+  "finals_league": "", "round_two_group": "", "missed_finals": false,
+  "finals_group": "", "placement": null, "note": "", "skipped": false, "team": 7,
   "runners": [{"position": 0, "uma": 41, "style": "front", "is_debuffer": false, "trained_uma": null}],
   "races": [{"race": 1, "winner": 0, "places": [{"position": 0, "place": 1, "loss_reason": ""}], "lost_to": null, "lost_to_style": ""},
             {"race": 2, "winner": null, "places": [], "lost_to": 61, "lost_to_style": ""}],
   "updated_at": "ISO8601" }
 ```
+
+`finals_league`, `round_two_group` and `missed_finals` ("did not qualify") are about the whole
+Champions Meeting and live on its final, so a player can answer them on Day 1: the first two
+don't count as logged (the final still follows its team), a missed Finals does. A missed Finals
+with a race, a group or a placement is a `400`.
 
 A runner's `trained_uma` is the veteran that ran, under the same rule as a team member's.
 `is_debuffer` (left out = no) is copied from the team like the style, and is part of the

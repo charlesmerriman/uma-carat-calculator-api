@@ -1034,6 +1034,8 @@ Table calculatorapi_pvprun as PvpRun {
   ticket smallint [null]
   finals_group varchar(1) [not null, note: 'A | B | blank; the final only.']
   finals_league varchar(6) [not null, default: '', note: 'graded | open | blank (not said); a CM final only.']
+  round_two_group varchar(1) [not null, default: '', note: 'A | B | blank (not said); a CM final only (pvp_run_round_two_group_final_only).']
+  missed_finals boolean [not null, default: false, note: 'Did not qualify; a CM final only, with no group or placement (pvp_run_missed_finals_has_no_result).']
   placement integer [null, note: 'The final only. CM: 1..3. LoH: 1..1,000,000.']
   note varchar(120) [not null]
   skipped boolean [not null, note: 'Django default: False.']

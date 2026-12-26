@@ -181,3 +181,33 @@ class CmRankFinishTests(MigrationTestCase):
             (1, "open", "B", 1), (2, "graded", "A", 2), (3, "", "", None), (4, "", "", None), (5, "", "", None),
             (6, "graded", "B", 1),
         ])
+
+
+class RunEventAnswersTests(MigrationTestCase):
+    """0207: a final logged before it has none of the new answers, and the
+    version live during the deploy still saves one without naming them."""
+
+    migrate_from = "0206_cm_rank_finishes"
+
+    def test_old_rows_and_old_inserts(self):
+        old = self.migrate("0206_cm_rank_finishes")
+        user = old.get_model(APP, "CustomUser").objects.create(username="trainer")
+        meetings = old.get_model(APP, "ChampionsMeeting").objects
+        meeting, later = (meetings.create(name=f"CM {n}", cm_number=n) for n in (1, 2))
+        old.get_model(APP, "PvpRun").objects.create(
+            user=user, champions_meeting=meeting, stage="final", finals_league="open", finals_group="A", placement=2,
+        )
+
+        runs = self.migrate("0207_pvp_run_event_answers").get_model(APP, "PvpRun").objects
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO calculatorapi_pvprun (user_id, champions_meeting_id, stage, finals_group, note, skipped,"
+                " created_at, updated_at) VALUES (%s, %s, 'final', 'B', '', %s, %s, %s)",
+                [user.pk, later.pk, False, "2026-12-26 00:00:00+00:00", "2026-12-26 00:00:00+00:00"],
+            )
+
+        self.assertEqual(
+            sorted(runs.values_list("champions_meeting__cm_number", "finals_league", "finals_group", "placement",
+                                    "round_two_group", "missed_finals")),
+            [(1, "open", "A", 2, "", False), (2, "", "B", None, "", False)],
+        )

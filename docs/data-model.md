@@ -1358,6 +1358,14 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   day's ticket can't have one (`pvp_run_league_final_only`, a constraint of its own so the
   live table never went without the shape rule); a LoH's is refused by `pvp_runs.py`. A `PUT`
   that leaves the key out keeps it, so a tab on an older build can't blank it.
+  `round_two_group` (`A` / `B`, blank = not said) and `missed_finals` ("did not qualify") sit
+  beside it (`0207`) under the same rule: three answers about the whole event, kept on the final's
+  row, because a ticket's carats need the league and the group long before the Finals. So the
+  league and the Round 2 group **don't count as logged** (a final holding only those still
+  follows its team: `pvp_teams.unraced_runs` and `pvp_runs._write_slot`, one rule in two
+  places), a missed Finals does, and clearing the final empties the row down to the three
+  instead of deleting it (`pvp_runs._clear_slot`). A missed Finals has no race, group or
+  placement.
   One row per slot is a PAIR of partial unique constraints per rule (one per event FK),
   since NULLs never collide. `note` (120). `skipped` (a day's ticket only, also in
   `pvp_run_stage_shape`; `0118`): the player's word that the races the ticket does not list

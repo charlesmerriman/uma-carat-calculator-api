@@ -123,11 +123,13 @@ def replace_team(team, *, members, notes=None):
 
 
 def unraced_runs():
-    """Runs with nothing raced, skipped, placed or grouped, and no league: a lineup at most.
-    Only these follow a team (models/pvp_run.py, "A RUN IS A FACT ONCE IT IS
-    RACED")."""
+    """Runs with nothing raced, skipped, placed or grouped, and no missed
+    Finals: a lineup at most. Only these follow a team (models/pvp_run.py, "A
+    RUN IS A FACT ONCE IT IS RACED"). The league and the Round 2 group don't
+    count as logged: the player says both on Day 1, days before the Finals the
+    row is for. pvp_runs._write_slot holds the same rule."""
     return PvpRun.objects.filter(
-        races__isnull=True, skipped=False, placement__isnull=True, finals_group="", finals_league=""
+        races__isnull=True, skipped=False, placement__isnull=True, finals_group="", missed_finals=False
     )
 
 
