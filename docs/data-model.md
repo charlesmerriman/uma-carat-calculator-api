@@ -1369,7 +1369,7 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   live table never went without the shape rule); a LoH's is refused by `pvp_runs.py`. A `PUT`
   that leaves the key out keeps it, so a tab on an older build can't blank it.
   `round_two_group` (`A` / `B`, blank = not said) and `missed_finals` ("did not qualify") sit
-  beside it (`0207`) under the same rule: three answers about the whole event, kept on the final's
+  beside it (`0208`) under the same rule: three answers about the whole event, kept on the final's
   row, because a ticket's carats need the league and the group long before the Finals. So the
   league and the Round 2 group **don't count as logged** (a final holding only those still
   follows its team: `pvp_teams.unraced_runs` and `pvp_runs._write_slot`, one rule in two

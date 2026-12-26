@@ -184,13 +184,13 @@ class CmRankFinishTests(MigrationTestCase):
 
 
 class RunEventAnswersTests(MigrationTestCase):
-    """0207: a final logged before it has none of the new answers, and the
+    """0208: a final logged before it has none of the new answers, and the
     version live during the deploy still saves one without naming them."""
 
-    migrate_from = "0206_cm_rank_finishes"
+    migrate_from = "0207_pvp_team_parent"
 
     def test_old_rows_and_old_inserts(self):
-        old = self.migrate("0206_cm_rank_finishes")
+        old = self.migrate("0207_pvp_team_parent")
         user = old.get_model(APP, "CustomUser").objects.create(username="trainer")
         meetings = old.get_model(APP, "ChampionsMeeting").objects
         meeting, later = (meetings.create(name=f"CM {n}", cm_number=n) for n in (1, 2))
@@ -198,7 +198,7 @@ class RunEventAnswersTests(MigrationTestCase):
             user=user, champions_meeting=meeting, stage="final", finals_league="open", finals_group="A", placement=2,
         )
 
-        runs = self.migrate("0207_pvp_run_event_answers").get_model(APP, "PvpRun").objects
+        runs = self.migrate("0208_pvp_run_event_answers").get_model(APP, "PvpRun").objects
         with connection.cursor() as cursor:
             cursor.execute(
                 "INSERT INTO calculatorapi_pvprun (user_id, champions_meeting_id, stage, finals_group, note, skipped,"

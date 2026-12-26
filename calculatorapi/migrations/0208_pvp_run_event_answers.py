@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('calculatorapi', '0206_cm_rank_finishes'),
+        ('calculatorapi', '0207_pvp_team_parent'),
     ]
 
     operations = [
