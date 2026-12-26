@@ -157,6 +157,33 @@ Table calculatorapi_userplannedpurchase as UserPlannedPurchase {
   Note: 'Django model: calculatorapi.UserPlannedPurchase. Source: calculatorapi/models/user_planned_purchase.py. At most one selector target may be set; neither is valid for an unchosen target or a carat pack.'
 }
 
+Table calculatorapi_pullrecord as PullRecord {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  gacha_id integer [null, note: 'Django on_delete: PROTECT.']
+  product_id bigint [null, note: 'Django on_delete: PROTECT.']
+  full_price_pulls smallint [not null, check: `"full_price_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
+  daily_pulls smallint [not null, check: `"daily_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
+  free_pulls smallint [not null, check: `"free_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
+  ticket_pulls smallint [not null, check: `"ticket_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
+  cards jsonb [not null, note: 'Django default: []. [{card (a game id), pulled, exchanged}].']
+  updated_at "timestamp with time zone" [not null, note: 'Django auto_now.']
+
+  indexes {
+    (user_id, gacha_id) [unique, name: 'one_pull_record_per_gacha']
+    (user_id, product_id) [unique, name: 'one_pull_record_per_product']
+    user_id
+    gacha_id
+    product_id
+  }
+
+  checks {
+    `("gacha_id" IS NOT NULL AND "product_id" IS NULL) OR ("gacha_id" IS NULL AND "product_id" IS NOT NULL)` [name: 'pull_record_exactly_one_target']
+  }
+
+  Note: 'Django model: calculatorapi.PullRecord. Source: calculatorapi/models/pull_record.py. What a player pulled on one banner, or picked with one selector.'
+}
+
 Table calculatorapi_usercampaignnote as UserCampaignNote {
   id bigint [pk, increment, not null]
   user_id bigint [not null, note: 'Django on_delete: CASCADE.']
@@ -2442,6 +2469,9 @@ Ref: AttentionDismissal.dismissed_by_id > CustomUser.id
 Ref: LabScript.saved_by_id > CustomUser.id
 Ref: UserPlannedBanner.plan_id > Plan.id
 Ref: UserPlannedPurchase.income_profile_id > IncomeProfile.id
+Ref: PullRecord.user_id > CustomUser.id
+Ref: PullRecord.gacha_id > GameGacha.id
+Ref: PullRecord.product_id > AnniversaryEventProduct.id
 Ref: UserCampaignNote.user_id > CustomUser.id
 Ref: UserCampaignNote.income_profile_id > IncomeProfile.id
 Ref: UserCampaignNote.anniversary_event_id > AnniversaryEvent.id
@@ -2471,6 +2501,7 @@ TableGroup Accounts_and_Plans {
   UserPlannedBanner
   UserPlannedPurchase
   UserCampaignNote
+  PullRecord
   UserStepUpSelection
   PvpTeam
   PvpTeamMember

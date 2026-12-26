@@ -234,11 +234,21 @@ Enforced server-side. Hiding the button is a suggestion; this has to be a rule.
 email has no other way to ask. It deletes the `CustomUser` (display name with it)
 and lets the models' `on_delete` rules decide the rest: the token, the
 `SocialAccount` rows, the oshis, the whole plan cascade, their campaign notes, and their income profiles, PvP
-teams and runs, veterans, roster, Team Trials data and bell rows (gallery content first goes
+teams and runs, veterans, roster, pull records, Team Trials data and bell rows (gallery content first goes
 through `gallery.erase_users`, below); the `PatreonSupporter` row
 is `SET_NULL` and survives with its pointer cleared — the same treatment a
 pledge gets on an unlink, a lapse or a purge. Staff are refused (`403`); admin
 accounts are deleted in the admin, deliberately and logged. There is no undo.
+
+### A pull record is sent to its owner alone, and may be counted
+
+`PullRecord` (what a player pulled on each banner, how it was paid for, what they got, and what they
+chose with a selector) is sent to nobody but its owner: every `/pull-records` route is scoped to the
+caller and reaches a record by its banner, never by an id of its own. It has no admin page and no
+share. **The Privacy Policy also says the site may count everyone's records into totals with no
+names** (the owner's choice, 2026-12-26), so it never promises that only the owner's screen uses them.
+Nothing counts them today; a feature that does publishes figures only, never a row or an account.
+A person can remove one record, start over, or delete the account, and there is no other copy.
 
 ### A campaign note is shown to nobody but its author, unless they post it
 

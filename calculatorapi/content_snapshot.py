@@ -127,6 +127,8 @@ PRIVATE_MODELS = (
     # What the player owns (the Collection page's Umas and Support cards).
     "OwnedUma",
     "OwnedSupportCard",
+    # What the player pulled on each banner (the Collection page's Pulls).
+    "PullRecord",
     # A guide's saves name who saved them. The guide itself is content.
     "PvpGuideRevision",
     # So does a changelog entry an editor reworded.

@@ -1601,6 +1601,25 @@ row, and both links are `SET_NULL`.
 - An editor can add a banner by hand before a release's game file knows it; the import takes it over
   by its id. On a row that exists only the two links can be edited.
 
+### `PullRecord`: what a player pulled on a banner
+
+`models/pull_record.py`, rules in `pull_records.py`, routes in `views/pull_record.py`. PRIVATE and in
+`_IRRELEVANT_MODELS`; no admin page. A fact about the person, so nothing of it is on `Plan`, and
+`UserPlannedBanner.pulls_already_made` is never added to it or read from it.
+
+- **One row per user and target**: a `GameGacha` or a selector (`AnniversaryEventProduct`), exactly one
+  (`pull_record_exactly_one_target`). A selector's record has no pulls.
+- Four counts (`full_price_pulls`, `daily_pulls`, `free_pulls`, `ticket_pulls`, each to 9,999). The
+  total and the carats are worked out by the page, from the banner's own prices.
+- `cards` is `[{card, pulled, exchanged}]`, up to 60, the ★3 umas and SSR cards (★2 and SR too on a
+  ticket scout). **`card` is the GAME's id**, not the site's: a merge of duplicate rows re-points foreign
+  keys and can't see a number inside JSON. A new card must be on the site and of the target's kind; one
+  already in the record is always accepted.
+- **Both targets are `PROTECT`**: an editor can't delete a selector, or its campaign, that somebody has a
+  record on (the admin and Admin mode say so). Removing or merging a site banner only blanks
+  `GameGacha`'s link.
+- Deleted with the account. Design: `notes/pull-history-plan.md`.
+
 ### `OwnedUma` / `OwnedSupportCard`: what a player owns
 
 `models/roster.py`, PRIVATE and in `_IRRELEVANT_MODELS`. The Collection's Umas and Support

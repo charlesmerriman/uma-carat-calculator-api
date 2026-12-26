@@ -586,6 +586,9 @@ REST_FRAMEWORK = {
         # apart, so 12 an hour at most. This is for the browser that doesn't.
         "veteran_import": "30/hour",
         "roster_import": "30/hour",
+        # Saving one banner's pulls (views/pull_record.py). Every banner since
+        # launch in one sitting is about 200.
+        "pull_record_write": "600/hour",
         # Saving read Team Trials matches (views/team_trials.py, POST only), up to
         # 50 a request. The folder watch sends one request per match played, and a
         # match takes minutes; a first read of a 1,000 file folder is 20 requests.

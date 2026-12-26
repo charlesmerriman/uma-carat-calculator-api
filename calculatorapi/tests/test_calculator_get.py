@@ -15,9 +15,11 @@ from calculatorapi.views.calculator import CalculatorViewSet
 from calculatorapi.models import (
     AnalyticsSnapshot,
     DailyVisit,
+    GameGacha,
     IncomeProfile,
     LandingPageVisit,
     Plan,
+    PullRecord,
     ReferrerVisit,
     Uma,
     UserCampaignNote,
@@ -545,6 +547,7 @@ class PublicPayloadCacheTests(CalculatorTestCase):
         # spun forever behind the queue. -> public_payload_cache._IRRELEVANT_MODELS
         oshi_uma = Uma.objects.create(name='Oshi Week')   # catalogue: before the warm-up
         campaign = make_anniversary_event()
+        gacha = GameGacha.objects.create(id=30002, card_type='uma')
         APIClient().get('/calculator-data')
 
         plan = Plan.objects.create(user=self.user, name='Main')
@@ -562,6 +565,9 @@ class PublicPayloadCacheTests(CalculatorTestCase):
         UserCampaignNote.objects.create(
             user=self.user, income_profile=profile, anniversary_event=campaign, note='later')
         self.assertIsNotNone(public_payload_cache.read(), 'a campaign note dropped the cache')
+
+        PullRecord.objects.create(user=self.user, gacha=gacha, full_price_pulls=10)
+        self.assertIsNotNone(public_payload_cache.read(), 'a pull record dropped the cache')
 
         plan.delete()
         self.assertIsNotNone(public_payload_cache.read(), 'a plan delete dropped the cache')
