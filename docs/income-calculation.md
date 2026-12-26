@@ -408,7 +408,8 @@ Constants: `PULL_COST_CARATS` (150) and `DISCOUNTED_PULL_COST_CARATS` (50) in
 `frontend/src/constants/gameConstants.ts`. The three toggles live on `GameStats`, all
 `default=True`. A planned row can override them for itself with `tickets_to_use` and
 `paid_carat_use` (`rowSpendSettings` in `frontend/src/utils/rowOptions.ts`), limit its daily
-paid pulls with `daily_pulls_to_use`, and say how many free pulls remain with `free_pulls_left`.
+paid pulls with `daily_pulls_to_use`, say how many free pulls remain with `free_pulls_left`, and
+be estimated for the banner's start or the end of its free pulls instead of its end with `count_to`.
 
 **Daily pulls on banners outside the plan** (`daily_pulls_other_uma_banners`,
 `daily_pulls_other_support_banners`, both `default=False`) spend 50 paid carats a day on

@@ -113,6 +113,7 @@ Table calculatorapi_userplannedbanner as UserPlannedBanner {
   pulls_already_made smallint [not null, note: 'Django default: 0. Pulls already made on the live banner; move the 200-pull exchange only. Blanked on a cross-account copy.']
   free_pulls_left smallint [null, note: 'How many of the banner\'s free pulls the player still has. Null = all of them, 0 = none. Blanked to null on a cross-account copy.']
   daily_pulls_to_use smallint [null, note: 'At most this many daily paid pulls on the row. Null = one per day of the banner.']
+  count_to varchar(10) [null, note: 'start / free_pulls: the date the row is estimated for. Null = the banner\'s end.']
   excluded_from_projection boolean [not null, note: 'Django default: False. The row spends nothing and leaves the share totals.']
 
   indexes {

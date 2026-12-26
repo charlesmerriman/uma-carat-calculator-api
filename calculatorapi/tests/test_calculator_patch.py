@@ -913,6 +913,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         self.assertEqual(row['pulls_already_made'], 0)
         self.assertIsNone(row['free_pulls_left'])
         self.assertIsNone(row['daily_pulls_to_use'])
+        self.assertIsNone(row['count_to'])
         self.assertFalse(row['excluded_from_projection'])
 
     def test_round_trip(self):
@@ -920,7 +921,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             'banner_uma': self.banner.id, 'number_of_pulls': 50,
             'tickets_to_use': 0, 'paid_carat_use': 'none',
             'pulls_already_made': 140, 'excluded_from_projection': True,
-            'free_pulls_left': 0, 'daily_pulls_to_use': 0,
+            'free_pulls_left': 0, 'daily_pulls_to_use': 0, 'count_to': 'free_pulls',
         })
         self.assertEqual(res.status_code, 200)
         planned = UserPlannedBanner.objects.get(user=self.user)
@@ -931,6 +932,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         self.assertTrue(planned.excluded_from_projection)
         # The same for these two: 0 is none, NULL is the banner's full number.
         self.assertEqual((planned.free_pulls_left, planned.daily_pulls_to_use), (0, 0))
+        self.assertEqual(planned.count_to, 'free_pulls')
 
         res = self._patch({
             'id': planned.id, 'banner_uma': self.banner.id,
@@ -940,6 +942,20 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         planned.refresh_from_db()
         self.assertEqual((planned.free_pulls_left, planned.daily_pulls_to_use), (None, None))
 
+    def test_count_to_alone_is_a_change_and_null_clears_it(self):
+        """The skip for unchanged rows must see this field too."""
+        self._patch({'banner_uma': self.banner.id, 'number_of_pulls': 50})
+        planned = UserPlannedBanner.objects.get(user=self.user)
+        for value in ('start', 'free_pulls', None):
+            with self.subTest(value=value):
+                res = self._patch({
+                    'id': planned.id, 'banner_uma': self.banner.id,
+                    'number_of_pulls': 50, 'count_to': value,
+                })
+                self.assertEqual(res.status_code, 200)
+                planned.refresh_from_db()
+                self.assertEqual(planned.count_to, value)
+
     def test_a_body_without_them_keeps_what_is_stored(self):
         """A cached bundle from before the options must not wipe them."""
         planned = UserPlannedBanner.objects.create(
@@ -947,6 +963,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             banner_uma=self.banner, number_of_pulls=50,
             tickets_to_use=4, paid_carat_use='all', pulls_already_made=10,
             excluded_from_projection=True, free_pulls_left=50, daily_pulls_to_use=18,
+            count_to='start',
         )
         res = self._patch({
             'id': planned.id, 'banner_uma': self.banner.id, 'number_of_pulls': 60,
@@ -957,8 +974,8 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         self.assertEqual(
             (planned.tickets_to_use, planned.paid_carat_use,
              planned.pulls_already_made, planned.excluded_from_projection,
-             planned.free_pulls_left, planned.daily_pulls_to_use),
-            (4, 'all', 10, True, 50, 18),
+             planned.free_pulls_left, planned.daily_pulls_to_use, planned.count_to),
+            (4, 'all', 10, True, 50, 18, 'start'),
         )
 
     def test_out_of_range_values_are_a_400(self):
@@ -971,6 +988,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             {'daily_pulls_to_use': -1},
             {'daily_pulls_to_use': 10000},
             {'paid_carat_use': 'some'},
+            {'count_to': 'end'},
         ]
         for extra in bad_rows:
             with self.subTest(extra=extra):
@@ -1019,6 +1037,7 @@ class UnchangedRowsTests(CalculatorTestCase):
             'pulls_already_made': row.pulls_already_made,
             'free_pulls_left': row.free_pulls_left,
             'daily_pulls_to_use': row.daily_pulls_to_use,
+            'count_to': row.count_to,
             'excluded_from_projection': row.excluded_from_projection,
             **changes,
         }
