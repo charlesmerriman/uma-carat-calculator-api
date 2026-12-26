@@ -12,14 +12,12 @@ from bot import board as board_module
 from bot import format as fmt
 from bot.api import Answer
 from bot.board import Board, queue_order, render_queue, render_weekly, status_of
-from tests.fakes import CONFIG, FEEDBACK, TEAM_BOARD, TEAM_ROLE, FakeApi, FakeForum, FakeInteraction, FakeThread, tag
+from tests.fakes import (
+    CONFIG, FEEDBACK, FEEDBACK_TAGS, TEAM_BOARD, TEAM_ROLE, FakeApi, FakeForum, FakeInteraction, FakeThread, tag,
+)
 
 OPS = 1562200271222866020
 BOARD_CONFIG = SimpleNamespace(**{**CONFIG.__dict__, "ops_channel_id": OPS})
-FEEDBACK_TAGS = (
-    "Bug", "Suggestion", "Data correction", "Question",
-    "Under review", "Planned", "Done", "Won't do", "PvP", "Encyclopedia",
-)
 # Real-looking snowflakes: ids encode their creation time.
 MONDAY = datetime.date(2026, 10, 26)
 
@@ -68,7 +66,7 @@ class BoardFixture(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.ops = FakeOps()
         self.feedback = FakeForum(FEEDBACK, FEEDBACK_TAGS)
-        self.public = FakeThread(1552020789509755194, FEEDBACK, ("Suggestion", "Under review"))
+        self.public = FakeThread(1552020789509755194, FEEDBACK, ("Feature", "Not Done"))
         self.threads = []
 
     def board(self, *answers):
@@ -162,6 +160,15 @@ class QueueFollowsTagsTests(BoardFixture):
         self.assertNotIn("queue_add", self.calls())
         self.assertNotIn("queue_remove", self.calls())
 
+    async def test_not_done_beside_a_status_changes_nothing(self):
+        """An open post carries both, in whatever order Discord keeps them."""
+        board = self.board(Answer(201, {}), Answer(404, {}))
+        await board.on_thread_update(post(10, ("Not Done", "Bug")), post(10, ("Not Done", "Bug", "In Progress")))
+        self.assertEqual(self.api.calls[0], ("queue_add", 10))
+        board = self.board()
+        self.assertIsNone(await board.on_thread_update(post(10, ("Bug",)), post(10, ("Bug", "Not Done"))))
+        self.assertEqual(self.api.calls, [])
+
     async def test_an_unrelated_edit_does_nothing(self):
         board = self.board()
         self.assertIsNone(await board.on_thread_update(post(10, ("Bug",)), post(10, ("Bug",))))
@@ -199,17 +206,48 @@ class MirrorTests(BoardFixture):
     def promoted(self):
         return Answer(200, {"key": f"promote:{self.public.id}", "message_id": "900"})
 
-    async def test_done_reaches_the_public_post_with_a_reply(self):
-        board = self.board(self.promoted())
-        self.assertEqual(await board.mirror(post(900, ("Feature", "Done")), "Done"), "Done")
-        self.assertEqual([t.name for t in self.public.applied_tags], ["Suggestion", "Done"])
-        self.assertEqual(self.public.sent, [fmt.PUBLIC_DONE])
+    def public_names(self):
+        return [t.name for t in self.public.applied_tags]
 
-    async def test_in_progress_shows_as_planned_and_replies_once(self):
-        board = self.board(self.promoted(), self.promoted())
-        await board.mirror(post(900, ("Feature", "Planned")), "Planned")
-        await board.mirror(post(900, ("Feature", "In progress")), "In progress")
-        self.assertEqual([t.name for t in self.public.applied_tags], ["Suggestion", "Planned"])
+    async def move(self, status):
+        """The team copy moves to `status`; what the mirror returned."""
+        return await self.board(self.promoted()).mirror(post(900, ("Feature", status)), status)
+
+    async def test_finishing_replies_and_takes_not_done_off(self):
+        for status, reply in (("Done", fmt.PUBLIC_DONE), ("Won't do", fmt.PUBLIC_WONT)):
+            with self.subTest(status=status):
+                self.public = FakeThread(self.public.id, FEEDBACK, ("Feature", "Low", "Planner", "Not Done", "Planned"))
+                self.assertEqual(await self.move(status), status)
+                self.assertEqual(self.public_names(), ["Feature", "Low", "Planner", status])
+                self.assertEqual(self.public.sent, [reply])
+
+    async def test_planned_then_in_progress_keeps_not_done_and_replies_to_each(self):
+        await self.move("Planned")
+        self.assertEqual(self.public_names(), ["Feature", "Not Done", "Planned"])
+        await self.move("In progress")
+        # The public forum's own spelling, and Planned is gone.
+        self.assertEqual(self.public_names(), ["Feature", "Not Done", "In Progress"])
+        self.assertEqual(self.public.sent, [fmt.PUBLIC_PLANNED, fmt.PUBLIC_IN_PROGRESS])
+
+    async def test_a_status_already_there_is_not_announced_again(self):
+        self.public = FakeThread(self.public.id, FEEDBACK, ("Feature", "In Progress"))
+        self.assertIsNone(await self.move("In progress"))
+        self.assertEqual((self.public.edits, self.public.sent), ([], []))
+        # Set by hand with Not Done left on: tidied without a word.
+        self.public = FakeThread(self.public.id, FEEDBACK, ("Feature", "Not Done", "Done"))
+        await self.move("Done")
+        self.assertEqual(self.public_names(), ["Feature", "Done"])
+        self.assertEqual(self.public.sent, [])
+
+    async def test_five_tags_lose_an_extra_area_never_a_status(self):
+        self.public = FakeThread(self.public.id, FEEDBACK, ("Planner", "Timeline", "Not Done", "Bug", "High"))
+        await self.move("Planned")
+        self.assertEqual(self.public_names(), ["Planner", "Bug", "High", "Not Done", "Planned"])
+
+    async def test_a_status_the_forum_lacks_still_gets_its_reply(self):
+        self.feedback.available_tags = [t for t in self.feedback.available_tags if t.name != "Planned"]
+        await self.move("Planned")
+        self.assertEqual(self.public_names(), ["Feature", "Not Done"])
         self.assertEqual(self.public.sent, [fmt.PUBLIC_PLANNED])
 
     async def test_a_post_that_never_was_public_is_left_alone(self):

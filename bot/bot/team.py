@@ -7,12 +7,16 @@ THE TWO FORUMS
 --------------
 * `#calc-team-board`, private to @Web Developer: the to-do list. Tags in four
   groups (TYPE, PRIORITY, AREA, STATUS below); no status means "new".
-* `#carat-calculator-feedback`, public: what players ask for. A type players
-  pick, and a status only moderators and the bot can set.
+* `#carat-calculator-feedback`, public: what players ask for. The same tags
+  since 2026-12-25, except Polish, and it writes "In Progress".
 
-"Send to team board" links the two: the team gets a copy that links back, and
-the public post is marked Under review with a reply, so the person who asked
-can see it was heard. It happens once per public post, however many people
+Not Done is no status of its own: it sits beside Planned or In progress, or
+stands alone, on a post that is still open.
+
+"Send to team board" links the two: the team gets a copy with the same type,
+priority and area that links back, and the public post is tagged Not Done
+(unless it already has a status) with a reply, so the person who asked can see
+it was heard. It happens once per public post, however many people
 click it: the worker claims `promote:<public post id>` on the site first
 (views/bot_api.py), the same never-twice table the site's own posts use.
 
@@ -20,7 +24,9 @@ TAGS ARE FOUND BY NAME, NEVER BY ID
 -----------------------------------
 A tag's id changes if someone deletes and remakes it; its name is what people
 see. So the worker reads the forum's tags when it needs them and matches by
-name, and a tag that doesn't exist is skipped, never an error.
+name, ignoring upper and lower case (the two forums differ), and a tag that
+doesn't exist is skipped, never an error. `tag_names` gives a post's tags in
+the spelling below, so the rest of the code compares plain names.
 
 WHO MAY USE IT
 --------------
@@ -42,19 +48,36 @@ TYPE_TAGS = ("Bug", "Feature", "Polish", "Data fix")
 PRIORITY_TAGS = ("High", "Normal", "Low")
 AREA_TAGS = ("Planner", "Timeline", "PvP & gallery", "Team Trials", "Encyclopedia", "Account", "Admin", "General")
 STATUS_TAGS = ("Planned", "In progress", "Done", "Won't do")
-FEEDBACK_STATUS_TAGS = ("Under review", "Planned", "Done", "Won't do")
-# A public post's type, as the team board names it. A question that reaches
-# the board is usually asking for something, hence Feature.
-FEEDBACK_TO_TEAM_TYPE = {"Bug": "Bug", "Suggestion": "Feature", "Data correction": "Data fix", "Question": "Feature"}
-# A public post's area, as the team board names it. An untagged post falls to
-# complete_tags' General.
-FEEDBACK_TO_TEAM_AREA = {"PvP": "PvP & gallery", "Encyclopedia": "Encyclopedia"}
+NOT_DONE = "Not Done"
+# Every tag we know, by its lower-case name: how a forum's own spelling
+# ("In Progress") becomes the one above ("In progress").
+SPELLINGS = {
+    name.casefold(): name for name in (*TYPE_TAGS, *PRIORITY_TAGS, *AREA_TAGS, *STATUS_TAGS, NOT_DONE)
+}
 
 MAX_TAGS = 5  # Discord's limit per post
 TITLE_LIMIT = 100
 CONTENT_LIMIT = 2000
 QUOTE_LIMIT = 1200
 NO_MENTIONS = discord.AllowedMentions.none()
+
+
+def tag_names(thread):
+    """The post's tag names in our spelling. One we don't know keeps its own."""
+    return [SPELLINGS.get(tag.name.casefold(), tag.name) for tag in thread.applied_tags]
+
+
+def fit_tags(names, *statuses):
+    """`names` then `statuses`, within Discord's five. The statuses always
+    stay; when something has to go it's an extra (a second area, say) before
+    the post's only type, priority or area."""
+    room = MAX_TAGS - len(statuses)
+    if len(names) > room:
+        firsts = [next((name for name in names if name in group), None)
+                  for group in (TYPE_TAGS, PRIORITY_TAGS, AREA_TAGS)]
+        # sorted() is stable, so apart from this the order stays as it was.
+        names = sorted(names, key=lambda name: name not in firsts)[:room]
+    return [*names, *statuses]
 
 
 def complete_tags(names):
@@ -70,14 +93,25 @@ def complete_tags(names):
     return names
 
 
+def copied_tags(names):
+    """What the team copy of a public post tagged `names` gets: the same type,
+    priority and area, and Feature, Normal, General for whichever is missing.
+    The status stays behind: the copy is new to the board."""
+    copied = []
+    for group, default in ((TYPE_TAGS, "Feature"), (PRIORITY_TAGS, "Normal"), (AREA_TAGS, "General")):
+        copied += [name for name in names if name in group] or [default]
+    # Several types or areas plus the defaults can pass five.
+    return fit_tags(copied)
+
+
 def resolve_tags(forum, names):
     """The forum's ForumTag objects for `names`, in that order. Missing names
     are skipped and logged: a renamed tag must not stop a post."""
-    by_name = {tag.name: tag for tag in forum.available_tags}
-    missing = [name for name in names if name not in by_name]
+    by_name = {tag.name.casefold(): tag for tag in forum.available_tags}
+    missing = [name for name in names if name.casefold() not in by_name]
     if missing:
         logger.warning("Forum %s has no tag(s) %s", getattr(forum, "id", "?"), ", ".join(missing))
-    return [by_name[name] for name in names if name in by_name][:MAX_TAGS]
+    return [by_name[name.casefold()] for name in names if name.casefold() in by_name][:MAX_TAGS]
 
 
 def quote(text, limit=QUOTE_LIMIT):
@@ -247,21 +281,13 @@ class Team:
                 starter_text = starter.content
             except discord.HTTPException:
                 starter_text = ""
-        public_type = next((tag.name for tag in thread.applied_tags if tag.name in FEEDBACK_TO_TEAM_TYPE), None)
-        names = [FEEDBACK_TO_TEAM_TYPE.get(public_type, "Feature")]
-        public_area = next((tag.name for tag in thread.applied_tags if tag.name in FEEDBACK_TO_TEAM_AREA), None)
-        if public_area:
-            # The priority goes in first so the area lands in its own slot;
-            # complete_tags would otherwise add Normal after it, which is fine,
-            # but naming it keeps the order the board shows everywhere else.
-            names += ["Normal", FEEDBACK_TO_TEAM_AREA[public_area]]
         content = "\n\n".join([
             f"From <#{self.config.feedback_forum_id}>: {thread.jump_url}",
             quote(starter_text),
             f"-# Sent to the board by {fmt.escape(user.display_name)}.",
         ])
         try:
-            team_thread = await self._create(thread.name, content, names)
+            team_thread = await self._create(thread.name, content, copied_tags(tag_names(thread)))
         except discord.HTTPException:
             logger.warning("Could not create the team copy of %s", thread.id, exc_info=True)
             try:
@@ -280,12 +306,14 @@ class Team:
         return fmt.SENT_TO_BOARD.format(link=team_thread.jump_url)
 
     async def _mark_public(self, thread):
-        """Under review on the public post, and a reply its author sees."""
+        """Not Done on the public post, unless someone already gave it a
+        status, and a reply its author sees either way."""
         try:
-            forum = await self.get_channel(self.config.feedback_forum_id)
-            kept = [tag.name for tag in thread.applied_tags if tag.name not in FEEDBACK_STATUS_TAGS]
-            await thread.edit(applied_tags=resolve_tags(forum, [*kept[: MAX_TAGS - 1], "Under review"]))
-            await thread.send(fmt.PUBLIC_UNDER_REVIEW, allowed_mentions=NO_MENTIONS)
+            names = tag_names(thread)
+            if not any(name in (*STATUS_TAGS, NOT_DONE) for name in names):
+                forum = await self.get_channel(self.config.feedback_forum_id)
+                await thread.edit(applied_tags=resolve_tags(forum, fit_tags(names, NOT_DONE)))
+            await thread.send(fmt.PUBLIC_RECEIVED, allowed_mentions=NO_MENTIONS)
         except discord.HTTPException:
             logger.warning("Could not mark public post %s", thread.id, exc_info=True)
 
@@ -296,7 +324,7 @@ class Team:
         names it set, or None when it left the post alone."""
         if getattr(thread, "parent_id", None) != self.config.team_board_id:
             return None
-        names = [tag.name for tag in thread.applied_tags]
+        names = tag_names(thread)
         wanted = complete_tags(names)
         if wanted == names:
             return None

@@ -148,6 +148,16 @@ class FakeApi:
         return self._next("queue_sync", thread_ids)
 
 
+# The public forum's tags, written out as they are there and not built from the
+# bot's own lists, so a test notices when the two part ways. "In Progress" has a
+# capital P that the team board's lacks, and there is no Polish.
+FEEDBACK_TAGS = (
+    "Bug", "Feature", "Data fix", "High", "Normal", "Low",
+    "Planner", "Timeline", "PvP & gallery", "Team Trials", "Encyclopedia", "Account", "Admin", "General",
+    "Planned", "In Progress", "Not Done", "Done", "Won't do",
+)
+
+
 def tag(name):
     return SimpleNamespace(name=name, id=hash(name) % 10**6)
 

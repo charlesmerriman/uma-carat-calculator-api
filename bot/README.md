@@ -33,7 +33,14 @@ not the package.
 `/request`, the message menus **Make this a request** and **Send to team board**, and
 filling a missing priority and area on new `#calc-team-board` posts (`bot/team.py`). On
 only while `DISCORD_TEAM_BOARD_ID`, `DISCORD_TEAM_ROLE_ID` and
-`DISCORD_WEBSITE_FEEDBACK_ID` are all set. Tags are matched by NAME.
+`DISCORD_WEBSITE_FEEDBACK_ID` are all set.
+
+Tags are matched by NAME, ignoring upper and lower case, against the groups at the top of
+`bot/team.py`. **Renaming a tag in either forum means changing it there too**: a name the bot
+can't find is skipped with a log warning, never an error. Both forums use the same type,
+priority, area and status tags (only the team board has Polish). "Send to team board" copies the
+type, priority and area across (Feature, Normal, General when missing), tags the public post
+Not Done unless it already has a status, and replies in it.
 
 `actions/requests_sync.py` is not the worker: GitHub runs it (`.github/workflows/requests-sync.yml`,
 also called from the web repo) when a PR into develop merges, to move the team-board posts
@@ -44,7 +51,9 @@ the PR's description links to "In progress". Standard library only; `--dry-run` 
 `bot/board.py`: the ordered queue (stored on the site, `TeamQueueEntry`; membership follows
 the Planned / In progress tags, repaired hourly), `/queue show | move | top` (answered
 privately), the Monday 09:00 UTC summary, and the status mirror onto the public post a team
-copy came from. On only while the team settings AND `DISCORD_OPS_CHANNEL_ID` are set.
+copy came from: Planned, In progress, Done and Won't do carry over with a short reply, its other
+tags stay, and Not Done goes at Done or Won't do. On only while the team settings AND
+`DISCORD_OPS_CHANNEL_ID` are set.
 
 There is no pinned "Up next" any more (owner, 2026-10-21): the board's own pinned post,
 the hand-written Priority list, is the order, and a tag-sorted copy in `#calc-ops` only

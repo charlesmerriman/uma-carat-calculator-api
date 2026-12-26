@@ -53,10 +53,10 @@ NEED_TEAM_ROLE = "That's for the Web Developer team."
 ONLY_FEEDBACK = "That only works on a post in the carat calculator feedback forum."
 BOARD_FAILED = "Discord didn't take the post. Try again in a minute."
 REQUEST_POSTED = persona.REQUEST_POSTED
-SENT_TO_BOARD = "On the team board now: {link}. The public post is marked Under review."
+SENT_TO_BOARD = "On the team board now: {link}"
 ALREADY_ON_BOARD = "It's already on the team board: {link}"
 PROMOTE_IN_FLIGHT = "Someone is sending it right now. Check the team board in a moment."
-PUBLIC_UNDER_REVIEW = persona.PUBLIC_UNDER_REVIEW
+PUBLIC_RECEIVED = persona.PUBLIC_RECEIVED
 
 # The board's queue (/queue) and the Monday summary.
 NOT_QUEUED = "That post isn't in the queue. Tag it Planned on the team board first."
@@ -66,6 +66,7 @@ NOTHING_NEXT = "Nothing is planned yet."
 # What the public post that a team copy came from is told when the copy moves.
 # In the bot's voice (bot/persona.py).
 PUBLIC_PLANNED = persona.PUBLIC_PLANNED
+PUBLIC_IN_PROGRESS = persona.PUBLIC_IN_PROGRESS
 PUBLIC_DONE = persona.PUBLIC_DONE
 PUBLIC_WONT = persona.PUBLIC_WONT
 
