@@ -137,6 +137,7 @@ from calculatorapi.models import (
     UserStepUpSelection,
 )
 from calculatorapi.models.pvp_guide import PvpStyle
+from calculatorapi.note_marks import plain_note
 from calculatorapi.predictions import (
     build_anniversary_event_date_map,
     build_effective_date_maps,
@@ -273,6 +274,8 @@ def _check_notes(notes):
             )
         try:
             gallery_moderation.check_text(note)
+            # And as readers see it: "[[wo]]rd" is drawn as one word.
+            gallery_moderation.check_text(plain_note(note))
         except gallery_moderation.TextRefused as refusal:
             raise gallery.GalleryRefused(f"Check the note on {name}. {refusal}", field="notes") from refusal
 

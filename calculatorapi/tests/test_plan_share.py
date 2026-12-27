@@ -129,6 +129,16 @@ class PlanSharePageTests(CalculatorTestCase):
         self.assertTrue(notes.endswith("word…"))
         self.assertLessEqual(len(notes), 201)
 
+    def test_a_notes_marks_are_left_out(self):
+        self.plan.share_notes = True
+        self.plan.save()
+        self.row(note="**Stop** at [[Concentration]], ==never== past ((Oguri Cap)). 3*SSR and 2*SR")
+
+        self.assertIn(
+            "Notes: Stop at Concentration, never past Oguri Cap. 3*SSR and 2*SR",
+            meta(self.page(), "property", "og:description"),
+        )
+
     def test_notes_are_escaped(self):
         self.plan.share_notes = True
         self.plan.save()
