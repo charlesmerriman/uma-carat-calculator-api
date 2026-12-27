@@ -36,6 +36,7 @@ from calculatorapi.models import (
 from calculatorapi.models.game_stats import GameStats
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (
+    make_planned_row,
     make_step_up_banner,
     make_support_banner,
     make_timeline,
@@ -80,8 +81,8 @@ class AnalyticsEngagedTests(CalculatorTestCase):
         user = CustomUser.objects.create_user(username='busy', password='x')
         timeline = make_timeline()
         for index in range(3):
-            UserPlannedBanner.objects.create(
-                user=user, banner_uma=make_uma_banner(timeline, name=f'U{index}'),
+            make_planned_row(
+                user, banner_uma=make_uma_banner(timeline, name=f'U{index}'),
                 number_of_pulls=10)
         Plan.objects.create(user=user, name='Spare', is_active=False)
         IncomeProfile.objects.create(user=user)
@@ -151,8 +152,8 @@ class AnalyticsBannerDatesTests(CalculatorTestCase):
         ended = make_timeline(name='Ended', global_start_date=now - 40 * day,
                               global_end_date=now - 10 * day)
         for name, timeline, pulls in (('Future', predicted, 50), ('Old', ended, 90)):
-            UserPlannedBanner.objects.create(
-                user=planner, banner_uma=make_uma_banner(timeline, name=name),
+            make_planned_row(
+                planner, banner_uma=make_uma_banner(timeline, name=name),
                 number_of_pulls=pulls)
         cls.rows = {row['name']: row for row in build_analytics_report()['popular_uma_banners']}
 
@@ -181,15 +182,15 @@ class AnalyticsStepUpTests(CalculatorTestCase):
         climber = make_user('climber')
         picker = make_user('picker')
         staff = make_user('staff', is_staff=True)
-        UserPlannedBanner.objects.create(
-            user=climber, banner_step_up=cls.step_up, number_of_pulls=5)
-        UserPlannedBanner.objects.create(
-            user=picker, banner_step_up=cls.step_up, number_of_pulls=SANE_MAX_STEPS + 1)
+        make_planned_row(
+            climber, banner_step_up=cls.step_up, number_of_pulls=5)
+        make_planned_row(
+            picker, banner_step_up=cls.step_up, number_of_pulls=SANE_MAX_STEPS + 1)
         spare = Plan.objects.create(user=climber, name='Spare', is_active=False)
         UserPlannedBanner.objects.create(
             user=climber, plan=spare, banner_step_up=cls.step_up, number_of_pulls=3)
-        UserPlannedBanner.objects.create(
-            user=staff, banner_step_up=cls.step_up, number_of_pulls=5)
+        make_planned_row(
+            staff, banner_step_up=cls.step_up, number_of_pulls=5)
         card = SupportCard.objects.create(name='An SSR', game_id=30001)
         for user in (picker, staff):
             UserStepUpSelection.objects.create(
@@ -227,15 +228,15 @@ class AnalyticsDemandCalendarTests(CalculatorTestCase):
         alice, bob = make_user('alice'), make_user('bob')
         uma = make_uma_banner(soon, name='Soon Uma')
         support = make_support_banner(soon, name='Soon Support')
-        UserPlannedBanner.objects.create(user=alice, banner_uma=uma, number_of_pulls=100)
-        UserPlannedBanner.objects.create(user=alice, banner_support=support, number_of_pulls=50)
-        UserPlannedBanner.objects.create(user=bob, banner_uma=uma, number_of_pulls=999_999)
-        UserPlannedBanner.objects.create(
-            user=bob, banner_uma=make_uma_banner(far, name='Far Uma'), number_of_pulls=10)
-        UserPlannedBanner.objects.create(
-            user=bob, banner_uma=make_uma_banner(ended, name='Old Uma'), number_of_pulls=10)
-        UserPlannedBanner.objects.create(
-            user=alice, banner_step_up=make_step_up_banner(timeline=soon), number_of_pulls=5)
+        make_planned_row(alice, banner_uma=uma, number_of_pulls=100)
+        make_planned_row(alice, banner_support=support, number_of_pulls=50)
+        make_planned_row(bob, banner_uma=uma, number_of_pulls=999_999)
+        make_planned_row(
+            bob, banner_uma=make_uma_banner(far, name='Far Uma'), number_of_pulls=10)
+        make_planned_row(
+            bob, banner_uma=make_uma_banner(ended, name='Old Uma'), number_of_pulls=10)
+        make_planned_row(
+            alice, banner_step_up=make_step_up_banner(timeline=soon), number_of_pulls=5)
         cls.soon_month = (now + 2 * day).date().replace(day=1)
         cls.rows = {row['month']: row for row in build_analytics_report()['demand_calendar']}
 

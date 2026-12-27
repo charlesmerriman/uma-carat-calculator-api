@@ -14,7 +14,7 @@ from calculatorapi.models import (
     PatreonSupporter,
 )
 from calculatorapi.tests.base import CalculatorTestCase
-from calculatorapi.tests.factories import make_user, make_timeline, auth_client
+from calculatorapi.tests.factories import auth_client, make_planned_row, make_timeline, make_user
 
 
 class PurgeUserPiiTests(CalculatorTestCase):
@@ -88,7 +88,7 @@ class PurgeUserPiiTests(CalculatorTestCase):
         """The purge blanks who someone is, not what they planned."""
         timeline = make_timeline()
         banner = BannerUma.objects.create(name='B', banner_timeline=timeline)
-        UserPlannedBanner.objects.create(user=self.user, banner_uma=banner, number_of_pulls=10)
+        make_planned_row(self.user, banner_uma=banner, number_of_pulls=10)
         self._run()
         self.assertEqual(UserPlannedBanner.objects.filter(user=self.user).count(), 1)
 

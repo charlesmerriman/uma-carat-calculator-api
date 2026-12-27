@@ -163,7 +163,7 @@ def replace_user_rows(rows, *, model, serializer_class, scope, missing_message,
       * row without an id                       -> create, inside `scope`
 
     `scope` is the filter that says WHICH rows this body owns, and always
-    carries the user. It is one dict for the delete, the lookup and the save,
+    names one person's: the user, or a plan already known to be theirs. It is one dict for the delete, the lookup and the save,
     so the three can never disagree. Each collection narrows differently:
     banners to the named plan (`plan`), purchases to the stats block that
     plan reads (`income_profile`, None for the account's own; see

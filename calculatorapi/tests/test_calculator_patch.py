@@ -23,6 +23,7 @@ from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.views.user_planned_banner import NOTE_MAX_LENGTH
 from calculatorapi.views.calculator import user_context
 from calculatorapi.tests.factories import (
+    make_planned_row,
     make_user,
     make_timeline,
     make_uma_banner,
@@ -298,8 +299,8 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
 
     def test_patch_updates_existing_banner(self):
         uma_banner = make_uma_banner()
-        planned = UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=uma_banner, number_of_pulls=5
+        planned = make_planned_row(
+            self.user, banner_uma=uma_banner, number_of_pulls=5
         )
         res = self.client.patch(
             '/calculator-data',
@@ -316,8 +317,8 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
 
     def test_patch_deletes_banners_absent_from_request(self):
         uma_banner = make_uma_banner()
-        keep = UserPlannedBanner.objects.create(user=self.user, banner_uma=uma_banner, number_of_pulls=5)
-        drop = UserPlannedBanner.objects.create(user=self.user, banner_uma=uma_banner, number_of_pulls=3)
+        keep = make_planned_row(self.user, banner_uma=uma_banner, number_of_pulls=5)
+        drop = make_planned_row(self.user, banner_uma=uma_banner, number_of_pulls=3)
 
         res = self.client.patch(
             '/calculator-data',
@@ -336,8 +337,8 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         """Sending an id that belongs to a different user returns 404."""
         uma_banner = make_uma_banner()
         other_user = make_user('otheruser')
-        other_banner = UserPlannedBanner.objects.create(
-            user=other_user, banner_uma=uma_banner, number_of_pulls=5
+        other_banner = make_planned_row(
+            other_user, banner_uma=uma_banner, number_of_pulls=5
         )
         res = self.client.patch(
             '/calculator-data',

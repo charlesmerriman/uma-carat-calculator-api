@@ -1,14 +1,12 @@
-"""Pull plans: the /plans routes, plan-scoped saving, copying, and the 0067 backfill."""
+"""Pull plans: the /plans routes, plan-scoped saving, and copying."""
 
 # A setUp that builds a scenario keeps one attribute per object under test,
 # and plans touch enough of the app that one module covering them runs long.
 # pylint: disable=too-many-instance-attributes,too-many-lines
 
 import datetime
-from importlib import import_module
 from unittest import mock
 
-from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -80,18 +78,6 @@ class ActivePlanTests(CalculatorTestCase):
         Plan.objects.create(user=self.user, name="A", is_active=True)
         Plan.objects.create(user=other, name="A", is_active=True)  # no raise
 
-    def test_rows_written_without_a_plan_are_adopted(self):
-        """The deploy-window case: old code saved a row with a user and no plan."""
-        banner = make_uma_banner()
-        orphan = UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=banner, number_of_pulls=7,
-        )
-
-        plan = plans.get_active_plan(self.user)
-
-        orphan.refresh_from_db()
-        self.assertEqual(orphan.plan_id, plan.id)
-
     def test_set_active_moves_the_flag(self):
         first = plans.get_active_plan(self.user)
         second = Plan.objects.create(user=self.user, name="Second")
@@ -140,26 +126,14 @@ class PlansWithActiveTests(CalculatorTestCase):
         self.assertEqual(active.id, oldest.id)
         self.assertEqual([plan.is_active for plan in user_plans], [True, False])
 
-    def test_rows_written_without_a_plan_are_adopted(self):
-        active = plans.get_active_plan(self.user)
-        orphan = UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=make_uma_banner(), number_of_pulls=7,
-        )
-
-        plans.plans_with_active(self.user)
-
-        orphan.refresh_from_db()
-        self.assertEqual(orphan.plan_id, active.id)
-
-    def test_it_is_three_queries_and_the_profile_and_posts_cost_none_after(self):
+    def test_it_is_two_queries_and_the_profile_and_posts_cost_none_after(self):
         main = plans.get_active_plan(self.user)
         main.income_profile = IncomeProfile.objects.create(user=self.user)
         main.save(update_fields=["income_profile"])
         Plan.objects.create(user=self.user, name="Second")
 
-        # The plans (with their profiles), their gallery posts, and the
-        # transitional planless-row UPDATE.
-        with self.assertNumQueries(3):
+        # The plans (with their profiles) and their gallery posts.
+        with self.assertNumQueries(2):
             user_plans, active = plans.plans_with_active(self.user)
         with self.assertNumQueries(0):
             self.assertEqual(active.income_profile.user_id, self.user.id)
@@ -645,81 +619,6 @@ class PlanScopedSaveTests(CalculatorTestCase):
         before = Plan.objects.get(id=self.plan_b.id).updated_at
         self._patch({"plan_id": self.plan_b.id, "user_planned_banner_data": []})
         self.assertGreater(Plan.objects.get(id=self.plan_b.id).updated_at, before)
-
-
-class MainPlanBackfillTests(CalculatorTestCase):
-    """
-    0067's RunPython, exercised against the live registry. The historical
-    models it asks for have the same fields it reads, so it runs unchanged.
-    """
-
-    @staticmethod
-    def _backfill():
-        migration = import_module("calculatorapi.migrations.0067_backfill_main_plans")
-        migration.backfill_main_plans(apps, None)
-
-    def setUp(self):
-        self.banner = make_uma_banner()
-        self.other_banner = make_uma_banner(name="Second Uma Banner")
-
-    def _orphan(self, user, banner, pulls=10):
-        return UserPlannedBanner.objects.create(
-            user=user, banner_uma=banner, number_of_pulls=pulls,
-        )
-
-    def test_each_user_with_rows_gets_one_active_main_plan_holding_them(self):
-        alice = make_user(username="alice")
-        bob = make_user(username="bob")
-        self._orphan(alice, self.banner)
-        self._orphan(alice, self.other_banner)
-        self._orphan(bob, self.banner)
-
-        self._backfill()
-
-        for user, expected_rows in ((alice, 2), (bob, 1)):
-            plan = Plan.objects.get(user=user)
-            self.assertEqual(plan.name, "Main plan")
-            self.assertTrue(plan.is_active)
-            self.assertEqual(plan.banners.count(), expected_rows)
-        self.assertFalse(UserPlannedBanner.objects.filter(plan__isnull=True).exists())
-
-    def test_a_user_with_no_rows_gets_no_plan(self):
-        idle = make_user(username="idle")
-        self._backfill()
-        self.assertFalse(Plan.objects.filter(user=idle).exists())
-
-    def test_running_twice_changes_nothing(self):
-        alice = make_user(username="alice")
-        self._orphan(alice, self.banner)
-
-        self._backfill()
-        self._backfill()
-
-        self.assertEqual(Plan.objects.filter(user=alice).count(), 1)
-
-    def test_stray_rows_join_an_existing_active_plan(self):
-        alice = make_user(username="alice")
-        existing = Plan.objects.create(user=alice, name="Already here", is_active=True)
-        self._orphan(alice, self.banner)
-
-        self._backfill()
-
-        self.assertEqual(Plan.objects.filter(user=alice).count(), 1)
-        self.assertEqual(existing.banners.count(), 1)
-
-    def test_reverse_detaches_rows_before_deleting_plans(self):
-        """CASCADE is enforced in Python: delete the plans first and every
-        planned banner goes with them."""
-        alice = make_user(username="alice")
-        row = self._orphan(alice, self.banner)
-        self._backfill()
-
-        migration = import_module("calculatorapi.migrations.0067_backfill_main_plans")
-        migration.remove_plans(apps, None)
-
-        self.assertFalse(Plan.objects.exists())
-        row.refresh_from_db()
-        self.assertIsNone(row.plan_id)
 
 
 class IncomeProfileTests(CalculatorTestCase):
