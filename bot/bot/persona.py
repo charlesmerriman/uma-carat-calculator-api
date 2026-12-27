@@ -35,7 +35,7 @@ PREDICTED_NOTE = "This is the site's prediction, so it may move. The Timeline up
 
 # Replies people see on the team board and the public feedback forum.
 REQUEST_POSTED = "Posted to the team board: {link}. Thanks."
-PUBLIC_UNDER_REVIEW = "Thank you for this. It's on the team's list now. We'll come back to this post when it moves."
+PUBLIC_RECEIVED = "Thank you for this. It's on the team's list now. We'll come back to this post when it moves."
 PUBLIC_PLANNED = "The team has planned this. We'll do our best with it."
 PUBLIC_DONE = "This is done now. Thank you for suggesting it."
 # A "no" stays plain: it shouldn't sound cheerful.

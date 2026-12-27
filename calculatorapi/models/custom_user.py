@@ -98,6 +98,45 @@ class CustomUser(GameStats, AbstractUser):
             "pledge or staff would. Nothing else a supporter gets."
         ),
     )
+    # Admin only, never settable through PATCH /account. Staff mark somebody who
+    # makes videos or streams about the game as a content creator
+    # (notes/content-creators-plan.md). It gives the paid features with no
+    # pledge, through benefits.is_complimentary, and a "Content Creator" label
+    # beside their name (public_identity's `creator`). It gives no tier, no
+    # tier look and no row on the supporter list: those say somebody pays.
+    #
+    # It breaks no "entitlement is derived, never stored" rule. A pledge is
+    # Patreon's fact, so a copy here could go stale. That this person was
+    # accepted as a creator is the site's own fact, and this is its only home.
+    #
+    # db_default as well as default: for a few minutes of every deploy the code
+    # from before this column still creates accounts, and its INSERT leaves the
+    # column out.
+    content_creator = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "Marks a content creator: a label beside their name, no ads and "
+            "every supporter feature, with no pledge needed."
+        ),
+    )
+    # The one thing on an account that can say who somebody is, typed by them on
+    # the Account page and never read from a provider. Only a YouTube or Twitch
+    # channel, in one of the three shapes channel_links.clean() builds, never the
+    # text as pasted. Public on the profile card alone, through
+    # public_identity.channel_for.
+    #
+    # It exists only while content_creator is on: save() below clears it with the
+    # switch, and the check constraint refuses a row that has one without the
+    # other, whoever writes it.
+    channel_url = models.CharField(
+        "channel",
+        max_length=100,
+        blank=True,
+        default="",
+        db_default="",
+        help_text="Their YouTube or Twitch channel. Shown on their profile card. Removed with the switch above.",
+    )
     # The 25 stat fields (ranks, income toggles, balances) come from GameStats.
     # They are THIS ACCOUNT'S numbers. A plan can read an IncomeProfile's set
     # instead (models/income_profile.py); plans.stats_target() decides which.
@@ -116,7 +155,24 @@ class CustomUser(GameStats, AbstractUser):
                 name="unique_display_name_ci",
                 condition=~Q(display_name=""),
             ),
+            models.CheckConstraint(
+                condition=Q(content_creator=True) | Q(channel_url=""),
+                name="channel_only_for_creators",
+            ),
         ]
+
+    def save(self, *args, **kwargs):
+        """Taking the creator switch off deletes the channel link, whichever
+        way it is saved. Here and not in the admin's form, because Admin mode
+        puts back every field its editor didn't touch after the form has run
+        (site_admin/engine.py)."""
+        if not self.content_creator:
+            self.channel_url = ""
+            # Whatever this copy of the row held: a link saved after it was
+            # loaded has to go too, or the constraint refuses the removal.
+            if "content_creator" in (kwargs.get("update_fields") or ()):
+                kwargs["update_fields"] = {*kwargs["update_fields"], "channel_url"}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.username

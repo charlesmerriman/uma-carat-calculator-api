@@ -37,6 +37,9 @@ class IncomeLedgerRowSerializer(serializers.Serializer):
     # `payouts` brings (reward_schedule.py). Null and [] everywhere else.
     event_kind = serializers.CharField(allow_null=True)
     day_carats = serializers.ListField(child=serializers.IntegerField())
+    # The hint books an event pays at `date`: [Book, Textbook, Rare Book, Rare
+    # Textbook] (ledger.HINT_BOOK_FIELDS). Null on a row that pays none.
+    hint_books = serializers.ListField(child=serializers.IntegerField(), allow_null=True)
 
     carats = serializers.IntegerField()
     uma_tickets = serializers.IntegerField()

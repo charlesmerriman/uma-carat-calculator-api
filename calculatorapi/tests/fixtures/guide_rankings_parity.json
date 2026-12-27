@@ -1,5 +1,5 @@
 {
- "about": "The Guides tab's counting rules, one fixture for two implementations: utils/guideRankings.ts (the web repo's src/__tests__/fixtures/guideRankingsParity.json, the same file) and calculatorapi/rankings_guides.py must both give `expected` (notes/rankings-public-plan.md). `types` is the catalogue's card type per card (card 9 has none, so it is dropped); `known_umas` the umas the page can draw (53 is not); `events` the calendar in date order (cm-9 has no dates, so its guide is left out). Shares to six places. Change a rule on both sides and both copies together.",
+ "about": "The Guides tab's counting rules, one fixture for two implementations: utils/guideRankings.ts (the web repo's src/__tests__/fixtures/guideRankingsParity.json, the same file) and calculatorapi/rankings_guides.py must both give `expected` (notes/rankings-public-plan.md). `types` is the catalogue's card type per card (card 9 has none, so it is dropped); `known_umas` the umas the page can draw (53 is not); `events` the calendar in date order (cm-9 has no dates, so its guide is left out). An uma's rows add her stars: 52 leads on fewer picks than 50, and 50 and 51 tie on stars, where more events win, then first seen. Shares to six places. Change a rule on both sides and both copies together.",
  "types": {
   "1": "speed",
   "2": "wit",
@@ -68,14 +68,14 @@
    ],
    "umas": [
     {
-     "uma": 50,
-     "style": "front",
-     "stars": 3
-    },
-    {
      "uma": 51,
      "style": "pace",
      "stars": 2
+    },
+    {
+     "uma": 50,
+     "style": "front",
+     "stars": 1
     },
     {
      "uma": 53,
@@ -120,7 +120,7 @@
     {
      "uma": 52,
      "style": "front",
-     "stars": 2
+     "stars": 4
     }
    ]
   },
@@ -155,6 +155,11 @@
     {
      "uma": 51,
      "style": "front",
+     "stars": 1
+    },
+    {
+     "uma": 50,
+     "style": "pace",
      "stars": 1
     }
    ]
@@ -442,12 +447,48 @@
     ],
     "umas": [
      {
+      "uma": 52,
+      "stars": 5,
+      "share": 0.416667,
+      "events": [
+       "loh-1",
+       "cm-3"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        4
+       ],
+       [
+        "cm-3",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        4
+       ],
+       [
+        "late",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       4,
+       0,
+       1
+      ]
+     },
+     {
       "uma": 50,
-      "picks": 2,
-      "share": 0.333333,
+      "stars": 3,
+      "share": 0.25,
       "events": [
        "cm-1",
-       "loh-1"
+       "loh-1",
+       "cm-2"
       ],
       "by_event": [
        [
@@ -456,6 +497,10 @@
        ],
        [
         "loh-1",
+        1
+       ],
+       [
+        "cm-2",
         1
        ]
       ],
@@ -467,19 +512,23 @@
        [
         "end",
         1
+       ],
+       [
+        "pace",
+        1
        ]
       ],
       "usage": [
        1,
        1,
-       0,
+       1,
        0
       ]
      },
      {
       "uma": 51,
-      "picks": 2,
-      "share": 0.333333,
+      "stars": 3,
+      "share": 0.25,
       "events": [
        "cm-1",
        "cm-2"
@@ -487,7 +536,7 @@
       "by_event": [
        [
         "cm-1",
-        1
+        2
        ],
        [
         "cm-2",
@@ -497,7 +546,7 @@
       "by_style": [
        [
         "pace",
-        1
+        2
        ],
        [
         "front",
@@ -505,45 +554,10 @@
        ]
       ],
       "usage": [
-       1,
+       2,
        0,
        1,
        0
-      ]
-     },
-     {
-      "uma": 52,
-      "picks": 2,
-      "share": 0.333333,
-      "events": [
-       "loh-1",
-       "cm-3"
-      ],
-      "by_event": [
-       [
-        "loh-1",
-        1
-       ],
-       [
-        "cm-3",
-        1
-       ]
-      ],
-      "by_style": [
-       [
-        "front",
-        1
-       ],
-       [
-        "late",
-        1
-       ]
-      ],
-      "usage": [
-       0,
-       1,
-       0,
-       1
       ]
      }
     ]
@@ -724,8 +738,8 @@
     "umas": [
      {
       "uma": 50,
-      "picks": 1,
-      "share": 0.5,
+      "stars": 1,
+      "share": 0.333333,
       "events": [
        "cm-1"
       ],
@@ -749,8 +763,8 @@
      },
      {
       "uma": 51,
-      "picks": 1,
-      "share": 0.5,
+      "stars": 1,
+      "share": 0.333333,
       "events": [
        "cm-2"
       ],
@@ -979,8 +993,8 @@
     "umas": [
      {
       "uma": 52,
-      "picks": 2,
-      "share": 0.5,
+      "stars": 5,
+      "share": 0.625,
       "events": [
        "loh-1",
        "cm-3"
@@ -988,7 +1002,7 @@
       "by_event": [
        [
         "loh-1",
-        1
+        4
        ],
        [
         "cm-3",
@@ -998,7 +1012,7 @@
       "by_style": [
        [
         "front",
-        1
+        4
        ],
        [
         "late",
@@ -1006,21 +1020,26 @@
        ]
       ],
       "usage": [
-       1,
+       4,
        0,
        1
       ]
      },
      {
       "uma": 50,
-      "picks": 1,
+      "stars": 2,
       "share": 0.25,
       "events": [
-       "loh-1"
+       "loh-1",
+       "cm-2"
       ],
       "by_event": [
        [
         "loh-1",
+        1
+       ],
+       [
+        "cm-2",
         1
        ]
       ],
@@ -1028,18 +1047,22 @@
        [
         "end",
         1
+       ],
+       [
+        "pace",
+        1
        ]
       ],
       "usage": [
        1,
-       0,
+       1,
        0
       ]
      },
      {
       "uma": 51,
-      "picks": 1,
-      "share": 0.25,
+      "stars": 1,
+      "share": 0.125,
       "events": [
        "cm-2"
       ],
@@ -1171,12 +1194,48 @@
     ],
     "umas": [
      {
+      "uma": 52,
+      "stars": 5,
+      "share": 0.416667,
+      "events": [
+       "loh-1",
+       "cm-3"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        4
+       ],
+       [
+        "cm-3",
+        1
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        4
+       ],
+       [
+        "late",
+        1
+       ]
+      ],
+      "usage": [
+       0,
+       4,
+       0,
+       1
+      ]
+     },
+     {
       "uma": 50,
-      "picks": 2,
-      "share": 0.333333,
+      "stars": 3,
+      "share": 0.25,
       "events": [
        "cm-1",
-       "loh-1"
+       "loh-1",
+       "cm-2"
       ],
       "by_event": [
        [
@@ -1185,6 +1244,10 @@
        ],
        [
         "loh-1",
+        1
+       ],
+       [
+        "cm-2",
         1
        ]
       ],
@@ -1196,19 +1259,23 @@
        [
         "end",
         1
+       ],
+       [
+        "pace",
+        1
        ]
       ],
       "usage": [
        1,
        1,
-       0,
+       1,
        0
       ]
      },
      {
       "uma": 51,
-      "picks": 2,
-      "share": 0.333333,
+      "stars": 3,
+      "share": 0.25,
       "events": [
        "cm-1",
        "cm-2"
@@ -1216,7 +1283,7 @@
       "by_event": [
        [
         "cm-1",
-        1
+        2
        ],
        [
         "cm-2",
@@ -1226,7 +1293,7 @@
       "by_style": [
        [
         "pace",
-        1
+        2
        ],
        [
         "front",
@@ -1234,45 +1301,10 @@
        ]
       ],
       "usage": [
-       1,
+       2,
        0,
        1,
        0
-      ]
-     },
-     {
-      "uma": 52,
-      "picks": 2,
-      "share": 0.333333,
-      "events": [
-       "loh-1",
-       "cm-3"
-      ],
-      "by_event": [
-       [
-        "loh-1",
-        1
-       ],
-       [
-        "cm-3",
-        1
-       ]
-      ],
-      "by_style": [
-       [
-        "front",
-        1
-       ],
-       [
-        "late",
-        1
-       ]
-      ],
-      "usage": [
-       0,
-       1,
-       0,
-       1
       ]
      }
     ]
@@ -1479,12 +1511,38 @@
     ],
     "umas": [
      {
+      "uma": 52,
+      "stars": 4,
+      "share": 0.363636,
+      "events": [
+       "loh-1"
+      ],
+      "by_event": [
+       [
+        "loh-1",
+        4
+       ]
+      ],
+      "by_style": [
+       [
+        "front",
+        4
+       ]
+      ],
+      "usage": [
+       0,
+       4,
+       0
+      ]
+     },
+     {
       "uma": 50,
-      "picks": 2,
-      "share": 0.4,
+      "stars": 3,
+      "share": 0.272727,
       "events": [
        "cm-1",
-       "loh-1"
+       "loh-1",
+       "cm-2"
       ],
       "by_event": [
        [
@@ -1493,6 +1551,10 @@
        ],
        [
         "loh-1",
+        1
+       ],
+       [
+        "cm-2",
         1
        ]
       ],
@@ -1504,18 +1566,22 @@
        [
         "end",
         1
+       ],
+       [
+        "pace",
+        1
        ]
       ],
       "usage": [
        1,
        1,
-       0
+       1
       ]
      },
      {
       "uma": 51,
-      "picks": 2,
-      "share": 0.4,
+      "stars": 3,
+      "share": 0.272727,
       "events": [
        "cm-1",
        "cm-2"
@@ -1523,7 +1589,7 @@
       "by_event": [
        [
         "cm-1",
-        1
+        2
        ],
        [
         "cm-2",
@@ -1533,7 +1599,7 @@
       "by_style": [
        [
         "pace",
-        1
+        2
        ],
        [
         "front",
@@ -1541,34 +1607,9 @@
        ]
       ],
       "usage": [
-       1,
+       2,
        0,
        1
-      ]
-     },
-     {
-      "uma": 52,
-      "picks": 1,
-      "share": 0.2,
-      "events": [
-       "loh-1"
-      ],
-      "by_event": [
-       [
-        "loh-1",
-        1
-       ]
-      ],
-      "by_style": [
-       [
-        "front",
-        1
-       ]
-      ],
-      "usage": [
-       0,
-       1,
-       0
       ]
      }
     ]

@@ -123,14 +123,11 @@ def save_document(guide, user, data, source=PvpGuideRevisionSource.SITE):
         transaction.on_commit(public_payload_cache.invalidate)
 
 
-def set_visibility(guide, user, visibility, tools_public=False):
-    """Who may read the guide, and whether My team and the Gallery open to
-    everyone with it (owner, 2026-11-02, guide-visibility-plan.md).
+def set_visibility(guide, user, visibility):
+    """Who may read the guide (owner, 2026-11-02, guide-visibility-plan.md).
 
-    The switch is refused on anything but Public, never quietly dropped, so a
-    client that sends it there learns its mistake. The public payload cares
-    about this write (has_guide, guide_visibility and guide_tools_public on
-    both race arrays), so it invalidates by hand: update() raises no signal.
+    The public payload cares about this write (has_guide and guide_visibility
+    on both race arrays), so it invalidates by hand: update() raises no signal.
     The other such write is a flipped "under construction" (save_document).
 
     The revision says PUBLISH when the guide ends up out of draft and
@@ -138,10 +135,8 @@ def set_visibility(guide, user, visibility, tools_public=False):
     published" keeps comparing against the last time it went out."""
     if visibility not in PvpGuideVisibility.values:
         raise GuideRefused("Pick Private, Supporters or Public.")
-    if tools_public and visibility != PvpGuideVisibility.PUBLIC:
-        raise GuideRefused("My team and the Gallery can only be opened on a Public guide.")
-    PvpGuide.objects.filter(pk=guide.pk).update(visibility=visibility, tools_public=tools_public)
-    guide.visibility, guide.tools_public = visibility, tools_public
+    PvpGuide.objects.filter(pk=guide.pk).update(visibility=visibility)
+    guide.visibility = visibility
     stamp_public(guide)
     pvp_guide_revisions.record(
         guide, user,

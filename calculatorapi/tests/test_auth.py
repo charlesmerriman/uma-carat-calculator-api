@@ -22,7 +22,13 @@ from calculatorapi.models import (
     UserPlannedBanner,
 )
 from calculatorapi.tests.base import CalculatorTestCase
-from calculatorapi.tests.factories import make_user, make_timeline, auth_client, FakeResponse
+from calculatorapi.tests.factories import (
+    FakeResponse,
+    auth_client,
+    make_planned_row,
+    make_timeline,
+    make_user,
+)
 
 
 class AuthTests(CalculatorTestCase):
@@ -281,8 +287,8 @@ class AccountEndpointTests(CalculatorTestCase):
             {'username', 'display_name', 'show_supporter_badge', 'show_shared_plans_on_card',
              'show_name_on_supporters', 'avatar_url',
              'avatar_layers', 'oshis',
-             'oshi_slots', 'oshi_uma_ids', 'oshi_variants', 'ad_free', 'early_access',
-             'guide_editor', 'site_admin', 'unread_notifications', 'notifications_off',
+             'oshi_slots', 'oshi_uma_ids', 'oshi_variants', 'ad_free', 'early_access', 'content_creator',
+             'channel', 'guide_editor', 'site_admin', 'unread_notifications', 'notifications_off',
              'linked_providers', 'supporter'},
         )
         self.assertEqual(res.data['username'], 'accountuser')
@@ -852,7 +858,7 @@ class AccountDeleteTests(CalculatorTestCase):
 
     def test_everything_the_person_entered_goes_with_them(self):
         banner = BannerUma.objects.create(name='B', banner_timeline=make_timeline())
-        UserPlannedBanner.objects.create(user=self.user, banner_uma=banner, number_of_pulls=10)
+        make_planned_row(self.user, banner_uma=banner, number_of_pulls=10)
 
         IncomeProfile.objects.create(user=self.user, current_carat=1)
 
@@ -863,6 +869,17 @@ class AccountDeleteTests(CalculatorTestCase):
         self.assertFalse(IncomeProfile.objects.exists())
         # The catalogue itself is untouched — only the plan that referenced it.
         self.assertTrue(BannerUma.objects.filter(pk=banner.pk).exists())
+
+    def test_a_creators_label_and_channel_go_with_them(self):
+        """Columns on the account's own row. Signing in again starts without
+        either: staff marked the old account, not the person's login."""
+        CustomUser.objects.filter(pk=self.user.pk).update(
+            content_creator=True, channel_url='https://www.twitch.tv/somename')
+
+        self.assertEqual(self.client.delete('/account').status_code, 204)
+
+        self.assertFalse(CustomUser.objects.filter(channel_url__contains='somename').exists())
+        self.assertFalse(CustomUser.objects.filter(content_creator=True).exists())
 
     def test_signing_in_again_creates_a_fresh_account(self):
         """The (provider, subject_id) pair went with the account, so the same

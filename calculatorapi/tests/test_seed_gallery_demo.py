@@ -75,6 +75,8 @@ class SeedGalleryDemoTests(CalculatorTestCase):
         looks = {public_identity.poster_block(user)["gallery_style"] for user in users}
         self.assertEqual(looks, {"ssr", "sr", "rose", None})
         self.assertFalse(any(user.has_usable_password() for user in users))
+        creators = [user for user in users if user.content_creator]
+        self.assertEqual(sorted(benefits.is_supporter(user) for user in creators), [False, True])
 
     def test_every_post_is_a_legal_team(self):
         self.seed()

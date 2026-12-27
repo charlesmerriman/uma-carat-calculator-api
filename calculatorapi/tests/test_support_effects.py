@@ -318,7 +318,8 @@ class UniqueTypeTests(SimpleTestCase):
                 page = support_effects.unique_effect(unique)
                 self.assertEqual((page["text"], page["from_amounts"]), (line, True))
                 self.assertEqual(support_effects.unique_parts(unique),
-                                 {"level": 1, "values": sorted_values, "conditional": False})
+                                 {"level": 1, "values": sorted_values, "varies": sorted(sorted_values),
+                                  "conditional": False})
 
     def test_a_deck_effect_is_listed_but_never_sorted_or_multiplied(self):
         """A teammate, 2026-11-16, on Ryoka Tsurugi: list the amount, never say how it affects
@@ -327,7 +328,8 @@ class UniqueTypeTests(SimpleTestCase):
         page = support_effects.unique_effect(ryoka, [{"type": 19, "levels": {"1": 20}}])
         self.assertEqual(page["multiplies"], [])
         self.assertEqual(page["amounts"][0]["scope"], "deck")
-        self.assertEqual(support_effects.unique_parts(ryoka)["values"], {})
+        parts = support_effects.unique_parts(ryoka)
+        self.assertEqual((parts["values"], parts["varies"]), ({}, []))
 
     def test_a_stacking_friendship_bonus_multiplies_with_the_cards_own(self):
         twin_turbo = slot(106, 5, [1, 3, 0, 0])
@@ -420,18 +422,25 @@ class EffectSortTests(SimpleTestCase):
 
     def test_the_uniques_plain_parts_and_whether_any_part_was_left_out(self):
         self.assertEqual(support_effects.unique_parts(UNIQUE),
-                         {"level": 30, "values": {6: 1, 12: 20}, "conditional": False})
+                         {"level": 30, "values": {6: 1, 12: 20}, "varies": [], "conditional": False})
         conditional = {"level": 25, "effects": [{"type": 15, "value": 5},
                                                 {"type": 199, "value": 28, "params": [30, 0, 0, 0]}]}
         self.assertEqual(support_effects.unique_parts(conditional),
-                         {"level": 25, "values": {15: 5}, "conditional": True})
+                         {"level": 25, "values": {15: 5}, "varies": [], "conditional": True})
 
     def test_a_decoded_gauge_part_counts_in_the_sort(self):
         """Owner, 2026-11-14: counted as if the gauge is reached, and no "+?" mark."""
         gauge = {"level": 1, "effects": [{"type": 101, "value": 80, "params": [8, 10, 30, 2]}]}
         self.assertEqual(support_effects.unique_parts(gauge),
-                         {"level": 1, "values": {8: 10, 30: 2}, "conditional": False})
+                         {"level": 1, "values": {8: 10, 30: 2}, "varies": [8, 30], "conditional": False})
         self.assertIsNone(support_effects.unique_parts(None))
+
+    def test_a_steady_and_a_conditional_slot_on_one_type_varies(self):
+        """5 always and up to 20 from fans is "up to 25": the sum is a most. The other type is steady."""
+        both = {"level": 30, "effects": [{"type": 8, "value": 5}, {"type": 15, "value": 5},
+                                         {"type": 104, "value": 10000, "params": [20, 0, 0, 0]}]}
+        self.assertEqual(support_effects.unique_parts(both),
+                         {"level": 30, "values": {8: 25, 15: 5}, "varies": [8], "conditional": False})
 
 
 class CardEffectsRouteTests(CalculatorTestCase):
@@ -446,7 +455,8 @@ class CardEffectsRouteTests(CalculatorTestCase):
         row = body["cards"][str(card.id)]
         self.assertEqual(row["caps"], [30, 35, 40, 45, 50])
         self.assertEqual(row["effects"]["19"], [20, 25, 30, 35, 35])  # Specialty Priority
-        self.assertEqual(row["unique"], {"level": 30, "values": {"6": 1, "12": 20}, "conditional": False})
+        self.assertEqual(row["unique"], {"level": 30, "values": {"6": 1, "12": 20}, "varies": [],
+                                         "conditional": False})
         self.assertEqual([entry["type"] for entry in body["types"]], [1, 2, 5, 8, 14, 17, 18, 19])
 
     def test_a_guest_reads_it_like_the_pages(self):

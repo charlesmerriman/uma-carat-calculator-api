@@ -33,6 +33,7 @@ class CalculationConstantsSerializer(serializers.ModelSerializer):
     support_rate_up_pool_2 = serializers.FloatField()
     support_rate_up_rate_1 = serializers.FloatField()
     support_rate_up_pool_1 = serializers.FloatField()
+    total_rate_2 = serializers.FloatField()
 
     class Meta:
         model = CalculationConstants

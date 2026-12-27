@@ -54,7 +54,7 @@ def _issue_state(provider, redirect_uri):
     silently signing the victim into the attacker's account. `signing.dumps`
     uses a TimestampSigner, so `loads(max_age=...)` enforces expiry as well as
     authenticity. The random nonce keeps two states issued in the same second
-    from being identical; the frontend also stores a copy in sessionStorage and
+    from being identical; the frontend also stores a copy in localStorage and
     compares it on return, which an attacker cannot write to.
     """
     return signing.dumps(

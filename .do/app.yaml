@@ -338,6 +338,20 @@ services:
     scope: RUN_TIME
     type: SECRET
     value: ""
+  # Partner ID lookups (partner_lookup/), on since 2026-12-26. The two logins
+  # belong to the site's own game account, which allows ONE login at a time:
+  # never set these on a second component or a developer's machine.
+  - key: PARTNER_LOOKUP_ENABLED
+    scope: RUN_TIME
+    value: "True"
+  - key: PARTNER_LOOKUP_STEAM_REFRESH_TOKEN
+    scope: RUN_TIME
+    type: SECRET
+    value: ""
+  - key: PARTNER_LOOKUP_ACCOUNT
+    scope: RUN_TIME
+    type: SECRET
+    value: ""
   # Since 2026-11-10. glibc gives each thread its own malloc arena (up to 8 per
   # core), and memory freed inside an arena is rarely handed back to the OS, so
   # gunicorn's 4 threads ratcheted RSS up after every busy spell (45% after a

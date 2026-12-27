@@ -53,14 +53,14 @@
 
         Game events include every known event, login bonus, and mission with their carat, ticket, and shard rewards. Each one pays on the days the game pays it. Tickets and shards come on the event's first day. Carats come all at once for a one-day event, or a share each day for an event that pays over several days. Legend Races pay each race's reward on the day that race opens.
 
-        Miscellaneous Earnings gives 90 carats per day starting 30 days from now. It attempts to accurately capture carat earnings that could not be included in fixed data, such as gifts from Cygames, Team Trials rank-ups and win rewards, carats from career races, uma stories, main missions, and archive level-ups. This tool keeps the calculator accurate over long periods of time.
+        Miscellaneous Earnings gives 90 carats per day starting 30 days from now. It attempts to accurately capture carat earnings that could not be included in fixed data, such as gifts from Cygames, Team Trials rank-ups and win rewards, uma stories, main missions, and archive level-ups. This tool keeps the calculator accurate over long periods of time.
 
         A few sources are toggles because they depend on what you buy or how you play: the Daily Carat Pack, the Training Pass, Misc Earnings, and Monthly Shop Tickets. Turn on the ones that apply to you and leave the rest off.
     - slug: why-does-this-not-match-what-i
       question: Why does this not match what I have in the game?
       show_on_homepage: true
       answer: |
-        The usual reasons it drifts: Your starting balance is whatever you typed, so if that is outdated, estimates will be inaccurate. Misc Earnings is a flat average rather than your real gifts and career clears. If you outearn or are outearned by the estimate, predictions will drift over time. Event income models typical play, so clearing an event on day one puts you ahead of the projection, while leaving it until the last weekend puts you behind.
+        The usual reasons it drifts: Your starting balance is whatever you typed, so if that is outdated, estimates will be inaccurate. Misc Earnings is a flat average rather than your real gifts and Team Trials rewards. If you outearn or are outearned by the estimate, predictions will drift over time. Event income models typical play, so clearing an event on day one puts you ahead of the projection, while leaving it until the last weekend puts you behind.
 
         Dates for unannounced banners are predictions based on the Japanese server's schedule, and anything predicted can move. The calculator's date estimates are kept fast to cause a slight underestimation and prevent drops from banners releasing earlier than expected.
     - slug: what-does-average-monthly-income-mean

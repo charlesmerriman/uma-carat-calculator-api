@@ -82,8 +82,6 @@ def annotate_has_guide(queryset):
       star. A Private guide counts as no guide.
     - `guide_visibility`: "supporters", "public", or None (no guide, or a
       Private one, so a draft's existence never reaches the payload).
-    - `guide_tools_public`: whether My team and the Gallery open to everyone
-      with it (only ever on a Public guide).
     - `guide_under_construction`: whether its editors marked it unfinished.
       A reader refused a Supporters guide is told so on the early-access card,
       so nobody pledges for a guide and then finds it half written. False for
@@ -100,7 +98,6 @@ def annotate_has_guide(queryset):
     return queryset.annotate(
         has_guide=Exists(guide),
         guide_visibility=Subquery(guide.values("visibility")[:1]),
-        guide_tools_public=Subquery(guide.values("tools_public")[:1]),
         guide_under_construction=Subquery(guide.values("under_construction")[:1]),
     )
 
@@ -585,7 +582,6 @@ def serialize_guide(guide, request=None, *, comment_counts=True, changelog=()):
         "event_type": guide.event_type,
         "event": event_id,
         "visibility": guide.visibility,
-        "tools_public": guide.tools_public,
         "updated_at": serializers.DateTimeField().to_representation(guide.updated_at),
         "scenario": (
             _ScenarioSerializer(guide.scenario, context=context).data

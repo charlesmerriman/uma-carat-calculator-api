@@ -40,6 +40,7 @@ from calculatorapi.models import (
 )
 from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import (
+    make_planned_row,
     make_anniversary_event,
     make_step_up_banner,
     make_user,
@@ -116,11 +117,11 @@ class AnalyticsReportScenarioTests(CalculatorTestCase):
         uma_z = make_uma_banner(timeline, name='Uma Z')
         support_y = make_support_banner(timeline, name='Support Y')
 
-        UserPlannedBanner.objects.create(user=cls.whale, banner_uma=uma_x, number_of_pulls=10)
-        UserPlannedBanner.objects.create(user=cls.whale, banner_support=support_y, number_of_pulls=5)
-        UserPlannedBanner.objects.create(user=cls.dolphin, banner_uma=uma_x, number_of_pulls=20)
-        UserPlannedBanner.objects.create(user=cls.planner, banner_uma=uma_z, number_of_pulls=5)
-        UserPlannedBanner.objects.create(user=cls.staff, banner_uma=uma_z, number_of_pulls=100)
+        make_planned_row(cls.whale, banner_uma=uma_x, number_of_pulls=10)
+        make_planned_row(cls.whale, banner_support=support_y, number_of_pulls=5)
+        make_planned_row(cls.dolphin, banner_uma=uma_x, number_of_pulls=20)
+        make_planned_row(cls.planner, banner_uma=uma_z, number_of_pulls=5)
+        make_planned_row(cls.staff, banner_uma=uma_z, number_of_pulls=100)
 
         # whale also keeps a spare what-if plan: far more pulls on Uma X, and a
         # banner (Uma Z) their real plan does not include at all. Only the
@@ -309,16 +310,16 @@ class AnalyticsOutlierTests(CalculatorTestCase):
         cls.banner = make_uma_banner(timeline, name='Uma X')
         cls.solo = make_uma_banner(timeline, name='Outlier Only')
 
-        UserPlannedBanner.objects.create(
-            user=cls.normal_a, banner_uma=cls.banner, number_of_pulls=100)
-        UserPlannedBanner.objects.create(
-            user=cls.normal_b, banner_uma=cls.banner, number_of_pulls=200)
-        UserPlannedBanner.objects.create(
-            user=cls.outlier, banner_uma=cls.banner, number_of_pulls=999_999_999)
+        make_planned_row(
+            cls.normal_a, banner_uma=cls.banner, number_of_pulls=100)
+        make_planned_row(
+            cls.normal_b, banner_uma=cls.banner, number_of_pulls=200)
+        make_planned_row(
+            cls.outlier, banner_uma=cls.banner, number_of_pulls=999_999_999)
         # A banner whose ONLY row is the absurd one — both aggregates come back
         # NULL from the database and must not crash or render as None.
-        UserPlannedBanner.objects.create(
-            user=cls.outlier, banner_uma=cls.solo, number_of_pulls=999_999_999)
+        make_planned_row(
+            cls.outlier, banner_uma=cls.solo, number_of_pulls=999_999_999)
 
         cls.report = build_analytics_report()
 
@@ -404,8 +405,8 @@ class AnalyticsPullsAlreadyMadeTests(CalculatorTestCase):
         """The report with one person per (still to make, already made) pair."""
         target = banner or {'banner_uma': self.banner}
         for index, (planned, made) in enumerate(rows):
-            UserPlannedBanner.objects.create(
-                user=make_user(f'puller-{index}'), number_of_pulls=planned, pulls_already_made=made, **target)
+            make_planned_row(
+                make_user(f'puller-{index}'), number_of_pulls=planned, pulls_already_made=made, **target)
         return build_analytics_report()
 
     def test_a_plan_of_600_reads_600_however_far_along_it_is(self):
@@ -477,18 +478,18 @@ class AnalyticsTablesTests(CalculatorTestCase):
         user = CustomUser.objects.create_user(
             username='user', password='x', club_rank=club, current_carat=10)
         timeline = make_timeline()
-        UserPlannedBanner.objects.create(
-            user=user, banner_uma=make_uma_banner(timeline), number_of_pulls=5)
-        UserPlannedBanner.objects.create(
-            user=user, banner_support=make_support_banner(timeline),
+        make_planned_row(
+            user, banner_uma=make_uma_banner(timeline), number_of_pulls=5)
+        make_planned_row(
+            user, banner_support=make_support_banner(timeline),
             number_of_pulls=5)
         make_anniversary_event(products=[
             {'name': 'Uma Selector', 'product_type': 'uma_selector'},
         ])
         UserPlannedPurchase.objects.create(
             user=user, product=AnniversaryEventProduct.objects.get())
-        UserPlannedBanner.objects.create(
-            user=user, banner_step_up=make_step_up_banner(), number_of_pulls=5)
+        make_planned_row(
+            user, banner_step_up=make_step_up_banner(), number_of_pulls=5)
         PatreonSupporter.objects.create(
             display_name='Patron', patreon_user_id='1',
             tier=PatreonTier.objects.create(name='Junior Class', order=10))
@@ -688,8 +689,8 @@ class AnalyticsDashboardViewTests(CalculatorTestCase):
         now = timezone.now()
         ended = make_timeline(global_start_date=now - datetime.timedelta(days=40),
                               global_end_date=now - datetime.timedelta(days=10))
-        UserPlannedBanner.objects.create(
-            user=make_user('planner'), banner_uma=make_uma_banner(ended, name='Gone'),
+        make_planned_row(
+            make_user('planner'), banner_uma=make_uma_banner(ended, name='Gone'),
             number_of_pulls=10)
         self._staff_client()
         page = self.client.get(self.url).content.decode()
@@ -711,8 +712,8 @@ class AnalyticsDashboardViewTests(CalculatorTestCase):
         ranked = CustomUser.objects.create_user(
             username='ranked', password='x',
             club_rank=ClubRank.objects.create(name='A', income_amount=1))
-        UserPlannedBanner.objects.create(
-            user=ranked, banner_uma=make_uma_banner(make_timeline()), number_of_pulls=10)
+        make_planned_row(
+            ranked, banner_uma=make_uma_banner(make_timeline()), number_of_pulls=10)
         self._staff_client()
         page = self.client.get(self.url).content.decode()
         # Daily traffic, monthly traffic, history; then Club Rank and demand.
@@ -816,8 +817,8 @@ class AnalyticsDashboardViewTests(CalculatorTestCase):
         timeline.global_start_date = None
         timeline.global_end_date = None
         timeline.save()
-        UserPlannedBanner.objects.create(
-            user=make_user('planner'),
+        make_planned_row(
+            make_user('planner'),
             banner_uma=make_uma_banner(timeline, name='Unannounced'),
             number_of_pulls=10,
         )

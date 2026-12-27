@@ -20,10 +20,10 @@ from calculatorapi.models import (
     Uma, SupportCard,
     BannerTimeline, BannerUma, BannerSupport,
     UmasOnUmaBanner, SupportsOnSupportBanner,
-    BannerCategory, UserPlannedBanner,
+    BannerCategory,
 )
 from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase
-from calculatorapi.tests.factories import auth_client, make_user
+from calculatorapi.tests.factories import auth_client, make_planned_row, make_user
 
 
 class BannerCategoryTests(CalculatorTestCase):
@@ -377,8 +377,8 @@ class RateUpInputTests(CalculatorTestCase):
     def test_planned_rows_carry_the_same_inputs(self):
         """A planned row nests the same banner serializer, so the odds agree."""
         user = make_user()
-        UserPlannedBanner.objects.create(
-            user=user, banner_uma=self.uma_banner, number_of_pulls=100)
+        make_planned_row(
+            user, banner_uma=self.uma_banner, number_of_pulls=100)
         client, _ = auth_client(user)
 
         data = client.get('/calculator-data').json()

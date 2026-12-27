@@ -16,9 +16,8 @@ same row and nothing is mirrored by hand.
 
 ENFORCED HERE for the guide and its comments (owner, 2026-11-02, replacing
 "early access is a client gate only" for guide content): GET /pvp-guides and
-the guide comment routes ask can_read. My team and the Gallery stay page-only
-gates; PvpGuide.tools_public opens them to everyone on a Public guide, and the
-page reads it from the payload.
+the guide comment routes ask can_read. My team and the Gallery are open to
+everyone on every event (owner, 2026-12-03), so nothing here covers them.
 """
 
 from calculatorapi import benefits, pvp_guide_editing

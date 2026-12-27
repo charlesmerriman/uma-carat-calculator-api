@@ -256,6 +256,86 @@ class MatchWeekTests(MatchFixture):
         self.assertEqual(self.week(self.LAST_WEEK).matches, 999)
 
 
+@mock.patch.object(team_trials_matches, "MATCHES_KEPT", 3)
+class MatchCapTests(MatchFixture):
+    """An account keeps its newest MATCHES_KEPT; three here, so the docstring's
+    worked example is the first test."""
+
+    def day(self, day, **extra):
+        return self.match(f"2026-12-{day:02}T12:00:00Z", **extra)
+
+    def kept(self, user=None):
+        return [
+            row.played_at.day for row in TeamTrialsMatch.objects.filter(user=user or self.user).order_by("played_at")
+        ]
+
+    def test_the_worked_example(self):
+        self.posted(self.day(10), self.day(11), self.day(12))
+        self.assertTrue(self.posted(self.day(13))["matches"][0]["new"])
+        self.assertEqual(self.kept(), [11, 12, 13])
+        self.assertEqual(TeamTrialsMatchRunner.objects.count(), 3)
+        # Its week still counts the one that went.
+        self.assertEqual(self.week(self.LAST_WEEK).matches, 4)
+
+        again = self.posted(self.day(10, score=900000))
+        self.assertEqual([(each["id"], each["new"]) for each in again["matches"]], [(None, False)])
+        self.assertEqual(again["weeks"], [])
+        self.assertEqual(self.kept(), [11, 12, 13])
+        self.assertEqual(self.week(self.LAST_WEEK).matches, 4)
+
+    def test_one_save_past_the_cap_counts_every_match_and_keeps_the_newest(self):
+        answer = self.posted(*(self.day(day) for day in (12, 9, 8, 11, 10)))
+        self.assertTrue(all(each["new"] for each in answer["matches"]))
+        self.assertEqual(self.kept(), [10, 11, 12])
+        self.assertEqual(self.week(self.LAST_WEEK).matches, 5)
+
+    def test_a_full_account_still_updates_what_it_keeps(self):
+        self.posted(self.day(10), self.day(11), self.day(12))
+        self.posted(self.day(10, score=600000))
+        self.assertEqual(self.kept(), [10, 11, 12])
+        self.assertEqual(TeamTrialsMatch.objects.get(played_at__day=10).score, 600000)
+
+    def test_the_answer_keeps_the_order_sent(self):
+        self.posted(self.day(10), self.day(11), self.day(12))
+        answer = self.posted(self.day(13), self.day(8), self.day(12))
+        self.assertEqual([each["played_at"][8:10] for each in answer["matches"]], ["13", "08", "12"])
+        self.assertEqual([each["new"] for each in answer["matches"]], [True, False, False])
+
+    def test_an_older_match_is_stored_while_there_is_room(self):
+        self.posted(self.day(11), self.day(12))
+        self.posted(self.day(8))
+        self.assertEqual(self.kept(), [8, 11, 12])
+
+    def test_no_other_accounts_matches_are_touched(self):
+        other = make_user("other")
+        theirs, _ = auth_client(other)
+        self.assertEqual(self.post(self.day(7), self.day(8), client=theirs).status_code, 200)
+        self.posted(*(self.day(day) for day in (9, 10, 11, 12)))
+        self.assertEqual(self.kept(other), [7, 8])
+
+
+class MatchSaveLimitTests(MatchFixture):
+    """Saves are limited an hour; reading the list is not."""
+
+    def test_a_save_past_the_limit_is_refused_with_the_wait(self):
+        with mock.patch.object(team_trials_view.MatchSaveThrottle, "rate", "2/hour", create=True):
+            for _ in range(4):
+                self.assertEqual(self.client.get("/team-trials/matches").status_code, 200)
+            self.posted(self.match(LAST_TUESDAY))
+            self.posted(self.match(LAST_FRIDAY))
+            refused = self.post(self.match(THIS_TUESDAY))
+            self.assertEqual(refused.status_code, 429)
+            self.assertRegex(
+                refused.json()["error"], r"^That's a lot of matches at once\. Try again in about \d+ minutes?\.$"
+            )
+            self.assertGreater(int(refused["Retry-After"]), 0)
+            self.assertEqual(TeamTrialsMatch.objects.count(), 2)
+
+            # Another account has a budget of its own.
+            other, _ = auth_client(make_user("other"))
+            self.assertEqual(self.post(self.match(THIS_TUESDAY), client=other).status_code, 200)
+
+
 class MatchRefusalTests(MatchFixture):
 
     def refused(self, message, *matches):  # pylint: disable=arguments-differ

@@ -11,10 +11,16 @@ from .uma import Uma
 
 OTHER_REWARDS_MAX = 30
 
+# The four hint books an event pays, in the order every list of four holds them:
+# Book, Textbook, Rare Book, Rare Textbook of Hints.
+HINT_BOOK_FIELDS = (
+    "hint_book_amount", "hint_textbook_amount", "rare_hint_book_amount", "rare_hint_textbook_amount",
+)
+
 
 def validate_other_rewards(value):
     """A list of {"label": text, "amount": a whole number}: the items an event
-    pays that the planner never counts (Gold, Alarm Clocks and so on). Kept so
+    pays that the planner never counts (Monies, Alarm Clocks and so on). Kept so
     an import of the Carat Data Sheet loses nothing; shown nowhere yet."""
     if not isinstance(value, list):
         raise ValidationError("A list of rewards.")
@@ -172,6 +178,23 @@ class StoryEvent(SourceNotes):
     sr_shard_amount = models.PositiveIntegerField(
         default=0, verbose_name="SR crystal shards",
         help_text="Gold Crystal Shards.")
+    # Hint books: what an uma's skills are levelled with (the planner's Hint
+    # Books panel, notes/hint-books-plan.md). Named as the game names them; the
+    # Carat Data Sheet calls them Green, Rare Green, Gold and Rare Gold. A
+    # database default as well: the version before this one makes events too,
+    # while both run and after a rollback, and it doesn't know the columns.
+    hint_book_amount = models.PositiveIntegerField(
+        default=0, db_default=0, verbose_name="Books of Hints",
+        help_text="For white skills, steps 1 and 2. Green on the sheet.")
+    hint_textbook_amount = models.PositiveIntegerField(
+        default=0, db_default=0, verbose_name="Textbooks of Hints",
+        help_text="For white skills, step 3. Rare Green on the sheet.")
+    rare_hint_book_amount = models.PositiveIntegerField(
+        default=0, db_default=0, verbose_name="Rare Books of Hints",
+        help_text="For gold skills, steps 1 and 2. Gold on the sheet.")
+    rare_hint_textbook_amount = models.PositiveIntegerField(
+        default=0, db_default=0, verbose_name="Rare Textbooks of Hints",
+        help_text="For gold skills, step 3. Rare Gold on the sheet.")
     rewards_edited = models.BooleanField(
         default=False,
         verbose_name="rewards set by hand",
@@ -220,7 +243,9 @@ class StoryEvent(SourceNotes):
         default=list, blank=True, validators=[validate_other_rewards],
         help_text=(
             'What else the event pays that the planner never counts, as '
-            '[{"label": "Gold", "amount": 100000}]. Kept for the record; not shown on the site.'
+            '[{"label": "Monies", "amount": 100000}]. Kept for the record; not shown on the site. '
+            "Green, Rare Green, Gold and Rare Gold here are the sheet's names for the hint books "
+            "above, which are what the planner reads."
         ),
     )
     in_income = models.BooleanField(

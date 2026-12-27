@@ -26,6 +26,7 @@ from calculatorapi.models import (
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (
     auth_client,
+    make_planned_row,
     make_step_up_banner,
     make_support_banner,
     make_timeline,
@@ -59,8 +60,8 @@ class SignedInStitchTests(CalculatorTestCase):
         self.client, self.token = auth_client(self.user)
         self.timeline = make_timeline(name='Stitched Banner')
         self.uma_banner = make_uma_banner(timeline=self.timeline)
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=self.uma_banner, number_of_pulls=7)
+        make_planned_row(
+            self.user, banner_uma=self.uma_banner, number_of_pulls=7)
 
     @staticmethod
     def _strict_gunzip(data):
@@ -141,10 +142,10 @@ class UserContextCacheTests(CalculatorTestCase):
             name='Late', global_start_date=now + datetime.timedelta(days=10),
             global_end_date=now + datetime.timedelta(days=15))
         # number_of_pulls tells the two rows apart in the response.
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=make_uma_banner(timeline=self.early), number_of_pulls=1)
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=make_uma_banner(timeline=self.late), number_of_pulls=2)
+        make_planned_row(
+            self.user, banner_uma=make_uma_banner(timeline=self.early), number_of_pulls=1)
+        make_planned_row(
+            self.user, banner_uma=make_uma_banner(timeline=self.late), number_of_pulls=2)
 
     def _row_order(self):
         rows = self.client.get('/calculator-data').json()['user_planned_banner_data']
@@ -321,25 +322,24 @@ class SharedNestedSerializerTests(CalculatorTestCase):
         # Two windows, each with three cards and two umas.
         self.assertEqual(checked, 10)
 
-    def test_a_signed_in_load_costs_eleven_queries_however_many_rows(self):
+    def test_a_signed_in_load_costs_ten_queries_however_many_rows(self):
         # On production a query is a ~4 ms round trip whatever it reads, so
         # the COUNT is a cost of its own, and a per-row query is the classic
-        # way for it to grow. The eleven: the token (with its user); the plans
-        # (with their income profiles) and their gallery posts; the
-        # transitional planless-row UPDATE; the rows (with their banners), the
-        # umas, the uma links and the support links (with their cards); the
-        # purchases; the campaign notes; the step-up picks.
+        # way for it to grow. The ten: the token (with its user); the plans
+        # (with their income profiles) and their gallery posts; the rows (with
+        # their banners), the umas, the uma links and the support links (with
+        # their cards); the purchases; the campaign notes; the step-up picks.
         APIClient().get('/calculator-data')    # the catalogue is cached
         self.client.get('/calculator-data')    # and so is user_context()
 
-        with self.assertNumQueries(11):
+        with self.assertNumQueries(10):
             self.client.get('/calculator-data')
 
         for index in range(2, 5):
             self._add_rows(index)
         # Adding banners dropped the catalogue; warm both caches again.
         self.client.get('/calculator-data')
-        with self.assertNumQueries(11):
+        with self.assertNumQueries(10):
             res = self.client.get('/calculator-data')
         self.assertEqual(len(res.json()['user_planned_banner_data']), 15)
 
@@ -351,7 +351,7 @@ class SharedNestedSerializerTests(CalculatorTestCase):
         self.plan.save(update_fields=['income_profile'])
         self.client.get('/calculator-data')
 
-        with self.assertNumQueries(11):
+        with self.assertNumQueries(10):
             res = self.client.get('/calculator-data')
 
         self.assertEqual(res.json()['user_stats_data']['current_carat'], 4321)

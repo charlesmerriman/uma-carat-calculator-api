@@ -48,8 +48,9 @@ record's full page in the Admin panel or in the admin site, and holds Delete.
 
 **The admin bar** (along the bottom while Admin view is on) holds what has nothing to
 click. **Add** and **Tools** are the page's own: on the Timeline, **Add a banner window**
-and the other adds, and **Confirm global dates**, which takes a run of predicted banners
-at once. On the PvP page, **Add a Champions Meeting** (its number filled in) and the
+and the other adds, **Confirm global dates**, which takes a run of predicted banners
+at once, and **JP dates**, a switch that shows when each banner, Champions Meeting and
+League of Heroes ran on the JP server, beside its Global dates. On the PvP page, **Add a Champions Meeting** (its number filled in) and the
 other adds, **Edit this course**, **Rank rewards** and **Edit this guide**. On the
 Encyclopedia, **Add an uma**, **Add a support card** and **Add a skill**: after you
 save, the new page opens. **On this page** counts each kind of record the page shows and
@@ -337,7 +338,7 @@ There is no **Game events** page any more: players' event carats now come from t
 this page.
 
 **An event's rewards are players' income.** When an event's **Counts in the planner** box is
-ticked, its **Rewards** (carats, tickets, shards) go into every player's carat projection,
+ticked, its **Rewards** (carats, tickets, shards, hint books) go into every player's carat projection,
 paid the way the **How it pays** section says:
 
 - **Days it pays over:** how many days the carats are spread across. 1 pays everything when
@@ -350,7 +351,9 @@ paid the way the **How it pays** section says:
 - **Predicted start hour:** the time of day an event lands on while its Global date is
   still a guess.
 
-Tickets and shards always arrive on the first day. A Legend Race event pays each race's
+Tickets, shards and hint books always arrive on the first day. The four hint books are named
+as the game names them; the Carat Data Sheet calls them Green (Book), Rare Green (Textbook),
+Gold (Rare Book) and Rare Gold (Rare Textbook). A Legend Race event pays each race's
 carats and shards when that race starts. Untick **Counts in the planner** and the event
 stops counting, though it still shows on the site. A change here reaches players' numbers
 the next time they load the page, so keep the amounts accurate to the in-game event.
@@ -570,6 +573,27 @@ so a change you make to either by hand on somebody Patreon lists is put back the
 day. Don't delete the row of someone whose pledge ended: keeping it means that if they
 come back you still have their details, instead of starting over.
 
+### Content creators
+
+Somebody who makes videos or streams about the game can ask to be marked as a content
+creator. They get no ads, every supporter feature, and a **Content Creator** label beside
+their name. They don't have to pledge, and they don't join the supporter list.
+
+1. **Check the channel**: at least 1,000 YouTube subscribers, or a Twitch Partner.
+2. **Check that it's theirs.** Their Discord profile shows the channel as a connection, or
+   they put a word you choose in the channel's description for a minute.
+3. Ask for the username on their Account page. It looks like `user_a3f9c1`.
+4. In the admin site open **Users**, search for that username, tick the row and run
+   **Mark as content creator**.
+
+They can then add one link to their YouTube or Twitch channel on their Account page. It shows on
+their profile card, the one that opens when somebody clicks their name. The Users list has a
+column with every creator's link. If a link shouldn't be there, open the user and clear it.
+
+**Remove content creator** takes it all away again, their link too. Anyone who pays on Patreon as well keeps
+what their pledge gives. To see every creator, use the **content creator** filter on the
+right of the Users list.
+
 ### Importing the monthly CSV
 
 You rarely need this. To refresh the list without waiting for the daily one, press
@@ -730,8 +754,7 @@ or straight from the PvP guides list) and save:
 - **Public**: everyone, signed in or not.
 
 My team, CM Runs (once signed in) and the Gallery are open to everyone on every event,
-whatever you pick here. The **My team and Gallery open to everyone** box on this page is
-left over and no longer does anything.
+whatever you pick here.
 
 Nothing opens by itself any more: a guide stays on its setting until someone
 changes it, even when its event starts. Out of Private, the event's card on the

@@ -336,7 +336,6 @@ def document_payload(guide):
         # The editor's shape has these; a working copy is always private and
         # has neither a banner nor editor notes.
         "visibility": "private",
-        "tools_public": False,
         "under_construction": False,
         "admin_comments": "",
         "updated_at": serializers.DateTimeField().to_representation(guide.updated_at),
@@ -500,7 +499,6 @@ def _standin(content, event, updated_at):
         event_type="champions_meeting" if is_cm else "league_of_heroes",
         # Drawn as a published guide: no "Private" banner over a player's post.
         visibility="public",
-        tools_public=False,
         is_out_of_draft=True,
         updated_at=updated_at,
         scenario=scenario,

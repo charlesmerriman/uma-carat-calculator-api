@@ -343,15 +343,6 @@ class PvpGuide(SkillMentionsMixin, models.Model):
             "and anyone with early access. Public: everyone."
         ),
     )
-    # My team and the Gallery for this event, and later the guide maker
-    # (pvp-guide-builder-plan.md release D), opened to readers without early
-    # access. Only on a Public guide (the constraint below): supporters have
-    # them anyway, so the switch means nothing on a Supporters guide.
-    tools_public = models.BooleanField(
-        default=False,
-        verbose_name="My team and Gallery open to everyone",
-        help_text="Public guides only. Supporters always have them.",
-    )
     # Henry, 2026-10-24: a guide published early, before its author has
     # updated it for the event, says so in a banner instead of passing off
     # last event's picks as this one's. Part of the document, so it autosaves
@@ -388,14 +379,6 @@ class PvpGuide(SkillMentionsMixin, models.Model):
         verbose_name = "PvP guide"
         verbose_name_plural = "PvP guides"
         constraints = [
-            # The switch exists only on a Public guide. Leaving Public clears
-            # it (pvp_guide_editing.set_visibility); a stored tick that silently did
-            # nothing would only confuse the next person reading the admin.
-            models.CheckConstraint(
-                condition=models.Q(tools_public=False) | models.Q(visibility="public"),
-                name="tools_public_only_when_public",
-                violation_error_message="My team and the Gallery can only be opened on a Public guide.",
-            ),
             models.CheckConstraint(
                 condition=(
                     models.Q(champions_meeting__isnull=False, league_of_heroes__isnull=True)

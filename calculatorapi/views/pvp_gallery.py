@@ -21,6 +21,10 @@ are gallery.publish_team's; this view only shapes the request.
 their private CM Runs, and false takes it off; left out, nothing is added
 (gallery_wins.py). `"show_win_rates"` is the same choice for the umas' win
 rates.
+
+`"show_parents": true` shows the umas' parents and grandparents. The body says
+yes or no and nothing else about them: what a post holds is read from the saved
+team (gallery_parents.py). Left out means no, on a re-post too.
 """
 
 from rest_framework import permissions, status
@@ -75,6 +79,9 @@ def pvp_team_publish(request, team_id):
         flags = show_flags({key: value for key, value in request.data.items() if value is not None})
     except BadShowFlag as bad:
         return Response({"error": str(bad)}, status=status.HTTP_400_BAD_REQUEST)
+    show_parents = request.data.get("show_parents")
+    if show_parents is not None and not isinstance(show_parents, bool):
+        return Response({"error": "Parents can be shown or hidden."}, status=status.HTTP_400_BAD_REQUEST)
     try:
         post, created = gallery.publish_team(
             request.user,
@@ -82,6 +89,7 @@ def pvp_team_publish(request, team_id):
             caption=caption,
             strategy=strategy,
             confirm_public_identity=request.data.get("confirm_public_identity"),
+            show_parents=show_parents is True,
             **flags,
         )
     except gallery.GalleryRefused as refusal:

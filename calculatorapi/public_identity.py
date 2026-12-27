@@ -18,9 +18,15 @@ WHAT A BLOCK HOLDS, AND WHY NOTHING ELSE
                    null: the same picture, drawn in layers where it is framed
     tier_name      their Patreon tier's NAME, or null
     gallery_style  the look key (benefits.GALLERY_STYLE_LADDER), or null
+    creator        whether staff marked them a content creator, for the label
+                   beside the name
 
 A profile card adds the rest of their favorites (favorite_umas): choosing them
 is the person's own, and the Privacy Policy and the post dialog both say so.
+
+It also adds a content creator's channel link (channel_for), which is on the
+card alone and never in a block: a feed, a comment, the bell and the supporter
+list all send blocks.
 
 Never the generated username, a user id, a Patreon handle, an email, a tier
 ORDER. The dict below is the field list, the role
@@ -28,7 +34,8 @@ PatreonSupporterSerializer's explicit fields play for the supporter email.
 
 `tier_name` and `gallery_style` are both null when the person turned
 `show_supporter_badge` off, and both null without a live pledge (a lapse
-takes them away on the next request, like every benefit).
+takes them away on the next request, like every benefit). `creator` has
+nothing to do with either: it is the account's own switch, set by staff.
 
 THE SECOND PUBLIC PLACE: THE SUPPORTER LIST, CHAMPION CLASS ONLY
 -----------------------------------------------------------------
@@ -42,7 +49,7 @@ the list can never show a different uma from the gallery. It takes the
 picture and nothing else from a block: the list carries its own name and tier.
 """
 
-from calculatorapi import benefits
+from calculatorapi import benefits, channel_links
 from calculatorapi.models import PatreonSupporter, UserOshi
 
 
@@ -109,6 +116,16 @@ def favorite_umas(user):
     ]
 
 
+def channel_for(user):
+    """A content creator's channel as {"platform", "label", "url"}, or None.
+
+    For the profile card and the person's own Account page. The database
+    already refuses a link without the switch; asked again here so that taking
+    the switch away is enough on its own, whatever is stored.
+    """
+    return channel_links.describe(user.channel_url) if user.content_creator else None
+
+
 # What to select_related from a user before shown_tier(), so that asking it of
 # a whole event's posters is no query at all.
 SHOWN_TIER_JOIN = "patreon_supporter__tier"
@@ -142,12 +159,13 @@ def _tier_fields(user, supporter):
 
 
 def _block(user, supporter, oshis):
-    slots = benefits.oshi_slots_for(supporter, is_staff=user.is_staff)
+    slots = benefits.oshi_slots_for(supporter, complimentary=benefits.is_complimentary(user))
     return {
         "display_name": user.display_name,
         "portrait": current_avatar_url(oshis, slots),
         "portrait_layers": current_avatar_layers(oshis, slots),
         **_tier_fields(user, supporter),
+        "creator": user.content_creator,
     }
 
 

@@ -20,7 +20,7 @@ WHAT A POST FREEZES
 -------------------
 snapshot_from_plan(): the plan's rows through SharedPlannedBannerSerializer,
 the share link's own whitelist (catalogue ids and the row's choices,
-daily_pulls_to_use among them; never pulls_already_made or free_pulls_left,
+daily_pulls_to_use and count_to among them; never pulls_already_made or free_pulls_left,
 never an id of the plan or the person), with `note` only when the author
 ticked "Include my notes". Plus, per row, the banner's end date when it was
 posted (`ends`), so a row can show the banners still ahead without working
@@ -70,7 +70,8 @@ stays the reader's own.
     resources box    POSTED_BALANCE_FIELDS
     no box at all    every other GameStats field: the spending switches,
                      the webstore bonus, the skipped races, the two
-                     selector tickets (no page shows them to their owner)
+                     selector tickets (no page shows them to their owner),
+                     and the date the author's balances are from
 
 A test pins every GameStats field to one of the three, so a new field cannot
 slip onto a post unnoticed.
@@ -80,7 +81,7 @@ THE FEED: RANKED ONCE A MINUTE, FILTERED PER REQUEST
 The order is the same for every visitor; only "my vote" differs. So each sort
 (New, and Top for Today, This week, This month, All time) is worked out at
 most once a minute and remembered in the "gallery" cache as a list of
-entries: a post's id with its four filter values. A request filters that list
+entries: a post's id with its filter values. A request filters that list
 in memory and loads only its own page. Filters never multiply the remembered
 lists, and a filter is never a query.
 
@@ -101,7 +102,27 @@ a rolling window: the last 1, 7 or 30 days, or ever. A month-old plan people
 are upvoting this week belongs in this week's Top. Ties go to the newer post,
 then the higher id. (Waiting on Henry: whether "daily" might mean plans
 posted that day instead. Received is the default.)
+
+A long write-up sorts as if it had up to 3 more upvotes, cast the moment it
+went up (gallery_ranking.py, "EXTRA VOTES"). So they count in a window only for
+a plan that went up inside it: an old essay earns its place in This week with
+this week's votes, or the same ones would sit on top of it for good. Made-up
+plans, This week:
+
+    plan  went up      words  extra  votes this week  sorted as
+    A     30 days ago  600    3      2                2 (too old for its extra)
+    B     3 days ago   450    3      0                3
+    C     4 days ago   20     0      2                2
+    D     20 days ago  600    3      0                0 (too old for its extra)
+    E     2 days ago   0      0      4                4
+    F     today        200    2      1                3
+    G     2 days ago   450    3      2 down           -1
+    H     6 days ago   6      0      0                0
+
+    This week: E F B C A H D G. Without the extra votes: E C A F B H D G.
+    All time, with A on 40 votes: A E F B D C H G.
 """
+# pylint: disable=too-many-lines
 
 import datetime
 import hashlib
@@ -111,7 +132,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from calculatorapi import gallery, gallery_moderation, gallery_ranking, moderation_cards, plans
+from calculatorapi import gallery, gallery_moderation, gallery_ranking, moderation_cards, plans, post_text
 from calculatorapi.models import (
     GALLERY_CAPTION_MAX_LENGTH,
     GALLERY_STRATEGY_MAX_LENGTH,
@@ -137,6 +158,7 @@ from calculatorapi.models import (
     UserStepUpSelection,
 )
 from calculatorapi.models.pvp_guide import PvpStyle
+from calculatorapi.note_marks import plain_note
 from calculatorapi.predictions import (
     build_anniversary_event_date_map,
     build_effective_date_maps,
@@ -172,6 +194,20 @@ SORTS = (SORT_TOP, SORT_NEW)
 # Top's windows, in days; None is all time.
 TOP_WINDOWS = {"day": 1, "week": 7, "month": 30, "all": None}
 DEFAULT_WINDOW = "week"
+
+# The most a yearly amount may be, in whole US dollars. It only stops typing
+# slips and silly numbers.
+SPEND_MAX = 100_000
+# Where the Library's yearly spend slider can stop. Evenly spaced stops, not
+# evenly spaced dollars: on a plain $0 to $10,000 track everyone from $0 to $500
+# would share the first twentieth. The last stop has no ceiling ("or more"), so
+# one very large amount doesn't stretch it. Sent with the feed, so it changes
+# without a web release.
+SPEND_STOPS = (0, 25, 50, 100, 200, 350, 500, 1_000, 2_000, 3_500, 5_000, 10_000)
+
+# "The request didn't name this", for the two fields where None can't say it:
+# a null yearly amount means "take it off", and an old page may send a null label.
+KEEP = object()
 
 # What each spending level means, shown when someone hovers it (Henry's own
 # words, 2026-11-20). A label the author picks, never read from purchases.
@@ -273,6 +309,8 @@ def _check_notes(notes):
             )
         try:
             gallery_moderation.check_text(note)
+            # And as readers see it: "[[wo]]rd" is drawn as one word.
+            gallery_moderation.check_text(plain_note(note))
         except gallery_moderation.TextRefused as refusal:
             raise gallery.GalleryRefused(f"Check the note on {name}. {refusal}", field="notes") from refusal
 
@@ -474,7 +512,27 @@ def _level_fields(post, visibility, now):
     return fields
 
 
-def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
+def clean_spend(value):
+    """The yearly amount as stored: a whole number of dollars, or None for
+    "didn't say". `True` is refused by name, since Python counts it as 1."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= SPEND_MAX:
+        raise gallery.GalleryRefused(f"Use a whole number from 0 to {SPEND_MAX:,}.", field="yearly_spend")
+    return value
+
+
+def _written_words(strategy, snapshot, published_at, *, own_id=None):
+    """How much a plan post says that no older Library plan said first."""
+    return gallery.count_written_words(
+        post_text.pieces_of(strategy, snapshot),
+        gallery.visible_posts().filter(kind=GalleryPostKind.PLAN),
+        published_at,
+        own_id=own_id,
+    )
+
+
+def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_spend=KEEP, sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
                  include_notes=False, include_income=False, include_purchases=False, include_resources=False,
                  confirm_public_identity=False, as_new=False, visibility=None, sticker=None):
     """Post `plan` at a level, or update its post. Returns (post, created).
@@ -503,6 +561,11 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
     `sticker` (PlanSticker, "" for none) left out keeps an updated post's
     sticker, the way a left-out level does: a client from before stickers
     must not strip one its author set on the post.
+
+    `yearly_spend` left out (KEEP) keeps an updated post's amount for the same
+    reason; None or "" takes it off. `spending`, the label it replaced, is kept
+    the same way: today's page never sends one, and must not blank it while the
+    change can still be undone.
     """
     if not can_use(user):
         raise gallery.GalleryRefused(REFUSED_TEXT, status=403)
@@ -515,13 +578,19 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
         raise gallery.GalleryRefused("That plan isn't yours.", status=403)
     caption = gallery.clean_text(caption, field="caption", label="title", limit=GALLERY_CAPTION_MAX_LENGTH)
     strategy = gallery.clean_text(strategy, field="strategy", label="description", limit=GALLERY_STRATEGY_MAX_LENGTH)
-    spending = _clean_choice(
-        spending, PlanSpending.values, field="spending", message="Pick a spending level from the list."
-    )
     sweat = _clean_choice(sweat, PlanSweat.values, field="sweat", message="Pick a sweat level from the list.")
     strategies = clean_strategies(strategies)
+    # The three a request may leave out: only what it names is written, so an
+    # update keeps the rest and a new post gets the column's default.
+    named = {}
     if sticker is not None:
-        sticker = clean_sticker(sticker)
+        named["plan_sticker"] = clean_sticker(sticker)
+    if yearly_spend is not KEEP:
+        named["plan_yearly_spend"] = clean_spend(yearly_spend)
+    if spending is not KEEP:
+        named["plan_spending"] = _clean_choice(
+            spending, PlanSpending.values, field="spending", message="Pick a spending level from the list."
+        )
     snapshot, plan_range = snapshot_from_plan(
         plan,
         include_notes=include_notes is True,
@@ -534,12 +603,12 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
         "caption": caption,
         "strategy": strategy,
         "plan_snapshot": snapshot,
-        "plan_spending": spending,
         "plan_sweat": sweat,
         "plan_strategies": strategies,
         "plan_range": plan_range,
         "preview_version": _preview_version(snapshot),
         "content_updated_at": now,
+        **named,
     }
     with transaction.atomic():
         # Locks the author's row, so two quick posts cannot both pass the cap
@@ -559,8 +628,6 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
             user, visibility=visibility, caption=caption,
             confirm_public_identity=confirm_public_identity, post=post, reposting=True,
         )
-        if sticker is not None:
-            fields["plan_sticker"] = sticker
         if post is None:
             listed = visibility == GalleryPostVisibility.PUBLIC
             post = GalleryPost.objects.create(
@@ -571,6 +638,7 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
                 published_at=now,
                 visibility=visibility,
                 listed_at=now if listed else None,
+                written_words=_written_words(strategy, snapshot, now),
                 **fields,
             )
             created = True
@@ -579,6 +647,9 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
             if all(before.get(key) == snapshot.get(key) for key in _CONTENT_KEYS):
                 del fields["content_updated_at"]
             fields.update(_level_fields(post, visibility, now))
+            fields["written_words"] = _written_words(
+                strategy, snapshot, fields.get("published_at", post.published_at), own_id=post.pk
+            )
             for name, value in fields.items():
                 setattr(post, name, value)
             post.save(update_fields=list(fields))
@@ -615,6 +686,11 @@ def set_visibility(user, post, visibility, *, confirm_public_identity=False):
             confirm_public_identity=confirm_public_identity, post=post,
         )
         fields = _level_fields(post, visibility, timezone.now())
+        if visibility == GalleryPostVisibility.PUBLIC:
+            # Joining the list is when it first shares one with older plans.
+            fields["written_words"] = _written_words(
+                post.strategy, post.plan_snapshot, fields.get("published_at", post.published_at), own_id=post.pk
+            )
         for name, value in fields.items():
             setattr(post, name, value)
         post.save(update_fields=list(fields))
@@ -644,6 +720,86 @@ def set_sticker(user, post, sticker):
         post.save(update_fields=["plan_sticker"])
         # The remembered feed holds each post's sticker for the filter.
         forget_ranking()
+    return post
+
+
+def set_spend(user, post, yearly_spend):
+    """Change or remove (None) the yearly amount on `user`'s own plan post
+    without posting the plan again. Moves no date, as set_sticker doesn't.
+    Returns the post."""
+    if not post.is_plan:
+        raise gallery.GalleryRefused("Only a pull plan can carry a yearly amount.")
+    if post.author_id != user.pk:
+        raise gallery.GalleryRefused("That post isn't yours.", status=403)
+    yearly_spend = clean_spend(yearly_spend)
+    if post.plan_yearly_spend != yearly_spend:
+        post.plan_yearly_spend = yearly_spend
+        post.save(update_fields=["plan_yearly_spend"])
+        forget_ranking()
+    return post
+
+
+# What set_words changes: the parts of a post its author wrote or picked that
+# no other PATCH key covers.
+WORD_KEYS = ("caption", "strategy", "spending", "sweat", "strategies")
+
+
+def set_words(user, post, words, *, visibility=None):
+    """Change the title, the text and the filter picks on `user`'s own plan
+    post without posting the plan again: the banners, notes and everything else
+    in the snapshot stay as they are, so it works when the plan behind the post
+    is gone. `words` holds the WORD_KEYS to change; one left out is kept. The
+    same rules as publish_plan's, and like its words these move no date.
+    Returns the post.
+
+    `visibility` is the level the same request moves the post to, if any: a
+    post leaving the Library in the same save may drop its title.
+    """
+    if not post.is_plan:
+        raise gallery.GalleryRefused("Only a pull plan can be edited here.")
+    if post.author_id != user.pk:
+        # The view answers someone else's post as a missing one; this is the
+        # backstop for any other caller.
+        raise gallery.GalleryRefused("That post isn't yours.", status=403)
+    if post.visibility != GalleryPostVisibility.PRIVATE:
+        # New words beside a name are checked as posting is. Coming out of
+        # private is set_visibility's check.
+        gallery.check_may_publish(user)
+    fields = {}
+    if "caption" in words:
+        fields["caption"] = gallery.clean_text(
+            words["caption"], field="caption", label="title", limit=GALLERY_CAPTION_MAX_LENGTH
+        )
+    if "strategy" in words:
+        fields["strategy"] = gallery.clean_text(
+            words["strategy"], field="strategy", label="description", limit=GALLERY_STRATEGY_MAX_LENGTH
+        )
+    if "spending" in words:
+        fields["plan_spending"] = _clean_choice(
+            words["spending"], PlanSpending.values, field="spending", message="Pick a spending level from the list."
+        )
+    if "sweat" in words:
+        fields["plan_sweat"] = _clean_choice(
+            words["sweat"], PlanSweat.values, field="sweat", message="Pick a sweat level from the list."
+        )
+    if "strategies" in words:
+        fields["plan_strategies"] = clean_strategies(words["strategies"])
+    with transaction.atomic():
+        post = GalleryPost.objects.select_for_update().get(pk=post.pk)
+        if (visibility or post.visibility) == GalleryPostVisibility.PUBLIC and fields.get("caption") == "":
+            raise gallery.GalleryRefused("Give your plan a title to keep it in the Library.", field="caption")
+        if fields.get("strategy", post.strategy) != post.strategy:
+            fields["written_words"] = _written_words(
+                fields["strategy"], post.plan_snapshot, post.published_at, own_id=post.pk
+            )
+        for name, value in fields.items():
+            setattr(post, name, value)
+        post.save(update_fields=list(fields))
+        # After the commit, which is the caller's when it changes the level too:
+        # the remembered feed holds the filter picks, and a reported post's card
+        # shows its words.
+        transaction.on_commit(forget_ranking)
+        transaction.on_commit(lambda: moderation_cards.refresh(post))
     return post
 
 
@@ -799,23 +955,36 @@ def forget_ranking():
     caches["gallery"].delete_many(keys)
 
 
+def _top_points(posts, days, now):
+    """{post id: what Top sorts it by} over the last `days`, or ever (None)."""
+    since = now - datetime.timedelta(days=days) if days is not None else None
+    rows = gallery_ranking.with_points(posts, since=since).values_list(
+        "id", "ups", "downs", "written_words", "published_at"
+    )
+    return {
+        post_id: gallery_ranking.rank_points(ups, downs, words if since is None or published_at >= since else 0)
+        for post_id, ups, downs, words, published_at in rows
+    }
+
+
 def _rank(sort, window, now):
     """The remembered list: entries in order, and the scenarios they reach."""
     posts = gallery.visible_posts().filter(kind=GalleryPostKind.PLAN)
-    if sort == SORT_TOP:
-        days = TOP_WINDOWS[window]
-        since = now - datetime.timedelta(days=days) if days is not None else None
-        posts = gallery_ranking.with_points(posts, since=since).annotate(
-            points=F("ups") - F("downs")
-        ).order_by("-points", "-published_at", "-id")
-    else:
-        posts = posts.order_by("-published_at", "-id")
+    # Newest first, which is New's order and settles Top's ties below.
+    posts = posts.order_by("-published_at", "-id")
     # One tuple per post, read by position in filtered(). The cache lives in
     # the process and empties on deploy, so no tuple of an older shape
     # survives a change to this list.
     entries = list(
-        posts.values_list("id", "plan_spending", "plan_sweat", "plan_strategies", "plan_range_id", "plan_sticker")
+        posts.values_list(
+            "id", "plan_spending", "plan_sweat", "plan_strategies", "plan_range_id", "plan_sticker",
+            "plan_yearly_spend",
+        )
     )
+    if sort == SORT_TOP:
+        points = _top_points(posts, TOP_WINDOWS[window], now)
+        # Python's sort keeps equal ones in the order they came.
+        entries.sort(key=lambda entry: points.get(entry[0], 0), reverse=True)
     reached = {entry[4] for entry in entries if entry[4] is not None}
     # Release order, by the launch banner's JP date: the same order the
     # site's predicted dates give, without building the date maps per minute.
@@ -837,17 +1006,30 @@ def ranked(sort, window, now=None):
     return bundle
 
 
-def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sticker=""):  # pylint: disable=too-many-arguments,too-many-locals
+def _in_spend_range(amount, spend_min, spend_max):
+    """Both ends included. 0 is a real limit and a real amount, so every test
+    here is against None. No amount matches only when neither end is set."""
+    if spend_min is None and spend_max is None:
+        return True
+    if amount is None:
+        return False
+    return (spend_min is None or amount >= spend_min) and (spend_max is None or amount <= spend_max)
+
+
+def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sticker="",  # pylint: disable=too-many-arguments,too-many-locals
+             spend_min=None, spend_max=None):
     """The entries that match. Spending, sweat and sticker: that value. Strategies: ANY
     of the ticked styles. Range: plans that run up to that scenario or an
-    earlier one. An unset filter matches everything; a post that left a field
+    earlier one. Yearly spend: _in_spend_range. An unset filter matches everything; a post that left a field
     blank matches only when that filter is unset. In memory, never a query."""
     order = {scenario_id: index for index, (scenario_id, _) in enumerate(bundle["ranges"])}
     limit = order.get(range_id) if range_id is not None else None
     wanted = set(strategies)
     matches = []
     for entry in bundle["entries"]:
-        _, entry_spending, entry_sweat, entry_strategies, entry_range, entry_sticker = entry
+        _, entry_spending, entry_sweat, entry_strategies, entry_range, entry_sticker, entry_yearly = entry
+        if not _in_spend_range(entry_yearly, spend_min, spend_max):
+            continue
         if sticker and entry_sticker != sticker:
             continue
         if spending and entry_spending != spending:
@@ -864,12 +1046,16 @@ def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sti
 
 def filter_choices(bundle):
     """Every choice the sidebar offers, with its label: the page never
-    hard-codes one. Range offers only the scenarios some visible plan reaches."""
+    hard-codes one. Range offers only the scenarios some visible plan reaches, and
+    the yearly spend slider has no stops until some visible plan has an amount
+    (a slider over none would only empty the list). `spending` is there for tabs
+    from before the amounts."""
     return {
         "spending": [
             {"value": value, "label": label, "meaning": SPENDING_MEANINGS[value]}
             for value, label in PlanSpending.choices
         ],
+        "spend_stops": list(SPEND_STOPS) if any(entry[6] is not None for entry in bundle["entries"]) else [],
         "sweat": [{"value": value, "label": label} for value, label in PlanSweat.choices],
         "stickers": [{"value": value, "label": label} for value, label in PlanSticker.choices],
         "strategies": [{"value": style, "label": PvpStyle(style).label} for style in PLAN_STRATEGIES],

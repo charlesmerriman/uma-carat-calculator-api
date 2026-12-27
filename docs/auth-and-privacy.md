@@ -21,8 +21,9 @@ Concretely, a non-staff `CustomUser` row carries:
 - and, since 2026-09-13, **preferences** the person may set on their account
   page: `display_name` (see below), and on/off switches for the supporter badge, the
   supporter list and the bell
-- their calculator stats, when they last opened the bell, and two switches only the admin
-  sets (`publishing_blocked`, `early_access`)
+- for a content creator, `channel_url`, a YouTube or Twitch link they may add there (below)
+- their calculator stats, when they last opened the bell, and three switches only the admin
+  sets (`publishing_blocked`, `early_access`, `content_creator`)
 
 The linked `SocialAccount` row stores `(provider, subject_id)` — unique together —
 and two dates, when it was linked and when it last signed in. No name, no email, no
@@ -70,8 +71,8 @@ supporter whose Patreon is linked to an account with a display name, whose
 to be seen by it) and who is not `publishing_blocked`. That rule is ONE `Q`,
 `NAMED_ON_SUPPORTER_LIST` in `models/patreon_supporter.py`, shared with the admin
 analytics. Everyone else is counted. The Patreon-side name is never shown (it is often a
-billing name), so `PatreonSupporter` has no publish flag (its old `is_public` column left
-the model in migration `0184`; the column itself is dropped a release later).
+billing name), so `PatreonSupporter` has no publish flag (its old `is_public` column was
+dropped in migration `0202`).
 
 **A Champion Class row also carries the person's picture** (`portrait` and
 `portrait_layers`): for a named row whose tier clears
@@ -84,16 +85,44 @@ user id) reaches the list.
 
 **Extra oshi slots are entitlement-gated, and entitlement is derived.** How
 many a person may hold is `benefits.oshi_slots(user)` — 1 for any signed-in
-account (`FREE_OSHI_SLOTS`), 3 / 5 / 7 by tier via `OSHI_SLOT_LADDER`, 7 for staff — resolved
+account (`FREE_OSHI_SLOTS`), 3 / 5 / 7 by tier via `OSHI_SLOT_LADDER`, 7 for staff and content creators — resolved
 on every request from the linked `PatreonSupporter` row, never stored. A lapse
 or a downgrade **keeps every row** and simply stops covering some of them:
 `GET /account` still lists them all, the picture is the first one (always
 covered, since the free slot), and `PATCH` refuses only a list that **adds**
 past the slot count (reordering and removing among what is already held is
 always allowed). Adding a **costume variant** (`Uma.is_costume_variant`) is
-gated the same way (`benefits.oshi_variants`: any paid tier, or staff) and
+gated the same way (`benefits.oshi_variants`: any paid tier, a content creator, or staff) and
 reported as `oshi_variants`; a held one is never taken away.
 → `views/account.py`, `models/user_oshi.py`
+
+**A content creator is a switch staff set on the account** (`CustomUser.content_creator`,
+2026-12-26). It gives the paid features with no pledge (`benefits.is_complimentary`) and is
+public as `creator` in `public_identity.poster_block`, wherever that block already goes:
+beside posts and comments, never on a share page or the supporter list. The request itself
+reaches staff on Discord and is never stored by the site. Nothing about it reads or writes
+Patreon data, and `PATCH /account` can't reach it. It says staff know whose account this is,
+so `purge_user_pii` turns it off.
+
+**A creator's channel link is the one thing on an account that can say who somebody is**
+(`CustomUser.channel_url`). They type it on the Account page; no provider payload ever fills it
+and no scope is asked for. The rules:
+
+- **The pasted text is never stored, shown or logged.** `channel_links.clean` takes the channel's
+  name out of it and builds a new address in one of three shapes, on `www.youtube.com` or
+  `www.twitch.tv`. Anything else is refused. The site never contacts either one.
+- **It is public in one place**, the profile card (`public_identity.channel_for`), and never in
+  `poster_block`, which feeds, comments, the bell and the supporter list all send.
+- **It cannot outlive the switch.** `CustomUser.save` clears it when `content_creator` goes off,
+  the `channel_only_for_creators` check constraint refuses the pair to any other writer, and
+  `channel_for` asks again before showing it.
+- It goes with the account, `purge_user_pii` blanks it, and the admin's change trail records that
+  it changed, never what it was.
+
+**Somebody who asks for their data** gets it by hand; there is no export button and no command.
+Send what `GET /account` answers for them with their plan data: it holds the switch
+(`content_creator`) and the link (`channel`).
+→ [data-model.md](data-model.md), "`CustomUser.content_creator`"
 
 Staff accounts are the exception: they keep password login so `/admin` and the
 analytics dashboard remain reachable. Since 2026-10-15 that login takes a second
@@ -107,8 +136,7 @@ What early access opens on the PvP page is each guide's own setting since 2026-1
 (`PvpGuide.visibility`: Private, Supporters, Public). A Supporters guide and its comment
 threads are refused **on the server** to anyone without early access
 (`guide_access.can_read`, the 403 on `GET /pvp-guides/<kind>/<id>`). Everything else on the
-page is open on every event since 2026-12-03 (CM Runs still needs an account); the API still
-stores and sends `tools_public`, and the site no longer reads it. The Team Trials planner is
+page is open on every event since 2026-12-03 (CM Runs still needs an account). The Team Trials planner is
 open to any account (`views/team_trials.py`, `EARLY_ACCESS_ONLY` is off). A veteran by Partner
 ID is early access, refused on the server: looking her up (`/partner-lookups`, all three routes)
 and adding her (`POST /trained-umas/lookup`).
@@ -166,11 +194,13 @@ Signed with `django.core.signing.dumps`, salt `calculatorapi.social-auth-state`,
 `max_age` = `OAUTH_STATE_MAX_AGE_SECONDS`. It carries the provider name, so a Google
 state cannot be replayed at Discord.
 
-The frontend keeps a matching copy in `sessionStorage` under `oauthState.v1` — **that
+The frontend keeps a matching copy in `localStorage` under `oauthState.v1` — **that
 browser binding is what actually defeats login CSRF**, not the signature alone.
 
-sessionStorage rather than a cookie because dev is cross-origin (`:5173` → `:8000`),
-and a cookie would need `SameSite=None; Secure`.
+localStorage, not sessionStorage (since 2026-12-27): the binding is to the browser, not the
+tab, because the Discord app on Android can take over the consent link and come back in a
+new tab. The copy still works once, for ten minutes. Not a cookie, because dev is
+cross-origin (`:5173` → `:8000`) and one would need `SameSite=None; Secure`.
 
 ### Linking is a different door from sign-in, with its own salt
 
@@ -225,11 +255,26 @@ Enforced server-side. Hiding the button is a suggestion; this has to be a rule.
 email has no other way to ask. It deletes the `CustomUser` (display name with it)
 and lets the models' `on_delete` rules decide the rest: the token, the
 `SocialAccount` rows, the oshis, the whole plan cascade, their campaign notes, and their income profiles, PvP
-teams and runs, veterans, roster, Team Trials data and bell rows (gallery content first goes
+teams and runs, veterans, roster, pull records, Team Trials data and bell rows (gallery content first goes
 through `gallery.erase_users`, below); the `PatreonSupporter` row
 is `SET_NULL` and survives with its pointer cleared — the same treatment a
 pledge gets on an unlink, a lapse or a purge. Staff are refused (`403`); admin
 accounts are deleted in the admin, deliberately and logged. There is no undo.
+
+### A pull record is sent to its owner alone, and may be counted
+
+`PullRecord` (what a player pulled on each banner, how it was paid for, what they got, and what they
+chose with a selector) is sent to nobody but its owner: every `/pull-records` route is scoped to the
+caller and reaches a record by its banner, never by an id of its own. It has no admin page and no
+share. **The Privacy Policy also says the site may count everyone's records into totals with no
+names** (the owner's choice, 2026-12-26), so it never promises that only the owner's screen uses them.
+Nothing counts them today; a feature that does publishes figures only, never a row or an account.
+A person can remove one record, start over, or delete the account, and there is no other copy.
+
+A record filled from umadump's gacha history also keeps each draw: when, how many cards, what it cost and
+the cards worth keeping. The page reads the file in the browser and sends those numbers alone. **The game
+account id is in the file's folder name and never reaches the API**: the import route refuses a body with
+any key it doesn't know.
 
 ### A campaign note is shown to nobody but its author, unless they post it
 
@@ -294,6 +339,13 @@ rows only: not on the share page, its picture, the profile card or a copy of the
 columns on the post, so deleting the post, the account or a purge (`gallery.erase_users`) removes
 them with nothing of their own to clean up.
 
+**An uma's parents can appear on a team post, when its player ticks "Show parents"**
+(`gallery_parents.py`). A posted parent is three things: her place, her outfit, her spark ids. Never whose
+she is, that she was borrowed or found by Partner ID, that she is a veteran, or anything else in her game
+file. The request says yes or no and the server reads the saved team; without the tick the parents aren't
+read at all, and a re-post that doesn't ask takes them off. A full spark list is close to a fingerprint: a
+reader could match a borrowed parent to a listing on another site, which is why the box starts unticked.
+
 **A link preview carries no identity and no user text.** `/post/<id>` is built from the
 event and the uma names, and its picture is the site's brand strip with the event's name
 over the three umas with their styles (the strip since 2026-10-19). A shared plan's picture
@@ -323,7 +375,10 @@ A plan post (`plan_gallery.py`, `notes/pull-plan-database-plan.md`) is the secon
 person can show beside their name, and posting it is its own opt-in: none of a person's
 share links posts anything, and a share link's `share_notes` / `share_stats` never tick a
 post's boxes. A post always shows the plan's banners and pulls, the title and words its author
-wrote, and `poster_block`. Four more things show **only when the author ticks them, every
+wrote, and `poster_block`. **How much they spend in a year** (`yearly_spend`, 2026-12-27) shows when they
+typed one: typing it is the choice, so it has no box. It is their own number, never worked out from the
+account, on the row and the open post only, and never on the profile card, the link preview, a moderation
+card or a copy. Four more things show **only when the author ticks them, every
 time they post**: their row notes (through the gallery's text filters, 1,000 characters each),
 their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
 into "average a month"), **what they hold** (`POSTED_BALANCE_FIELDS`, the owner, 2026-12-23:
@@ -478,6 +533,8 @@ about comments on their posts and replies to them. It discloses nothing new:
 - A row holds a recipient, a comment id, a reason and a read time. **No name, text or
   picture is copied**: they're read off the comment when the list loads, through
   `public_identity.poster_block`, the same block shown beside the comment.
+- A row's link names the comment by the id its thread already sends, and nothing about who
+  wrote it. Following it is still the thread's own request, with the thread's own checks.
 - A comment the thread wouldn't show the reader (hidden, deleted, a blocked author, a hidden
   post) is left out, and so is a post or guide the reader may no longer open
   (`gallery_access.can_open`, `guide_access.can_read`).
@@ -547,8 +604,8 @@ python manage.py purge_user_pii --dry-run   # report only
 python manage.py purge_user_pii             # prompts for confirmation
 ```
 
-Strips email, name, password and the chosen `display_name` from all non-staff
-accounts. The `SocialAccount` rows survive untouched — the `(provider,
+Strips email, name, password, the chosen `display_name` and a creator's `channel_url` from all
+non-staff accounts, and turns off `content_creator`. The `SocialAccount` rows survive untouched — the `(provider,
 subject_id)` pair identifies nobody without the provider's own database — and
 so do the oshis: they are the site's art, not personal data. **Irreversible.**
 It deletes every purged account's API token, so everyone is signed out. An account with a
@@ -557,7 +614,7 @@ before the cutover) cannot sign in at all, and its plans stay in the database bu
 unreachable. Intended to be run once in production.
 
 **It is not a deletion.** The account row stays with everything saved to it: plans, campaign
-notes, teams, runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
+notes, teams (the parents planned for their umas included), runs, Team Trials lineups and weeks, and trained umas, including the names and notes typed
 there and the raw game object an import stored (`TrainedUma.game_data`). `DELETE /account`
 is what removes those.
 

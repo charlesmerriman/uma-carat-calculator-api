@@ -8,9 +8,8 @@ GET    /pvp-guides/<id>/document              the document (pvp_guide_document.s
 PUT    /pvp-guides/<id>/document              {version, ...document} -> {document, guide}
                                                400 {error, errors: [{path, message}]}
                                                409 {error, current} when the guide moved on
-PATCH  /pvp-guides/<id>                       {visibility, tools_public?} -> the document
-                                               (guide-visibility-plan.md; tools_public
-                                               only with "public", else 400)
+PATCH  /pvp-guides/<id>                       {visibility} -> the document
+                                               (guide-visibility-plan.md)
 DELETE /pvp-guides/<id>                       204; a guide out of draft is refused (400)
 GET    /pvp-guides/<id>/revisions             [{number, saved_at, by, is_you, source, counts}]
 GET    /pvp-guides/<id>/revisions/<n>         {number, source, saved_at, document}
@@ -156,7 +155,6 @@ def pvp_guide_editable(request):
                 "event": guide.champions_meeting_id or guide.league_of_heroes_id,
                 "name": str(guide),
                 "visibility": guide.visibility,
-                "tools_public": guide.tools_public,
                 "version": guide.version,
                 "updated_at": guide.updated_at,
                 "filled": pvp_guides.styles_with_content(guide),
@@ -243,15 +241,6 @@ def pvp_guide_document_view(request, guide_id):
 
 class _VisibilityInput(serializers.Serializer):  # pylint: disable=abstract-method
     visibility = serializers.ChoiceField(choices=PvpGuideVisibility.choices)
-    tools_public = serializers.BooleanField(required=False, default=False)
-
-    def validate(self, attrs):
-        # Said on the field, so the editor can show it beside the switch.
-        if attrs["tools_public"] and attrs["visibility"] != PvpGuideVisibility.PUBLIC:
-            raise serializers.ValidationError(
-                {"tools_public": "My team and the Gallery can only be opened on a Public guide."}
-            )
-        return attrs
 
 
 @api_view(["PATCH", "DELETE"])
@@ -269,9 +258,8 @@ def pvp_guide_editor_detail(request, guide_id):
     payload = _VisibilityInput(data=request.data)
     if not payload.is_valid():
         return _invalid(pvp_guide_document.flatten_errors(payload.errors))
-    data = payload.validated_data
     try:
-        pvp_guide_editing.set_visibility(guide, request.user, data["visibility"], data["tools_public"])
+        pvp_guide_editing.set_visibility(guide, request.user, payload.validated_data["visibility"])
     except pvp_guide_editing.GuideRefused as refusal:
         return _refused(str(refusal))
     return Response(pvp_guide_document.serialize(pvp_guide_revisions.fresh(guide)))

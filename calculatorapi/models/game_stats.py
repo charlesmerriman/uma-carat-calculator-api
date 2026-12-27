@@ -47,7 +47,8 @@ class GameStats(models.Model):
     ssr_crystals = models.IntegerField(default=0)
     daily_carat = models.BooleanField(default=False)
     training_pass = models.BooleanField(default=False)
-    # Approximates the sheet's "Misc Earnings" (gifts, team trials, careers):
+    # Approximates the sheet's "Misc Earnings" (gifts and Team Trials extras;
+    # careers have their own setting below):
     # a flat monthly carat estimate. On by default to match the source sheet,
     # which is the reference the projection is calibrated against.
     misc_earnings = models.BooleanField(default=True)
@@ -115,6 +116,33 @@ class GameStats(models.Model):
     # funds step-ups. The split itself is computed client-side:
     # frontend/src/utils/campaignPurchases.ts.
     webstore_bonus = models.BooleanField(default=False)
+    # Careers: what the player's daily training runs spend on TP refills and win
+    # in race carats, worked out day by day on these three numbers (frontend
+    # utils/careerExpenses.ts, with the periods of career_periods.py). Off by
+    # default, and it starts at 0 careers, so nobody's projection moves until
+    # they type one. It can lower a projection, which no other income here does.
+    #
+    # The ceilings only stop a typo. The rerolls the game allows today are
+    # CalculationConstants.career_max_rerolls and, from the day the game raises
+    # them, career_periods.py's `max_rerolls`, applied where the count is read
+    # and NOT checked here: these travel in the same PATCH as the whole stats
+    # block, and a limit an editor lowers must not turn a save into a 400.
+    #
+    # `db_default` for the accounts the code from before these columns creates
+    # while a deploy runs, and after one that rolled back.
+    careers_enabled = models.BooleanField(default=False, db_default=False)
+    careers_per_day = models.PositiveSmallIntegerField(
+        default=0, db_default=0, validators=[MaxValueValidator(100)]
+    )
+    races_per_career = models.PositiveSmallIntegerField(
+        default=0, db_default=0, validators=[MaxValueValidator(100)]
+    )
+    rerolls_per_career = models.PositiveSmallIntegerField(
+        default=0, db_default=0, validators=[MaxValueValidator(10)]
+    )
+    # Whether the player buys the Reroll Pack: every reroll free, from the day
+    # it goes on sale (career_periods.py). Only the setting above reads it.
+    reroll_pack = models.BooleanField(default=False, db_default=False)
     current_carat = models.IntegerField(default=0)
     current_paid_carat = models.IntegerField(default=0)
     uma_ticket = models.IntegerField(default=0)
@@ -128,6 +156,33 @@ class GameStats(models.Model):
     # JP cutoff). Tickets projected from campaigns carry their campaign's cutoff.
     uma_selector_ticket = models.IntegerField(default=0)
     support_selector_ticket = models.IntegerField(default=0)
+    # Hint books held (game items 160 to 163), typed in the Hint Books panel,
+    # which is all that reads them and the switch below
+    # (notes/hint-books-plan.md). They are balances like the ones above, so
+    # `balances_at` dates them too. `db_default` on the five: they are on the
+    # user table, and the version before this one must keep creating accounts
+    # while both run and after a rollback.
+    hint_books = models.IntegerField(default=0, db_default=0)
+    hint_textbooks = models.IntegerField(default=0, db_default=0)
+    rare_hint_books = models.IntegerField(default=0, db_default=0)
+    rare_hint_textbooks = models.IntegerField(default=0, db_default=0)
+    # Whether the player buys the monthly Friend Point shop's hint books. On,
+    # like the shop's tickets above.
+    monthly_shop_books = models.BooleanField(default=True, db_default=True)
+    # The moment the balances above are from: the projection adds only what is
+    # paid after it. NULL is "now", which is how every plan counted before this
+    # existed and how one with no date set still does. Never required, so an
+    # account made by code that does not know the column is a plain "now".
+    #
+    # Deliberately NOT checked for range here. It travels in the same PATCH as
+    # the whole stats block, and a date the client should not have sent must not
+    # stop that save; the client reads a date still ahead as "now" and one
+    # before launch as launch day (frontend utils/projectionAnchor.ts).
+    #
+    # A fact about its owner that goes to nobody else: plan_gallery.py never
+    # posts it, and both ways of copying a shared plan leave it out
+    # (plans.attach_income_profile, views/plan_public.py _guest_copy).
+    balances_at = models.DateTimeField(null=True, blank=True)
     # Race events the player will NOT take part in, so the projection credits
     # nothing for them: {"champions_meeting": [ids], "league_of_heroes": [ids]},
     # keyed by the income ledger's row kinds (ledger.KIND_*), ids being the
