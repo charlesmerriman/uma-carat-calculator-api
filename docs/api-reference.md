@@ -531,6 +531,7 @@ exits it normally, so Django would otherwise commit the accepted half.
     "careers_per_day":        0,
     "races_per_career":       0,
     "rerolls_per_career":     0,
+    "reroll_pack":            false,
     "sr_shards":              0,
     "sr_crystals":            0,
     "ssr_shards":             0,
@@ -2917,6 +2918,7 @@ moderators clicking at once get one `200` and one `409`.
   "careers_per_day":        0,
   "races_per_career":       0,
   "rerolls_per_career":     0,
+  "reroll_pack":            false,
   "sr_shards":              0,
   "sr_crystals":            0,
   "ssr_shards":             0,
@@ -3557,16 +3559,21 @@ pass's launch. → `data-model.md` ("`HintBookStock`")
 
 ### `CareerPeriod` (from `career_periods`)
 
-When starting a career costs half the TP, or its races pay two or three times the carats.
-Oldest first, past ones included, the same for every visitor
+When starting a career costs half the TP, or its races pay two or three times the carats, and the
+three changes to careers that start on a day and never end. Oldest first, past ones included, the same for every visitor
 (`calculatorapi/career_periods.py`; the dating rule is in `data-model.md`, "Career periods").
 
 ```json
 { "kind": "tp", "value": 15, "start": "2027-01-18T22:00:00Z", "end": "2027-02-07T21:59:59Z" }
 ```
 
-- **`kind`** is `tp` (`value` is what a career costs in TP) or `rewards` (`value` is a percentage of
-  the usual race carats, 200 or 300).
+- **`kind`** is `tp` (`value` is what a career costs in TP: 15, or 10) or `rewards` (`value` is a
+  percentage of the usual race carats, 200 or 300).
+- **A change that never ends has `end: null`**: `max_rerolls` (`value` is the most rerolls in one
+  career, 3), `reroll_pack` (a reroll costs its owner `value`, 0) and `daily_pack_rewards` (`value` is
+  the percentage points the Daily Carat Pack adds to whatever a race pays that day: 100 makes 100 into
+  200 and 300 into 400). One that is missing has no date yet, so it hasn't started. A client skips a
+  kind it doesn't know.
 - **A daily reset (15:00 UTC) between `start` and `end` is a day of the period.** The client asks
   each reset whether it is inside one, so two periods of a kind that overlap count once.
 - **No carats.** What a day costs or pays depends on the player's own numbers.

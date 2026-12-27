@@ -123,7 +123,8 @@ class GameStats(models.Model):
     # they type one. It can lower a projection, which no other income here does.
     #
     # The ceilings only stop a typo. The rerolls the game allows today are
-    # CalculationConstants.career_max_rerolls, applied where the count is read
+    # CalculationConstants.career_max_rerolls and, from the day the game raises
+    # them, career_periods.py's `max_rerolls`, applied where the count is read
     # and NOT checked here: these travel in the same PATCH as the whole stats
     # block, and a limit an editor lowers must not turn a save into a 400.
     #
@@ -139,6 +140,9 @@ class GameStats(models.Model):
     rerolls_per_career = models.PositiveSmallIntegerField(
         default=0, db_default=0, validators=[MaxValueValidator(10)]
     )
+    # Whether the player buys the Reroll Pack: every reroll free, from the day
+    # it goes on sale (career_periods.py). Only the setting above reads it.
+    reroll_pack = models.BooleanField(default=False, db_default=False)
     current_carat = models.IntegerField(default=0)
     current_paid_carat = models.IntegerField(default=0)
     uma_ticket = models.IntegerField(default=0)

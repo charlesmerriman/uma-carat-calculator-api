@@ -600,11 +600,21 @@ answers:
 
 New Year's triple is dated to 2050 in both files because it runs 72 hours from the moment each player
 draws the fortune; its row carries `window_seconds`, and the draw is taken to be on the first day.
-`JP_ONLY_CORRECTIONS` adds an effect Japan's players saw and its file doesn't have.
+`JP_ONLY_CORRECTIONS` adds an effect Japan's players saw and its file doesn't have. It is empty.
 
-What a day costs or wins is the player's own four columns on `GameStats` (`careers_enabled`,
-`careers_per_day`, `races_per_career`, `rerolls_per_career`, `0218`, each with a `db_default`) and
-nine `CalculationConstants`: [income-calculation.md](income-calculation.md), "Careers". They are never
+**Three changes start on a day and never end** (`LASTING_CHANGES`), served in the same list with
+`end: null`. Each has the day it started in Japan; rules 2 and 3 date it on Global, so nobody types it
+and it moves with the calendar:
+
+| `kind` | From in Japan | What it does | Dated by |
+|---|---|---|---|
+| `max_rerolls` 3 | 2024-08-24, the 3.5th Anniversary's part 2 | a career allows 3 rerolls, not 1 | that day's banner |
+| `reroll_pack` | the same day | rerolls are free for whoever buys the pack | that day's banner |
+| `daily_pack_rewards` 100 | 2024-12-19 (`subscription_effect` in Japan's file) | the Daily Carat Pack adds a step: normal pays double, double triple, triple quadruple | that day's banner |
+
+What a day costs or wins is the player's own five columns on `GameStats` (`careers_enabled`,
+`careers_per_day`, `races_per_career`, `rerolls_per_career`, `0218`; `reroll_pack`, `0221`; each with a
+`db_default`) and ten `CalculationConstants`: [income-calculation.md](income-calculation.md), "Careers". They are never
 on a posted plan.
 
 ### `Plan` — a named list of planned banners, and nothing else

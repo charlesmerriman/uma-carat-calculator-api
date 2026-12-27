@@ -2,6 +2,7 @@
 which of the game's campaigns count (scripts/extract_master_snapshot.py)."""
 
 import datetime
+import json
 import sqlite3
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -96,7 +97,9 @@ class CareerPeriodDatingTests(SimpleTestCase):
             japan={273: _row(_dt(2023, 2, 14, 3), _dt(2023, 3, 29, 2, 59, 59), REWARDS, 200)},
             in_global={273: _row(_dt(2026, 11, 21, 22), _dt(2027, 1, 6, 21, 59, 59), REWARDS, 200)},
         ):
-            self.assertEqual(career_periods.awaiting_global(), [])
+            # Nothing of Japan's is left to predict but the changes that never end.
+            self.assertEqual([row.id for row in career_periods.awaiting_global()],
+                             [kind for kind, _, _ in career_periods.LASTING_CHANGES])
             periods = career_periods.dated_campaigns([], {}, {})
         self.assertEqual([(p["start"], p["end"], p["source"]) for p in periods],
                          [(_dt(2026, 11, 21, 22), _dt(2027, 1, 6, 21, 59, 59), "global")])
@@ -156,6 +159,50 @@ class CareerPeriodDatingTests(SimpleTestCase):
             self.assertEqual(career_periods.career_periods([], {}, {}), [])
 
 
+class LastingChangeTests(SimpleTestCase):
+    """The three changes that start on a day and never end."""
+
+    ANNIVERSARY, STEP = _dt(2024, 8, 24, 22), _dt(2024, 12, 19, 22)
+
+    def _changes(self, banners, dates, predicted):
+        return {change["kind"]: (change["value"], change["start"], change["source"])
+                for change in career_periods.dated_changes(banners, dates, predicted)}
+
+    def test_each_starts_with_the_banner_of_its_japan_day(self):
+        banners = [SimpleNamespace(id=number, jp_start_date=start)
+                   for number, start in ((1, self.ANNIVERSARY), (2, self.STEP))]
+        dates = {1: {"start_date": _dt(2027, 12, 17, 22)}, 2: {"start_date": _dt(2028, 3, 11, 22)}}
+        predicted = {kind: {"start_date": _dt(2030, 1, 1, 22)} for kind, _, _ in career_periods.LASTING_CHANGES}
+        self.assertEqual(self._changes(banners, dates, predicted), {
+            career_periods.MAX_REROLLS: (3, _dt(2027, 12, 17, 22), "banner"),
+            career_periods.REROLL_PACK: (0, _dt(2027, 12, 17, 22), "banner"),
+            career_periods.DAILY_PACK_REWARDS: (100, _dt(2028, 3, 11, 22), "banner"),
+        })
+
+    def test_with_no_banner_that_day_it_is_predicted_and_with_no_date_left_out(self):
+        predicted = {career_periods.MAX_REROLLS: {"start_date": _dt(2027, 12, 18, 22)}}
+        self.assertEqual(self._changes([], {}, predicted),
+                         {career_periods.MAX_REROLLS: (3, _dt(2027, 12, 18, 22), "predicted")})
+
+    def test_they_are_served_without_an_end_among_the_periods(self):
+        japan = {340: _row(_dt(2023, 4, 28, 3), _dt(2023, 5, 17, 19, 59, 59))}
+        predicted = {340: {"start_date": _dt(2027, 1, 18, 22)},
+                     career_periods.REROLL_PACK: {"start_date": _dt(2027, 12, 17, 22)}}
+        with campaign_files(japan):
+            periods = career_periods.career_periods([], {}, predicted)
+        self.assertEqual([(p["kind"], p["start"], p["end"]) for p in periods], [
+            (TP, _dt(2027, 1, 18, 22), _dt(2027, 2, 7, 21, 59, 59)),
+            (career_periods.REROLL_PACK, _dt(2027, 12, 17, 22), None),
+        ])
+
+    def test_the_reroll_day_is_the_games_own_for_that_anniversary(self):
+        """Campaign 676: the 3.5th Anniversary's celebration missions, part 2."""
+        rows = json.loads((JP_SNAPSHOT_DIR / career_periods.CAMPAIGNS_FILE).read_text(encoding="utf-8"))
+        start, = (datetime.datetime.fromisoformat(row["start"]) for row in rows if row["id"] == 676)
+        starts = {kind: jp_start for kind, _, jp_start in career_periods.LASTING_CHANGES}
+        self.assertEqual({starts[career_periods.MAX_REROLLS], starts[career_periods.REROLL_PACK]}, {start})
+
+
 class CommittedCampaignFileTests(SimpleTestCase):
     """The two files as they are committed, so a refresh that breaks one fails."""
 
@@ -212,6 +259,10 @@ class CareerPeriodCalendarTests(CalculatorTestCase):
     def test_the_payload_carries_them_oldest_first_with_no_amounts(self):
         with campaign_files(self.JAPAN):
             rows = self.client.get("/calculator-data").json()["career_periods"]
-        self.assertEqual([(row["kind"], row["value"]) for row in rows], [(TP, 15), (REWARDS, 200)])
+        # The changes that never end are predicted off the same calendar, months later.
+        self.assertEqual([(row["kind"], row["value"], row["end"] is None) for row in rows], [
+            (career_periods.MAX_REROLLS, 3, True), (career_periods.REROLL_PACK, 0, True),
+            (career_periods.DAILY_PACK_REWARDS, 100, True), (TP, 15, False), (REWARDS, 200, False),
+        ])
         self.assertEqual(set(rows[0]), {"kind", "value", "start", "end"})
         self.assertTrue(rows[0]["start"].endswith("T22:00:00Z"))

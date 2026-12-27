@@ -108,7 +108,8 @@ They never enter the tiles, the forecast or a banner row. → `data-model.md` ("
 
 What a player's daily training careers spend on TP refills and win in race carats. The one source
 that can **lower** a projection. Gated behind `careers_enabled` (on `GameStats`, `default=False`), on
-the player's own `careers_per_day`, `races_per_career` and `rerolls_per_career` (all 0 at first).
+the player's own `careers_per_day`, `races_per_career` and `rerolls_per_career` (all 0 at first), and
+the `reroll_pack` switch.
 
 **In early access**, so it counts only for an account whose `GET /account` says `early_access`
 (`benefits.early_access`). The website decides (`CAREERS_EARLY_ACCESS_ONLY` in its
@@ -120,7 +121,7 @@ One day, with the default constants:
 | Step | 8 careers, 12 races each, 1 reroll |
 |---|---|
 | TP for careers (`career_tp`, or the period's value) | 8 x 30 = 240 |
-| TP for rerolls (`reroll_tp`, never halved) | 8 x 30 = 240 |
+| TP for each career's first reroll (`reroll_tp`, never halved) | 8 x 30 = 240 |
 | Less the free TP (`career_free_tp_per_day`) | 480 - 144 = 336 |
 | Carats spent (`refill_carats` per `tp_per_refill` TP) | 336 / 30 x 10 = 112 |
 | Races that can pay: one fewer than run in each career | 8 x 11 = 88 |
@@ -142,6 +143,17 @@ carats; without the rerolls they cost nothing.
 
 `career_max_rerolls` caps the player's reroll count where it is read, not where it is saved, like
 the shop ticket caps below.
+
+**Three things change on a day of their own** (`career_periods`, entries with no end;
+[data-model.md](data-model.md), "Career periods"), for the same 8 careers of 12 races on an ordinary
+day:
+
+| From | What changes | Spent | Won | The day |
+|---|---|---|---|---|
+| today, with 1 reroll or with 3 typed (1 counts) | | 112 | 22 | -90 |
+| the 3.5th Anniversary's part 2, 3 rerolls | the second and third cost `extra_reroll_carats` each: 8 x 2 x 30 = 480 more | 592 | 22 | -570 |
+| the same day, with the Reroll Pack | no reroll costs anything: 240 - 144 = 96 TP to buy | 32 | 22 | -10 |
+| JP 2024-12-19's day, with the Daily Carat Pack too | races pay a step more | 32 | 44 | +12 |
 
 ---
 

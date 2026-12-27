@@ -183,11 +183,12 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
 
     def test_patch_stats_sets_careers(self):
         # Off and at 0 on a new account, so nobody's projection moves.
-        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1}
+        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1,
+                   'reroll_pack': True}
         before = self.client.get('/calculator-data').json()['user_stats_data']
         self.assertEqual({key: before[key] for key in careers},
                          {'careers_enabled': False, 'careers_per_day': 0, 'races_per_career': 0,
-                          'rerolls_per_career': 0})
+                          'rerolls_per_career': 0, 'reroll_pack': False})
         res = self.client.patch('/calculator-data', {'user_stats_data': careers}, format='json')
         self.assertEqual(res.status_code, 200)
         after = self.client.get('/calculator-data').json()['user_stats_data']
@@ -197,7 +198,8 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         """Careers are early access on the website (hooks/useCareersAccess.ts),
         which reads this flag off /account. The saved settings are the
         account's: losing the access hides them there and wipes nothing here."""
-        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1}
+        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1,
+                   'reroll_pack': True}
         self.user.early_access = True  # the admin's grant; test_patreon_entitlement has the pledge
         self.user.save(update_fields=['early_access'])
         self.assertTrue(self.client.get('/account').json()['early_access'])
