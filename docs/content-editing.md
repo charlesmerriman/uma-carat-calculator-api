@@ -338,7 +338,7 @@ There is no **Game events** page any more: players' event carats now come from t
 this page.
 
 **An event's rewards are players' income.** When an event's **Counts in the planner** box is
-ticked, its **Rewards** (carats, tickets, shards) go into every player's carat projection,
+ticked, its **Rewards** (carats, tickets, shards, hint books) go into every player's carat projection,
 paid the way the **How it pays** section says:
 
 - **Days it pays over:** how many days the carats are spread across. 1 pays everything when
@@ -351,7 +351,9 @@ paid the way the **How it pays** section says:
 - **Predicted start hour:** the time of day an event lands on while its Global date is
   still a guess.
 
-Tickets and shards always arrive on the first day. A Legend Race event pays each race's
+Tickets, shards and hint books always arrive on the first day. The four hint books are named
+as the game names them; the Carat Data Sheet calls them Green (Book), Rare Green (Textbook),
+Gold (Rare Book) and Rare Gold (Rare Textbook). A Legend Race event pays each race's
 carats and shards when that race starts. Untick **Counts in the planner** and the event
 stops counting, though it still shows on the site. A change here reaches players' numbers
 the next time they load the page, so keep the amounts accurate to the in-game event.

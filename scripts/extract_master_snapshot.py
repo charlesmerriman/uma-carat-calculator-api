@@ -199,7 +199,9 @@ HINT_GAIN_SKILL = 0   # hint_value_1 is a skill id; type 1 rows are stat hints
 # by story_event_id. A reward is (item_category, item_id): read off the
 # client's own text_data 23 item names on 2026-11-17 (43 "Carats", 41 "Trainee
 # Scout Ticket", 111 "Support Card Scout Ticket", 149 "Rainbow Crystal Shard",
-# 150 "Gold Crystal Shard"); category 51 is a support card, by its id.
+# 150 "Gold Crystal Shard"; 2026-12-26: 160 "Book of Hints", 161 "Textbook of
+# Hints", 162 "Rare Book of Hints", 163 "Rare Textbook of Hints"); category 51
+# is a support card, by its id.
 TEXT_STORY_EVENT_NAME = 189
 STORY_EVENT_REWARDS = {
     "carats": (90, 43),
@@ -207,6 +209,10 @@ STORY_EVENT_REWARDS = {
     "support_tickets": (40, 111),
     "ssr_shards": (164, 149),
     "sr_shards": (164, 150),
+    "hint_books": (11, 160),
+    "hint_textbooks": (11, 161),
+    "rare_hint_books": (11, 162),
+    "rare_hint_textbooks": (11, 163),
 }
 STORY_EVENT_CARD_REWARD = 51
 

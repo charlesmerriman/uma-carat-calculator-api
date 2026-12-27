@@ -248,6 +248,10 @@ erDiagram
         int support_ticket_amount
         int ssr_shard_amount
         int sr_shard_amount
+        int hint_book_amount
+        int hint_textbook_amount
+        int rare_hint_book_amount
+        int rare_hint_textbook_amount
         bool rewards_edited
     }
 
@@ -2216,11 +2220,12 @@ use it, and a kind in use can't be deleted (`EventKind.delete()` raises `Protect
 | `StoryEvent` column | Holds |
 |---|---|
 | `carat_amount` (unchanged) | The event's WHOLE carat total, as the import, the Timeline and every row already mean it |
+| `hint_book_amount`, `hint_textbook_amount`, `rare_hint_book_amount`, `rare_hint_textbook_amount` | The hint books it pays (game items 160 to 163), at its start. Rewards like the others: the import writes a story event's, and an edit ticks `rewards_edited`. Migration `0212` filled them once from `other_rewards`, where the sheet's import had left them as Green, Rare Green, Gold and Rare Gold, and corrected fifteen events from the game's files |
 | `payout_days` | How many days the carats are paid over. Default 1: everything at the start |
 | `first_day_carats` | The part of the total paid in one go at the start. A check constraint keeps it within `carat_amount` |
 | `later_days_at` | `start_time` or `reset` (15:00 UTC): when day 2 onward arrives |
 | `start_hour` | 22 or 15: the hour a predicted start snaps to |
-| `other_rewards` | JSON, `[{"label", "amount"}]`: what the planner never counts. Kept for the record |
+| `other_rewards` | JSON, `[{"label", "amount"}]`: what the planner never counts. Kept for the record. The four hint book labels stay in it on the sheet's rows; the columns above are what is read |
 | `in_income` | Whether the planner counts the row's rewards as income ("counts in the planner"). Default off |
 | `sheet_key` | Which Carat Data Sheet row made it, from the one-time import; unique when set, blank on every other row |
 | `show_on_timeline` | Yes, no, or NULL. NULL is automatic: shown when the event is a built-in kind, or has a picture (its own or its kind's) and its kind's `pictures_show` is on. Yes and no are an editor's choice. What only the automatic rule hides, a reader can switch on by its kind in the Timeline's filter (`optional_story_event_data`); a No never leaves the server |

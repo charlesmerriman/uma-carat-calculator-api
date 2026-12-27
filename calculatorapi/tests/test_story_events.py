@@ -19,6 +19,7 @@ from calculatorapi.eligibility import build_first_jp_date_maps
 from calculatorapi.models import (
     BannerTimeline, CustomUser, EventKind, StoryEvent, StoryEventCard, SupportCard,
 )
+from calculatorapi.models.story_event import HINT_BOOK_FIELDS
 from calculatorapi.story_event_import import plan_story_events
 from calculatorapi.predictions import (
     STORY_EVENT_CLAIM_DAYS,
@@ -37,7 +38,7 @@ DAY = datetime.timedelta(days=1)
 def story_event_db():
     """An in-memory mdb holding one story event laid out the way the game lays
     out Sweet Memories Teatime (event 1022), which pays 2,160 carats, 2 + 2
-    tickets, 3 + 3 shards and five copies of its card."""
+    tickets, 3 + 3 shards, 10 / 6 / 2 / 1 hint books and five copies of its card."""
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
     conn.executescript("""
@@ -62,13 +63,14 @@ def story_event_db():
         -- Points: 1,500 carats in steps, the tickets, 3 rainbow shards, 1 copy.
         INSERT INTO story_event_point_reward VALUES (1022, 90, 43, 1000), (1022, 90, 43, 500),
             (1022, 40, 41, 2), (1022, 40, 111, 2), (1022, 164, 149, 3), (1022, 51, 30133, 1),
-            (1022, 91, 59, 232000);
+            (1022, 91, 59, 232000), (1022, 11, 160, 8), (1022, 11, 161, 6), (1022, 11, 162, 2), (1022, 11, 163, 1);
         -- Roulette: sheets 1 and 2 SHARE set 44 and each pays it; sheet 3 pays
         -- set 45; the looping sheet 4 pays nothing that counts.
         INSERT INTO story_event_roulette_bingo VALUES (1022, 1, 0, 44), (1022, 2, 0, 44),
             (1022, 3, 0, 45), (1022, 4, 1, 7);
         INSERT INTO story_event_bingo_reward VALUES (44, 90, 43, 150), (44, 164, 150, 1),
             (44, 51, 30133, 1), (45, 90, 43, 150), (45, 164, 150, 1), (45, 51, 30133, 1),
+            (45, 11, 160, 2),
             (7, 90, 43, 9999);
         -- Story: seven chapters of 30 carats, and the fifth copy on the last.
         INSERT INTO story_event_story_data VALUES (1022, 90, 43, 30, 0, 0, 0),
@@ -92,7 +94,8 @@ class StoryEventExtractTests(CalculatorTestCase):
             "end": "2026-11-23T21:59:59+00:00",
             "claim_end": "2026-11-26T21:59:59+00:00",
             "rewards": {"carats": 2160, "uma_tickets": 2, "support_tickets": 2,
-                        "ssr_shards": 3, "sr_shards": 3},
+                        "ssr_shards": 3, "sr_shards": 3, "hint_books": 10, "hint_textbooks": 6,
+                        "rare_hint_books": 2, "rare_hint_textbooks": 1},
             "cards": [30133],
         })
 
@@ -199,6 +202,25 @@ class StoryEventImportTests(StoryEventImportCase):
         self.run_import()
         self.assertEqual(StoryEvent.objects.get(game_id=1022).carat_amount, 2910)
 
+    def test_hint_books_follow_the_files_with_the_other_rewards(self):
+        def books(*amounts):
+            rewards = dict(zip(("hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks"), amounts))
+            return snapshot_event(rewards={**snapshot_event()["rewards"], **rewards})
+
+        def stored():
+            return StoryEvent.objects.filter(game_id=1022).values_list(*HINT_BOOK_FIELDS).get()
+
+        self.global_events = [books(10, 6, 2, 1)]
+        self.run_import()
+        self.assertEqual(stored(), (10, 6, 2, 1))
+        self.global_events = [books(20, 10, 10, 4)]
+        self.run_import()
+        self.assertEqual(stored(), (20, 10, 10, 4))
+        StoryEvent.objects.filter(game_id=1022).update(rewards_edited=True)
+        self.global_events = [books(1, 1, 1, 1)]
+        self.run_import()
+        self.assertEqual(stored(), (20, 10, 10, 4))
+
     def test_what_editors_own_survives(self):
         self.run_import()
         other = make_timeline(name="The right banner")
@@ -228,7 +250,7 @@ class StoryEventImportTests(StoryEventImportCase):
 
 
 # Global lists a coming event's name and dates before its reward tables, and
-# the extractor turns "no rows yet" into five zeros and no cards
+# the extractor turns "no rows yet" into all zeros and no cards
 # (notes/story-events-plan.md, "Round 2026-12-21"). Event 1024 in 10009000.
 BLANK_REWARDS = {"carats": 0, "uma_tickets": 0, "support_tickets": 0,
                  "ssr_shards": 0, "sr_shards": 0}
@@ -272,7 +294,7 @@ class StoryEventBlankGlobalRewardsTests(StoryEventImportCase):
         self.assertEqual(StoryEvent.objects.get(game_id=1024).name,
                          "Why Your Blossom Blooms Brightest")
 
-    def test_a_zero_among_the_five_is_globals_figure(self):
+    def test_one_zero_is_globals_figure(self):
         # No SR shards: a real figure, not a blank.
         self.global_events = [snapshot_event(), blossom(rewards={
             "carats": 2160, "uma_tickets": 2, "support_tickets": 2, "ssr_shards": 3, "sr_shards": 0,
@@ -346,6 +368,7 @@ def _payload():
 EVENT_FORM_UNTOUCHED = {
     "show_on_timeline": "unknown",
     "payout_days": 1, "first_day_carats": 0, "later_days_at": "start_time", "start_hour": 22,
+    "hint_book_amount": 0, "hint_textbook_amount": 0, "rare_hint_book_amount": 0, "rare_hint_textbook_amount": 0,
     "other_rewards": "[]",
     "jp_link": "", "global_link": "", "extra_links": "[]", "editor_notes": "",
 }
@@ -567,6 +590,11 @@ class StoryEventAdminTests(CalculatorTestCase):
         self.event.refresh_from_db()
         self.assertEqual(self.event.carat_amount, 2160)
         self.assertTrue(self.event.rewards_edited)
+
+    def test_a_hint_book_is_a_reward_too(self):
+        self.assertEqual(self._post(rare_hint_book_amount=4).status_code, 302)
+        self.event.refresh_from_db()
+        self.assertEqual((self.event.rare_hint_book_amount, self.event.rewards_edited), (4, True))
 
     def test_an_edit_elsewhere_leaves_the_rewards_to_the_import(self):
         self.assertEqual(self._post(working_name="Sweet Memory Tea Time").status_code, 302)

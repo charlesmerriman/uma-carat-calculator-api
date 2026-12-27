@@ -56,6 +56,8 @@ class EventChecksTests(EngineTestCase):
                       global_start_at=_dt(2099, 1, 1, 22))
         _event(game_id=None, kind="special", working_name="Paid", in_income=True,
                global_start_at=_dt(2099, 1, 1, 22), carat_amount=100)
+        _event(game_id=None, kind="special", working_name="Pays only hint books", in_income=True,
+               global_start_at=_dt(2099, 1, 1, 22), hint_textbook_amount=4)
         self.assertEqual(self._items("event-undated"), {undated.pk})
         self.assertEqual(self._items("event-income-no-rewards"), {zero.pk})
 

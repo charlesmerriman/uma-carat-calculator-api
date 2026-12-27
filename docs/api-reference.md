@@ -3488,14 +3488,16 @@ event row (a story event paying 2,160 carats over 4 days):
   "ssr_shards": 3,
   "ssr_crystals": 0,
   "sr_shards": 3,
-  "sr_crystals": 0
+  "sr_crystals": 0,
+  "hint_books": [10, 6, 2, 1]
 }
 ```
 
-Six things to know:
+Seven things to know:
 
 - **`date` is the instant the reward lands** — an event's resolved start (on a Legend Race event, each race's start); for a race event, its resolved **end less that kind's `RACE_REWARD_LEAD_TIME`**. A Champions Meeting or League of Heroes settles its placements at the daily reset **a day before** its window closes, so its row sits a day ahead of the end date the timeline shows (LoH since 2026-10-29; it used to be dated at its end). The offset is a `timedelta` of 23:59:59, so it preserves time of day — a CM closing 21:59:59 pays at 22:00:00 the day before. The client credits each payout to a banner when its instant is `<= banner end`, so a CM ending the day after a banner gives that banner its earlier days but not what lands on `date`, which arrives after the banner closes.
 - **`event_kind` and `day_carats` are set on `event` rows** (`ledger._event_rows`): the event's kind, and on a multi-day event the carats each of `payouts` brings (`reward_schedule.py`; day k is `round(rest x k / days) - round(rest x (k - 1) / days)`, the first day also carrying `first_day_carats`; the rule is in `income-calculation.md`, "Event Rewards"). `carats` is the WHOLE event, so a client that predates `day_carats` counts it all at `date`. An event that pays in one go has `payouts` and `day_carats` empty. Tickets and shards always come at `date`. A Legend Race event is one row per race, at that race's start, with that race's carats and shards. Null / `[]` on race rows.
+- **`hint_books` is `[Book, Textbook, Rare Book, Rare Textbook]`**, what an event pays at `date` (`StoryEvent.hint_book_amount` and its siblings), and null on every row that pays none. An event that pays only hint books is a row with every amount field at 0.
 - **`payouts` lists the instants a row pays, one per payout day.** On a multi-day `event` row the first is `date` and the later days follow the event's `later_days_at`. On a race row there are 5 for a CM and 8 for an LoH (`calculatorapi/race_payouts.py`), the last always equal to `date`. **`tickets_at` / `shards_at`** are when a race event pays the rank's tickets and its shards (a CM both with the finals, at `date`; an LoH shards on day 3, tickets on day 4), each one of `payouts`; null on `event` rows. Each CM / LoH rank, and each of its `rewards` rows, carries `day_amounts`, the carats paid at each of those instants (`[]` = the rank pays everything at `date`; on a `rewards` row, the rank's own split scaled to the row's total).
 - **Race rows carry no amounts.** `champions_meeting` / `league_of_heroes` rows are indicators; what a placement pays depends on the user's rank row, which only the client knows. Every amount field is still present (as `0`), so the client never guards on shape. The crystal fields are `0` on `event` rows too: events carry no crystals.
 - **`event_number` says which race event a row is**: `cm_number` / `loh_number` on race rows, `null` on `event` rows. It exists because what a rank pays depends on the event's number: each CM / LoH rank in `/calculator-data` carries `rewards`, `[{"from_event_number": 30, "income_amount": 3800}, ...]` ascending, and the client pays the largest `from_event_number` at or below the row's number, else the rank's own `income_amount` (`raceRewardAmount` in `frontend/src/utils/incomeLedger.ts`). The public `/championsmeetingranks` and `/leagueofheroesranks` carry the same list. The number rather than `source_id`, because it is the identity the game uses, and it is stable across databases.

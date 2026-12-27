@@ -9,6 +9,8 @@ reverses every migration written since, so once one of those can't be
 reversed, delete the class rather than work around it.
 """
 
+from importlib import import_module
+
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
@@ -288,3 +290,70 @@ class PlanlessRowsTests(MigrationTestCase):
         for plan_id in (None, 987654):
             with self.subTest(plan_id=plan_id), self.assertRaises(IntegrityError):
                 insert(plan_id)
+
+
+class StoryEventHintBooksTests(MigrationTestCase):
+    """0211 and 0212: the hint books an event keeps under the sheet's names reach
+    their columns, and the figures the game's files correct are corrected."""
+
+    migrate_from = "0210_planned_banner_plan_required"
+    migrate_to = "0212_fill_story_event_hint_books"
+    BOOKS = ("hint_book_amount", "hint_textbook_amount", "rare_hint_book_amount", "rare_hint_textbook_amount")
+
+    @staticmethod
+    def kept(book, textbook, rare_book, rare_textbook):
+        """`other_rewards` as the sheet's import left it: no entry for a zero."""
+        amounts = {"Monies": 57000, "Rare Gold": rare_textbook, "Gold": rare_book, "Rare Green": textbook,
+                   "Green": book}
+        return [{"label": label, "amount": amount} for label, amount in amounts.items() if amount]
+
+    def stored(self, apps):
+        return {row[0]: row[1:] for row in apps.get_model(APP, "StoryEvent").objects.values_list("name", *self.BOOKS)}
+
+    def test_the_labels_reach_the_columns_and_the_files_corrections_win(self):
+        events = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps.get_model(
+            APP, "StoryEvent").objects
+        for name, kind, game_id, kept in (
+            ("Story", "story", 1030, self.kept(10, 6, 2, 1)),
+            ("Only one kind", "missions", None, self.kept(0, 0, 0, 3)),
+            ("No books", "login_gift", None, [{"label": "Monies", "amount": 5}]),
+            ("Nothing kept", "story", 1001, []),
+            # The same figures, corrected on the row the files disagree with only.
+            ("Skill test 8", "trainer_skill_test", 8001, self.kept(20, 10, 10, 4)),
+            ("Skill test 9", "trainer_skill_test", 9001, self.kept(20, 10, 10, 4)),
+            ("5th shop", "anniversary", 12017, self.kept(16, 8, 8, 2)),
+            # The same game id under another kind is another event.
+            ("Factor study 24", "agnes_tachyon", 1024, self.kept(20, 10, 12, 6)),
+            ("Story 24", "story", 1024, self.kept(20, 10, 12, 6)),
+            ("Already right", "anniversary", 12019, self.kept(48, 24, 24, 12)),
+        ):
+            events.create(name=name, kind=kind, game_id=game_id, other_rewards=kept)
+
+        apps = self.migrate(self.migrate_to)
+
+        expected = {
+            "Story": (10, 6, 2, 1), "Only one kind": (0, 0, 0, 3), "No books": (0,) * 4, "Nothing kept": (0,) * 4,
+            "Skill test 8": (20, 10, 10, 4), "Skill test 9": (20, 10, 10, 6), "5th shop": (48, 24, 24, 12),
+            "Factor study 24": (30, 15, 18, 9), "Story 24": (20, 10, 12, 6), "Already right": (48, 24, 24, 12),
+        }
+        self.assertEqual(self.stored(apps), expected)
+        story = apps.get_model(APP, "StoryEvent").objects.get(name="Story")
+        self.assertEqual(story.other_rewards, self.kept(10, 6, 2, 1))
+
+        # Again, with one row set by hand in between: nothing moves.
+        apps.get_model(APP, "StoryEvent").objects.filter(name="Story").update(hint_book_amount=99)
+        import_module(f"calculatorapi.migrations.{self.migrate_to}").fill(apps, None)
+        self.assertEqual(self.stored(apps), {**expected, "Story": (99, 6, 2, 1)})
+
+    def test_the_version_before_can_still_make_an_event(self):
+        apps = self.migrate("0211_story_event_hint_books")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO calculatorapi_storyevent (kind, name, working_name, jp_name, carat_amount,"
+                " uma_ticket_amount, support_ticket_amount, ssr_shard_amount, sr_shard_amount, rewards_edited,"
+                " payout_days, first_day_carats, later_days_at, start_hour, other_rewards, in_income, sheet_key,"
+                " jp_link, global_link, extra_links, editor_notes)"
+                " VALUES ('story', 'Old code', '', '', 0, 0, 0, 0, 0, false, 1, 0, 'start_time', 22, '[]', true, '',"
+                " '', '', '[]', '')"
+            )
+        self.assertEqual(self.stored(apps), {"Old code": (0,) * 4})
