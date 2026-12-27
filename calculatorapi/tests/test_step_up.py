@@ -21,14 +21,15 @@ from calculatorapi.models import (
 )
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (
-    make_user,
+    _dt,
+    auth_client,
+    make_anniversary_event,
+    make_planned_row,
+    make_step_up_banner,
+    make_support_banner,
     make_timeline,
     make_uma_banner,
-    make_support_banner,
-    make_step_up_banner,
-    make_anniversary_event,
-    auth_client,
-    _dt,
+    make_user,
 )
 
 
@@ -74,8 +75,8 @@ class BannerStepUpTests(CalculatorTestCase):
 
     def test_planned_row_accepts_a_step_up_as_its_only_target(self):
         step_up = make_step_up_banner()
-        row = UserPlannedBanner.objects.create(
-            user=self.user, banner_step_up=step_up, number_of_pulls=10,
+        row = make_planned_row(
+            self.user, banner_step_up=step_up, number_of_pulls=10,
         )
         self.assertEqual(row.banner_target, step_up)
 
@@ -84,21 +85,21 @@ class BannerStepUpTests(CalculatorTestCase):
         uma_banner = make_uma_banner()
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
-                UserPlannedBanner.objects.create(
-                    user=self.user, banner_uma=uma_banner,
+                make_planned_row(
+                    self.user, banner_uma=uma_banner,
                     banner_step_up=step_up, number_of_pulls=1,
                 )
 
     def test_constraint_still_rejects_a_row_with_no_target(self):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
-                UserPlannedBanner.objects.create(user=self.user, number_of_pulls=1)
+                make_planned_row(self.user, number_of_pulls=1)
 
     def test_str_counts_steps_not_pulls_on_a_step_up_row(self):
         # number_of_pulls is deliberately overloaded; the noun has to follow.
         step_up = make_step_up_banner(name='5th Anniversary SSR Select Step-Up')
-        row = UserPlannedBanner.objects.create(
-            user=self.user, banner_step_up=step_up, number_of_pulls=10,
+        row = make_planned_row(
+            self.user, banner_step_up=step_up, number_of_pulls=10,
         )
         self.assertIn('10 steps', str(row))
 
@@ -182,8 +183,8 @@ class BannerStepUpTests(CalculatorTestCase):
         # replace_user_rows patches with partial=True. A body that names only
         # number_of_pulls must not read as "no target provided".
         step_up = make_step_up_banner()
-        row = UserPlannedBanner.objects.create(
-            user=self.user, banner_step_up=step_up, number_of_pulls=5,
+        row = make_planned_row(
+            self.user, banner_step_up=step_up, number_of_pulls=5,
         )
         serializer = UserPlannedBannerSerializer(
             row, data={'number_of_pulls': 10}, partial=True,
@@ -204,12 +205,12 @@ class BannerStepUpTests(CalculatorTestCase):
         event = make_anniversary_event(name='Campaign', parts=(early, late))
         late_step_up = make_step_up_banner(event=event, timeline=late)
 
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=make_uma_banner(timeline=early),
+        make_planned_row(
+            self.user, banner_uma=make_uma_banner(timeline=early),
             number_of_pulls=1,
         )
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_step_up=late_step_up, number_of_pulls=1,
+        make_planned_row(
+            self.user, banner_step_up=late_step_up, number_of_pulls=1,
         )
 
         res = self.client.get('/calculator-data')

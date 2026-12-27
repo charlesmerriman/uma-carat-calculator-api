@@ -438,7 +438,7 @@ it; the CSV and the JSON carry numbers only.
 ## Implementation notes (for developers)
 
 - **Every row-based figure starts from `banners.active_rows()`**: non-staff,
-  active plan (plus the TRANSITIONAL plan-less half until multi-plan release 2).
+  active plan.
   **Engaged is built from `Exists()` subqueries** (`people.engaged_q()`), never
   joins through reverse relations, which would multiply each user's rows by
   every related table at once. Banner dates come from ONE

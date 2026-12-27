@@ -615,6 +615,24 @@ class PlanScopedSaveTests(CalculatorTestCase):
         self.assertEqual(len(res.json()["user_planned_purchase_data"]), 1)
         self.assertEqual(UserPlannedPurchase.objects.filter(user=self.user).count(), 1)
 
+    def test_a_save_finds_its_rows_by_the_plan_alone(self):
+        """`user` on a row is written for the version before this one and never
+        read, so a wrong one can't cost a player their save."""
+        UserPlannedBanner.objects.filter(pk=self.row_a.pk).update(user=make_user(username="other"))
+        rows = [
+            {"id": self.row_a.id, "banner_uma": self.banner.id, "number_of_pulls": 7},
+            {"banner_uma": self.other_banner.id, "number_of_pulls": 8},
+        ]
+
+        res = self._patch({"plan_id": self.plan_a.id, "user_planned_banner_data": rows})
+
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(
+            sorted(self.plan_a.banners.values_list("number_of_pulls", flat=True)), [7, 8],
+        )
+        # A new row still gets the owner the version before it looks for.
+        self.assertEqual(self.plan_a.banners.get(number_of_pulls=8).user_id, self.user.id)
+
     def test_saving_rows_stamps_the_plan(self):
         before = Plan.objects.get(id=self.plan_b.id).updated_at
         self._patch({"plan_id": self.plan_b.id, "user_planned_banner_data": []})

@@ -14,11 +14,11 @@ from rest_framework.test import APIClient
 
 from calculatorapi import public_payload_cache
 from calculatorapi.models import (
-    AnniversaryEventProduct, GameGacha, PullRecord, SupportCard, Uma, UserPlannedBanner,
+    AnniversaryEventProduct, GameGacha, PullRecord, SupportCard, Uma,
 )
 
 from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
-from .factories import auth_client, make_anniversary_event, make_uma_banner, make_user
+from .factories import auth_client, make_anniversary_event, make_planned_row, make_uma_banner, make_user
 
 
 class PullRecordTestCase(CalculatorTestCase):  # pylint: disable=too-many-instance-attributes
@@ -146,7 +146,7 @@ class WhoseTests(PullRecordTestCase):
     def test_a_save_leaves_the_calculator_payload_and_the_plan_alone(self):
         banner = make_uma_banner()
         GameGacha.objects.filter(pk=30002).update(banner_uma=banner)
-        row = UserPlannedBanner.objects.create(user=self.user, banner_uma=banner, number_of_pulls=50,
+        row = make_planned_row(self.user, banner_uma=banner, number_of_pulls=50,
                                                pulls_already_made=30)
         APIClient().get("/calculator-data")
         self.put(full_price_pulls=40)

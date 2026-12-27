@@ -24,7 +24,6 @@ from calculatorapi.models import (
     Uma,
     UserCampaignNote,
     UserOshi,
-    UserPlannedBanner,
 )
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (

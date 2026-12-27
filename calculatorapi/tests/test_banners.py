@@ -20,7 +20,7 @@ from calculatorapi.models import (
     Uma, SupportCard,
     BannerTimeline, BannerUma, BannerSupport,
     UmasOnUmaBanner, SupportsOnSupportBanner,
-    BannerCategory, UserPlannedBanner,
+    BannerCategory,
 )
 from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase
 from calculatorapi.tests.factories import auth_client, make_planned_row, make_user

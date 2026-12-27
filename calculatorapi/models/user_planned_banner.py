@@ -195,7 +195,9 @@ class UserPlannedBanner(models.Model):
             )
 
     def save(self, *args, **kwargs):
-        # TRANSITIONAL, with `user` above: goes with the field.
+        # TRANSITIONAL, with `user` above: goes with the field. pylint can't see
+        # that a ForeignKey also makes `user_id`.
+        # pylint: disable=access-member-before-definition,attribute-defined-outside-init
         if self.user_id is None:
             self.user_id = self.plan.user_id
         super().save(*args, **kwargs)

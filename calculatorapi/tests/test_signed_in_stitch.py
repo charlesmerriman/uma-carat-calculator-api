@@ -26,6 +26,7 @@ from calculatorapi.models import (
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (
     auth_client,
+    make_planned_row,
     make_step_up_banner,
     make_support_banner,
     make_timeline,
@@ -59,8 +60,8 @@ class SignedInStitchTests(CalculatorTestCase):
         self.client, self.token = auth_client(self.user)
         self.timeline = make_timeline(name='Stitched Banner')
         self.uma_banner = make_uma_banner(timeline=self.timeline)
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=self.uma_banner, number_of_pulls=7)
+        make_planned_row(
+            self.user, banner_uma=self.uma_banner, number_of_pulls=7)
 
     @staticmethod
     def _strict_gunzip(data):
@@ -141,10 +142,10 @@ class UserContextCacheTests(CalculatorTestCase):
             name='Late', global_start_date=now + datetime.timedelta(days=10),
             global_end_date=now + datetime.timedelta(days=15))
         # number_of_pulls tells the two rows apart in the response.
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=make_uma_banner(timeline=self.early), number_of_pulls=1)
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=make_uma_banner(timeline=self.late), number_of_pulls=2)
+        make_planned_row(
+            self.user, banner_uma=make_uma_banner(timeline=self.early), number_of_pulls=1)
+        make_planned_row(
+            self.user, banner_uma=make_uma_banner(timeline=self.late), number_of_pulls=2)
 
     def _row_order(self):
         rows = self.client.get('/calculator-data').json()['user_planned_banner_data']
