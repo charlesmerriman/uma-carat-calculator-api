@@ -3603,7 +3603,7 @@ Four things to know:
   in JavaScript rather than an error. Affects `prediction_factor`,
   `step_up_target_rate` and the
   ten rate-up constants (`rate_up_rate_1..3`, `rate_up_pool_1..3`, and the support
-  cards' `support_rate_up_rate_1..2`, `support_rate_up_pool_1..2`).
+  cards' `support_rate_up_rate_1..2`, `support_rate_up_pool_1..2`) and `total_rate_2`.
   **Every `DecimalField` added here needs the same coercion**, and a test walks the
   model to enforce that — a missed one is not a type error anywhere, just a `NaN`
   deep in the odds.

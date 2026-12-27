@@ -2404,6 +2404,13 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "support_rate_up_pool_1",
             ),
         }),
+        ("A ten-pull's last pull", {
+            "description": (
+                "The 10th pull of a ten-pull is a 2-star / SR or better. A featured one takes "
+                "its usual share of that pull, worked out from this total."
+            ),
+            "fields": ("total_rate_2",),
+        }),
         ("Global date prediction", {
             "description": (
                 "How unconfirmed Global dates are predicted from the JP schedule. "
