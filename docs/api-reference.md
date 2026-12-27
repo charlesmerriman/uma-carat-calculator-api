@@ -2228,15 +2228,23 @@ rules in `pull_records.py`). All `IsAuthenticated` and scoped to the caller. Wri
 | `PUT /pull-records/gacha/<id>`, `PUT /pull-records/product/<id>` | `{full_price_pulls?, daily_pulls?, free_pulls?, ticket_pulls?, cards?: [{card, pulled?, exchanged?}]}` | the record, written whole: what is left out is 0 or none |
 | `DELETE` on the same two | | `204`, whether or not there was one |
 | `DELETE /pull-records` | | `204`, every record gone (start over) |
+| `POST /pull-records/import` | `{banners: [{gacha, use_file?, draws: [[time, count, kind, carats, [card]]]}]}` | `{banners: [{gacha, new, typed}], unknown: [id], records: [record]}` |
 
 `record` = `{gacha, product, full_price_pulls, daily_pulls, free_pulls, ticket_pulls, cards: [{card, pulled,
-exchanged}], updated_at}`. `gacha` is the game's banner id (`GET /game-gachas`), `product` a campaign's
+exchanged}], source, updated_at}`. `source` is `hand` (typed) or `file` (an import). `gacha` is the game's banner id (`GET /game-gachas`), `product` a campaign's
 selector; one is null. **`card` is a game id** (`game_id` on an uma or a card).
 
 - `404` for an unknown banner, one that hasn't started, or a product that is no selector.
 - `400` `{"error": "<a sentence>"}`: a count past 9,999, a card count past 999, more than 60 cards or 32 KB, a
   card twice, a card of the other kind or below ★3/SSR (★2/SR on a ticket scout), pulls on a selector. A
   card already in the record is always accepted.
+- **The import** adds the draws of umadump's gacha history, which the page reads in the browser. `time` is a
+  UTC second, `kind` 0 full price, 1 daily, 2 free, 3 tickets, and `card` one of the ids above, once per copy.
+  It only ever adds (the rules are in `data-model.md`, "`PullRecord`"), all of it or none.
+  `typed` says the record was typed and stayed as it is; `use_file: true` takes the file's instead. `unknown`
+  is the banners the site doesn't have yet, left out.
+  - 30 an hour, counted apart from the other writes. Up to 5,000 draws, 2,000 a banner, 1 MB.
+  - **Any other key is a `400`**, at every level: no game account id is taken.
 
 ### `/roster`
 
