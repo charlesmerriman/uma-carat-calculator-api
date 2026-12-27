@@ -194,11 +194,13 @@ Signed with `django.core.signing.dumps`, salt `calculatorapi.social-auth-state`,
 `max_age` = `OAUTH_STATE_MAX_AGE_SECONDS`. It carries the provider name, so a Google
 state cannot be replayed at Discord.
 
-The frontend keeps a matching copy in `sessionStorage` under `oauthState.v1` — **that
+The frontend keeps a matching copy in `localStorage` under `oauthState.v1` — **that
 browser binding is what actually defeats login CSRF**, not the signature alone.
 
-sessionStorage rather than a cookie because dev is cross-origin (`:5173` → `:8000`),
-and a cookie would need `SameSite=None; Secure`.
+localStorage, not sessionStorage (since 2026-12-27): the binding is to the browser, not the
+tab, because the Discord app on Android can take over the consent link and come back in a
+new tab. The copy still works once, for ten minutes. Not a cookie, because dev is
+cross-origin (`:5173` → `:8000`) and one would need `SameSite=None; Secure`.
 
 ### Linking is a different door from sign-in, with its own salt
 
