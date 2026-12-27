@@ -1805,7 +1805,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   catalogue ids, choices and note text, for campaigns not ended when posted. The purchases and
   notes are `plans.purchase_scope()`'s; the step-up picks are the account's, whichever plan is
   posted, as on the Selectors page),
-  the sidebar's filter values: `plan_yearly_spend` (`0213`, whole US dollars from 0 to
+  the sidebar's filter values: `plan_yearly_spend` (`0214`, whole US dollars from 0 to
   `plan_gallery.SPEND_MAX`, the number the author typed and never one worked out from their account;
   null is "didn't say" and 0 is an answer; changed on the post like the sticker, moving no date;
   `notes/yearly-spend-plan.md`), `plan_sweat` (`PlanSweat`, blank for "not said"), `plan_spending`

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('calculatorapi', '0212_fill_story_event_hint_books'),
+        ('calculatorapi', '0213_hint_book_stock'),
     ]
 
     operations = [
