@@ -2831,7 +2831,7 @@ are from early extracts; `meta.json` has the current ones for the files it count
 | group card members | `support_card_group` | one row per (`support_card_id`, `chara_id`): every uma a group card stands for. `support_card_data.chara_id` files the card under just one of them (Team Sirius under Special Week). Written as names (`text_data` category 6), because the team builder's deck rules match cards to umas by name |
 | support card hints | `single_mode_hint_gain` (2063) | **keyed per card by `support_card_id`**, not by the card's `skill_set_id` (several cards of one character share that as `hint_id`, with different rows each). `hint_gain_type` 0 rows are skills (`hint_value_1`); type 1 are stat hints, skipped. The cards with none are friend, group and Haru Urara cards |
 | support card text | `text_data` cat 75 (full), 76 (title), 77 (character) | |
-| the game's banners | `gacha_data` (187), `gacha_available`, titles in `text_data` cat 26 | `type` 1 tutorial (left out), 2 guaranteed ticket, 3 normal, 5 paid once; `card_type` 1 uma, 2 support; `recommend_order` above 0 marks a rate-up, which on a banner with no feature is the whole ★3 pool. Written to `gachas.json`, global only |
+| the game's banners | `gacha_data` (187), `gacha_available`, titles in `text_data` cat 26 | `type` 1 tutorial (left out), 2 guaranteed ticket, 3 normal, 5 paid once; `card_type` 1 uma, 2 support; `recommend_order` above 0 marks a rate-up, which on a banner with no feature is the whole ★3 pool. Written to `gachas.json`, global only. The pools of the normal banners and JP's "10 Select 2" (type 12) go to `gacha_pools.json`, both clients ("Banner pools") |
 | sparks | `succession_factor` (1,205), names in `text_data` cat 147 | keyed by `factor_id`, which a veteran's export uses. `rarity` is the stars (1..3); `factor_type` the kind: 1 stat (blue), 2 aptitude (pink), 3 unique (green), 4 skill, 5 race, 6 scenario, 7 carnival. Written to `sparks.json`, global only |
 
 What the ids encode, which the import asserts on: an outfit id `100101` is character
@@ -2886,6 +2886,27 @@ snapshots and to plain hex. The JP half comes from the JP snapshot, which the
 masterdata check refreshes (`scripts/masterdata_check.py`), so a character newer than it has
 no pair until the next refresh; the page then wears the theme's accent.
 
+### Banner pools: a snapshot file with no model (2026-12-27)
+
+`gacha_pools.json`, in both snapshots, holds every normal banner's full pool (`extract_gacha_pools`), for
+the planner's pull simulator. `calculatorapi/gacha_pools.py` reads it and `GET /gacha-pools/<kind>/<banner id>`
+serves one.
+
+- **Written as changes.** A pool is nearly the one before it, so each banner lists what joined (`add`, by rarity)
+  and left (`drop`) since the last banner of its kind. `odds` is each rarity's chance out of 1,000,000 and
+  `featured` the rate-ups with theirs; the rest of a rarity share what is left evenly, which gives the
+  game's own numbers to 1 in 1,000,000. The API keeps the changes in memory (under 1 MB) and builds one pool
+  a request.
+- **The match to our banner**: the same kind and day (JP's, or Global's once it is confirmed) and exactly
+  the same featured ★3s or SSRs. Global's pool wins where it has the banner. No match is no pool, never a
+  guess. On 2026-12-27 it found 403 of the live site's 410 banners; the other seven are the two "(All)" rows, a
+  banner that merges two of JP's, one waiting for its `rate_up_picks`, and three newer than JP's file.
+- **A "10 Select 2" pool holds slots, not cards**: 301 and 302 at 0.75% are the player's two picks, 201 to 208 the
+  eight left. The slots are dropped and the banner's own ten put in, matched by the day alone.
+- **Nine JP uma banners give a ★3 on 4.5% of pulls** (`rarity_odds_id` 4001, Jungle Pocket's first) and a ★1 on
+  77.5%. The featured ★3 is still 0.75%, so the planner's odds are right on them.
+- The guaranteed SR of a ten-pull (`draw_guarantee_rarity`, `draw_guarantee_num`) has no odds in either file.
+
 ### Team Trials rules: a snapshot file with no model (2026-12-14)
 
 `team_trials.json` in the global snapshot holds Team Trials' six rule tables, about 210 rows:
@@ -2895,8 +2916,8 @@ id), `team_stadium_score_bonus` (named by 148), `support_card_team_score_bonus`,
 (`extract_team_trials`). `calculatorapi/team_trials_rules.py` reads the file once per process
 and `GET /team-trials/rules` serves it whole.
 
-**It and `affinity.json` are the two snapshot files the API serves as they are, with no import
-and no model.** Every
+**It and `affinity.json` are the two snapshot files the API serves whole, with no import
+and no model** (`gacha_pools.json` has none either, but goes out one banner at a time). Every
 other game table goes `master.mdb` → snapshot JSON → `import_game_data` → a model. These are
 only ever read whole, by one page, and never joined to anything, so a model each would be
 five models, five admin decisions and a migration for no query anyone runs. The cost is a
