@@ -194,6 +194,13 @@ class ImportTests(ImportTestCase):
         self.assertEqual(answer, {"gacha": 30002, "new": 4, "typed": False})
         self.assertEqual(self.pulls(), ("file", [10, 1, 10, 4], [(100101, 3, 0)]))
 
+    def test_the_carats_are_what_the_game_charged(self):
+        discounted = [NOON, 10, FULL, 500, []]
+        self.file(discounted, draw(1, 1, DAILY), draw(2, 3, TICKET))
+        self.assertEqual(self.records()[0]["carats"], 550)
+        # Typed, the page works it out.
+        self.assertIsNone(self.put(full_price_pulls=10).json()["carats"])
+
     def test_the_same_file_twice_and_a_smaller_one_change_nothing(self):
         draws = [draw(0, cards=[100101]), draw(1), draw(2)]
         self.file(*draws)

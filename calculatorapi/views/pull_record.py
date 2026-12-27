@@ -14,10 +14,11 @@ pull_records.py; what a record is: models/pull_record.py.
 On the wire:
 
     {gacha, product, full_price_pulls, daily_pulls, free_pulls, ticket_pulls,
-     cards: [{card, pulled, exchanged}], source: "hand" | "file", updated_at}
+     cards: [{card, pulled, exchanged}], source: "hand" | "file", carats, updated_at}
 
 `gacha` is the game's banner id (GET /game-gachas), `product` the site's id;
-one of them is null. `card` is a GAME id (`game_id` on an uma or a card). A PUT
+one of them is null. `carats` is what a file's draws cost, null on a typed
+record: the page works that one out from the banner's prices. `card` is a GAME id (`game_id` on an uma or a card). A PUT
 takes the four counts and the cards; what it leaves out is 0 or none.
 
 THE IMPORT. The page reads the file in the browser and sends only this:
@@ -41,8 +42,10 @@ from rest_framework import permissions, serializers, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from calculatorapi import pull_records
-from calculatorapi.models import PULL_CARD_COPIES_MAX, PULL_COUNT_MAX, PULL_RECORD_CARDS_MAX, PULL_RECORD_DRAWS_MAX
+from calculatorapi import pull_draws, pull_records
+from calculatorapi.models import (
+    PULL_CARD_COPIES_MAX, PULL_COUNT_MAX, PULL_RECORD_CARDS_MAX, PULL_RECORD_DRAWS_MAX, PullRecordSource,
+)
 from calculatorapi.views.gallery import GalleryThrottle
 from calculatorapi.views.pvp_team import _first_error
 
@@ -144,12 +147,14 @@ def _read_import(data):
 
 
 def serialize_record(record):
+    source = pull_records.source_of(record)
     return {
         "gacha": record.gacha_id,
         "product": record.product_id,
         **{name: getattr(record, name) for name in pull_records.COUNTS},
         "cards": record.cards,
-        "source": pull_records.source_of(record),
+        "source": source,
+        "carats": pull_draws.carats(record.draws) if source == PullRecordSource.FILE else None,
         "updated_at": record.updated_at,
     }
 

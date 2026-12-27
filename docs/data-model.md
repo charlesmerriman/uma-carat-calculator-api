@@ -1715,7 +1715,8 @@ source's next one. Eight rows: three for the shop, two and three for the pass.
 - **One row per user and target**: a `GameGacha` or a selector (`AnniversaryEventProduct`), exactly one
   (`pull_record_exactly_one_target`). A selector's record has no pulls.
 - Four counts (`full_price_pulls`, `daily_pulls`, `free_pulls`, `ticket_pulls`, each to 9,999). The
-  total and the carats are worked out by the page, from the banner's own prices.
+  page works out the total, and a typed record's carats from the banner's own prices; a file's are the
+  sum of what its draws cost.
 - `cards` is `[{card, pulled, exchanged}]`, up to 60, the ★3 umas and SSR cards (★2 and SR too on a
   ticket scout). **`card` is the GAME's id**, not the site's: a merge of duplicate rows re-points foreign
   keys and can't see a number inside JSON. A new card must be on the site and of the target's kind; one

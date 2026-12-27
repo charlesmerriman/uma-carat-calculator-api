@@ -2231,7 +2231,8 @@ rules in `pull_records.py`). All `IsAuthenticated` and scoped to the caller. Wri
 | `POST /pull-records/import` | `{banners: [{gacha, use_file?, draws: [[time, count, kind, carats, [card]]]}]}` | `{banners: [{gacha, new, typed}], unknown: [id], records: [record]}` |
 
 `record` = `{gacha, product, full_price_pulls, daily_pulls, free_pulls, ticket_pulls, cards: [{card, pulled,
-exchanged}], source, updated_at}`. `source` is `hand` (typed) or `file` (an import). `gacha` is the game's banner id (`GET /game-gachas`), `product` a campaign's
+exchanged}], source, carats, updated_at}`. `source` is `hand` (typed) or `file` (an import); `carats` is what a
+file's draws cost, null on a typed record. `gacha` is the game's banner id (`GET /game-gachas`), `product` a campaign's
 selector; one is null. **`card` is a game id** (`game_id` on an uma or a card).
 
 - `404` for an unknown banner, one that hasn't started, or a product that is no selector.
