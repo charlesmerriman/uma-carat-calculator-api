@@ -178,7 +178,7 @@ class CalculationConstants(models.Model):
         help_text="TP a career's first spark reroll costs. A half-TP period never changes it.",
     )
     extra_reroll_carats = models.PositiveIntegerField(
-        default=30,
+        default=30, db_default=30,
         help_text="Carats each reroll after a career's first costs.",
     )
     tp_per_refill = models.PositiveIntegerField(

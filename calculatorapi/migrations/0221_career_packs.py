@@ -13,7 +13,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='calculationconstants',
             name='extra_reroll_carats',
-            field=models.PositiveIntegerField(default=30, help_text="Carats each reroll after a career's first costs."),
+            field=models.PositiveIntegerField(db_default=30, default=30, help_text="Carats each reroll after a career's first costs."),
         ),
         migrations.AddField(
             model_name='customuser',
