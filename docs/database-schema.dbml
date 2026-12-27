@@ -1641,6 +1641,7 @@ Table calculatorapi_gallerypost as GalleryPost {
   source_team_id bigint [null, note: 'Django on_delete: SET_NULL.']
   plan_snapshot jsonb [not null, note: 'Django default: {}.']
   plan_spending varchar(12) [not null, note: 'Django default: "". Django choices: f2p (F2P); minnow (Minnow); dolphin (Dolphin); orca (Orca); whale (Whale).']
+  plan_yearly_spend integer [null, check: `"plan_yearly_spend" >= 0`]
   plan_sweat varchar(12) [not null, note: 'Django default: "". Django choices: casual (Casual); semi_comp (Semi-Comp); comp (Comp); no_life (No-Life).']
   plan_strategies varchar(24) [not null, note: 'Django default: "".']
   plan_sticker varchar(16) [not null, note: 'Django default: "". Django choices: advice (Advice Wanted); plan_guide (Guide); oshi (Oshi Player).']
@@ -1664,7 +1665,7 @@ Table calculatorapi_gallerypost as GalleryPost {
     `("kind" = 'pvp_guide' OR "source_guide_id" IS NULL)` [name: 'gallery_post_guide_matches_kind']
     `(("hidden_reason" = '' AND NOT "is_hidden") OR ("is_hidden" AND NOT ("hidden_reason" = '')))` [name: 'gallery_post_hidden_has_reason']
     `("kind" = 'plan' OR "visibility" = 'public')` [name: 'gallery_post_levels_are_plans']
-    `("kind" = 'plan' OR ("plan_range_id" IS NULL AND "plan_spending" = '' AND "plan_sticker" = '' AND "plan_strategies" = '' AND "plan_sweat" = '' AND "source_plan_id" IS NULL))` [name: 'gallery_post_plan_matches_kind']
+    `("kind" = 'plan' OR ("plan_range_id" IS NULL AND "plan_spending" = '' AND "plan_sticker" = '' AND "plan_strategies" = '' AND "plan_sweat" = '' AND "plan_yearly_spend" IS NULL AND "source_plan_id" IS NULL))` [name: 'gallery_post_plan_matches_kind']
   }
 
   Note: 'Django model: calculatorapi.GalleryPost. Source: calculatorapi/models/gallery.py. Partial unique index one_gallery_post_per_author_cm: UNIQUE (author_id, champions_meeting_id) WHERE ("champions_meeting_id" IS NOT NULL AND "kind" = \'pvp_team\'). Partial unique index one_gallery_post_per_author_loh: UNIQUE (author_id, league_of_heroes_id) WHERE ("kind" = \'pvp_team\' AND "league_of_heroes_id" IS NOT NULL). Partial unique index one_gallery_post_per_source_guide: UNIQUE (source_guide_id) WHERE "source_guide_id" IS NOT NULL.'

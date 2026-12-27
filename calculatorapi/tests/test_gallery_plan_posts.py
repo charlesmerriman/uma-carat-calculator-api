@@ -39,7 +39,7 @@ from calculatorapi.views.gallery_share import SITE_NAME
 # author's balances (test_plan_post_resources.py) and their selectors and packs
 # (test_plan_post_purchases.py).
 PLAN_ROW_KEYS = (ROW_KEYS - {"umas", "win", "win_rates"}) | {
-    "plan", "spending", "sweat", "sticker", "strategies", "range", "untitled", "visibility",
+    "plan", "spending", "yearly_spend", "sweat", "sticker", "strategies", "range", "untitled", "visibility",
 }
 PLAN_FULL_KEYS = PLAN_ROW_KEYS | {
     "strategy", "hidden", "rows", "income", "resources", "purchases", "step_up_picks", "campaign_notes",
@@ -69,6 +69,8 @@ class PlanPostConstraintTests(RouteFixture):
             ("plan_sweat", PlanSweat.COMP),
             ("plan_strategies", "front,end"),
             ("plan_sticker", PlanSticker.ADVICE),
+            # 0 is an amount, so the rule must be "no value", never "not zero".
+            ("plan_yearly_spend", 0),
             ("plan_range", make_scenario()),
             ("source_plan", plan),
         ):
@@ -91,6 +93,7 @@ class PlanPostConstraintTests(RouteFixture):
             plan_sweat=PlanSweat.NO_LIFE,
             plan_strategies="pace,late",
             plan_sticker=PlanSticker.OSHI,
+            plan_yearly_spend=120,
             plan_range=make_scenario(),
             source_plan=Plan.objects.create(user=user, name="Main"),
         )

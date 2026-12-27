@@ -1805,8 +1805,12 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   catalogue ids, choices and note text, for campaigns not ended when posted. The purchases and
   notes are `plans.purchase_scope()`'s; the step-up picks are the account's, whichever plan is
   posted, as on the Selectors page),
-  the sidebar's filter values `plan_spending` / `plan_sweat` (`PlanSpending`, `PlanSweat`,
-  blank for "not said"), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
+  the sidebar's filter values: `plan_yearly_spend` (`0213`, whole US dollars from 0 to
+  `plan_gallery.SPEND_MAX`, the number the author typed and never one worked out from their account;
+  null is "didn't say" and 0 is an answer; changed on the post like the sticker, moving no date;
+  `notes/yearly-spend-plan.md`), `plan_sweat` (`PlanSweat`, blank for "not said"), `plan_spending`
+  (`PlanSpending`, the label the amount replaced: no longer drawn, kept for older tabs until it is
+  dropped, and never turned into an amount), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
   `plan_guide` "Guide", `oshi` "Oshi Player", blank for none; what the post is FOR, one at
   most, which its author may change on the post without re-posting and which moves no date,
   `notes/plan-post-stickers-plan.md`), `plan_strategies` (`PLAN_STRATEGIES` keys joined by commas, a
@@ -1829,7 +1833,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   never mixed**: `Plan.copy_count` is copies through a share link, `GalleryPost.copy_count`
   copies of the post (`plans.plan_from_snapshot`, which never brings the author's income, balances or purchases).
   **The feed's order is remembered** for 60 seconds per sort in the `gallery` cache (ids with
-  their five filter values, filtered in memory per request); it decides order only, since every
+  their filter values, filtered in memory per request); it decides order only, since every
   page is fetched through `gallery.visible_posts()`, and publishing forgets it. See
   `notes/pull-plan-database-plan.md`.
 - **A post is a FROZEN COPY.** Posting again for the same event replaces the copy, keeps the

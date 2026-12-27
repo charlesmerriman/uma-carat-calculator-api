@@ -81,7 +81,7 @@ THE FEED: RANKED ONCE A MINUTE, FILTERED PER REQUEST
 The order is the same for every visitor; only "my vote" differs. So each sort
 (New, and Top for Today, This week, This month, All time) is worked out at
 most once a minute and remembered in the "gallery" cache as a list of
-entries: a post's id with its four filter values. A request filters that list
+entries: a post's id with its filter values. A request filters that list
 in memory and loads only its own page. Filters never multiply the remembered
 lists, and a filter is never a query.
 
@@ -173,6 +173,20 @@ SORTS = (SORT_TOP, SORT_NEW)
 # Top's windows, in days; None is all time.
 TOP_WINDOWS = {"day": 1, "week": 7, "month": 30, "all": None}
 DEFAULT_WINDOW = "week"
+
+# The most a yearly amount may be, in whole US dollars. It only stops typing
+# slips and silly numbers.
+SPEND_MAX = 100_000
+# Where the Library's yearly spend slider can stop. Evenly spaced stops, not
+# evenly spaced dollars: on a plain $0 to $10,000 track everyone from $0 to $500
+# would share the first twentieth. The last stop has no ceiling ("or more"), so
+# one very large amount doesn't stretch it. Sent with the feed, so it changes
+# without a web release.
+SPEND_STOPS = (0, 25, 50, 100, 200, 350, 500, 1_000, 2_000, 3_500, 5_000, 10_000)
+
+# "The request didn't name this", for the two fields where None can't say it:
+# a null yearly amount means "take it off", and an old page may send a null label.
+KEEP = object()
 
 # What each spending level means, shown when someone hovers it (Henry's own
 # words, 2026-11-20). A label the author picks, never read from purchases.
@@ -475,7 +489,17 @@ def _level_fields(post, visibility, now):
     return fields
 
 
-def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
+def clean_spend(value):
+    """The yearly amount as stored: a whole number of dollars, or None for
+    "didn't say". `True` is refused by name, since Python counts it as 1."""
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= SPEND_MAX:
+        raise gallery.GalleryRefused(f"Use a whole number from 0 to {SPEND_MAX:,}.", field="yearly_spend")
+    return value
+
+
+def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_spend=KEEP, sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
                  include_notes=False, include_income=False, include_purchases=False, include_resources=False,
                  confirm_public_identity=False, as_new=False, visibility=None, sticker=None):
     """Post `plan` at a level, or update its post. Returns (post, created).
@@ -504,6 +528,11 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
     `sticker` (PlanSticker, "" for none) left out keeps an updated post's
     sticker, the way a left-out level does: a client from before stickers
     must not strip one its author set on the post.
+
+    `yearly_spend` left out (KEEP) keeps an updated post's amount for the same
+    reason; None or "" takes it off. `spending`, the label it replaced, is kept
+    the same way: today's page never sends one, and must not blank it while the
+    change can still be undone.
     """
     if not can_use(user):
         raise gallery.GalleryRefused(REFUSED_TEXT, status=403)
@@ -516,13 +545,19 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
         raise gallery.GalleryRefused("That plan isn't yours.", status=403)
     caption = gallery.clean_text(caption, field="caption", label="title", limit=GALLERY_CAPTION_MAX_LENGTH)
     strategy = gallery.clean_text(strategy, field="strategy", label="description", limit=GALLERY_STRATEGY_MAX_LENGTH)
-    spending = _clean_choice(
-        spending, PlanSpending.values, field="spending", message="Pick a spending level from the list."
-    )
     sweat = _clean_choice(sweat, PlanSweat.values, field="sweat", message="Pick a sweat level from the list.")
     strategies = clean_strategies(strategies)
+    # The three a request may leave out: only what it names is written, so an
+    # update keeps the rest and a new post gets the column's default.
+    named = {}
     if sticker is not None:
-        sticker = clean_sticker(sticker)
+        named["plan_sticker"] = clean_sticker(sticker)
+    if yearly_spend is not KEEP:
+        named["plan_yearly_spend"] = clean_spend(yearly_spend)
+    if spending is not KEEP:
+        named["plan_spending"] = _clean_choice(
+            spending, PlanSpending.values, field="spending", message="Pick a spending level from the list."
+        )
     snapshot, plan_range = snapshot_from_plan(
         plan,
         include_notes=include_notes is True,
@@ -535,12 +570,12 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
         "caption": caption,
         "strategy": strategy,
         "plan_snapshot": snapshot,
-        "plan_spending": spending,
         "plan_sweat": sweat,
         "plan_strategies": strategies,
         "plan_range": plan_range,
         "preview_version": _preview_version(snapshot),
         "content_updated_at": now,
+        **named,
     }
     with transaction.atomic():
         # Locks the author's row, so two quick posts cannot both pass the cap
@@ -560,8 +595,6 @@ def publish_plan(user, plan, *, caption="", strategy="", spending="", sweat="", 
             user, visibility=visibility, caption=caption,
             confirm_public_identity=confirm_public_identity, post=post, reposting=True,
         )
-        if sticker is not None:
-            fields["plan_sticker"] = sticker
         if post is None:
             listed = visibility == GalleryPostVisibility.PUBLIC
             post = GalleryPost.objects.create(
@@ -644,6 +677,22 @@ def set_sticker(user, post, sticker):
         post.plan_sticker = sticker
         post.save(update_fields=["plan_sticker"])
         # The remembered feed holds each post's sticker for the filter.
+        forget_ranking()
+    return post
+
+
+def set_spend(user, post, yearly_spend):
+    """Change or remove (None) the yearly amount on `user`'s own plan post
+    without posting the plan again. Moves no date, as set_sticker doesn't.
+    Returns the post."""
+    if not post.is_plan:
+        raise gallery.GalleryRefused("Only a pull plan can carry a yearly amount.")
+    if post.author_id != user.pk:
+        raise gallery.GalleryRefused("That post isn't yours.", status=403)
+    yearly_spend = clean_spend(yearly_spend)
+    if post.plan_yearly_spend != yearly_spend:
+        post.plan_yearly_spend = yearly_spend
+        post.save(update_fields=["plan_yearly_spend"])
         forget_ranking()
     return post
 
@@ -815,7 +864,10 @@ def _rank(sort, window, now):
     # the process and empties on deploy, so no tuple of an older shape
     # survives a change to this list.
     entries = list(
-        posts.values_list("id", "plan_spending", "plan_sweat", "plan_strategies", "plan_range_id", "plan_sticker")
+        posts.values_list(
+            "id", "plan_spending", "plan_sweat", "plan_strategies", "plan_range_id", "plan_sticker",
+            "plan_yearly_spend",
+        )
     )
     reached = {entry[4] for entry in entries if entry[4] is not None}
     # Release order, by the launch banner's JP date: the same order the
@@ -838,17 +890,30 @@ def ranked(sort, window, now=None):
     return bundle
 
 
-def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sticker=""):  # pylint: disable=too-many-arguments,too-many-locals
+def _in_spend_range(amount, spend_min, spend_max):
+    """Both ends included. 0 is a real limit and a real amount, so every test
+    here is against None. No amount matches only when neither end is set."""
+    if spend_min is None and spend_max is None:
+        return True
+    if amount is None:
+        return False
+    return (spend_min is None or amount >= spend_min) and (spend_max is None or amount <= spend_max)
+
+
+def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sticker="",  # pylint: disable=too-many-arguments,too-many-locals
+             spend_min=None, spend_max=None):
     """The entries that match. Spending, sweat and sticker: that value. Strategies: ANY
     of the ticked styles. Range: plans that run up to that scenario or an
-    earlier one. An unset filter matches everything; a post that left a field
+    earlier one. Yearly spend: _in_spend_range. An unset filter matches everything; a post that left a field
     blank matches only when that filter is unset. In memory, never a query."""
     order = {scenario_id: index for index, (scenario_id, _) in enumerate(bundle["ranges"])}
     limit = order.get(range_id) if range_id is not None else None
     wanted = set(strategies)
     matches = []
     for entry in bundle["entries"]:
-        _, entry_spending, entry_sweat, entry_strategies, entry_range, entry_sticker = entry
+        _, entry_spending, entry_sweat, entry_strategies, entry_range, entry_sticker, entry_yearly = entry
+        if not _in_spend_range(entry_yearly, spend_min, spend_max):
+            continue
         if sticker and entry_sticker != sticker:
             continue
         if spending and entry_spending != spending:
@@ -865,12 +930,16 @@ def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sti
 
 def filter_choices(bundle):
     """Every choice the sidebar offers, with its label: the page never
-    hard-codes one. Range offers only the scenarios some visible plan reaches."""
+    hard-codes one. Range offers only the scenarios some visible plan reaches, and
+    the yearly spend slider has no stops until some visible plan has an amount
+    (a slider over none would only empty the list). `spending` is there for tabs
+    from before the amounts."""
     return {
         "spending": [
             {"value": value, "label": label, "meaning": SPENDING_MEANINGS[value]}
             for value, label in PlanSpending.choices
         ],
+        "spend_stops": list(SPEND_STOPS) if any(entry[6] is not None for entry in bundle["entries"]) else [],
         "sweat": [{"value": value, "label": label} for value, label in PlanSweat.choices],
         "stickers": [{"value": value, "label": label} for value, label in PlanSticker.choices],
         "strategies": [{"value": style, "label": PvpStyle(style).label} for style in PLAN_STRATEGIES],
