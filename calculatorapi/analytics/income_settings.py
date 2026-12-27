@@ -56,6 +56,7 @@ INCOME_TOGGLES = [
     ("daily_pulls_other_support_banners", "Daily pulls on every support banner"),
     ("include_purchases_in_projection", "Campaign purchases in the projection"),
     ("webstore_bonus", "Webstore bonus"),
+    ("careers_enabled", "Careers"),
 ]
 
 # The two monthly shop counts: (field name, column key). NULL means "the

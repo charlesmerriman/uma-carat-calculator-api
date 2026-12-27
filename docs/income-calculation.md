@@ -104,6 +104,47 @@ They never enter the tiles, the forecast or a banner row. → `data-model.md` ("
 
 ---
 
+## Careers (daily, toggle, off by default)
+
+What a player's daily training careers spend on TP refills and win in race carats. The one source
+that can **lower** a projection. Gated behind `careers_enabled` (on `GameStats`, `default=False`), on
+the player's own `careers_per_day`, `races_per_career` and `rerolls_per_career` (all 0 at first).
+
+**In early access**, so it counts only for an account whose `GET /account` says `early_access`
+(`benefits.early_access`). The website decides (`CAREERS_EARLY_ACCESS_ONLY` in its
+`hooks/useCareersAccess.ts`), because the projection is the website's. The settings are the
+account's and are kept, served and saved either way, so they are there again when access returns.
+
+One day, with the default constants:
+
+| Step | 8 careers, 12 races each, 1 reroll |
+|---|---|
+| TP for careers (`career_tp`, or the period's value) | 8 x 30 = 240 |
+| TP for rerolls (`reroll_tp`, never halved) | 8 x 30 = 240 |
+| Less the free TP (`career_free_tp_per_day`) | 0 |
+| Carats spent (`refill_carats` per `tp_per_refill` TP) | 480 / 30 x 10 = 160 |
+| Races that can pay: one fewer than run in each career | 8 x 11 = 88 |
+| Races that pay on average (`race_carats_percent`, never more than `race_carats_daily_max` in a day) | 4.4 |
+| Carats won (`race_carats`, times the period's percentage) | 4.4 x 5 = 22 |
+| **The day** | **-138** |
+
+A day is a daily reset, 15:00 UTC, and the first one counted is the first after the balances are
+from. Which kind of day each reset is comes from `career_periods`
+([data-model.md](data-model.md), "Career periods"): half TP, doubled or tripled rewards, both, or
+neither. Two overlapping periods of one kind count once, and the higher reward wins.
+
+**The carats are not counted twice.** The misc earnings estimate above includes some careers. While
+Careers is on, `misc_earnings_career_share_monthly` comes off that estimate. It is 0 until the team
+says how much of the 2,700 is careers, and it never comes off a figure the player typed.
+
+`career_free_tp_per_day` is 0 for the same reason: nobody has confirmed how much TP comes back by
+itself. Until it is set, every career is counted as paid for with carats.
+
+`career_max_rerolls` caps the player's reroll count where it is read, not where it is saved, like
+the shop ticket caps below.
+
+---
+
 ## Monthly Shop Tickets (monthly, toggleable — on by default)
 
 Each month the in-game shop lets you buy **4 uma tickets** and **4 support tickets** with a

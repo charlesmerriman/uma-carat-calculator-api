@@ -602,6 +602,11 @@ New Year's triple is dated to 2050 in both files because it runs 72 hours from t
 draws the fortune; its row carries `window_seconds`, and the draw is taken to be on the first day.
 `JP_ONLY_CORRECTIONS` adds an effect Japan's players saw and its file doesn't have.
 
+What a day costs or wins is the player's own four columns on `GameStats` (`careers_enabled`,
+`careers_per_day`, `races_per_career`, `rerolls_per_career`, `0218`, each with a `db_default`) and
+ten `CalculationConstants`: [income-calculation.md](income-calculation.md), "Careers". They are never
+on a posted plan.
+
 ### `Plan` — a named list of planned banners, and nothing else
 
 An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the active one.
