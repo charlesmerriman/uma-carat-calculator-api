@@ -280,8 +280,8 @@ def early_access_for(supporter, *, complimentary=False, granted=False):
     Those stay with the pledge.
 
     WHO, not WHAT: this says who is early, and the client decides which
-    features are still early access (frontend `PVP_EARLY_ACCESS`, the PvP page
-    from 2026-10-14 for about a week, the owner's call). So opening a feature
+    features are still early access (frontend `CAREERS_EARLY_ACCESS_ONLY`, the
+    planner's Careers from 2026-12-27, the owner's call). So opening a feature
     to everyone is one flag there, and the next early-access feature needs no
     change here. A client gate, and so spoofable: nothing that must be
     enforced rests on it.

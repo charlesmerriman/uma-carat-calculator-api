@@ -181,6 +181,49 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         self.assertTrue(stats['daily_pulls_other_uma_banners'])
         self.assertTrue(stats['daily_pulls_other_support_banners'])
 
+    def test_patch_stats_sets_careers(self):
+        # Off and at 0 on a new account, so nobody's projection moves.
+        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1}
+        before = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: before[key] for key in careers},
+                         {'careers_enabled': False, 'careers_per_day': 0, 'races_per_career': 0,
+                          'rerolls_per_career': 0})
+        res = self.client.patch('/calculator-data', {'user_stats_data': careers}, format='json')
+        self.assertEqual(res.status_code, 200)
+        after = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: after[key] for key in careers}, careers)
+
+    def test_careers_outlive_the_early_access_that_shows_them(self):
+        """Careers are early access on the website (hooks/useCareersAccess.ts),
+        which reads this flag off /account. The saved settings are the
+        account's: losing the access hides them there and wipes nothing here."""
+        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1}
+        self.user.early_access = True  # the admin's grant; test_patreon_entitlement has the pledge
+        self.user.save(update_fields=['early_access'])
+        self.assertTrue(self.client.get('/account').json()['early_access'])
+        self.client.patch('/calculator-data', {'user_stats_data': careers}, format='json')
+
+        self.user.early_access = False
+        self.user.save(update_fields=['early_access'])
+        self.assertFalse(self.client.get('/account').json()['early_access'])
+        self.client.patch('/calculator-data', {'user_stats_data': {'current_carat': 7}}, format='json')
+        stats = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: stats[key] for key in careers}, careers)
+
+    def test_patch_rejects_out_of_range_careers(self):
+        for field, value in (('careers_per_day', 101), ('races_per_career', 101),
+                             ('rerolls_per_career', 11), ('careers_per_day', -1)):
+            with self.subTest(field=field, value=value):
+                res = self.client.patch(
+                    '/calculator-data', {'user_stats_data': {field: value}}, format='json')
+                self.assertEqual(res.status_code, 400)
+
+    def test_patch_keeps_more_rerolls_than_the_game_allows(self):
+        # The live limit is a constant applied where the count is read: a save
+        # carries the whole stats block and must not fail over it.
+        res = self.client.patch('/calculator-data', {'user_stats_data': {'rerolls_per_career': 3}}, format='json')
+        self.assertEqual(res.status_code, 200)
+
     def test_patch_stats_updates_ticket_settings(self):
         # Defaults first: tickets are spent, and NULL counts mean "the default
         # shop purchase" (see GameStats), so an untouched account changes nothing.

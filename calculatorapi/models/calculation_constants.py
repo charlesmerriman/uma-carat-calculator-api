@@ -165,6 +165,58 @@ class CalculationConstants(models.Model):
         ),
     )
 
+    # ── Careers ──────────────────────────────────────────────────────────────
+    # What the Careers setting works a player's day out from. The days a career
+    # costs half the TP, or its races pay more, are not here: they come from
+    # the game's own files (career_periods.py).
+    career_tp = models.PositiveIntegerField(
+        default=30,
+        help_text="TP to start a career on an ordinary day.",
+    )
+    reroll_tp = models.PositiveIntegerField(
+        default=30,
+        help_text="TP one spark reroll costs.",
+    )
+    tp_per_refill = models.PositiveIntegerField(
+        default=30, validators=[MinValueValidator(1)],
+        help_text="TP one refill gives.",
+    )
+    refill_carats = models.PositiveIntegerField(
+        default=10,
+        help_text="Carats one TP refill costs.",
+    )
+    career_free_tp_per_day = models.PositiveIntegerField(
+        default=0,
+        help_text=(
+            "TP a player gets back by itself each day, used up before any refill is "
+            "counted. 0 counts every career as paid for with carats."
+        ),
+    )
+    race_carats = models.PositiveIntegerField(
+        default=5,
+        help_text="Carats a race pays when it pays.",
+    )
+    race_carats_percent = models.PositiveIntegerField(
+        default=5, validators=[MaxValueValidator(100)],
+        help_text="How often a race pays, in percent. A career's first race never does.",
+    )
+    race_carats_daily_max = models.PositiveIntegerField(
+        default=20,
+        help_text="The most races that can pay in one day.",
+    )
+    career_max_rerolls = models.PositiveIntegerField(
+        default=1,
+        help_text="The most spark rerolls the game allows in one career.",
+    )
+    misc_earnings_career_share_monthly = models.PositiveIntegerField(
+        default=0,
+        help_text=(
+            "How much of the misc earnings figure below is careers. Taken off it for a player "
+            "who switched Careers on, so those carats aren't counted twice. Never taken off a "
+            "figure the player typed."
+        ),
+    )
+
     # ── Login campaigns & annual gifts ───────────────────────────────────────
     misc_earnings_monthly = models.IntegerField(
         default=1800,

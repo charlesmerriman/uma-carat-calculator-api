@@ -115,6 +115,29 @@ class GameStats(models.Model):
     # funds step-ups. The split itself is computed client-side:
     # frontend/src/utils/campaignPurchases.ts.
     webstore_bonus = models.BooleanField(default=False)
+    # Careers: what the player's daily training runs spend on TP refills and win
+    # in race carats, worked out day by day on these three numbers (frontend
+    # utils/careerExpenses.ts, with the periods of career_periods.py). Off by
+    # default, and it starts at 0 careers, so nobody's projection moves until
+    # they type one. It can lower a projection, which no other income here does.
+    #
+    # The ceilings only stop a typo. The rerolls the game allows today are
+    # CalculationConstants.career_max_rerolls, applied where the count is read
+    # and NOT checked here: these travel in the same PATCH as the whole stats
+    # block, and a limit an editor lowers must not turn a save into a 400.
+    #
+    # `db_default` for the accounts the code from before these columns creates
+    # while a deploy runs, and after one that rolled back.
+    careers_enabled = models.BooleanField(default=False, db_default=False)
+    careers_per_day = models.PositiveSmallIntegerField(
+        default=0, db_default=0, validators=[MaxValueValidator(100)]
+    )
+    races_per_career = models.PositiveSmallIntegerField(
+        default=0, db_default=0, validators=[MaxValueValidator(100)]
+    )
+    rerolls_per_career = models.PositiveSmallIntegerField(
+        default=0, db_default=0, validators=[MaxValueValidator(10)]
+    )
     current_carat = models.IntegerField(default=0)
     current_paid_carat = models.IntegerField(default=0)
     uma_ticket = models.IntegerField(default=0)
