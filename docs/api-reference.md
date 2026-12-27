@@ -425,6 +425,7 @@ in that module).
   "user_campaign_note_data":     [ UserCampaignNote ],
   "user_step_up_selection_data": [ UserStepUpSelection ],
   "income_ledger":               [ IncomeLedgerRow ],
+  "career_periods":              [ CareerPeriod ],
   "calculation_constants":       CalculationConstants,
   "hint_book_stock_data":        [ HintBookStock ]
 }
@@ -3533,6 +3534,22 @@ pass's launch. → `data-model.md` ("`HintBookStock`")
   "hint_book_amount": 4, "hint_textbook_amount": 2, "rare_hint_book_amount": 2, "rare_hint_textbook_amount": 1
 }
 ```
+
+### `CareerPeriod` (from `career_periods`)
+
+When starting a career costs half the TP, or its races pay two or three times the carats.
+Oldest first, past ones included, the same for every visitor
+(`calculatorapi/career_periods.py`; the dating rule is in `data-model.md`, "Career periods").
+
+```json
+{ "kind": "tp", "value": 15, "start": "2027-01-18T22:00:00Z", "end": "2027-02-07T21:59:59Z" }
+```
+
+- **`kind`** is `tp` (`value` is what a career costs in TP) or `rewards` (`value` is a percentage of
+  the usual race carats, 200 or 300).
+- **A daily reset (15:00 UTC) between `start` and `end` is a day of the period.** The client asks
+  each reset whether it is inside one, so two periods of a kind that overlap count once.
+- **No carats.** What a day costs or pays depends on the player's own numbers.
 
 ### `CalculationConstants` (from `calculation_constants`)
 

@@ -58,7 +58,9 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
                       conditions, by number, which the admin's "Link courses"
                       reads (see extract_race_links)
   campaigns.json      every campaign: id, start, end (extract_campaigns), which
-                      ties a mission logo to its event
+                      ties a mission logo to its event. A half-TP or a
+                      multiplied-rewards campaign also says its effect and
+                      value (calculatorapi/career_periods.py reads those)
   story_events.json   every story event: name, start, end, claim deadline,
                       rewards and the free cards it gives (see
                       extract_story_events). Global's are the events it has
@@ -1275,6 +1277,56 @@ def _fan_events(conn):
     return events
 
 
+# The two campaign effects the Calculator's Careers setting reads
+# (calculatorapi/career_periods.py), as `campaign_data` numbers them:
+# effect_type_1 = 1 multiplies a race's rewards (the value is a percentage,
+# 200 or 300), 4 sets what starting a career costs in TP (15).
+CAREER_EFFECTS = (1, 4)
+# target_type 1 is "careers"; target_id then names ONE scenario, 0 for all.
+CAREER_TARGET = 1
+# A campaign that starts a clock per player: effect_value_1 is its seconds.
+PLAYER_WINDOW_TARGET = 11
+# The longest a real career campaign has run is 47 days. Anything past this is
+# not a stretch of the calendar everybody shares (see career_effects).
+CAREER_CAMPAIGN_MAX_DAYS = 60
+
+
+def career_effects(conn):
+    """
+    {campaign id: {"effect", "value"[, "window_seconds"]}} for the campaigns
+    that change what a career costs or its races pay, for everybody.
+
+    Left out:
+      - a campaign for one scenario (target_id is not 0)
+      - one longer than CAREER_CAMPAIGN_MAX_DAYS: the returning players' (to
+        2049) and the launch one. A rule and not a list of ids, so the next
+        one like them stays out too.
+
+    One long row is real: New Year's triple is dated to 2050, because it lasts
+    72 hours from the moment each player draws the fortune. Its `open_flag_id`
+    names the campaign that starts that clock and holds its length, which goes
+    in as `window_seconds`. (The returning players' row has a flag as well, but
+    it names no such campaign.)
+    """
+    windows = dict(conn.execute(
+        "SELECT campaign_id, effect_value_1 FROM campaign_data WHERE target_type = ?",
+        (PLAYER_WINDOW_TARGET,),
+    ).fetchall())
+    effects = {}
+    for campaign_id, effect, value, flag, start, end in conn.execute(
+        "SELECT campaign_id, effect_type_1, effect_value_1, open_flag_id, start_time, end_time"
+        " FROM campaign_data WHERE target_type = ? AND target_id = 0 AND effect_type_1 IN (?, ?)",
+        (CAREER_TARGET, *CAREER_EFFECTS),
+    ):
+        row = {"effect": effect, "value": value}
+        if windows.get(flag):
+            row["window_seconds"] = windows[flag]
+        elif end - start > CAREER_CAMPAIGN_MAX_DAYS * 86400:
+            continue
+        effects[campaign_id] = row
+    return effects
+
+
 def extract_campaigns(conn):
     """
     Every campaign the client knows (`campaign_data`): its id and its two
@@ -1284,9 +1336,13 @@ def extract_campaigns(conn):
     campaign that starts on its day (calculatorapi/campaign_import.py,
     notes/carat-data-sheet-plan.md PR 10). The two regions share ids for the
     same campaign (63 of 64 rows both date, checked 2026-12-02).
+
+    The few that change a career's TP or its races' rewards say so as well
+    (career_effects); every other row has the three keys only.
     """
+    effects = career_effects(conn)
     return [
-        {"id": campaign_id, "start": _iso(start), "end": _iso(end)}
+        {"id": campaign_id, "start": _iso(start), "end": _iso(end), **effects.get(campaign_id, {})}
         for campaign_id, start, end in conn.execute(
             "SELECT campaign_id, start_time, end_time FROM campaign_data ORDER BY campaign_id"
         )

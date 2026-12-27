@@ -583,6 +583,25 @@ rows, the income tiles, and the uncap-crystals panel (which reads race payout
 instants from `income_ledger`, not from `champions_meeting_data`, for exactly
 this reason).
 
+### Career periods: read from the game's files, never typed
+
+`career_periods` in `/calculator-data` lists the stretches when a training career costs half the TP
+or its races pay more. There is no model: `calculatorapi/career_periods.py` reads both regions'
+`campaigns.json`, whose rows say an `effect` and a `value` where a campaign changes a career
+(`career_effects` in `scripts/extract_master_snapshot.py`: a campaign for one scenario, or one longer
+than 60 days with no per-player clock, says neither). Each is dated by the first of these that
+answers:
+
+1. Global's file has the campaign: its own dates.
+2. A banner opened in Japan the same day: that banner's Global start plus Japan's length in days.
+3. The banner calendar's ordinary prediction, moved by the schedule offsets like an event with dates
+   of its own. The campaigns go into the calendar's own `build_effective_date_maps` call as `events`,
+   so they cost no query, and they never carry an offset.
+
+New Year's triple is dated to 2050 in both files because it runs 72 hours from the moment each player
+draws the fortune; its row carries `window_seconds`, and the draw is taken to be on the first day.
+`JP_ONLY_CORRECTIONS` adds an effect Japan's players saw and its file doesn't have.
+
 ### `Plan` — a named list of planned banners, and nothing else
 
 An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the active one.
