@@ -16,8 +16,17 @@ from calculatorapi.models import (
 from calculatorapi.rankings_shares import SMALL, run_shares, share
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (
-    auth_client, make_anniversary_event, make_champions_meeting, make_league_of_heroes, make_scenario,
-    make_step_up_banner, make_support_banner, make_timeline, make_uma_banner, make_user,
+    auth_client,
+    make_anniversary_event,
+    make_champions_meeting,
+    make_league_of_heroes,
+    make_planned_row,
+    make_scenario,
+    make_step_up_banner,
+    make_support_banner,
+    make_timeline,
+    make_uma_banner,
+    make_user,
 )
 from calculatorapi.views.rankings import deck_tier, guides_payload
 
@@ -294,10 +303,10 @@ class PullPlansTests(CalculatorTestCase):
         self.users = {}
         for name, pulls in (("a", 100), ("b", 150), ("c", 1000)):
             self.users[name] = make_user(name)
-            UserPlannedBanner.objects.create(user=self.users[name], banner_uma=self.uma, number_of_pulls=pulls)
-        UserPlannedBanner.objects.create(user=make_user("d"), banner_step_up=self.step_up, number_of_pulls=4)
-        UserPlannedBanner.objects.create(
-            user=make_user("staffer", is_staff=True), banner_uma=self.uma, number_of_pulls=5,
+            make_planned_row(self.users[name], banner_uma=self.uma, number_of_pulls=pulls)
+        make_planned_row(make_user("d"), banner_step_up=self.step_up, number_of_pulls=4)
+        make_planned_row(
+            make_user("staffer", is_staff=True), banner_uma=self.uma, number_of_pulls=5,
         )
         self.editor, _ = auth_client(make_user("editor", is_staff=True))
 
@@ -334,7 +343,7 @@ class PullPlansTests(CalculatorTestCase):
         month, not Later (the client groups the far months into quarters)."""
         now = timezone.now()
         far = make_timeline(global_start_date=now + timedelta(days=290), global_end_date=now + timedelta(days=300))
-        UserPlannedBanner.objects.create(user=self.users["a"], banner_uma=make_uma_banner(far), number_of_pulls=200)
+        make_planned_row(self.users["a"], banner_uma=make_uma_banner(far), number_of_pulls=200)
         months = [row["month"] for row in self.editor.get(self.URL).json()["demand"]]
         self.assertIn(f"{(now + timedelta(days=300)):%Y-%m}", months)
 
@@ -343,11 +352,11 @@ class PullPlansTests(CalculatorTestCase):
         5 / 10 / 15 steps each land in a bucket one wide, never a range."""
         support = make_support_banner(name="Kitasan Black")
         for name, pulls in (("s1", 200), ("s2", 400), ("s3", 600), ("s4", 250)):
-            UserPlannedBanner.objects.create(user=make_user(name), banner_support=support, number_of_pulls=pulls)
+            make_planned_row(make_user(name), banner_support=support, number_of_pulls=pulls)
         for name, pulls in (("u1", 133), ("u2", 200)):
-            UserPlannedBanner.objects.create(user=make_user(name), banner_uma=self.uma, number_of_pulls=pulls)
+            make_planned_row(make_user(name), banner_uma=self.uma, number_of_pulls=pulls)
         for name, steps in (("t1", 5), ("t2", 10), ("t3", 15)):
-            UserPlannedBanner.objects.create(user=make_user(name), banner_step_up=self.step_up, number_of_pulls=steps)
+            make_planned_row(make_user(name), banner_step_up=self.step_up, number_of_pulls=steps)
         body = self.editor.get(self.URL).json()
         rows = {row["type"]: row for row in body["banners"]}
         self.assertEqual(rows["support"]["spread"]["edges"], [0, 200, 201, 400, 401, 600])
@@ -362,8 +371,8 @@ class PullPlansTests(CalculatorTestCase):
         still a plan of 200, and so is 0 left after 200."""
         support = make_support_banner(name="Kitasan Black")
         for name, planned, made in (("s1", 200, 0), ("s2", 50, 150), ("s3", 0, 200)):
-            UserPlannedBanner.objects.create(
-                user=make_user(name), banner_support=support, number_of_pulls=planned, pulls_already_made=made)
+            make_planned_row(
+                make_user(name), banner_support=support, number_of_pulls=planned, pulls_already_made=made)
         # No screen offers "Pulled so far" on a step-up, but a body can carry it.
         UserPlannedBanner.objects.filter(banner_step_up=self.step_up).update(pulls_already_made=200)
         rows = {row["type"]: row for row in self.editor.get(self.URL).json()["banners"]}
@@ -375,7 +384,7 @@ class PullPlansTests(CalculatorTestCase):
     def test_also_planning_lists_the_other_banners_never_the_banner_itself(self):
         support = make_support_banner(name="Kitasan Black")
         for name in ("a", "b"):
-            UserPlannedBanner.objects.create(user=self.users[name], banner_support=support, number_of_pulls=50)
+            make_planned_row(self.users[name], banner_support=support, number_of_pulls=50)
         body = self.editor.get(self.URL).json()
         uma = next(row for row in body["banners"] if row["type"] == "uma")
         self.assertEqual(
@@ -613,7 +622,7 @@ class PlayersRankingsTests(CalculatorTestCase):
             user.current_carat = carats
             user.save(update_fields=["team_trials_rank", "current_carat"])
             if pulls:
-                UserPlannedBanner.objects.create(user=user, banner_uma=banner, number_of_pulls=pulls)
+                make_planned_row(user, banner_uma=banner, number_of_pulls=pulls)
         client, _ = auth_client(make_user("staff", is_staff=True))
         budget = client.get(self.URL).json()["budget"]
         # An even count: the median of 10k, 20k, 30k and 40k is 25k. Pulls among the
@@ -628,8 +637,8 @@ class PlayersRankingsTests(CalculatorTestCase):
             user = make_user(name)
             user.team_trials_rank = rank
             user.save(update_fields=["team_trials_rank"])
-            UserPlannedBanner.objects.create(
-                user=user, banner_uma=banner, number_of_pulls=planned, pulls_already_made=made)
+            make_planned_row(
+                user, banner_uma=banner, number_of_pulls=planned, pulls_already_made=made)
         client, _ = auth_client(make_user("staff", is_staff=True))
         self.assertEqual(client.get(self.URL).json()["budget"][0]["pulls"], 300)
 

@@ -799,12 +799,10 @@ class CalculatorViewSet(ViewSet):
         # Banners are scoped to the plan; purchases to the stats block the
         # plan reads (the account's own, or its profile's); step-up selections
         # are the account's, the same under every plan.
-        # TRANSITIONAL: a planned banner still carries `user` beside `plan`
-        # until release 2 drops the column -- see models/user_planned_banner.py.
         collections = (
             ("user_planned_banner_data", UserPlannedBanner,
              UserPlannedBannerSerializer, "Banner not found", None,
-             {"user": user, "plan": plan}),
+             {"plan": plan}),
             ("user_planned_purchase_data", UserPlannedPurchase,
              UserPlannedPurchaseSerializer, "Purchase not found",
              contexts["user_planned_purchase_data"],

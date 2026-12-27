@@ -172,7 +172,7 @@ def seed(rng):  # pylint: disable=too-many-locals
         for position, banner in enumerate(banners[:count]):
             kind = "banner_uma" if isinstance(banner, BannerUma) else "banner_support"
             UserPlannedBanner.objects.create(
-                plan=plan, user=user, number_of_pulls=rng.choice((0, 133, 200, 200, 400)) if kind == "banner_uma"
+                plan=plan, number_of_pulls=rng.choice((0, 133, 200, 200, 400)) if kind == "banner_uma"
                 else rng.choice((0, 200, 400, 600)),
                 note=NOTES[position] if notes and position < len(NOTES) else "", **{kind: banner},
             )

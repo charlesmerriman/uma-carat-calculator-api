@@ -9,7 +9,7 @@ reverses every migration written since, so once one of those can't be
 reversed, delete the class rather than work around it.
 """
 
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
@@ -211,3 +211,80 @@ class RunEventAnswersTests(MigrationTestCase):
                                     "round_two_group", "missed_finals")),
             [(1, "open", "A", 2, "", False), (2, "", "B", None, "", False)],
         )
+
+
+class PlanlessRowsTests(MigrationTestCase):
+    """0209 and 0210: rows without a plan join one, then a row can't be without."""
+
+    migrate_from = "0208_pvp_run_event_answers"
+    migrate_to = "0210_planned_banner_plan_required"
+
+    def setUp(self):
+        super().setUp()
+        self.old = self.migrate(self.migrate_from)
+        timeline = self.old.get_model(APP, "BannerTimeline").objects.create(name="Timeline")
+        self.banner = self.old.get_model(APP, "BannerUma").objects.create(banner_timeline=timeline, name="Banner")
+
+    def person(self, username, plans=(), rows=1):
+        """An account with `plans` ((name, is_active), oldest first) and `rows` rows in none of them."""
+        user = self.old.get_model(APP, "CustomUser").objects.create(username=username, password="!")
+        for name, is_active in plans:
+            self.old.get_model(APP, "Plan").objects.create(user=user, name=name, is_active=is_active)
+        for pulls in range(rows):
+            self.old.get_model(APP, "UserPlannedBanner").objects.create(
+                user=user, banner_uma=self.banner, number_of_pulls=pulls,
+            )
+        return user.pk
+
+    def test_rows_join_the_plan_the_site_would_have_picked(self):
+        active = self.person("active", plans=(("First", False), ("Second", True)), rows=2)
+        dormant = self.person("dormant", plans=(("Oldest", False), ("Newest", False)), rows=2)
+        nothing = self.person("nothing", rows=3)
+        also_nothing = self.person("also nothing")
+        self.person("no rows", rows=0)
+
+        new = self.migrate(self.migrate_to)
+
+        plan, row = new.get_model(APP, "Plan"), new.get_model(APP, "UserPlannedBanner")
+        placed = {
+            username: (row.objects.filter(plan__user=pk).count(), plan.objects.get(user=pk, is_active=True).name)
+            for username, pk in {
+                "active": active, "dormant": dormant, "nothing": nothing, "also nothing": also_nothing,
+            }.items()
+        }
+        self.assertEqual(placed, {
+            "active": (2, "Second"),
+            "dormant": (2, "Oldest"),
+            "nothing": (3, "Main plan"),
+            "also nothing": (1, "Main plan"),
+        })
+        # Nobody without rows gets a plan here, and nobody a second one.
+        self.assertEqual(plan.objects.count(), 6)
+        self.assertEqual(len(set(plan.objects.values_list("public_id", flat=True))), 6)
+
+    def test_a_row_already_in_a_plan_stays_there(self):
+        user = self.person("both", plans=(("Active", True), ("Spare", False)), rows=1)
+        spare = self.old.get_model(APP, "Plan").objects.get(name="Spare")
+        kept = self.old.get_model(APP, "UserPlannedBanner").objects.create(
+            user_id=user, plan=spare, banner_uma=self.banner, number_of_pulls=9,
+        )
+
+        rows = self.migrate(self.migrate_to).get_model(APP, "UserPlannedBanner").objects
+
+        self.assertEqual(rows.get(pk=kept.pk).plan_id, spare.pk)
+        self.assertEqual(rows.filter(plan__name="Active").count(), 1)
+
+    def test_a_row_without_a_plan_is_refused_afterwards_and_its_plan_link_stays(self):
+        user = self.person("later", plans=(("Main plan", True),))
+        self.migrate(self.migrate_to)
+
+        def insert(plan_id):
+            with transaction.atomic(), connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO calculatorapi_userplannedbanner (user_id, plan_id, banner_uma_id, number_of_pulls,"
+                    " reserved_copies, note, excluded_from_projection, pulls_already_made)"
+                    " VALUES (%s, %s, %s, 1, 0, '', false, 0)", [user, plan_id, self.banner.pk],
+                )
+        for plan_id in (None, 987654):
+            with self.subTest(plan_id=plan_id), self.assertRaises(IntegrityError):
+                insert(plan_id)

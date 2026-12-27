@@ -126,7 +126,7 @@ def _pulls_by_person():
     """{user id: the pulls of their sane uma and support rows, active plan}."""
     pulls = defaultdict(int)
     rows = active_rows().filter(banner_step_up__isnull=True).values_list(
-        "user_id", "number_of_pulls", "pulls_already_made")
+        "plan__user_id", "number_of_pulls", "pulls_already_made")
     # Streamed (iterator), so the ~300,000 rows never sit in memory at once.
     for user_id, planned, made in rows.iterator(chunk_size=STREAM_CHUNK):
         amount = row_amount(planned, made)

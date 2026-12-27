@@ -100,8 +100,8 @@ Table calculatorapi_socialaccount as SocialAccount {
 
 Table calculatorapi_userplannedbanner as UserPlannedBanner {
   id bigint [pk, increment, not null]
-  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
-  plan_id bigint [null, note: 'The plan that owns the row. Nullable, and user_id kept, only until multi-plan release 2. Django on_delete: CASCADE.']
+  user_id bigint [not null, note: 'Transitional: written, never read. The plan says whose the row is. Django on_delete: CASCADE.']
+  plan_id bigint [not null, note: 'The plan that owns the row. Django on_delete: CASCADE.']
   banner_uma_id bigint [null, note: 'Django on_delete: CASCADE.']
   banner_support_id bigint [null, note: 'Django on_delete: CASCADE.']
   banner_step_up_id bigint [null, note: 'Django on_delete: CASCADE.']

@@ -22,7 +22,13 @@ from calculatorapi.models import (
     UserPlannedBanner,
 )
 from calculatorapi.tests.base import CalculatorTestCase
-from calculatorapi.tests.factories import make_user, make_timeline, auth_client, FakeResponse
+from calculatorapi.tests.factories import (
+    FakeResponse,
+    auth_client,
+    make_planned_row,
+    make_timeline,
+    make_user,
+)
 
 
 class AuthTests(CalculatorTestCase):
@@ -852,7 +858,7 @@ class AccountDeleteTests(CalculatorTestCase):
 
     def test_everything_the_person_entered_goes_with_them(self):
         banner = BannerUma.objects.create(name='B', banner_timeline=make_timeline())
-        UserPlannedBanner.objects.create(user=self.user, banner_uma=banner, number_of_pulls=10)
+        make_planned_row(self.user, banner_uma=banner, number_of_pulls=10)
 
         IncomeProfile.objects.create(user=self.user, current_carat=1)
 

@@ -24,10 +24,10 @@ from calculatorapi.models import (
     Uma,
     UserCampaignNote,
     UserOshi,
-    UserPlannedBanner,
 )
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (
+    make_planned_row,
     make_anniversary_event,
     make_user,
     make_timeline,
@@ -95,9 +95,9 @@ class CalculatorGetTests(CalculatorTestCase):
     def test_planned_banners_scoped_to_requesting_user(self):
         # This user's banner should appear; the other user's should not.
         uma_banner = make_uma_banner()
-        UserPlannedBanner.objects.create(user=self.user, banner_uma=uma_banner, number_of_pulls=5)
+        make_planned_row(self.user, banner_uma=uma_banner, number_of_pulls=5)
         other_user = make_user('otheruser')
-        UserPlannedBanner.objects.create(user=other_user, banner_uma=uma_banner, number_of_pulls=10)
+        make_planned_row(other_user, banner_uma=uma_banner, number_of_pulls=10)
 
         res = self.client.get('/calculator-data')
         self.assertEqual(len(res.json()['user_planned_banner_data']), 1)
@@ -125,8 +125,8 @@ class CalculatorGetTests(CalculatorTestCase):
             jp_start_date=_dt(2025, 1, 31), jp_end_date=_dt(2025, 2, 7),
         )
         uma_banner = make_uma_banner(timeline=predicted_tl)
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=uma_banner, number_of_pulls=3
+        make_planned_row(
+            self.user, banner_uma=uma_banner, number_of_pulls=3
         )
 
         res = self.client.get('/calculator-data')
@@ -163,8 +163,8 @@ class CalculatorGetTests(CalculatorTestCase):
             schedule_offset_days=7,
         )
         uma_banner = make_uma_banner(timeline=offset_tl)
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=uma_banner, number_of_pulls=3
+        make_planned_row(
+            self.user, banner_uma=uma_banner, number_of_pulls=3
         )
 
         res = self.client.get('/calculator-data')
@@ -534,8 +534,8 @@ class PublicPayloadCacheTests(CalculatorTestCase):
         # User-scoped rows are never part of the cached half, so saving a plan
         # must not throw away the catalogue for everyone else.
         APIClient().get('/calculator-data')
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=self.uma_banner, number_of_pulls=5)
+        make_planned_row(
+            self.user, banner_uma=self.uma_banner, number_of_pulls=5)
         self.assertIsNotNone(public_payload_cache.read())
 
     def test_a_user_save_does_not_invalidate(self):
@@ -574,8 +574,8 @@ class PublicPayloadCacheTests(CalculatorTestCase):
 
     def test_signed_in_rows_are_never_served_to_a_guest(self):
         """The one that matters: no user's data may reach the shared cache."""
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=self.uma_banner, number_of_pulls=5)
+        make_planned_row(
+            self.user, banner_uma=self.uma_banner, number_of_pulls=5)
         # The SIGNED-IN request populates the cache first.
         cache.clear()
         signed_in = self.client.get('/calculator-data')
@@ -592,8 +592,8 @@ class PublicPayloadCacheTests(CalculatorTestCase):
         # The reverse order: a guest warms the cache, then a signed-in user must
         # still get their own rows merged in rather than the guest's empties.
         APIClient().get('/calculator-data')
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=self.uma_banner, number_of_pulls=7)
+        make_planned_row(
+            self.user, banner_uma=self.uma_banner, number_of_pulls=7)
 
         res = self.client.get('/calculator-data')
         self.assertEqual(len(res.json()['user_planned_banner_data']), 1)
@@ -604,8 +604,8 @@ class PublicPayloadCacheTests(CalculatorTestCase):
         self.assertTrue(res.json()['banner_timeline_data'])
 
     def test_one_user_never_sees_another_users_rows_from_the_cache(self):
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=self.uma_banner, number_of_pulls=5)
+        make_planned_row(
+            self.user, banner_uma=self.uma_banner, number_of_pulls=5)
         self.client.get('/calculator-data')
 
         other = make_user('otheruser')
@@ -716,8 +716,8 @@ class GuestPayloadEncodingTests(CalculatorTestCase):
         # The cached guest bytes cannot be sent to a signed-in user as they
         # are; their rows go on the end (public_payload_cache.signed_in_gzip).
         APIClient().get('/calculator-data')
-        UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=self.uma_banner, number_of_pulls=3)
+        make_planned_row(
+            self.user, banner_uma=self.uma_banner, number_of_pulls=3)
 
         res = self.client.get('/calculator-data', HTTP_ACCEPT_ENCODING='gzip')
         self.assertEqual(res['Content-Encoding'], 'gzip')

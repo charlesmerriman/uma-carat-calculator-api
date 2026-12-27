@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
+from calculatorapi import plans
 from calculatorapi.predictions import PREDICTION_FACTOR, snap_to_reset
 from calculatorapi.models import (
     CustomUser,
@@ -17,6 +18,7 @@ from calculatorapi.models import (
     ChampionsMeeting, LeagueOfHeroes, Scenario,
     DailyLegendRaceRelease, DailyLegendRaceUma,
     AnniversaryEvent, AnniversaryEventBanner, AnniversaryEventProduct,
+    UserPlannedBanner,
 )
 
 
@@ -74,6 +76,11 @@ def make_timeline(name='Test Timeline', jp_start_date=None, jp_end_date=None,
         global_end_date=global_end_date,
         schedule_offset_days=schedule_offset_days,
     )
+
+
+def make_planned_row(user, **fields):
+    """A planned banner in `user`'s active plan, which is made if they have none."""
+    return UserPlannedBanner.objects.create(plan=plans.get_active_plan(user), **fields)
 
 
 def make_uma_banner(timeline=None, name='Test Uma Banner'):

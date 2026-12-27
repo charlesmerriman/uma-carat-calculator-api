@@ -97,6 +97,24 @@ class AdminSmokeTests(CalculatorTestCase):
                 res = self.client.get(reverse(f'admin:calculatorapi_{name}_changelist'))
                 self.assertEqual(res.status_code, 200)
 
+    def test_a_planned_banner_belongs_to_its_plans_owner(self):
+        """The rows' page asks for the plan only, and finds and sorts by its owner."""
+        user = make_user(username='planner')
+        plan = Plan.objects.create(user=user, name='Main plan', is_active=True)
+        banner = make_uma_banner()
+        res = self.client.post(reverse('admin:calculatorapi_userplannedbanner_add'), {
+            'plan': plan.pk, 'banner_uma': banner.pk, 'number_of_pulls': 10,
+            'reserved_copies': 0, 'pulls_already_made': 0,
+        })
+        self.assertEqual(res.status_code, 302, res.content.decode()[:2000])
+        self.assertEqual(plan.banners.get().user_id, user.pk)
+
+        page = reverse('admin:calculatorapi_userplannedbanner_changelist')
+        for query, found in (('planner', 1), ('somebody', 0)):
+            with self.subTest(query=query):
+                res = self.client.get(page, {'q': query, 'o': '1'})
+                self.assertEqual(res.context['cl'].result_count, found)
+
     def test_planned_by_counts_people_not_rows(self):
         """One person with the same banner in two plans is one planner."""
         banner = make_uma_banner(name='Twice Planned')

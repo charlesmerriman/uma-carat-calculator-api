@@ -40,8 +40,9 @@ def non_staff_users():
     return CustomUser.objects.filter(is_staff=False)
 
 
-def _has(model, **lookups):
+def _has(model, owner="user", **lookups):
     """True for a user with at least one `model` row (matching `lookups`).
+    `owner` is the path from the row to its person.
 
     An EXISTS subquery rather than a join through the reverse relation. Each
     join multiplies a user's rows by how many related rows they have, so a
@@ -49,7 +50,7 @@ def _has(model, **lookups):
     produce banners x purchases x selections x oshis rows per person. EXISTS
     answers yes or no per user and never duplicates anyone.
     """
-    return Q(Exists(model.objects.filter(user=OuterRef("pk"), **lookups)))
+    return Q(Exists(model.objects.filter(**{owner: OuterRef("pk")}, **lookups)))
 
 
 def engaged_q():
@@ -70,7 +71,7 @@ def engaged_q():
         # Planned a banner, in ANY plan. Planning a what-if is using the
         # calculator too, so a spare plan counts here even though the banner
         # tables read only the active one.
-        _has(UserPlannedBanner)
+        _has(UserPlannedBanner, owner="plan__user")
         # Planned a campaign purchase (selectors, packs).
         | _has(UserPlannedPurchase)
         # Chose their own ten cards for a step-up.
@@ -273,7 +274,7 @@ def supporters():
 
 def _row_feature(**lookups):
     """A user with an ACTIVE-plan banner row matching `lookups`."""
-    return Q(Exists(active_rows().filter(user=OuterRef("pk"), **lookups)))
+    return Q(Exists(active_rows().filter(plan__user=OuterRef("pk"), **lookups)))
 
 
 # One row per feature shipped since the dashboard was built: (label, filter).

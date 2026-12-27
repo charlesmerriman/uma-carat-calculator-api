@@ -665,16 +665,11 @@ class PlannedByColumnMixin:  # pylint: disable=too-few-public-methods
         # "Planners" column (analytics._banner_popularity), so the two figures
         # agree for the same banner. The spare plans are what-ifs: a banner
         # someone keeps only in "What if I skip X" is not one they plan to
-        # pull on. The isnull half is TRANSITIONAL (multi-plan, release 1 of
-        # 2): a row the old code wrote during the deploy window has no plan
-        # yet and is still a real row. Goes with release 2.
-        active = (
-            Q(userplannedbanner__plan__is_active=True)
-            | Q(userplannedbanner__plan__isnull=True)
-        )
+        # pull on.
+        active = Q(userplannedbanner__plan__is_active=True)
         return super().get_queryset(request).annotate(
             planned_count=Count(
-                "userplannedbanner__user", distinct=True, filter=active))
+                "userplannedbanner__plan__user", distinct=True, filter=active))
 
     @admin.display(description="Planned by", ordering="planned_count")
     def planned_by(self, obj):
@@ -2172,16 +2167,20 @@ class IncomeProfileAdmin(ModelAdmin):
 @admin.register(UserPlannedBanner)
 class UserPlannedBannerAdmin(ModelAdmin):
     list_display = (
-        "user", "plan", "banner_uma", "banner_support", "number_of_pulls",
+        "owner", "plan", "banner_uma", "banner_support", "number_of_pulls",
         "reserved_copies",
     )
-    # plan__user because Plan.__str__ prints its owner's handle; without it the
-    # new column costs one user lookup per row.
-    list_select_related = ("user", "plan__user", "banner_uma", "banner_support")
-    search_fields = ("user__username",)
+    # plan__user for the owner, and because Plan.__str__ prints their handle.
+    list_select_related = ("plan__user", "banner_uma", "banner_support")
+    search_fields = ("plan__user__username",)
     # A row's note is the owner's private text. Staff have no reason to read
-    # it, so it is kept off the change form as well as the list.
-    exclude = ("note",)
+    # it, so it is kept off the change form as well as the list. `user` is
+    # TRANSITIONAL (models/user_planned_banner.py): the plan says whose it is.
+    exclude = ("note", "user")
+
+    @admin.display(description="User", ordering="plan__user")
+    def owner(self, obj):
+        return obj.plan.user
 
 
 @admin.register(UserPlannedPurchase)

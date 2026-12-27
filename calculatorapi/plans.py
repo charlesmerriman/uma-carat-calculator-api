@@ -60,12 +60,6 @@ def get_active_plan(user):
     and a delete or a crash between two writes could leave zero. The oldest
     plan is promoted, so the answer is stable rather than arbitrary.
     """
-    plan = _find_or_create_active_plan(user)
-    _adopt_planless_rows(user, plan)
-    return plan
-
-
-def _find_or_create_active_plan(user):
     plan = Plan.objects.filter(user=user, is_active=True).first()
     if plan is not None:
         return plan
@@ -93,22 +87,6 @@ def _find_or_create_active_plan(user):
         return Plan.objects.get(user=user, is_active=True)
 
 
-def _adopt_planless_rows(user, plan):
-    """TRANSITIONAL (multi-plan, release 1 of 2): delete with release 2.
-
-    `git push origin master` runs migrate while the OLD code is still serving.
-    For those seconds, an autosave handled by the old code writes planned rows
-    with a `user` and no `plan` -- after the backfill has already run, so it
-    never sees them. Every read filters on `plan`, so such a row would simply
-    vanish from its owner's calculator until release 2 swept it up.
-
-    One UPDATE that almost always matches nothing, in exchange for nobody
-    losing the banner they added during a deploy. Release 2 makes `plan`
-    NOT NULL, after which no such row can exist and this goes away.
-    """
-    UserPlannedBanner.objects.filter(user=user, plan__isnull=True).update(plan=plan)
-
-
 def _plans_for_listing(user):
     """Every plan of the account, oldest first (Meta.ordering), each with what
     a reader of the list goes on to ask for: its Community plans post
@@ -131,13 +109,10 @@ def plans_with_active(user):
     whatever the query). Here the list is read once and the active plan is
     picked out of it. The plan returned is one of the objects in the list.
 
-    The promises get_active_plan() makes all still hold:
-
-      * An account with no plan, or with plans and none active, is handed to
-        get_active_plan() itself, the one place that creates or repairs, and
-        the list is read again so it shows what was just written. Both are
-        rare: a first visit, and the repair after a crash.
-      * Planless rows are adopted either way (_adopt_planless_rows).
+    An account with no plan, or with plans and none active, is handed to
+    get_active_plan() itself, the one place that creates or repairs, and the
+    list is read again so it shows what was just written. Both are rare: a
+    first visit, and the repair after a crash.
 
     one_active_plan_per_user means there is never a second active plan to
     choose between.
@@ -148,8 +123,6 @@ def plans_with_active(user):
         active_id = get_active_plan(user).id
         user_plans = _plans_for_listing(user)
         active = next(plan for plan in user_plans if plan.id == active_id)
-    else:
-        _adopt_planless_rows(user, active)
     return user_plans, active
 
 
@@ -435,8 +408,8 @@ def copy_plan(source, *, owner, name, carry_notes=None):
             [
                 UserPlannedBanner(
                     plan=new_plan,
-                    # TRANSITIONAL: `user` is still NOT NULL until release 2
-                    # drops it. See models/user_planned_banner.py.
+                    # TRANSITIONAL: bulk_create skips the model's save(),
+                    # which would fill it. See models/user_planned_banner.py.
                     user=owner,
                     banner_uma_id=row.banner_uma_id,
                     banner_support_id=row.banner_support_id,
@@ -537,7 +510,7 @@ def plan_from_snapshot(snapshot, *, owner, name, known):
         UserPlannedBanner.objects.bulk_create([
             UserPlannedBanner(
                 plan=plan,
-                # TRANSITIONAL: `user` is still NOT NULL until release 2 drops it.
+                # TRANSITIONAL, as in copy_plan().
                 user=owner,
                 banner_uma_id=row.get("banner_uma"),
                 banner_support_id=row.get("banner_support"),

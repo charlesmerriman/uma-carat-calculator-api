@@ -211,7 +211,7 @@ erDiagram
     UserPlannedBanner {
         int id PK
         int plan_id FK "the owner"
-        int user_id FK "transitional, dropped in release 2"
+        int user_id FK "transitional, never read"
         int banner_uma_id FK
         int banner_support_id FK
         int banner_step_up_id FK
@@ -756,21 +756,29 @@ production applied `0066` on 2026-09-17, so columns added to it afterwards would
 the production table, and every plan read would fail. A fresh test database runs the edited
 file and passes, which is why neither the suite nor `makemigrations --check` can catch it.
 
-#### Two releases: `UserPlannedBanner.user` is transitional
+#### Three releases: `UserPlannedBanner.user`
 
-`git push origin master` runs `migrate` while the old code is still serving, so the column
-the old code writes cannot be dropped in the deploy that stops writing it.
+A row belongs to its plan, and the plan to a person. `user` on the row is what is left from
+before plans. Dropping it takes one release more than "Removing a column takes two releases"
+above, because the version live before the first one uses it to **find** a row (`user` and `plan`
+together), not only to store it. If the code stopped writing it in one step and that release was
+rolled back, the older version would not find the rows saved meanwhile, and would refuse the
+whole save.
 
 | Release | Schema | Code |
 |---|---|---|
-| 1 (`0066`, `0067`) | `Plan` added; `UserPlannedBanner.plan` NULLABLE; backfill | writes `user` AND `plan`, reads by `plan` |
-| 2 (not yet written) | sweep plan-less rows, `plan` NOT NULL, drop `user` | drop the dual write |
+| 1 (`0209`, `0210`) | rows with no plan join one; `plan` NOT NULL | finds and reads rows by `plan` only, still writes `user` |
+| 2 | `user_id` may be empty, its foreign key and index go | `user` leaves the model |
+| 3 | `user_id` dropped | no change |
 
-During release 1's deploy window the old code can still save a row with a `user` and no
-`plan`. `plans._adopt_planless_rows()` moves such rows into the owner's active plan on
-their next request, so nothing disappears from anyone's calculator. It is one `UPDATE` that
-almost always matches nothing, and it goes away with release 2. Every spot that exists only
-for this window is marked `TRANSITIONAL` in the code.
+What exists only for this is marked `TRANSITIONAL` in the code: the `save()` that fills `user`,
+and the two bulk copies in `plans.py`, which skip it.
+
+**`0210` does not use Django's own `AlterField` on Postgres.** That one drops the foreign key and
+puts it back, which locks the plans' table after the rows', while a save locks them the other way
+round (`plans.lock_plan` first). At production's size, with a few saves running, it killed saves
+in every try and the migration itself in some. Any change to a foreign key on this table needs the
+same care, release 2's included.
 
 ### `IncomeProfile` — a second stats block, for a plan that reads its own numbers
 
