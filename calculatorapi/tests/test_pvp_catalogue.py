@@ -172,6 +172,18 @@ class CatalogueTests(CalculatorTestCase):  # pylint: disable=too-many-public-met
         cards = {card["name"]: card for card in self.fetch()["support_cards"]}
         self.assertEqual(cards["Team Sirius"]["group_members"], ["Silence Suzuka", "Special Week"])
 
+    def test_a_card_only_events_give_away_is_not_in_gacha(self):
+        # Real ids in the committed file: Haru Urara's and Mejiro
+        # McQueen's story cards, and the main story's Special Week.
+        for game_id in (30019, 30022):
+            SupportCard.objects.create(name=f"Card {game_id}", game_id=game_id, image="support_cards/x.png")
+        Uma.objects.create(name="Special Week (Commander)", game_id=100103, image="umas/100103.png")
+        body = self.fetch()
+        cards = {card["game_id"]: card["in_gacha"] for card in body["support_cards"]}
+        self.assertEqual((cards[30028], cards[30019]), (True, False))
+        umas = {uma["game_id"]: uma["in_gacha"] for uma in body["umas"]}
+        self.assertEqual((umas[100401], umas[100103]), (True, False))
+
     def test_on_global_is_the_imported_flag_not_having_links(self):
         # A JP card has skill links now (from the JP snapshot), and is still
         # not on global; its links never reach the builder.

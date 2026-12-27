@@ -17,6 +17,9 @@ Fetched once by the builder the first time a picker opens, never on /app load.
                    name; [] on any other card), on_global, released_at,
                    gold_types (below) and skills [{skill, source}]. A card NOT
                    out on Global also has gold_skills (below)
+                   An uma and a card both say in_gacha: false for one only
+                   events give away (outside_gacha.py), which the Pulls tab
+                   doesn't offer
     skills         skills ON GLOBAL only: id, name, description, image,
                    rarity, tier, group_id, cost, game_id, version (the
                    label "○ white" / "◎ gold" / ..., for the guide editor),
@@ -104,7 +107,7 @@ from django.utils import timezone
 from rest_framework import permissions
 from rest_framework.decorators import api_view, permission_classes
 
-from calculatorapi import character_colours, pvp_catalogue_cache
+from calculatorapi import character_colours, outside_gacha, pvp_catalogue_cache
 from calculatorapi.global_release import game_release_passed, released_cards, released_umas
 from calculatorapi.skill_types import skill_type
 from calculatorapi.models import (
@@ -272,6 +275,7 @@ def build_catalogue():
             "character_id": uma.character_id,
             "is_variant": uma.is_costume_variant,
             "on_global": uma.id in out_umas,
+            "in_gacha": uma.game_id not in outside_gacha.game_ids(),
             "apt": {key: getattr(uma, f"apt_{key}") for key in APTITUDE_FIELDS},
             "growth": growth(uma),
             "skills": uma_skills.get(uma.id, []),
@@ -296,6 +300,7 @@ def build_catalogue():
         # none: never a fallback to `image`, which has a frame of its own.
         card["image_borderless"] = _url(card["image_borderless"])
         card["on_global"] = card["id"] in out_cards
+        card["in_gacha"] = card["game_id"] not in outside_gacha.game_ids()
         # The Collection's and the Encyclopedia's Release date sorts, for cards on no banner: the
         # game's date once it has passed (global_release.game_release_passed).
         # Selectors never read this: models/support_card.py says why.

@@ -76,6 +76,9 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   gachas.json         global only: every banner the game has ever run, the paid
                       one-time and guaranteed ticket ones included, by the
                       game's id (see extract_gachas)
+  outside_gacha.json  JP only: the game ids of the umas and support cards that
+                      are in no gacha at all, given by events and story
+                      chapters (see extract_outside_gacha)
   hint_book_stock.json  the hint books the monthly Friend Point shop sells and
                       a Training Pass gives, one entry per change of the
                       amounts (see extract_hint_book_stock)
@@ -1500,6 +1503,24 @@ def extract_support_gachas(conn):
     return gachas
 
 
+def extract_outside_gacha(conn):
+    """
+    Every uma and support card the client holds that no gacha has ever had in
+    its pool, by game id: what story events, main story chapters and the like
+    give away. Nobody can pull one, so the Pulls tab doesn't offer it.
+
+    Read from JP's file only. The two clients share ids, every Global gacha
+    card is in a JP gacha too, and JP knows the cards still to come here.
+    """
+    if not has_table(conn, "gacha_available"):
+        return []
+    # The game leaves the pools of some old banners out of its file, but each
+    # of their cards is in the pool of another one.
+    pulled = {int(row[0]) for row in conn.execute("SELECT DISTINCT card_id FROM gacha_available")}
+    held = {int(row[0]) for table in ("card_data", "support_card_data") for row in conn.execute(f"SELECT id FROM {table}")}
+    return sorted(held - pulled)
+
+
 def extract_gachas(conn):
     """
     Every banner this client has run, by the game's own id: what a player's
@@ -1803,7 +1824,10 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
         # The course links come from JP's tables: they know every event
         # global will run, while global's stop at the events it has run.
         if region == "jp":
-            region_only = {"race_links.json": extract_race_links(conn)}
+            region_only = {
+                "race_links.json": extract_race_links(conn),
+                "outside_gacha.json": extract_outside_gacha(conn),
+            }
         # Both clients: JP's routes cover the characters global doesn't have.
         region_only["objectives.json"] = extract_objectives(conn)
         region_only["characters.json"] = extract_characters(conn)
@@ -1850,6 +1874,7 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
     if region == "jp":
         counts.update({f"race_links_{kind}": len(region_only["race_links.json"][kind])
                        for kind in ("champions", "heroes")})
+        counts["outside_gacha"] = len(region_only["outside_gacha.json"])
         counts["objectives"] = len(region_only["objectives.json"])
         counts["characters"] = len(region_only["characters.json"])
         if "story_events.json" in region_only:
