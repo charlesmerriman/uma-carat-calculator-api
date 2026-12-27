@@ -1941,7 +1941,7 @@ A team, both ways (catalogue ids only):
 `post` (out only) is the public id of the gallery post copied from this team, or `null`.
 `trained_uma` is the member's linked veteran (`/trained-umas`), or `null`; left out on the way
 in means none. It must be the caller's own veteran of the member's own outfit, else `400`.
-A gallery post never carries it. `is_debuffer` marks the team's debuffer (any number of
+A gallery post never carries it, nor a parent's. `is_debuffer` marks the team's debuffer (any number of
 members may be one); left out on the way in means no. Posting a team needs six cards for
 every member but a debuffer, whose deck is optional (`gallery.snapshot_from_team`). A post's
 snapshot member, its feed row's `umas` entry and a copy carry `"is_debuffer": true` only for
@@ -2377,7 +2377,7 @@ for a plan post.
 
 | Route | Who | Returns |
 |---|---|---|
-| `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?, show_win?, show_win_rates?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, six cards for each one that isn't a debuffer, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error`. `show_win` and `show_win_rates`: see "A Finals win on a post" and "Win rates on a post" below |
+| `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?, show_win?, show_win_rates?, show_parents?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, six cards for each one that isn't a debuffer, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error`. `show_win` and `show_win_rates`: see "A Finals win on a post" and "Win rates on a post" below; `show_parents`: "Parents on a post" |
 | `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&card=<id>&styles=front,front,late&supporters=all\|<tier name>&won=1&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas, cards, styles, supporters, won}`: the top `limit` rows (20 by default, at most 200), and what each filter offers ("The feed's filters" below) |
 | `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30. A PRIVATE plan post answers every route but its author's exactly as a missing id (`404`, same body); a link-only one answers anyone holding its address |
 | `PATCH /gallery/posts/<public_id>` `{visibility?: "private" \| "link" \| "public", confirm_public_identity?, sticker?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). `sticker` (`advice`, `plan_guide`, `oshi` or `""`) changes a plan's sticker alone or with the level, moving no date (`plan_gallery.set_sticker`); a body with neither key is refused as a level change. The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team (without a key of the next row) or guide post (only a plan has levels); `404` for anyone but the author |
@@ -2442,6 +2442,27 @@ player's Champions Meeting Finals win only when they ask, with `show_win` on
 - Saving or clearing the Finals through `/pvp-runs`, the bulk route included, moves a win on show
   to the corrected uma or group, or takes it off. It never adds one: a winner cleared and set again needs
   `show_win: true` again.
+
+**Parents on a post** (`gallery_parents.py`). `show_parents: true` on
+`POST /pvp-teams/<id>/publish` adds each uma's parents and grandparents to her entry in the open
+post's `team` and in a copy's `members`; never on a feed row (`umas`), the share page, the picture
+or the rankings:
+
+```json
+"parents": [{"position": 1, "uma": 12, "sparks": [103, 3202]}, {"position": 11, "uma": 40, "sparks": []}]
+```
+
+- **Those three keys are all a post says.** Not whose she is, that she was borrowed or found by
+  Partner ID, that she is a veteran, or her name, note, grade or wins. `position` as on `/pvp-teams`.
+  An uma with none has no key.
+- The request says yes or no only. The parents are read from the saved team: typed sparks as typed,
+  a veteran's from her game file with her own two parents, and an uma with a linked veteran shows
+  that veteran's real ones (none if she was typed by hand).
+- Left out, `null` or `false` means no, **on a re-post too**: a page that doesn't ask takes them
+  off. Any other value is a `400` ("Parents can be shown or hidden."). There is no `PATCH`.
+- Showing or hiding them doesn't make the post read "Edited". Other parents do, when both show them.
+- What a team save would refuse (an unknown outfit or spark, one character twice, a 31st spark) is
+  left out when posting, and checked again on a copy, so a copied team always saves.
 
 **Win rates on a post** (`gallery_wins.py`). The same idea with a key of its own, `show_win_rates`,
 on the same two routes: `true`, `false`, or left out (`null` too, on a publish only) to keep what

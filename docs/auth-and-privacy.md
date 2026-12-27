@@ -332,6 +332,13 @@ rows only: not on the share page, its picture, the profile card or a copy of the
 columns on the post, so deleting the post, the account or a purge (`gallery.erase_users`) removes
 them with nothing of their own to clean up.
 
+**An uma's parents can appear on a team post, when its player ticks "Show parents"**
+(`gallery_parents.py`). A posted parent is three things: her place, her outfit, her spark ids. Never whose
+she is, that she was borrowed or found by Partner ID, that she is a veteran, or anything else in her game
+file. The request says yes or no and the server reads the saved team; without the tick the parents aren't
+read at all, and a re-post that doesn't ask takes them off. A full spark list is close to a fingerprint: a
+reader could match a borrowed parent to a listing on another site, which is why the box starts unticked.
+
 **A link preview carries no identity and no user text.** `/post/<id>` is built from the
 event and the uma names, and its picture is the site's brand strip with the event's name
 over the three umas with their styles (the strip since 2026-10-19). A shared plan's picture
