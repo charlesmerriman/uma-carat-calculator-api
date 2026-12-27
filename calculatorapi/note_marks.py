@@ -14,13 +14,14 @@ Only pairs of marks go, by the site's own rules for old notes: "3*SSR and
 
 import re
 
-# (pattern, what is left). A star pair hugs its words and doesn't start right
+# (pattern, what replaces it). A star pair hugs its words and doesn't start right
 # after a digit or a Latin letter; nothing crosses a line. An uma's name may
 # hold one pair of brackets, for her outfit: ((Oguri Cap (Christmas))).
 _LATIN_OR_DIGIT = r"0-9A-Za-z\u00C0-\u024F"
 _MARKS = (
-    (re.compile(r"\[\[([^\[\]\n]+)\]\]"), r"\1"),
-    (re.compile(r"\(\(((?:[^()\n]|\([^()\n]*\))+)\)\)"), r"\1"),
+    # The site trims a name, so "[[ wo ]]rd" is drawn as one word too.
+    (re.compile(r"\[\[([^\[\]\n]+)\]\]"), lambda match: match[1].strip()),
+    (re.compile(r"\(\(((?:[^()\n]|\([^()\n]*\))+)\)\)"), lambda match: match[1].strip()),
     (re.compile(r"(?<!=)==(?=\S)([^=\n]+)(?<=\S)==(?!=)"), r"\1"),
     (re.compile(rf"(?<![*{_LATIN_OR_DIGIT}])(\*{{1,3}})(?=[^\s*])([^*\n]+)(?<=\S)\1(?!\*)"), r"\2"),
 )
@@ -31,8 +32,8 @@ def plain_note(text):
     inside marks ("**Take *one* copy**") all go; each pass only shortens it."""
     while True:
         plainer = text
-        for pattern, left in _MARKS:
-            plainer = pattern.sub(left, plainer)
+        for pattern, words in _MARKS:
+            plainer = pattern.sub(words, plainer)
         if plainer == text:
             return text
         text = plainer

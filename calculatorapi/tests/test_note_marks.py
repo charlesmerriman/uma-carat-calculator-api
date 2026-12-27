@@ -19,6 +19,7 @@ class PlainNoteTests(SimpleTestCase):
             ("**Take *one* copy**", "Take one copy"),
             ("==**now**==", "now"),
             ("[[Concentration]] for ((Oguri Cap))", "Concentration for Oguri Cap"),
+            ("[[ Concentration ]]s", "Concentrations"),
             ("((Oguri Cap (Christmas)))", "Oguri Cap (Christmas)"),
             ("引く**絶対**に", "引く絶対に"),
             ("**one**\n*two*", "one\ntwo"),
