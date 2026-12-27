@@ -389,3 +389,17 @@ class CareerAnswersTests(MigrationTestCase):
         apps = self.migrate(self.migrate_to)
         apps.get_model(APP, "CalculationConstants").objects.create(pk=1)
         self.assertEqual(self.free_tp(apps), 144)
+
+
+class CareerPackTests(MigrationTestCase):
+    """0221: the Reroll Pack's switch is on the user table, so the version still
+    running while it is added has to keep making accounts."""
+
+    migrate_from = "0220_career_answers"
+
+    def test_an_account_made_without_the_column_does_not_buy_the_pack(self):
+        old = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        apps = self.migrate("0221_career_packs")
+        # Its model doesn't know the column, so its INSERT leaves it out.
+        old.get_model(APP, "CustomUser").objects.create(username="old-code")
+        self.assertIs(apps.get_model(APP, "CustomUser").objects.get(username="old-code").reroll_pack, False)
