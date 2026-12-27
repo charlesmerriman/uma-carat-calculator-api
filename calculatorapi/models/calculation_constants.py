@@ -459,6 +459,20 @@ class CalculationConstants(models.Model):
         validators=[MinValueValidator(0), MaxValueValidator(1)],
         help_text="The most the R support card rate-ups can share between them (0.05 = 5%: two Rs are 2.5% each).",
     )
+    # Every ★2 / SR on a banner together, featured or not: what a ten-pull's
+    # last pull shares out. That pull is ★2 / SR or better, so ★3 / SSR keeps its
+    # 3% and the other 97% goes to this 18% in the usual proportions:
+    # one 2.25% SR is 2.25 / 18 of it, 12.125%. Not the pools above, which cap the
+    # rate-ups only. db_default because the version still running while this
+    # deploys doesn't know the column.
+    total_rate_2 = models.DecimalField(
+        max_digits=7, decimal_places=6, default="0.180000", db_default="0.180000",
+        validators=[MinValueValidator(0), MaxValueValidator(1)],
+        help_text=(
+            "Per-pull chance of any ★2 uma or SR support card, on the rate-up or not (0.18 = 18%). "
+            "Only used for a ten-pull's last pull, which is ★2 / SR or better."
+        ),
+    )
 
     # ── Global date prediction ───────────────────────────────────────────────
     prediction_factor = models.DecimalField(

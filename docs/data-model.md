@@ -2079,7 +2079,10 @@ Two inputs bend it, both set per banner in the admin:
 
 **The rule runs on the client** (`frontend/src/utils/rateUpRates.ts`), matching "the backend
 carries no projection math". The API serves its inputs: each featured card's `rarity`, the
-banner's `rate_up_picks` and `rate_overrides`, and the ten constants. A missing `rarity`
+banner's `rate_up_picks` and `rate_overrides`, and the ten constants (plus `total_rate_2`,
+the 18% of any ★2 / SR, for a ten-pull's last pull: ★2 / SR or better, so a featured 2.25%
+card is 97% x 2.25 / 18 = 12.125% there. Worked out from the ratio; no SR was featured to read
+it from. `frontend/docs/resource-projection-logic.md`, "A ten-pull's last pull"). A missing `rarity`
 reads as ★3/SSR, the same default `Uma.is_three_star` applies.
 
 ### `BannerTimeline.banner_category` — presentation only

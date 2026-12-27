@@ -560,7 +560,7 @@ The ceiling is a step-up's own `banner_count * 5`.
 
 ### Rate-up rates (odds only, no carats)
 
-An ordinary banner's odds read the rate-up rule's ten constants, also on
+An ordinary banner's odds read the rate-up rule's ten constants and `total_rate_2`, also on
 `CalculationConstants`. They move no carat total, only the copy-count strip:
 
 | Constant | Default | Meaning |
@@ -570,6 +570,7 @@ An ordinary banner's odds read the rate-up rule's ten constants, also on
 | `rate_up_rate_1` / `rate_up_pool_1` | 0.0375 / 0.05 | ★1 umas |
 | `support_rate_up_rate_2` / `support_rate_up_pool_2` | 0.0225 / 0.03 | SR support cards |
 | `support_rate_up_rate_1` / `support_rate_up_pool_1` | 0.0375 / 0.05 | R support cards |
+| `total_rate_2` | 0.18 | any ★2 uma or SR card, featured or not: what a ten-pull's last pull shares out |
 
 The rule, its exceptions and where the numbers came from: `data-model.md`, "Rate-up rates".
 

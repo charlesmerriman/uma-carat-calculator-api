@@ -155,6 +155,7 @@ class PayloadTests(CalculatorTestCase):
         self.assertEqual(constants["support_rate_up_pool_2"], 0.03)
         self.assertEqual(constants["support_rate_up_rate_1"], 0.0375)
         self.assertEqual(constants["support_rate_up_pool_1"], 0.05)
+        self.assertEqual(constants["total_rate_2"], 0.18)
         # The uma side is untouched by them.
         self.assertEqual(
             float(CalculationConstants.objects.get().rate_up_rate_1), constants["rate_up_rate_1"],
