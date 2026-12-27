@@ -1841,6 +1841,15 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   (a teammate, 2026-10-26; until `0123` a team change cleared them). The post reads "Edited" once
   `content_updated_at` passes `published_at`, and the ranking ages it from `published_at`, so
   a re-post is never a bump. A hidden post stays hidden when re-posted.
+- **`GalleryPost.written_words`** (`0215`, filled for the posts already up by `0216`;
+  `notes/long-posts-boost-plan.md`): how many DIFFERENT words a team's or plan's author wrote where
+  readers can see it (the long text, and a plan's posted notes; never the title or a team's
+  caption). `post_text.py` counts, with a table of what filler comes to; a formatting mark is no
+  word and never splits one. A note identical to one on an older listed post of the same list
+  (the Library, or the event's teams) counts for nothing, so a copied plan earns only for what is
+  new in it (`gallery.count_written_words`). Counted on posting, updating and joining the Library,
+  so taking the older post down changes nothing until the later one is next saved. Null means not
+  counted: every guide post. Shown in the admin and never sent by the API.
 - **`GallerySave`** (`0176`, `notes/saved-posts-plan.md`): `(post, user)` unique, `created_at`;
   CASCADE both ways. Any kind of post, a link-only plan included. **Private to the saver**:
   never counted or listed for anyone else, no admin page or inline, in `PRIVATE_MODELS` and
