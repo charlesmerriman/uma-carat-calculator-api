@@ -21,7 +21,15 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, F
 from django.utils import timezone
 
-from calculatorapi import discord_messages, gallery_moderation, gallery_wins, moderation_cards, notifications, visits
+from calculatorapi import (
+    discord_messages,
+    gallery_moderation,
+    gallery_parents,
+    gallery_wins,
+    moderation_cards,
+    notifications,
+    visits,
+)
 from calculatorapi.models import (
     GalleryComment,
     GalleryCommentVote,
@@ -150,7 +158,7 @@ def generate_unique_post_id():
 # ── Posting a PvP team ──────────────────────────────────────────────────────
 
 
-def snapshot_from_team(team):
+def snapshot_from_team(team, *, show_parents=False):
     """The frozen copy a post holds, or GalleryRefused when the team is not
     finished: three umas each with a style, all six card slots filled for
     every uma but a debuffer, and no two outfits of one character (the game's
@@ -162,11 +170,18 @@ def snapshot_from_team(team):
     unchanged team re-posted compares equal to its old snapshot (publish_team's
     `same_team`) instead of reading "Edited".
 
+    `parents` is in a member only when the player ticked "Show parents" and she
+    has any, for the same reason: what a posted parent may hold is
+    gallery_parents.py's. Without the tick they are not even read.
+
     The character rule is also enforced on every team save (pvp_teams.py), so
     a draft cannot hold a team that breaks it; it is checked again here
     because a post must not depend on how the team got into the database.
     """
-    members = list(team.members.select_related("uma").prefetch_related("cards"))
+    rows = team.members.select_related("uma").prefetch_related("cards")
+    if show_parents is True:
+        rows = rows.select_related("trained_uma").prefetch_related("parents__trained_uma")
+    members = list(rows)
     positions = sorted(member.position for member in members)
     if positions != list(range(PVP_TEAM_SIZE)):
         raise GalleryRefused("A team needs three umas before it can be posted.")
@@ -180,6 +195,7 @@ def snapshot_from_team(team):
     known = [character for character in characters if character is not None]
     if len(set(known)) != len(known):
         raise GalleryRefused("A team can't have two outfits of the same uma.")
+    parents = gallery_parents.for_team(members) if show_parents is True else {}
     return [
         {
             "position": member.position,
@@ -190,6 +206,7 @@ def snapshot_from_team(team):
                 {"slot": card.slot, "support_card": card.support_card_id}
                 for card in sorted(member.cards.all(), key=lambda card: card.slot)
             ],
+            **({"parents": parents[member.uma_id]} if member.uma_id in parents else {}),
         }
         for member in sorted(members, key=lambda member: member.position)
     ]
@@ -259,7 +276,8 @@ def _logged_rates(user, team, snapshot, post, show_win_rates):
 
 
 def publish_team(  # pylint: disable=too-many-arguments,too-many-locals
-    user, team, *, caption="", strategy="", confirm_public_identity=False, show_win=None, show_win_rates=None
+    user, team, *, caption="", strategy="", confirm_public_identity=False, show_win=None, show_win_rates=None,
+    show_parents=False,
 ):
     """Post `team` to its event's gallery, or replace the post already there.
 
@@ -279,6 +297,11 @@ def publish_team(  # pylint: disable=too-many-arguments,too-many-locals
     team posted. `show_win_rates` is the box beside it, and means the same for
     the umas' win rates.
 
+    `show_parents` puts the umas' parents in the snapshot (gallery_parents.py),
+    and only a literal True does. Unlike the two above there is no None: a page
+    that doesn't ask takes them OFF a post that had them, since they are read
+    afresh from the team and an old tab may only ever show less.
+
     A hidden post stays hidden when replaced: re-posting is not a way out of
     moderation.
     """
@@ -291,7 +314,7 @@ def publish_team(  # pylint: disable=too-many-arguments,too-many-locals
         raise GalleryRefused("That team isn't yours.", status=403)
     caption = clean_text(caption, field="caption", label="caption", limit=GALLERY_CAPTION_MAX_LENGTH)
     strategy = clean_text(strategy, field="strategy", label="strategy", limit=GALLERY_STRATEGY_MAX_LENGTH)
-    snapshot = snapshot_from_team(team)
+    snapshot = snapshot_from_team(team, show_parents=show_parents)
     event = (
         {"champions_meeting_id": team.champions_meeting_id}
         if team.champions_meeting_id
@@ -330,8 +353,9 @@ def publish_team(  # pylint: disable=too-many-arguments,too-many-locals
             )
             return post, True
         # The snapshot is built the same way every time (positions and slots
-        # in order), so equal lists are the same team.
-        same_team = post.team_snapshot == snapshot
+        # in order), so equal lists are the same team. Showing or hiding the
+        # parents doesn't make it another one.
+        same_team = gallery_parents.same_team(post.team_snapshot, snapshot)
         if same_team:
             # Still the new source team: a copy of the team saved under
             # another name is the same team to everyone voting on it.
@@ -362,16 +386,19 @@ def snapshot_for_display(snapshot):
     """A stored snapshot with anything that has left the catalogue dropped.
 
     An uma or card deleted (or merged away) after posting would otherwise send
-    the client an id it cannot draw. Two queries for the whole snapshot.
+    the client an id it cannot draw. Two queries for the whole snapshot, and two
+    more when it shows parents, who go through every rule a team save has
+    (gallery_parents.for_copy): this is what somebody else is about to save.
     """
-    uma_ids = {member["uma"] for member in snapshot}
     card_ids = {card["support_card"] for member in snapshot for card in member["cards"]}
-    umas = set(Uma.objects.filter(id__in=uma_ids).values_list("id", flat=True))
+    umas = Uma.objects.in_bulk({member["uma"] for member in snapshot})
     cards = set(SupportCard.objects.filter(id__in=card_ids).values_list("id", flat=True))
+    parents = gallery_parents.for_copy(snapshot, umas)
     return [
         {
-            **member,
+            **{key: value for key, value in member.items() if key != "parents"},
             "cards": [card for card in member["cards"] if card["support_card"] in cards],
+            **({"parents": parents[member["uma"]]} if member["uma"] in parents else {}),
         }
         for member in snapshot
         if member["uma"] in umas

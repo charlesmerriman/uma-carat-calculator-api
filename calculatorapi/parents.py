@@ -105,6 +105,17 @@ def same_character(one, other):
     return one.id == other.id or (one.character_id is not None and one.character_id == other.character_id)
 
 
+def may_be_parent_of(uma, parent, *, beside=None):
+    """Whether a save would take `parent` as one of `uma`'s two, next to the
+    other one (`beside`, or None): _check_pair's rules and can_be_parent, as a
+    yes or no, for a caller that leaves a bad parent out (gallery_parents.py)."""
+    try:
+        _check_pair(uma, [parent] if beside is None else [beside, parent])
+    except ParentRefused:
+        return False
+    return can_be_parent(parent)
+
+
 def _check_pair(uma, parents):
     """`parents` (at most two Uma rows) as the parents of `uma`."""
     if any(same_character(uma, parent) for parent in parents):

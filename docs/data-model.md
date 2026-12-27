@@ -1462,7 +1462,9 @@ for CM Runs").
   runs (`PvpRunRunner.trained_uma`) LINK one, nullable SET_NULL, and never copy the numbers:
   a game veteran is frozen once trained. `trained_umas.check_links` refuses a link to
   somebody else's veteran or to another outfit on every team and run save. A gallery
-  snapshot never carries it (`gallery.snapshot_from_team` lists its fields).
+  snapshot never carries it (`gallery.snapshot_from_team` lists its fields). The one thing a post
+  may copy from a veteran is her parents' outfits and sparks, or her own as somebody's parent, when
+  the player ticks "Show parents" (`gallery_parents.py`).
 - **The import** (`trained_umas.import_veterans`) updates in place, keeps labels and hand
   entries, and deletes a veteran gone from the file UNLESS a logged run links it (then
   `missing_from_import`). The same veteran means the same `import_key`, outfit AND `trained_at`
@@ -1751,7 +1753,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   both read `published_at`), `is_hidden` / `hidden_reason` (`reports` or `moderator`) /
   `hidden_at` (`gallery_post_hidden_has_reason`), `view_count` and `copy_count`
   (bumped with `F() + 1`). PvP columns: the `champions_meeting` /
-  `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team; `is_debuffer` only when true), the
+  `league_of_heroes` pair, `team_snapshot` (JSON, the same member shape as a team; `is_debuffer` only when true; `parents` only when shown, each `{position, uma, sparks}`), the
   `preview_version` hash (umas and styles; part of the preview image URL) and `source_team`
   (SET_NULL, never serialized). **One post per person per event** in the database
   (`one_gallery_post_per_author_cm` / `_loh`). **A Finals win** (`0193`, `gallery_wins.py`,

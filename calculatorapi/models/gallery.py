@@ -285,6 +285,8 @@ class GalleryPost(models.Model):
     # reason: always read and written whole, never queried by column. Checked
     # on write by gallery.py (three umas, eighteen cards, no repeated
     # character); an id that later leaves the catalogue is dropped on read.
+    # A member also has "is_debuffer": true for a debuffer, and "parents" when
+    # the player shows them (gallery_parents.py says exactly what they hold).
     team_snapshot = models.JSONField(default=list, blank=True)
     # A short hash of the three umas and their styles. Part of the preview
     # image's URL, so a re-post that changes an uma gets a new URL and Discord

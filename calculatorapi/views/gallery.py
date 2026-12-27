@@ -86,7 +86,7 @@ from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
     comment_flair,
-    gallery, gallery_access, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
+    gallery, gallery_access, gallery_parents, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
     public_identity,
 )
 from calculatorapi.models import (
@@ -202,6 +202,7 @@ def known_ids(posts):
     for post in posts:
         for member in post.team_snapshot:
             uma_ids.add(member["uma"])
+            uma_ids.update(gallery_parents.uma_ids(member))
             card_ids.update(card["support_card"] for card in member["cards"])
     return (
         set(Uma.objects.filter(id__in=uma_ids).values_list("id", flat=True)),
@@ -263,8 +264,10 @@ def _team_fields(post, full, known):
     # and in the open team; added here and never stored in the snapshot.
     team = [
         {
-            **member,
+            **{key: value for key, value in member.items() if key != "parents"},
             "cards": [card for card in member["cards"] if card["support_card"] in cards],
+            # Only where the open post shows them: rows below list their own keys.
+            **({"parents": parents} if full and (parents := gallery_parents.shown(member, umas)) else {}),
             **({"won": True} if member["uma"] == post.winning_uma_id else {}),
         }
         for member in post.team_snapshot
