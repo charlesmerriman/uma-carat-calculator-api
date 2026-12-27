@@ -530,6 +530,11 @@ exits it normally, so Django would otherwise commit the accepted half.
     "sr_crystals":            0,
     "ssr_shards":             0,
     "ssr_crystals":           0,
+    "hint_books":             40,
+    "hint_textbooks":         20,
+    "rare_hint_books":        35,
+    "rare_hint_textbooks":    10,
+    "monthly_shop_books":     true,
     "club_rank":              1,
     "team_trials_rank":       1,
     "champions_meeting_rank": 1,
@@ -2895,6 +2900,11 @@ moderators clicking at once get one `200` and one `409`.
   "sr_crystals":            0,
   "ssr_shards":             0,
   "ssr_crystals":           0,
+  "hint_books":             0,
+  "hint_textbooks":         0,
+  "rare_hint_books":        0,
+  "rare_hint_textbooks":    0,
+  "monthly_shop_books":     true,
   "club_rank":              1,
   "team_trials_rank":       1,
   "champions_meeting_rank": 1,
@@ -2919,6 +2929,10 @@ default). The client projects from it: income paid after it is added, and banner
 before it take nothing. Any date is accepted, future ones included, so a bad one never `400`s
 the rest of the block; the client reads a future date as `null`. It is never on a community
 post, and a copy of someone else's shared plan always carries `null`.
+
+`hint_books` and its three siblings are the hint books held, and `monthly_shop_books` whether the
+monthly Friend Point shop's count toward the planner's Hint Books panel, the only thing that reads the
+five. They are never on a community post.
 
 `uma_selector_ticket` / `support_selector_ticket` are **not** gacha tickets. A gacha
 ticket is worth one pull and is spent by the pull strategy; a selector takes a specific

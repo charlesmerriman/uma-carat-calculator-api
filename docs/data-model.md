@@ -595,7 +595,7 @@ An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the acti
 | Planned banner rows (`number_of_pulls`, `reserved_copies`, `note`, `primary_card`, `second_card`, `primary_target`, the row options) | `Plan` | the choices |
 | Which of the owner's stats blocks to read (`income_profile`, nullable) | `Plan` | a pointer, not a fact; dropped when a copy changes owner |
 | Its share link and what a copy carries (`public_id`, `is_shared`, `share_stats`, `share_notes`, `copy_count`) | `Plan` | about the plan, not the person; a copy starts with all five at their defaults |
-| Carats, tickets, selector tickets, shards, crystals, the date they are from (`balances_at`), ranks | `CustomUser`, or an `IncomeProfile` the account owns | facts about the person (or about their other game account) |
+| Carats, tickets, selector tickets, shards, crystals, hint books, the date they are from (`balances_at`), ranks | `CustomUser`, or an `IncomeProfile` the account owns | facts about the person (or about their other game account) |
 | The income toggles | same row as the balances | income side |
 | `UserPlannedPurchase` | the same stats block as the balances (`income_profile`, nullable) | money the person spends; it feeds income, so it follows the income it feeds |
 | `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
