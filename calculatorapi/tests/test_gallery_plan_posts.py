@@ -42,7 +42,7 @@ PLAN_ROW_KEYS = (ROW_KEYS - {"umas", "win", "win_rates"}) | {
     "plan", "spending", "yearly_spend", "sweat", "sticker", "strategies", "range", "untitled", "visibility",
 }
 PLAN_FULL_KEYS = PLAN_ROW_KEYS | {
-    "strategy", "hidden", "rows", "income", "resources", "purchases", "step_up_picks", "campaign_notes",
+    "strategy", "hidden", "can_edit", "rows", "income", "resources", "purchases", "step_up_picks", "campaign_notes",
 }
 
 

@@ -77,6 +77,7 @@ answer the same 404, except to the post's own author, who sees theirs with
 import datetime
 
 from django.core.cache import caches
+from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 from rest_framework import permissions, status
@@ -433,6 +434,10 @@ def serialize_posts(posts, viewer, *, full=False):
             # carrying up to 2,000 characters nobody sees there is waste.
             row["strategy"] = post.strategy
             row["hidden"] = post.is_hidden or post.author.publishing_blocked
+            if post.is_plan:
+                # The author's Edit button. A key of its own, because an API
+                # without set_words says `is_mine` too.
+                row["can_edit"] = row["is_mine"]
         row.update(_KIND_FIELDS[post.kind](post, full, known))
         rows.append(row)
     return rows
@@ -487,24 +492,30 @@ def _show_or_hide(request, post):
 
 def _move_level(request, post):
     """The author's PATCH: a plan post's level (plan_gallery.set_visibility),
-    its sticker (set_sticker) and its yearly spend (set_spend), any of them,
-    answered with the post in full. A body with none of the keys is refused as
-    a level change with no level, as it always was."""
+    its sticker (set_sticker), its yearly spend (set_spend) and its words
+    (set_words), any of them, answered with the post in full. All or nothing:
+    one refusal changes none of them. A body with none of the keys is refused
+    as a level change with no level, as it always was."""
     if not _LevelThrottle().allow_request(request, None):
         return Response(_TOO_MANY_CHANGES, status=status.HTTP_429_TOO_MANY_REQUESTS)
     data = request.data
+    words = {key: data[key] for key in plan_gallery.WORD_KEYS if key in data}
     try:
-        if "sticker" in data:
-            post = plan_gallery.set_sticker(request.user, post, data.get("sticker"))
-        if "yearly_spend" in data:
-            post = plan_gallery.set_spend(request.user, post, data.get("yearly_spend"))
-        if "visibility" in data or not ("sticker" in data or "yearly_spend" in data):
-            post = plan_gallery.set_visibility(
-                request.user,
-                post,
-                data.get("visibility"),
-                confirm_public_identity=data.get("confirm_public_identity", False),
-            )
+        with transaction.atomic():
+            if "sticker" in data:
+                post = plan_gallery.set_sticker(request.user, post, data.get("sticker"))
+            if "yearly_spend" in data:
+                post = plan_gallery.set_spend(request.user, post, data.get("yearly_spend"))
+            if words:
+                # Before the level: joining the Library asks for the title.
+                post = plan_gallery.set_words(request.user, post, words, visibility=data.get("visibility"))
+            if "visibility" in data or not (words or "sticker" in data or "yearly_spend" in data):
+                post = plan_gallery.set_visibility(
+                    request.user,
+                    post,
+                    data.get("visibility"),
+                    confirm_public_identity=data.get("confirm_public_identity", False),
+                )
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
     return Response(post_payload(post, request.user))
@@ -516,8 +527,9 @@ def _move_level(request, post):
 def gallery_post_detail(request, public_id):
     """GET the post; its author may PATCH `visibility` (a plan's level, with
     `confirm_public_identity` when it starts showing their name), `sticker` (a
-    plan's, "" to remove it) and `yearly_spend` (a plan's, null to remove it), or `show_win` and `show_win_rates`
-    (a team's), or DELETE it (take it down)."""
+    plan's, "" to remove it), `yearly_spend` (a plan's, null to remove it) and
+    its words (plan_gallery.WORD_KEYS), or `show_win` and `show_win_rates` (a
+    team's), or DELETE it (take it down)."""
     post = _post_or_404(public_id, request.user, gated=False)
     if post is None:
         return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)

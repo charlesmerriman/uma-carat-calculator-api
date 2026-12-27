@@ -122,6 +122,7 @@ plans, This week:
     This week: E F B C A H D G. Without the extra votes: E C A F B H D G.
     All time, with A on 40 votes: A E F B D C H G.
 """
+# pylint: disable=too-many-lines
 
 import datetime
 import hashlib
@@ -735,6 +736,70 @@ def set_spend(user, post, yearly_spend):
         post.plan_yearly_spend = yearly_spend
         post.save(update_fields=["plan_yearly_spend"])
         forget_ranking()
+    return post
+
+
+# What set_words changes: the parts of a post its author wrote or picked that
+# no other PATCH key covers.
+WORD_KEYS = ("caption", "strategy", "spending", "sweat", "strategies")
+
+
+def set_words(user, post, words, *, visibility=None):
+    """Change the title, the text and the filter picks on `user`'s own plan
+    post without posting the plan again: the banners, notes and everything else
+    in the snapshot stay as they are, so it works when the plan behind the post
+    is gone. `words` holds the WORD_KEYS to change; one left out is kept. The
+    same rules as publish_plan's, and like its words these move no date.
+    Returns the post.
+
+    `visibility` is the level the same request moves the post to, if any: a
+    post leaving the Library in the same save may drop its title.
+    """
+    if not post.is_plan:
+        raise gallery.GalleryRefused("Only a pull plan can be edited here.")
+    if post.author_id != user.pk:
+        # The view answers someone else's post as a missing one; this is the
+        # backstop for any other caller.
+        raise gallery.GalleryRefused("That post isn't yours.", status=403)
+    if post.visibility != GalleryPostVisibility.PRIVATE:
+        # New words beside a name are checked as posting is. Coming out of
+        # private is set_visibility's check.
+        gallery.check_may_publish(user)
+    fields = {}
+    if "caption" in words:
+        fields["caption"] = gallery.clean_text(
+            words["caption"], field="caption", label="title", limit=GALLERY_CAPTION_MAX_LENGTH
+        )
+    if "strategy" in words:
+        fields["strategy"] = gallery.clean_text(
+            words["strategy"], field="strategy", label="description", limit=GALLERY_STRATEGY_MAX_LENGTH
+        )
+    if "spending" in words:
+        fields["plan_spending"] = _clean_choice(
+            words["spending"], PlanSpending.values, field="spending", message="Pick a spending level from the list."
+        )
+    if "sweat" in words:
+        fields["plan_sweat"] = _clean_choice(
+            words["sweat"], PlanSweat.values, field="sweat", message="Pick a sweat level from the list."
+        )
+    if "strategies" in words:
+        fields["plan_strategies"] = clean_strategies(words["strategies"])
+    with transaction.atomic():
+        post = GalleryPost.objects.select_for_update().get(pk=post.pk)
+        if (visibility or post.visibility) == GalleryPostVisibility.PUBLIC and fields.get("caption") == "":
+            raise gallery.GalleryRefused("Give your plan a title to keep it in the Library.", field="caption")
+        if fields.get("strategy", post.strategy) != post.strategy:
+            fields["written_words"] = _written_words(
+                fields["strategy"], post.plan_snapshot, post.published_at, own_id=post.pk
+            )
+        for name, value in fields.items():
+            setattr(post, name, value)
+        post.save(update_fields=list(fields))
+        # After the commit, which is the caller's when it changes the level too:
+        # the remembered feed holds the filter picks, and a reported post's card
+        # shows its words.
+        transaction.on_commit(forget_ranking)
+        transaction.on_commit(lambda: moderation_cards.refresh(post))
     return post
 
 
