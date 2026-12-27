@@ -2,7 +2,8 @@
 // Generated 2026-09-10 from the Django model definitions, without database access; hand-updated since.
 // Last checked against every model 2026-12-21, at migration 0187.
 // Covers the application models, their automatic join tables and the framework tables.
-// It describes the models, not the physical production tables, where calculatorapi_pvpguide still holds tools_public (retired in 0204).
+// It describes the models, not the physical production tables, where calculatorapi_pvpguide still holds tools_public (retired in 0204), and both stats tables rerolls_per_career
+// and calculatorapi_calculationconstants extra_reroll_carats and career_max_rerolls (retired in 0225).
 // Physical PostgreSQL table/column names; aliases are the Django model names.
 // PostgreSQL types are used; local development may use SQLite.
 // Django defaults, choices, validators and on_delete behavior are application rules,
@@ -56,7 +57,7 @@ Table calculatorapi_customuser as CustomUser {
   careers_enabled boolean [not null, default: false, note: 'Django default: False, and a database default.']
   careers_per_day smallint [not null, default: 0, check: `"careers_per_day" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
   races_per_career smallint [not null, default: 0, check: `"races_per_career" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
-  rerolls_per_career smallint [not null, default: 0, check: `"rerolls_per_career" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(10).']
+  rerolls_per_day smallint [not null, default: 0, check: `"rerolls_per_day" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
   reroll_pack boolean [not null, default: false, note: 'Django default: False, and a database default. Buys the Reroll Pack: rerolls are free from the day it goes on sale (career_periods.py).']
   current_carat integer [not null, note: 'Django default: 0.']
   current_paid_carat integer [not null, note: 'Django default: 0.']
@@ -298,7 +299,7 @@ Table calculatorapi_incomeprofile as IncomeProfile {
   careers_enabled boolean [not null, default: false, note: 'Django default: False, and a database default.']
   careers_per_day smallint [not null, default: 0, check: `"careers_per_day" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
   races_per_career smallint [not null, default: 0, check: `"races_per_career" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
-  rerolls_per_career smallint [not null, default: 0, check: `"rerolls_per_career" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(10).']
+  rerolls_per_day smallint [not null, default: 0, check: `"rerolls_per_day" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
   reroll_pack boolean [not null, default: false, note: 'Django default: False, and a database default. Buys the Reroll Pack: rerolls are free from the day it goes on sale (career_periods.py).']
   current_carat integer [not null, note: 'Django default: 0.']
   current_paid_carat integer [not null, note: 'Django default: 0.']
@@ -1845,15 +1846,13 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   training_pass_paid_bonus_support_tickets integer [not null, note: 'Django default: 2. EXTRA monthly support tickets from the paid pass, added to the free tier\'s. Application validator: MinValueValidator(0).']
   training_pass_paid_ssr_shards integer [not null, note: 'Django default: 1. Monthly SSR uncap shards from an ACTIVE paid Training Pass. The free tier earns none, so unlike the tickets above there is no free counterpart to add this to. Delivered on the same monthly clock as the pass\'s carats and tickets. Application validator: MinValueValidator(0).']
   career_tp integer [not null, check: `"career_tp" >= 0`, note: 'Django default: 30. TP to start a career on an ordinary day.']
-  reroll_tp integer [not null, check: `"reroll_tp" >= 0`, note: 'Django default: 30. TP a career\'s first spark reroll costs. A half-TP period never changes it.']
-  extra_reroll_carats integer [not null, check: `"extra_reroll_carats" >= 0`, note: 'Django default: 30. Carats each reroll after a career\'s first costs.']
+  reroll_tp integer [not null, check: `"reroll_tp" >= 0`, note: 'Django default: 30. TP one spark reroll costs. A half-TP period never changes it.']
   tp_per_refill integer [not null, check: `"tp_per_refill" >= 0`, note: 'Django default: 30. TP one refill gives. Application validator: MinValueValidator(1).']
   refill_carats integer [not null, check: `"refill_carats" >= 0`, note: 'Django default: 10. Carats one TP refill costs.']
   career_free_tp_per_day integer [not null, check: `"career_free_tp_per_day" >= 0`, note: 'Django default: 144. TP a player gets back by itself each day (1 every 10 minutes), used up before any refill is counted. 0 counts every career as paid for with carats.']
   race_carats integer [not null, check: `"race_carats" >= 0`, note: 'Django default: 5. Carats a race pays when it pays.']
   race_carats_percent integer [not null, check: `"race_carats_percent" >= 0`, note: 'Django default: 5. How often a race pays, in percent. A career\'s first race never does. Application validator: MaxValueValidator(100).']
   race_carats_daily_max integer [not null, check: `"race_carats_daily_max" >= 0`, note: 'Django default: 20. The most races that can pay in one day.']
-  career_max_rerolls integer [not null, check: `"career_max_rerolls" >= 0`, note: 'Django default: 1. The most spark rerolls the game allows in one career today. It goes to 3 by itself on the day career_periods.py dates.']
   misc_earnings_monthly integer [not null, note: 'Django default: 1800. Monthly approximation of gifts and Team Trials extras (no careers), dripped daily as monthly/30. Toggled per user. The live value is 2700 (90 a day), set here in the admin; this field default is only what a fresh database starts from. For reference the source sheet\'s own figure (Timeline!AW1) is 3000. Application validator: MinValueValidator(0).']
   misc_earnings_delay_days integer [not null, note: 'Django default: 30. Ramp-in before misc earnings start, counted from today. Sheet: AV42. Application validator: MinValueValidator(0).']
   fifty_day_login_carats integer [not null, note: 'Django default: 150. Carats per completed login-campaign cycle. Sheet: AU42. Application validator: MinValueValidator(0).']

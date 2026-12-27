@@ -530,7 +530,7 @@ exits it normally, so Django would otherwise commit the accepted half.
     "careers_enabled":        false,
     "careers_per_day":        0,
     "races_per_career":       0,
-    "rerolls_per_career":     0,
+    "rerolls_per_day":        0,
     "reroll_pack":            false,
     "sr_shards":              0,
     "sr_crystals":            0,
@@ -2927,7 +2927,7 @@ moderators clicking at once get one `200` and one `409`.
   "careers_enabled":        false,
   "careers_per_day":        0,
   "races_per_career":       0,
-  "rerolls_per_career":     0,
+  "rerolls_per_day":        0,
   "reroll_pack":            false,
   "sr_shards":              0,
   "sr_crystals":            0,
@@ -3576,7 +3576,7 @@ pass's launch. → `data-model.md` ("`HintBookStock`")
 ### `CareerPeriod` (from `career_periods`)
 
 When starting a career costs half the TP, or its races pay two or three times the carats, and the
-three changes to careers that start on a day and never end. Oldest first, past ones included, the same for every visitor
+two changes to careers that start on a day and never end. Oldest first, past ones included, the same for every visitor
 (`calculatorapi/career_periods.py`; the dating rule is in `data-model.md`, "Career periods").
 
 ```json
@@ -3585,8 +3585,7 @@ three changes to careers that start on a day and never end. Oldest first, past o
 
 - **`kind`** is `tp` (`value` is what a career costs in TP: 15, or 10) or `rewards` (`value` is a
   percentage of the usual race carats, 200 or 300).
-- **A change that never ends has `end: null`**: `max_rerolls` (`value` is the most rerolls in one
-  career, 3), `reroll_pack` (a reroll costs its owner `value`, 0) and `daily_pack_rewards` (`value` is
+- **A change that never ends has `end: null`**: `reroll_pack` (a reroll costs its owner `value`, 0) and `daily_pack_rewards` (`value` is
   the percentage points the Daily Carat Pack adds to whatever a race pays that day: 100 makes 100 into
   200 and 300 into 400). One that is missing has no date yet, so it hasn't started. A client skips a
   kind it doesn't know.

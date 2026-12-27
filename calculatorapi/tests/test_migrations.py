@@ -403,3 +403,64 @@ class CareerPackTests(MigrationTestCase):
         # Its model doesn't know the column, so its INSERT leaves it out.
         old.get_model(APP, "CustomUser").objects.create(username="old-code")
         self.assertIs(apps.get_model(APP, "CustomUser").objects.get(username="old-code").reroll_pack, False)
+
+
+class RerollsPerDayTests(MigrationTestCase):
+    """0225: rerolls per career become rerolls a day, and three columns leave
+    the models while the version still running uses them."""
+
+    migrate_from = "0224_hint_book_sources"
+    migrate_to = "0225_rerolls_per_day"
+    USERS, PROFILES, CONSTANTS = (
+        f"{APP}_{name}" for name in ("customuser", "incomeprofile", "calculationconstants"))
+
+    def _old_models(self):
+        return MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+
+    def test_everyone_is_charged_for_as_many_rerolls_as_before(self):
+        # (careers a day, rerolls per career): what the day was charged for.
+        cases = {(8, 1): 8, (12, 3): 12, (12, 0): 0, (0, 1): 0, (0, 0): 0, (100, 1): 100}
+        old = self._old_models()
+        owner = old.get_model(APP, "CustomUser").objects.create(username="owner")
+        for (careers, rerolls) in cases:
+            stats = {"careers_per_day": careers, "rerolls_per_career": rerolls}
+            old.get_model(APP, "CustomUser").objects.create(username=f"{careers}-{rerolls}", **stats)
+            old.get_model(APP, "IncomeProfile").objects.create(user=owner, **stats)
+
+        apps = self.migrate(self.migrate_to)
+
+        want = sorted((careers, per_day) for (careers, _), per_day in cases.items())
+        for name, rows in (("CustomUser", {"username__contains": "-"}), ("IncomeProfile", {})):
+            with self.subTest(model=name):
+                got = apps.get_model(APP, name).objects.filter(**rows).values_list("careers_per_day", "rerolls_per_day")
+                self.assertEqual(sorted(got), want)
+
+    def test_both_versions_write_every_table_afterwards(self):
+        old, apps = self._old_models(), self.migrate(self.migrate_to)
+        for models, username in ((old, "old-code"), (apps, "new-code")):
+            with self.subTest(username=username):
+                user = models.get_model(APP, "CustomUser").objects.create(username=username)
+                models.get_model(APP, "IncomeProfile").objects.create(user=user)
+                constants = models.get_model(APP, "CalculationConstants").objects
+                constants.create(pk=1)
+                constants.all().delete()
+        # Each reads the other's row, at that version's own default.
+        self.assertEqual(apps.get_model(APP, "CustomUser").objects.get(username="old-code").rerolls_per_day, 0)
+        self.assertEqual(old.get_model(APP, "CustomUser").objects.get(username="new-code").rerolls_per_career, 0)
+        apps.get_model(APP, "CalculationConstants").objects.create(pk=1)
+        row = old.get_model(APP, "CalculationConstants").objects.get()
+        self.assertEqual((row.career_max_rerolls, row.extra_reroll_carats), (1, 30))
+
+    def test_it_reverses_after_a_later_table_rebuild_lost_the_columns(self):
+        """What SQLite does the next time one of these tables gains a field."""
+        self.migrate(self.migrate_to)
+        retired = {self.USERS: {"rerolls_per_career"}, self.PROFILES: {"rerolls_per_career"},
+                   self.CONSTANTS: {"extra_reroll_carats", "career_max_rerolls"}}
+        with connection.cursor() as cursor:
+            for table, names in retired.items():
+                for name in names:
+                    cursor.execute(f'ALTER TABLE "{table}" DROP COLUMN "{name}"')
+        self.migrate(self.migrate_from)
+        for table, names in retired.items():
+            self.assertLessEqual(names, columns_of(table))
+        self.assertNotIn("rerolls_per_day", columns_of(self.USERS))

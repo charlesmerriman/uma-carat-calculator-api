@@ -122,11 +122,9 @@ class GameStats(models.Model):
     # default, and it starts at 0 careers, so nobody's projection moves until
     # they type one. It can lower a projection, which no other income here does.
     #
-    # The ceilings only stop a typo. The rerolls the game allows today are
-    # CalculationConstants.career_max_rerolls and, from the day the game raises
-    # them, career_periods.py's `max_rerolls`, applied where the count is read
-    # and NOT checked here: these travel in the same PATCH as the whole stats
-    # block, and a limit an editor lowers must not turn a save into a 400.
+    # The ceilings only stop a typo. Rerolls count for one per career at most,
+    # applied where the number is read and NOT checked here: lowering the
+    # careers must neither lose what was typed nor turn a save into a 400.
     #
     # `db_default` for the accounts the code from before these columns creates
     # while a deploy runs, and after one that rolled back.
@@ -137,8 +135,8 @@ class GameStats(models.Model):
     races_per_career = models.PositiveSmallIntegerField(
         default=0, db_default=0, validators=[MaxValueValidator(100)]
     )
-    rerolls_per_career = models.PositiveSmallIntegerField(
-        default=0, db_default=0, validators=[MaxValueValidator(10)]
+    rerolls_per_day = models.PositiveSmallIntegerField(
+        default=0, db_default=0, validators=[MaxValueValidator(100)]
     )
     # Whether the player buys the Reroll Pack: every reroll free, from the day
     # it goes on sale (career_periods.py). Only the setting above reads it.
