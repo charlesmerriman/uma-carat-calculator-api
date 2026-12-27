@@ -1848,7 +1848,10 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   word and never splits one. A note identical to one on an older listed post of the same list
   (the Library, or the event's teams) counts for nothing, so a copied plan earns only for what is
   new in it (`gallery.count_written_words`). Counted on posting, updating and joining the Library,
-  so taking the older post down changes nothing until the later one is next saved. Null means not
+  so taking the older post down changes nothing until the later one is next saved. Hot and Top sort
+  as if a post with 75, 175 or 400 words had 1, 2 or 3 more upvotes from the moment it went up, each
+  downvote taking one back (`gallery_ranking.EXTRA_VOTE_STEPS`, worked through in that module's
+  opening notes); the count beside the arrows stays the real votes. Null means not
   counted: every guide post. Shown in the admin and never sent by the API.
 - **`GallerySave`** (`0176`, `notes/saved-posts-plan.md`): `(post, user)` unique, `created_at`;
   CASCADE both ways. Any kind of post, a link-only plan included. **Private to the saver**:

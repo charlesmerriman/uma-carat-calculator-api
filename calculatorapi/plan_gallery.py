@@ -102,6 +102,25 @@ a rolling window: the last 1, 7 or 30 days, or ever. A month-old plan people
 are upvoting this week belongs in this week's Top. Ties go to the newer post,
 then the higher id. (Waiting on Henry: whether "daily" might mean plans
 posted that day instead. Received is the default.)
+
+A long write-up sorts as if it had up to 3 more upvotes, cast the moment it
+went up (gallery_ranking.py, "EXTRA VOTES"). So they count in a window only for
+a plan that went up inside it: an old essay earns its place in This week with
+this week's votes, or the same ones would sit on top of it for good. Made-up
+plans, This week:
+
+    plan  went up      words  extra  votes this week  sorted as
+    A     30 days ago  600    3      2                2 (too old for its extra)
+    B     3 days ago   450    3      0                3
+    C     4 days ago   20     0      2                2
+    D     20 days ago  600    3      0                0 (too old for its extra)
+    E     2 days ago   0      0      4                4
+    F     today        200    2      1                3
+    G     2 days ago   450    3      2 down           -1
+    H     6 days ago   6      0      0                0
+
+    This week: E F B C A H D G. Without the extra votes: E C A F B H D G.
+    All time, with A on 40 votes: A E F B D C H G.
 """
 
 import datetime
@@ -871,17 +890,23 @@ def forget_ranking():
     caches["gallery"].delete_many(keys)
 
 
+def _top_points(posts, days, now):
+    """{post id: what Top sorts it by} over the last `days`, or ever (None)."""
+    since = now - datetime.timedelta(days=days) if days is not None else None
+    rows = gallery_ranking.with_points(posts, since=since).values_list(
+        "id", "ups", "downs", "written_words", "published_at"
+    )
+    return {
+        post_id: gallery_ranking.rank_points(ups, downs, words if since is None or published_at >= since else 0)
+        for post_id, ups, downs, words, published_at in rows
+    }
+
+
 def _rank(sort, window, now):
     """The remembered list: entries in order, and the scenarios they reach."""
     posts = gallery.visible_posts().filter(kind=GalleryPostKind.PLAN)
-    if sort == SORT_TOP:
-        days = TOP_WINDOWS[window]
-        since = now - datetime.timedelta(days=days) if days is not None else None
-        posts = gallery_ranking.with_points(posts, since=since).annotate(
-            points=F("ups") - F("downs")
-        ).order_by("-points", "-published_at", "-id")
-    else:
-        posts = posts.order_by("-published_at", "-id")
+    # Newest first, which is New's order and settles Top's ties below.
+    posts = posts.order_by("-published_at", "-id")
     # One tuple per post, read by position in filtered(). The cache lives in
     # the process and empties on deploy, so no tuple of an older shape
     # survives a change to this list.
@@ -891,6 +916,10 @@ def _rank(sort, window, now):
             "plan_yearly_spend",
         )
     )
+    if sort == SORT_TOP:
+        points = _top_points(posts, TOP_WINDOWS[window], now)
+        # Python's sort keeps equal ones in the order they came.
+        entries.sort(key=lambda entry: points.get(entry[0], 0), reverse=True)
     reached = {entry[4] for entry in entries if entry[4] is not None}
     # Release order, by the launch banner's JP date: the same order the
     # site's predicted dates give, without building the date maps per minute.
