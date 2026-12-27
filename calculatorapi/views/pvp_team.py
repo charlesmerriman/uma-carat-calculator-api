@@ -147,11 +147,14 @@ class _PatchInput(serializers.Serializer):  # pylint: disable=abstract-method
 
 def _first_error(errors):
     """DRF's nested error dict -> the first message in it, for {"error": ...}.
-    The builder shows one sentence; the field path is not useful to a player."""
-    while isinstance(errors, (dict, list)):
-        if not errors:
-            return "That team couldn't be saved."
-        errors = next(iter(errors.values())) if isinstance(errors, dict) else errors[0]
+    The page shows one sentence; the field path is not useful to a player.
+
+    A list field answers with one entry per item, {} for each that is fine, so
+    the first entry is often empty and the walk has to go past it. Shared by
+    every route that saves a player's own lists, hence the neutral fallback."""
+    if isinstance(errors, (dict, list)):
+        entries = errors.values() if isinstance(errors, dict) else errors
+        return next((_first_error(entry) for entry in entries if entry), "That couldn't be saved.")
     return str(errors)
 
 
