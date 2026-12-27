@@ -1644,6 +1644,7 @@ Table calculatorapi_gallerypost as GalleryPost {
   hidden_at "timestamp with time zone" [null]
   view_count integer [not null, check: `"view_count" >= 0`, note: 'Django default: 0.']
   copy_count integer [not null, check: `"copy_count" >= 0`, note: 'Django default: 0.']
+  written_words integer [null, check: `"written_words" >= 0`]
   champions_meeting_id bigint [null, note: 'Django on_delete: CASCADE.']
   league_of_heroes_id bigint [null, note: 'Django on_delete: CASCADE.']
   team_snapshot jsonb [not null, note: 'Django default: [].']

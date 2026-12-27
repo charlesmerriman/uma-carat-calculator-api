@@ -265,6 +265,13 @@ class GalleryPost(models.Model):
     view_count = models.PositiveIntegerField(default=0)
     copy_count = models.PositiveIntegerField(default=0)
 
+    # How many different words its author wrote, notes copied from an older post
+    # left out (post_text.py, gallery.count_written_words). Counted when the post
+    # is saved and turned into extra votes when a gallery is sorted, so the steps
+    # can change without a recount. Never sent by the API. Null is "not counted":
+    # every guide post, and a post from the version before this column.
+    written_words = models.PositiveIntegerField(null=True, blank=True)
+
     # ── PvP team posts ──────────────────────────────────────────────────
     champions_meeting = models.ForeignKey(
         ChampionsMeeting,

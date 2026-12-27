@@ -112,7 +112,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from calculatorapi import gallery, gallery_moderation, gallery_ranking, moderation_cards, plans
+from calculatorapi import gallery, gallery_moderation, gallery_ranking, moderation_cards, plans, post_text
 from calculatorapi.models import (
     GALLERY_CAPTION_MAX_LENGTH,
     GALLERY_STRATEGY_MAX_LENGTH,
@@ -502,6 +502,16 @@ def clean_spend(value):
     return value
 
 
+def _written_words(strategy, snapshot, published_at, *, own_id=None):
+    """How much a plan post says that no older Library plan said first."""
+    return gallery.count_written_words(
+        post_text.pieces_of(strategy, snapshot),
+        gallery.visible_posts().filter(kind=GalleryPostKind.PLAN),
+        published_at,
+        own_id=own_id,
+    )
+
+
 def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_spend=KEEP, sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
                  include_notes=False, include_income=False, include_purchases=False, include_resources=False,
                  confirm_public_identity=False, as_new=False, visibility=None, sticker=None):
@@ -608,6 +618,7 @@ def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_s
                 published_at=now,
                 visibility=visibility,
                 listed_at=now if listed else None,
+                written_words=_written_words(strategy, snapshot, now),
                 **fields,
             )
             created = True
@@ -616,6 +627,9 @@ def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_s
             if all(before.get(key) == snapshot.get(key) for key in _CONTENT_KEYS):
                 del fields["content_updated_at"]
             fields.update(_level_fields(post, visibility, now))
+            fields["written_words"] = _written_words(
+                strategy, snapshot, fields.get("published_at", post.published_at), own_id=post.pk
+            )
             for name, value in fields.items():
                 setattr(post, name, value)
             post.save(update_fields=list(fields))
@@ -652,6 +666,11 @@ def set_visibility(user, post, visibility, *, confirm_public_identity=False):
             confirm_public_identity=confirm_public_identity, post=post,
         )
         fields = _level_fields(post, visibility, timezone.now())
+        if visibility == GalleryPostVisibility.PUBLIC:
+            # Joining the list is when it first shares one with older plans.
+            fields["written_words"] = _written_words(
+                post.strategy, post.plan_snapshot, fields.get("published_at", post.published_at), own_id=post.pk
+            )
         for name, value in fields.items():
             setattr(post, name, value)
         post.save(update_fields=list(fields))

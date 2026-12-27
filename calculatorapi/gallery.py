@@ -28,6 +28,7 @@ from calculatorapi import (
     gallery_wins,
     moderation_cards,
     notifications,
+    post_text,
     visits,
 )
 from calculatorapi.models import (
@@ -153,6 +154,37 @@ def generate_unique_post_id():
     while GalleryPost.objects.filter(public_id=public_id).exists():
         public_id = generate_public_id()
     return public_id
+
+
+# ── How much is written in a post ───────────────────────────────────────────
+
+
+def count_written_words(pieces, rivals, published_at, *, own_id=None):
+    """GalleryPost.written_words for a post holding `pieces` (post_text.pieces_of)
+    that went up at `published_at`.
+
+    `rivals` are the listed posts it shares a list with: every Library plan, or
+    the same event's teams. A note identical to one on a rival that went up
+    EARLIER counts for nothing, so a copied plan earns only for what its new
+    author wrote, and posting your own plan twice pays once. Private and
+    link-only posts are never rivals, or your own draft would cancel the post
+    you list. `own_id` keeps a post from being its own rival.
+
+    Reads the text of the long rivals only: a shorter post earns nothing with
+    its notes, so nothing is taken from it. Fine for hundreds of long posts; past
+    a thousand or so, keep the notes' keys in a table of their own.
+    """
+    if not any(post_text.piece_key(text) for text in pieces):
+        return 0
+    older = rivals.filter(written_words__gte=post_text.LONG_POST_WORDS, published_at__lt=published_at)
+    if own_id is not None:
+        older = older.exclude(pk=own_id)
+    known = {
+        post_text.piece_key(text)
+        for strategy, snapshot in older.values_list("strategy", "plan_snapshot").iterator()
+        for text in post_text.pieces_of(strategy, snapshot)
+    }
+    return post_text.count_words(pieces, known)
 
 
 # ── Posting a PvP team ──────────────────────────────────────────────────────
@@ -342,6 +374,12 @@ def publish_team(  # pylint: disable=too-many-arguments,too-many-locals
         # Not part of `same_team` below: neither is an edit or a bump.
         fields.update(gallery_wins.win_fields(win))
         fields["run_record"] = _logged_rates(user, team, snapshot, post, show_win_rates)
+        # Compared with this event's teams only: reusing your own write-up at the
+        # next event is fine, since the two never share a list.
+        fields["written_words"] = count_written_words(
+            post_text.pieces_of(strategy), visible_teams().filter(**event),
+            post.published_at if post is not None else now, own_id=post.pk if post is not None else None,
+        )
         if post is None:
             post = GalleryPost.objects.create(
                 public_id=generate_unique_post_id(),
