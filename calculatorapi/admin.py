@@ -89,6 +89,7 @@ from .admin_patreon_import import (
 from .global_release import card_is_released, uma_is_released
 from .predictions import build_effective_date_maps, resolve_event_dates
 from .site_admin.registry import SITE_TAB_CLASS
+from .models.story_event import HINT_BOOK_FIELDS
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
     CustomUser, Uma, UmaKind, Skill, SkillAlias, SkillEvolutionCondition, UmaSkill, SupportCardSkill,
@@ -1213,7 +1214,7 @@ class SupportCardAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
 
 STORY_EVENT_REWARD_FIELDS = (
     "carat_amount", "uma_ticket_amount", "support_ticket_amount",
-    "ssr_shard_amount", "sr_shard_amount",
+    "ssr_shard_amount", "sr_shard_amount", *HINT_BOOK_FIELDS,
 )
 # What the game-data import writes. Read-only on a saved event, so an edit can't
 # be quietly undone by the next deploy; editable on a new one, for the rare
