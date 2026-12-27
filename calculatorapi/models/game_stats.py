@@ -128,6 +128,19 @@ class GameStats(models.Model):
     # JP cutoff). Tickets projected from campaigns carry their campaign's cutoff.
     uma_selector_ticket = models.IntegerField(default=0)
     support_selector_ticket = models.IntegerField(default=0)
+    # Hint books held (game items 160 to 163), typed in the Hint Books panel,
+    # which is all that reads them and the switch below
+    # (notes/hint-books-plan.md). They are balances like the ones above, so
+    # `balances_at` dates them too. `db_default` on the five: they are on the
+    # user table, and the version before this one must keep creating accounts
+    # while both run and after a rollback.
+    hint_books = models.IntegerField(default=0, db_default=0)
+    hint_textbooks = models.IntegerField(default=0, db_default=0)
+    rare_hint_books = models.IntegerField(default=0, db_default=0)
+    rare_hint_textbooks = models.IntegerField(default=0, db_default=0)
+    # Whether the player buys the monthly Friend Point shop's hint books. On,
+    # like the shop's tickets above.
+    monthly_shop_books = models.BooleanField(default=True, db_default=True)
     # The moment the balances above are from: the projection adds only what is
     # paid after it. NULL is "now", which is how every plan counted before this
     # existed and how one with no date set still does. Never required, so an

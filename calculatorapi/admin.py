@@ -1894,6 +1894,7 @@ CALCULATOR_STATS_FIELDS = (
     "uma_ticket", "support_ticket",
     "uma_selector_ticket", "support_selector_ticket",
     "ssr_crystals", "sr_crystals", "ssr_shards", "sr_shards",
+    "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
 )
 
 

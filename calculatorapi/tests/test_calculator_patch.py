@@ -106,6 +106,59 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         self.assertFalse(self.user.discounted_paid_pulls)
         self.assertFalse(self.user.full_price_paid_pulls)
 
+    def test_patch_stats_keeps_the_hint_books_held(self):
+        # What the Hint Books panel saves: four counts and its switch, which
+        # starts ON. A block sent without them (the web before they existed)
+        # changes none of them.
+        books = {
+            'hint_books': 40, 'hint_textbooks': 20, 'rare_hint_books': 35, 'rare_hint_textbooks': 10,
+            'monthly_shop_books': False,
+        }
+        stats = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: stats[key] for key in books}, {
+            'hint_books': 0, 'hint_textbooks': 0, 'rare_hint_books': 0, 'rare_hint_textbooks': 0,
+            'monthly_shop_books': True,
+        })
+        for block in ({**stats, **books}, {'current_carat': 1}):
+            res = self.client.patch('/calculator-data', {'user_stats_data': block}, format='json')
+            self.assertEqual(res.status_code, 200)
+        stats = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: stats[key] for key in books}, books)
+
+    def test_hint_books_of_a_plan_on_its_own_numbers_stay_its_own(self):
+        # The whole save the client sends: the block and every collection, for
+        # a plan with its own resources. The account's own block is untouched.
+        timeline = make_timeline()
+        make_planned_row(self.user, banner_uma=make_uma_banner(timeline), number_of_pulls=10)
+        make_anniversary_event(parts=[timeline], products=[{
+            'name': 'Pack', 'product_type': 'carat_pack', 'paid_carat_amount': 100,
+        }])
+        plan = plans.get_active_plan(self.user)
+        plans.attach_income_profile(plan)
+        loaded = self.client.get('/calculator-data').json()
+        row = loaded['user_planned_banner_data'][0]
+        res = self.client.patch('/calculator-data', {
+            'plan_id': plan.id,
+            'user_stats_data': {**loaded['user_stats_data'], 'hint_books': 7, 'monthly_shop_books': False},
+            'user_planned_banner_data': [{
+                'id': row['id'], 'number_of_pulls': 20, 'reserved_copies': 0,
+                'banner_uma': row['banner_uma']['id'], 'banner_support': None,
+            }],
+            'user_planned_purchase_data': [{
+                'product': AnniversaryEventProduct.objects.get().id, 'quantity': 1,
+                'target_uma': None, 'target_support': None,
+            }],
+            'user_campaign_note_data': [],
+            'user_step_up_selection_data': [],
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        saved = self.client.get('/calculator-data').json()
+        self.assertEqual((saved['user_stats_data']['hint_books'], saved['user_stats_data']['monthly_shop_books']),
+                         (7, False))
+        self.assertEqual(len(saved['user_planned_purchase_data']), 1)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.hint_books, self.user.monthly_shop_books), (0, True))
+
     def test_patch_stats_updates_daily_pulls_on_other_banners(self):
         # Unlike the toggles above these start OFF, so turning one on is the
         # change worth proving. Each is read back by GET too, which is how

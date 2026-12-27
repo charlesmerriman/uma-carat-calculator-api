@@ -51,6 +51,7 @@ NEVER_POSTED = {
     "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
     "include_purchases_in_projection", "webstore_bonus", "skipped_race_events",
     "uma_selector_ticket", "support_selector_ticket", "balances_at",
+    "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
 }
 ROW_FIELDS = set(SharedPlannedBannerSerializer.Meta.fields)
 
