@@ -12,6 +12,7 @@ from django.http import HttpResponse
 from django.utils.cache import patch_vary_headers
 from calculatorapi import plans, public_payload_cache
 from calculatorapi.eligibility import build_first_jp_date_maps
+from calculatorapi.hint_book_stock import stock_payload
 from calculatorapi.ledger import (
     KIND_CHAMPIONS_MEETING,
     KIND_LEAGUE_OF_HEROES,
@@ -717,6 +718,9 @@ class CalculatorViewSet(ViewSet):
             "calculation_constants": CalculationConstantsSerializer(
                 CalculationConstants.load()
             ).data,
+            # The hint books the monthly shop and the Training Pass give, from
+            # each day the amounts change. The events' are on the ledger's rows.
+            "hint_book_stock_data": stock_payload(),
             "user_stats_data": None,
             # The names players call a character by, which the planner's,
             # Timeline's, Legend Races' and Selectors' searches match by

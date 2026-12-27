@@ -266,6 +266,27 @@ class CalculationConstants(models.Model):
         help_text="Shards that combine into one uncap crystal.",
     )
 
+    # ── Hint books ───────────────────────────────────────────────────────────
+    # The game's own totals for one uma: her awakening skills and her unique's
+    # inheritance, each to hint level 5 (notes/hint-books-plan.md, "Four kinds
+    # of book"). db_default: the old code creates this row too, during a deploy.
+    hint_books_per_uma = models.IntegerField(
+        default=60, db_default=60, validators=[MinValueValidator(0)],
+        help_text="Books of Hints to max one uma's skills.",
+    )
+    hint_textbooks_per_uma = models.IntegerField(
+        default=30, db_default=30, validators=[MinValueValidator(0)],
+        help_text="Textbooks of Hints to max one uma's skills.",
+    )
+    rare_hint_books_per_uma = models.IntegerField(
+        default=48, db_default=48, validators=[MinValueValidator(0)],
+        help_text="Rare Books of Hints to max one uma's skills.",
+    )
+    rare_hint_textbooks_per_uma = models.IntegerField(
+        default=24, db_default=24, validators=[MinValueValidator(0)],
+        help_text="Rare Textbooks of Hints to max one uma's skills.",
+    )
+
     # ── Step-up banners ──────────────────────────────────────────────────────
     # Five scalars cover the WHOLE ladder because the cycle repeats every five
     # steps: cost(n) = floor(n/5) * 5000 + the partial sum of the first n%5.

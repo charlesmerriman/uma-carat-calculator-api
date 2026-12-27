@@ -425,7 +425,8 @@ in that module).
   "user_campaign_note_data":     [ UserCampaignNote ],
   "user_step_up_selection_data": [ UserStepUpSelection ],
   "income_ledger":               [ IncomeLedgerRow ],
-  "calculation_constants":       CalculationConstants
+  "calculation_constants":       CalculationConstants,
+  "hint_book_stock_data":        [ HintBookStock ]
 }
 ```
 
@@ -3502,6 +3503,21 @@ Seven things to know:
 - **Race rows carry no amounts.** `champions_meeting` / `league_of_heroes` rows are indicators; what a placement pays depends on the user's rank row, which only the client knows. Every amount field is still present (as `0`), so the client never guards on shape. The crystal fields are `0` on `event` rows too: events carry no crystals.
 - **`event_number` says which race event a row is**: `cm_number` / `loh_number` on race rows, `null` on `event` rows. It exists because what a rank pays depends on the event's number: each CM / LoH rank in `/calculator-data` carries `rewards`, `[{"from_event_number": 30, "income_amount": 3800}, ...]` ascending, and the client pays the largest `from_event_number` at or below the row's number, else the rank's own `income_amount` (`raceRewardAmount` in `frontend/src/utils/incomeLedger.ts`). The public `/championsmeetingranks` and `/leagueofheroesranks` carry the same list. The number rather than `source_id`, because it is the identity the game uses, and it is stable across databases.
 - **No rows are filtered by "today".** The ledger is a set of dated facts, past ones included; the projection applies its window client-side, to each payout instant on its own rather than to the row: `now <= instant <= end` for event rows, and `today <= instant <= end` for race rows, where `today` is midnight UTC and the instants are each of `payouts` (that day's carats), `tickets_at` and `shards_at`. So a banner that ends mid-event gets the days already paid, and the next banner the rest. Rows with no *resolvable* date are dropped, since a ledger row's only purpose is its position on the calendar.
+
+### `HintBookStock` (from `hint_book_stock_data`)
+
+What the monthly shop and the Training Pass give in hint books, one row per change, in date order
+within each `source`: `shop` (a month), `pass_free` (a finished pass) and `pass_paid` (added on top
+by buying it). A row is in force from `start` until the same source's next one; before the first,
+that source gives none. `start` may be a prediction, and is null on a paid step that is there from the
+pass's launch. → `data-model.md` ("`HintBookStock`")
+
+```json
+{
+  "source": "shop", "start": "2025-11-11T22:00:00Z",
+  "hint_book_amount": 4, "hint_textbook_amount": 2, "rare_hint_book_amount": 2, "rare_hint_textbook_amount": 1
+}
+```
 
 ### `CalculationConstants` (from `calculation_constants`)
 
