@@ -178,6 +178,29 @@ the PR names any new skill still without one, to fill from a teammate's
 `skill_data_processed.csv` (`--skill-icons`) before merging. If uma.moe or the JP CDN fails,
 Global's part still runs and the run ends red with `::error::JP skipped`. By hand:
 `python scripts/cdn_masterdata.py jp-check`.
+If UmaTL is down when a JP PR opens, the PR says its slice was not refreshed.
+
+**The same workflow keeps two translation files fresh** (since 2026-12-27; a second job,
+`scripts/translations_check.py`, so neither job can stop the other). It downloads UmaTL's
+text and GameTora's skill names, compares them with `scripts/data/umatl/` and
+`scripts/data/gametora/` by content (a new commit or fetch date alone is no change), and
+opens one PR into `develop` from the fixed branch `data/translations`, with counts and ids
+of what is new, changed or gone upstream. Never the text: UmaTL's terms keep it away from AI
+features, so read it in the PR's file diff, and don't paste it into one. While that PR waits:
+
+- Same content the next day: nothing happens. Content moved on: the branch is rebuilt on the
+  current `develop` and the same PR's text is updated. Nothing differs any more: it is closed.
+- Commit to the branch yourself and the check leaves it alone from then on (a `::warning::`
+  in the log says when it has gone out of date).
+- Close it unmerged and leave the branch: it isn't opened again until the content moves.
+- While a JP snapshot PR is open, UmaTL waits for it, because that PR carries the slice.
+
+An entry UmaTL drops is kept and called out in the PR (`docs/data-model.md`, "The JP snapshot
+and the UmaTL slice"). A source that can't be read, or answers with less than half of what we
+hold, ends the run red with `::error::UmaTL skipped` or `::error::GameTora skipped`; the other
+one still goes through. By hand: `python scripts/translations_check.py --report-only`, with
+`GH_TOKEN="$(gh auth token)"` in front if GitHub answers 429 (anonymous calls are limited per
+address).
 
 Five more are one-off data repairs, kept for the record: `classify_banner_categories`,
 `backfill_race_prep_supports`, `fix_support_card_variants`, `repair_launch_banner` and
