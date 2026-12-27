@@ -6713,6 +6713,62 @@
    ]
   },
   {
+   "skill_id": 106902111,
+   "card_id": 106902,
+   "rank": 3,
+   "start_date": 1798408800,
+   "conditions": [
+    {
+     "id": 10690201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 3 skills that increase velocity"
+    },
+    {
+     "id": 10690202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
+    }
+   ]
+  },
+  {
+   "skill_id": 106902211,
+   "card_id": 106902,
+   "rank": 5,
+   "start_date": 1798408800,
+   "conditions": [
+    {
+     "id": 10690203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win at least 2 G1 races as a Pace Chaser"
+    },
+    {
+     "id": 10690204,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Power"
+    },
+    {
+     "id": 10690205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 medium race skills"
+    }
+   ]
+  },
+  {
    "skill_id": 107101111,
    "card_id": 107101,
    "rank": 3,
@@ -6757,6 +6813,70 @@
      "timing_type": 1,
      "count_type": 1,
      "text": "Obtain at least 4 medium race skills"
+    }
+   ]
+  },
+  {
+   "skill_id": 107102111,
+   "card_id": 107102,
+   "rank": 3,
+   "start_date": 1798408800,
+   "conditions": [
+    {
+     "id": 10710201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 skills that recover endurance"
+    },
+    {
+     "id": 10710202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 600 Stamina"
+    }
+   ]
+  },
+  {
+   "skill_id": 107102211,
+   "card_id": 107102,
+   "rank": 5,
+   "start_date": 1798408800,
+   "conditions": [
+    {
+     "id": 10710203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "Win the Japanese Derby and Tenno Sho (Autumn)"
+    },
+    {
+     "id": 10710204,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 4 medium race skills"
+    },
+    {
+     "id": 10710205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Obtain at least 2 Pace Chaser skills"
+    },
+    {
+     "id": 10710206,
+     "num": 3,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "Attain at least 800 Speed"
     }
    ]
   },

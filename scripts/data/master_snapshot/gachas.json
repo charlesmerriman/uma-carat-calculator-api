@@ -3235,6 +3235,38 @@
   "whole_pool": false
  },
  {
+  "id": 30156,
+  "kind": "rate_up",
+  "card_type": "uma",
+  "title": "Spotlight Pretty Derby Scout",
+  "start": "2026-12-27T22:00:00+00:00",
+  "end": "2027-01-08T21:59:59+00:00",
+  "once": false,
+  "pull_cost": 150,
+  "daily_cost": 50,
+  "rate_ups": [
+   106902,
+   107102
+  ],
+  "whole_pool": false
+ },
+ {
+  "id": 30157,
+  "kind": "rate_up",
+  "card_type": "support",
+  "title": "Spotlight Support Card Scout",
+  "start": "2026-12-27T22:00:00+00:00",
+  "end": "2027-01-08T21:59:59+00:00",
+  "once": false,
+  "pull_cost": 150,
+  "daily_cost": 50,
+  "rate_ups": [
+   30138,
+   30139
+  ],
+  "whole_pool": false
+ },
+ {
   "id": 50001,
   "kind": "paid_once",
   "card_type": "uma",
