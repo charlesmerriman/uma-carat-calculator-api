@@ -518,9 +518,9 @@ class CalculationConstants(models.Model):
     # ── Champions Meeting ticket carats ──────────────────────────────────────
     # What one ticket pays, by the league it was run in, the round (and in
     # Round 2 the group) and how many of its five races were won. A ticket
-    # stopped early pays for the wins it has. Read by the CM Runs view and the
-    # Timeline to say what a logged day earned; the PROJECTION does not read
-    # them (it uses the rank rows' `day_amounts`, a typical day).
+    # stopped early pays for the wins it has. Read by the client to say what a
+    # logged day earned, which its projection then counts in place of the rank
+    # rows' `day_amounts`, a typical day.
     #
     # A list per row of the table, not 36 columns: 36 would bury this page. Not
     # a table of rows either, since a migration may not create content in
