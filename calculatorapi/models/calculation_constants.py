@@ -186,10 +186,10 @@ class CalculationConstants(models.Model):
         help_text="Carats one TP refill costs.",
     )
     career_free_tp_per_day = models.PositiveIntegerField(
-        default=0,
+        default=144,
         help_text=(
-            "TP a player gets back by itself each day, used up before any refill is "
-            "counted. 0 counts every career as paid for with carats."
+            "TP a player gets back by itself each day (1 every 10 minutes), used up before any "
+            "refill is counted. 0 counts every career as paid for with carats."
         ),
     )
     race_carats = models.PositiveIntegerField(
@@ -208,21 +208,13 @@ class CalculationConstants(models.Model):
         default=1,
         help_text="The most spark rerolls the game allows in one career.",
     )
-    misc_earnings_career_share_monthly = models.PositiveIntegerField(
-        default=0,
-        help_text=(
-            "How much of the misc earnings figure below is careers. Taken off it for a player "
-            "who switched Careers on, so those carats aren't counted twice. Never taken off a "
-            "figure the player typed."
-        ),
-    )
 
     # ── Login campaigns & annual gifts ───────────────────────────────────────
     misc_earnings_monthly = models.IntegerField(
         default=1800,
         validators=[MinValueValidator(0)],
         help_text=(
-            "Monthly approximation of gifts, career and Team Trials extras, "
+            "Monthly approximation of gifts and Team Trials extras (no careers), "
             "dripped daily as monthly/30. Toggled per user. "
             "The live value is 2700 (90 a day), set here in the admin; this "
             "field default is only what a fresh database starts from. For "

@@ -47,7 +47,8 @@ class GameStats(models.Model):
     ssr_crystals = models.IntegerField(default=0)
     daily_carat = models.BooleanField(default=False)
     training_pass = models.BooleanField(default=False)
-    # Approximates the sheet's "Misc Earnings" (gifts, team trials, careers):
+    # Approximates the sheet's "Misc Earnings" (gifts and Team Trials extras;
+    # careers have their own setting below):
     # a flat monthly carat estimate. On by default to match the source sheet,
     # which is the reference the projection is calibrated against.
     misc_earnings = models.BooleanField(default=True)
