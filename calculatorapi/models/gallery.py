@@ -333,23 +333,31 @@ class GalleryPost(models.Model):
     # docstring). A copy on the post rather than a hidden Plan row, so nothing
     # that lists a person's plans has to learn to skip it. Empty on a team post.
     plan_snapshot = models.JSONField(default=dict, blank=True)
-    # The four things the Community plans sidebar filters on. Three the author
-    # picks, all optional; blank means "not said", and such a post shows only
-    # under "Any" for that filter.
+    # What the Pull Plan Library's sidebar filters on. The author's own picks,
+    # all optional; blank means "not said", and such a post shows only under
+    # "Any" for that filter.
+    # `plan_spending` is no longer drawn: a yearly amount replaced it
+    # (notes/yearly-spend-plan.md). Kept for tabs from before the change, and so
+    # the change can be undone; dropped over the next two releases.
     plan_spending = models.CharField(
         max_length=12, choices=PlanSpending.choices, blank=True, default=""
     )
     plan_sweat = models.CharField(
         max_length=12, choices=PlanSweat.choices, blank=True, default=""
     )
+    # What the author says they spend on the game in a year, in whole US dollars:
+    # the number they typed, never worked out from their account or purchases.
+    # Null is "didn't say"; 0 is a real answer. The top limit is the service's
+    # (plan_gallery.SPEND_MAX).
+    plan_yearly_spend = models.PositiveIntegerField(null=True, blank=True)
     # PLAN_STRATEGIES keys in their fixed order, joined by commas ("front,end").
     # A plain string rather than JSON or a child table: it is filtered in
     # memory from the remembered feed, never in SQL, and a scalar column can
     # sit in a check constraint the same way on SQLite and PostgreSQL.
     plan_strategies = models.CharField(max_length=24, blank=True, default="")
-    # What the post is for (PlanSticker), blank for none. Unlike the three
-    # labels above, the author may change it on the post itself; it moves no
-    # date, since readers still see the same plan.
+    # What the post is for (PlanSticker), blank for none. The author may change
+    # this and the yearly amount on the post itself, unlike the labels above;
+    # neither moves a date, since readers still see the same plan.
     plan_sticker = models.CharField(
         max_length=16, choices=PlanSticker.choices, blank=True, default=""
     )
@@ -467,6 +475,7 @@ class GalleryPost(models.Model):
                     plan_sweat="",
                     plan_strategies="",
                     plan_sticker="",
+                    plan_yearly_spend__isnull=True,
                     plan_range__isnull=True,
                     source_plan__isnull=True,
                 ),

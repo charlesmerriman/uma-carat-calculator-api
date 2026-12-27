@@ -4,8 +4,9 @@ Community plans: posting a plan, the feed, and copying one.
 POST /plans/<id>/publish                   post the plan, or update its post (signed in)
 GET  /plan-gallery                         the feed, ranked and filtered
      ?sort=top|new&window=day|week|month|all
-     &range=<scenario id>&strategy=front,pace&spending=<value>&sweat=<value>
-     &sticker=<value>&limit=N
+     &range=<scenario id>&strategy=front,pace&spend_min=<dollars>&spend_max=<dollars>
+     &sweat=<value>&sticker=<value>&limit=N
+     (&spending=<label> still filters, for tabs from before the amounts)
 POST /plan-gallery/posts/<public_id>/copy  take a copy: a new plan, or (a guest)
                                            the rows for the device
 
@@ -77,7 +78,11 @@ def plan_publish(request, plan_id):
             plan,
             caption=body.get("caption", ""),
             strategy=body.get("strategy", ""),
-            spending=body.get("spending", ""),
+            # Whole US dollars, null or "" for none; left out (an older
+            # client) keeps an updated post's amount.
+            yearly_spend=body.get("yearly_spend", plan_gallery.KEEP),
+            # The label the amount replaced. Only an older client sends one.
+            spending=body.get("spending", plan_gallery.KEEP),
             sweat=body.get("sweat", ""),
             strategies=body.get("strategies"),
             include_notes=body.get("include_notes", False),
@@ -124,7 +129,7 @@ def plan_gallery_feed(request):
     bundle = plan_gallery.ranked(sort, window)
     matches = plan_gallery.filtered(
         bundle, range_id=_int_param(request, "range"), strategies=strategies, spending=spending, sweat=sweat,
-        sticker=sticker,
+        sticker=sticker, spend_min=_int_param(request, "spend_min"), spend_max=_int_param(request, "spend_max"),
     )
     ids = [entry[0] for entry in matches[:limit]]
     # Fetched through the read filter: the remembered order decides order
