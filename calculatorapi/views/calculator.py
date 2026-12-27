@@ -10,7 +10,7 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils.cache import patch_vary_headers
-from calculatorapi import plans, public_payload_cache
+from calculatorapi import career_periods, plans, public_payload_cache
 from calculatorapi.eligibility import build_first_jp_date_maps
 from calculatorapi.hint_book_stock import stock_payload
 from calculatorapi.ledger import (
@@ -479,7 +479,9 @@ class CalculatorViewSet(ViewSet):
         # type predicts against its own anchor, so rows are never mixed.
         # Resolved together in one call because schedule offsets DO span content
         # types (one shared calendar) — see schedule_offsets.apply_schedule_offsets.
-        date_maps = build_effective_date_maps()
+        # The career campaigns ride along as events do, moved by the calendar
+        # and moving nothing on it (career_periods.py).
+        date_maps = build_effective_date_maps(events=career_periods.awaiting_global())
         emap = date_maps[BannerTimeline]
         cm_emap = date_maps[ChampionsMeeting]
         loh_emap = date_maps[LeagueOfHeroes]
@@ -713,6 +715,11 @@ class CalculatorViewSet(ViewSet):
                 league_of_heroes_event_data, many=True, context={"effective_dates": loh_emap}
             ).data,
             "income_ledger": IncomeLedgerRowSerializer(income_ledger, many=True).data,
+            # When a career costs half the TP or its races pay more. The same
+            # for everybody: the player's own numbers are applied client-side.
+            "career_periods": career_periods.career_periods(
+                banner_timeline_data, emap, date_maps[StoryEvent]
+            ),
             # Every tunable number the projection uses. Served on each request so
             # an admin edit takes effect on the next page load without a deploy.
             "calculation_constants": CalculationConstantsSerializer(

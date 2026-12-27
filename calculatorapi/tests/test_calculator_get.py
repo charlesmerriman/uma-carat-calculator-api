@@ -56,6 +56,8 @@ _EXPECTED_GET_KEYS = {
     'user_step_up_selection_data',
     'user_plans', 'active_plan_id',
     'income_ledger', 'calculation_constants', 'hint_book_stock_data',
+    # When a career costs half the TP or its races pay more (career_periods.py).
+    'career_periods',
     # Search-only names, matched by character id and never shown.
     'character_nicknames',
 }
