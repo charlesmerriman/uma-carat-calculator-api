@@ -96,6 +96,12 @@ class ModelConstraintTests(PvpTeamFixture):
 
 class CreateTests(PvpTeamFixture):
 
+    def test_a_refusal_is_found_however_deep_it_is(self):
+        members = self.members(self.maruzensky, self.oguri)
+        members[1]["cards"][3]["slot"] = 9
+        self.assertEqual(self.create(members=members).json(),
+                         {"error": "Ensure this value is less than or equal to 6."})
+
     def test_create_returns_the_team_as_sent(self):
         response = self.create(
             name="Aquarius",

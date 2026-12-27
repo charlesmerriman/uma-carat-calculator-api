@@ -77,6 +77,13 @@ class SavingTests(PullRecordTestCase):
         # A ticket scout gives ★2 too.
         self.assertEqual(self.put("gacha/20003", cards=[{"card": 100201, "pulled": 1}]).status_code, 200)
 
+    def test_a_refusal_names_what_is_wrong_whichever_card_it_is(self):
+        good, bad = {"card": 100101, "pulled": 1}, {"card": 100101, "pulled": -1}
+        answers = [self.put(cards=cards) for cards in ([bad], [good, bad], [good, good, bad])]
+        self.assertEqual([answer.status_code for answer in answers], [400] * 3)
+        self.assertEqual({answer.json()["error"] for answer in answers},
+                         {"Ensure this value is greater than or equal to 0."})
+
     def test_a_card_taken_back_out_is_not_kept(self):
         self.put(cards=[{"card": 100101, "pulled": 0, "exchanged": 0}])
         self.assertEqual(self.records()[0]["cards"], [])
