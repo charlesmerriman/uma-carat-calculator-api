@@ -2968,12 +2968,21 @@ yourself; wherever the CSV comes from, the extractor's check below decides if it
   to `scripts/data/umatl/` with the pinned commit (`meta.json`) and `ATTRIBUTION.md`. UmaTL
   is not openly licensed: attributed use only, credited wherever its text shows. Its text
   ranks below global's official English, always.
+  **An entry UmaTL drops is kept** (2026-12-27): on 2026-12-06 it removed 51 support card
+  titles whose text was exactly the JP game's own title, already in English, so nothing was
+  being translated. Nothing falls back to `jp_title`, so 23 of those cards would have shown
+  no title at all. `meta.json`'s `kept` names the last commit that had each kept entry, and
+  `ATTRIBUTION.md` says they are older than its commit. `--drop-vanished` lets them go.
 - `fetch_gametora_skill_names.py` saves **GameTora's English skill names** (from
   `gametora.com/loc/umamusume/skills.json`, `id` and `name_en` only) to
   `scripts/data/gametora/`. The import makes each one a `SkillAlias` when the skill doesn't
   already answer to it. **The site never displays GameTora's text** (owner and a teammate,
   2026-11-12: their loc files read as meant for projects that don't compete with GameTora),
   so only the names are kept, and only for search.
+  The file mirrors theirs, a dropped name included: aliases are only ever added, so the live
+  site loses none.
+- **Both are refreshed by the daily check** (`scripts/translations_check.py`,
+  `docs/development.md`), in a PR of their own; UmaTL's also inside each JP snapshot PR.
 
 **What the JP snapshot gives an outfit or card global doesn't have** (since 2026-11-12, for
 the Encyclopedia): an outfit takes its running style, aptitudes, base stats, growth and

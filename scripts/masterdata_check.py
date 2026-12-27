@@ -40,11 +40,15 @@ entry; step 3 posts it with Global's; and step 4 opens a JP snapshot PR when
 that build differs from jp_snapshot/meta.json. No "mark live" for JP: the
 token is the build the JP game runs, and everything JP is shown as JP-only
 anyway. The JP PR keeps the icons an earlier refresh filled (--keep-icons) and
-names any skill still without one. A JP failure (uma.moe down, say) never
+names any skill still without one. UmaTL being down doesn't stop it: the PR
+opens with the committed slice and says so. A JP failure (uma.moe down, say) never
 stops Global's part: Global runs to the end, then the run fails red for JP.
 
 The PR is the review: game data still reaches production only as a committed
 snapshot that a deploy imports (CLAUDE.md, "nothing loads content INTO prod").
+
+The workflow's second job keeps UmaTL's and GameTora's files fresh between JP
+builds: scripts/translations_check.py.
 
 ENVIRONMENT
   GAME_DATA_URL           the API route, e.g. https://umacaratcalculator.com/api/game-data/versions
@@ -96,6 +100,10 @@ REGION = "global"
 SYNC_HEADER = "X-Game-Data-Sync-Key"
 TIMEOUT = 30
 IN_PLAY = ("new", "live")
+# Who the workflow's commits are by.
+BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
+BOT = ("-c", "user.name=github-actions[bot]", "-c", f"user.email={BOT_EMAIL}")
+JP_BRANCHES = "data/jp-masterdata-"
 
 
 class CheckError(Exception):
@@ -267,9 +275,7 @@ def commit_and_open(branch, paths, title, body):
     start = run("git", "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     run("git", "switch", "-c", branch)
     run("git", "add", "--", *paths)
-    run("git", "-c", "user.name=github-actions[bot]",
-        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-        "commit", "-m", title)
+    run("git", *BOT, "commit", "-m", title)
     run("git", "push", "-u", "origin", branch)
     url = run("gh", "pr", "create", "--head", branch, "--base", "develop",
               "--title", title, "--body", body).stdout.strip()
@@ -316,7 +322,16 @@ def open_jp_snapshot_pr(finding, token, old_meta):
     new_meta = load_meta(JP_META)
     if new_meta.get("cdn_master_hash") != finding["master_hash"]:
         raise CheckError(f"JP {token} changed on the CDN during this run; it will be retried")
-    run(sys.executable, "scripts/fetch_umatl.py")
+    slice_note = "UmaTL's English slice is refreshed with it."
+    try:
+        run(sys.executable, "scripts/fetch_umatl.py")
+    except subprocess.CalledProcessError:
+        # JP's data is worth having without it, and the script writes nothing
+        # until its downloads are in. translations_check.py catches the slice
+        # up once this PR is merged, and goes red itself while UmaTL is down.
+        print("::warning::UmaTL could not be read: the JP PR opens without a refreshed slice")
+        slice_note = ("**UmaTL could not be read, so its slice is not refreshed here.** The daily check "
+                      "opens a PR for it after this one is merged.")
 
     before = old_meta.get("cdn_token") or "a teammate's file"
     body = (
@@ -324,7 +339,7 @@ def open_jp_snapshot_pr(finding, token, old_meta):
         f"differs from the committed JP snapshot ({before}). Hash `{finding['master_hash']}`.\n\n"
         f"{count_changes(old_meta, new_meta)}\n\n"
         f"{icon_note(blank_icons())}\n\n"
-        "UmaTL's English slice is refreshed with it. Before merging: "
+        f"{slice_note} Before merging: "
         "`python manage.py import_game_data --dry-run` on this branch. "
         "Ships with the next release."
     )
