@@ -395,10 +395,11 @@ counts the days already paid. Worked example, LoH #2-5 at Platinum 4 (390, 300, 
 
 ## What a logged Champions Meeting ticket paid
 
-The rank rows above are a TYPICAL day per finish, and the projection reads only those. A player
-who logs their tickets in CM Runs is shown what they really earned, from the constants
-(`models/calculation_constants.py`, "Champions Meeting ticket carats"). **The projection reads
-none of this.** A teammate's table, carats per ticket by races won:
+The rank rows above are a TYPICAL day per finish. A player who logs their tickets in CM Runs is
+shown what they really earned, from the constants (`models/calculation_constants.py`, "Champions
+Meeting ticket carats"), and the client's projection counts it in place of the typical day (the web
+repo's `docs/resource-projection-logic.md`, "Logged Champions Meeting results"). **The served ledger
+knows none of this.** A teammate's table, carats per ticket by races won:
 
 | League, round | 0 | 1 | 2 | 3 | 4 | 5 | Constant |
 |---|---|---|---|---|---|---|---|
