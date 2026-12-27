@@ -1619,7 +1619,7 @@ the Team Trials page draws it, in place of its drawn ring, so this is the one ro
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",
             "portrait_layers": "object | null", "trained_icon": "url | null", "title": "string",
-            "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
+            "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true, "in_gacha": true,
             "apt": {"turf": 8, "dirt": 1, "short": 6, "mile": 8, "medium": 7, "long": 4,
                     "front": 8, "pace": 5, "late": 2, "end": 1},
             "growth": {"speed": 20, "wit": 10},
@@ -1627,7 +1627,7 @@ the Team Trials page draws it, in place of its drawn ring, so this is the one ro
   "support_cards": [{"id": 302, "name": "Kitasan Black", "game_id": 30086, "image": "url",
                      "image_borderless": "url | null", "card_type": "speed",
                      "rarity": 3, "title": "[Fire at My Heels]", "character_id": 1068,
-                     "group_members": [], "on_global": true, "placeholder": false,
+                     "group_members": [], "on_global": true, "in_gacha": true, "placeholder": false,
                      "released_at": "2026-03-12T00:00:00+00:00",
                      "gold_types": ["recovery"],
                      "skills": [{"skill": 88, "source": "hint"}]}],
@@ -1657,6 +1657,10 @@ growth bonus, in percent (`{}` when every one is 0, `null` when not imported). A
 A skill's `other_names` (`Skill.search_names`) are every name a search should match besides
 `name`: UmaTL's when global's is shown, its aliases (old names, and GameTora's names, which
 are never displayed), and the Japanese name.
+
+`in_gacha` (umas and cards) is false for one only events or the story give away, which no banner
+has ever had in its pool (`outside_gacha.py`, from the game's file). The Collection's Pulls tab
+leaves those out of its search.
 
 `umas` is `Uma.trainees()` (no casual outfit, no NPC); `support_cards` is every card
 with art. `released_at` is `SupportCard.global_release_at`, null for a card not out on Global: the

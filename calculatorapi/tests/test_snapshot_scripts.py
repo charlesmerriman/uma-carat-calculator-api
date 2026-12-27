@@ -353,6 +353,21 @@ class FirstReleaseTests(CalculatorTestCase):
         self.assertIsNone(extractor.first_release_dates(sqlite3.connect(":memory:")))
 
 
+class OutsideGachaTests(CalculatorTestCase):
+    def test_what_no_pool_has_ever_held(self):
+        conn = release_db()
+        conn.executescript("""
+            CREATE TABLE card_data (id INTEGER);
+            CREATE TABLE support_card_data (id INTEGER);
+            INSERT INTO card_data VALUES (100101), (100103), (106501);
+            INSERT INTO support_card_data VALUES (30028), (30105), (30019);
+        """)
+        self.assertEqual(extractor.extract_outside_gacha(conn), [30019, 30105, 100103])
+
+    def test_a_client_without_the_table_gives_none(self):
+        self.assertEqual(extractor.extract_outside_gacha(sqlite3.connect(":memory:")), [])
+
+
 class GachaExtractTests(CalculatorTestCase):
     """gachas.json: every banner the client has run but the tutorial's."""
 
