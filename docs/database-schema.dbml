@@ -505,6 +505,23 @@ Table calculatorapi_gamegacha as GameGacha {
   Note: 'Django model: calculatorapi.GameGacha. Source: calculatorapi/models/game_gacha.py.'
 }
 
+Table calculatorapi_hintbookstock as HintBookStock {
+  id bigint [pk, increment, not null]
+  source varchar(16) [not null, note: 'Django choices: shop (Friend Point shop, a month); pass_free (Training Pass, free part); pass_paid (Training Pass, added by buying it).']
+  hint_book_amount integer [not null, check: `"hint_book_amount" >= 0`]
+  hint_textbook_amount integer [not null, check: `"hint_textbook_amount" >= 0`]
+  rare_hint_book_amount integer [not null, check: `"rare_hint_book_amount" >= 0`]
+  rare_hint_textbook_amount integer [not null, check: `"rare_hint_textbook_amount" >= 0`]
+  jp_start_at "timestamp with time zone" [null]
+  global_start_at "timestamp with time zone" [null, note: 'NULL until Global\'s own game files date it; the site predicts it from jp_start_at.']
+
+  indexes {
+    (source, hint_book_amount, hint_textbook_amount, rare_hint_book_amount, rare_hint_textbook_amount) [unique, name: 'hint_book_stock_unique_step']
+  }
+
+  Note: 'Django model: calculatorapi.HintBookStock. Source: calculatorapi/models/hint_book_stock.py.'
+}
+
 Table calculatorapi_bannerstepup as BannerStepUp {
   id bigint [pk, increment, not null]
   banner_timeline_id bigint [not null, note: 'The campaign part this step-up runs alongside — normally Part 2. Supplies the dates the projection uses. Django on_delete: CASCADE.']
@@ -1812,6 +1829,10 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   pull_cost_carats integer [not null, note: 'Django default: 150. Carats per full-price pull. Application validator: MinValueValidator(1).']
   discounted_pull_cost_carats integer [not null, note: 'Django default: 50. Carats per discounted pull. PAID carats only, and capped at one per day of a banner\'s run. Application validator: MinValueValidator(1).']
   shards_per_crystal integer [not null, note: 'Django default: 20. Shards that combine into one uncap crystal. Application validator: MinValueValidator(1).']
+  hint_books_per_uma integer [not null, default: 60, note: 'Django default: 60. Books of Hints to max one uma\'s skills. Application validator: MinValueValidator(0).']
+  hint_textbooks_per_uma integer [not null, default: 30, note: 'Django default: 30. Textbooks of Hints to max one uma\'s skills. Application validator: MinValueValidator(0).']
+  rare_hint_books_per_uma integer [not null, default: 48, note: 'Django default: 48. Rare Books of Hints to max one uma\'s skills. Application validator: MinValueValidator(0).']
+  rare_hint_textbooks_per_uma integer [not null, default: 24, note: 'Django default: 24. Rare Textbooks of Hints to max one uma\'s skills. Application validator: MinValueValidator(0).']
   step_up_cost_step_1 integer [not null, note: 'Django default: 500. Paid carats for step 1 of a Select Step-Up ladder. Sheet: AL360. Application validator: MinValueValidator(0).']
   step_up_cost_step_2 integer [not null, note: 'Django default: 700. Paid carats for step 2. Application validator: MinValueValidator(0).']
   step_up_cost_step_3 integer [not null, note: 'Django default: 1000. Paid carats for step 3 (first guaranteed card). Application validator: MinValueValidator(0).']
@@ -2581,6 +2602,7 @@ TableGroup Banners_and_Cards {
   BannerSupport
   BannerStepUp
   GameGacha
+  HintBookStock
   Uma
   SupportCard
   UmasOnUmaBanner

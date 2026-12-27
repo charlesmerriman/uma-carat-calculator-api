@@ -98,7 +98,7 @@ from .models import (
     Plan, IncomeProfile,
     TeamTrialsRank, ClubRank, ChampionsMeetingRank, LeagueOfHeroesRank,
     ChampionsMeetingRankReward, LeagueOfHeroesRankReward,
-    BannerTimeline, BannerUma, BannerSupport, BannerStepUp, GameGacha,
+    BannerTimeline, BannerUma, BannerSupport, BannerStepUp, GameGacha, HintBookStock,
     ChampionsMeeting,
     SupportsOnSupportBanner, UmasOnUmaBanner,
     LeagueOfHeroes, Scenario,
@@ -737,6 +737,25 @@ class GameGachaAdmin(ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         # A player's record may hang off any of them.
+        return False
+
+
+@admin.register(HintBookStock)
+class HintBookStockAdmin(ModelAdmin):
+    """What the Friend Point shop and the Training Pass give a month in hint
+    books, from each day it changes. Read-only: the deploy's import owns every
+    column and would undo an edit (hint_book_import.py)."""
+
+    list_display = ("source", *HINT_BOOK_FIELDS, "jp_start_at", "global_start_at")
+    list_filter = ("source",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False
 
 
@@ -2302,6 +2321,15 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "pull_cost_carats",
                 "discounted_pull_cost_carats",
                 "shards_per_crystal",
+            ),
+        }),
+        ("Hint books", {
+            "description": "What maxing the hints of ONE uma's skills takes. The Hint Books panel's goal.",
+            "fields": (
+                "hint_books_per_uma",
+                "hint_textbooks_per_uma",
+                "rare_hint_books_per_uma",
+                "rare_hint_textbooks_per_uma",
             ),
         }),
         ("Step-up banners", {

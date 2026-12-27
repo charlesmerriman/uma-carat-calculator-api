@@ -70,6 +70,10 @@ WHAT IT WRITES, and what it leaves alone:
                missing, its game columns overwritten, and tied to the site's
                banner while an editor hasn't tied it (calculatorapi/gacha_import.py)
 
+  HintBookStock  what the monthly shop and the Training Pass give in hint
+               books, one row per change, a mirror of the two files: rows are
+               created, updated AND removed (calculatorapi/hint_book_import.py)
+
   Skill        every column the game owns: name, description, rarity, group,
                tier, icon, cost, conditions, effects, and `availability`
                ("global" here, "announced" below). Matched on `game_id`, and CREATED
@@ -182,6 +186,9 @@ from calculatorapi.rate_up_import import (
     plan_rate_ups, report_lines as rate_up_report_lines, write_rate_ups,
 )
 from calculatorapi.gacha_import import plan_gachas, report_lines as gacha_report_lines, write_gachas
+from calculatorapi.hint_book_import import (
+    plan_hint_books, report_lines as hint_book_report_lines, write_hint_books,
+)
 from calculatorapi.campaign_import import (
     plan_campaign_ids, report_lines as campaign_report_lines, write_campaign_ids,
 )
@@ -199,6 +206,7 @@ _MODULE_PLANS = (
     ("rate_ups", rate_up_report_lines, write_rate_ups),
     ("campaigns", campaign_report_lines, write_campaign_ids),
     ("gachas", gacha_report_lines, write_gachas),
+    ("hint_books", hint_book_report_lines, write_hint_books),
 )
 
 DEFAULT_SNAPSHOT = SNAPSHOT_DIR
@@ -222,8 +230,10 @@ def load_snapshot(directory):
     # Support gachas (each one's SR and R rate-ups) arrived 2026-11-27.
     # The campaign table (the mission logos' ids) arrived 2026-12-02.
     # The game's own banner list (the pull history) arrived 2026-12-26.
+    # The monthly hint books of the shop and the pass arrived 2026-12-27.
     for name in ("support_events", "skill_text_ahead", "sparks", "objectives", "support_effects",
-                 "story_events", "free_card_events", "support_gachas", "campaigns", "gachas"):
+                 "story_events", "free_card_events", "support_gachas", "campaigns", "gachas",
+                 "hint_book_stock"):
         path = directory / f"{name}.json"
         files[name] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
     # Every race's English name by race instance id, for a JP route's goals; a
@@ -575,6 +585,10 @@ class Command(BaseCommand):
                 snapshot["campaigns"], sources.jp.get("campaigns", []) if sources.jp else [],
             ),
             plan_gachas(snapshot["gachas"]),
+            plan_hint_books(
+                snapshot["hint_book_stock"],
+                sources.jp.get("hint_book_stock", []) if sources.jp else [],
+            ),
         ]
         if sources.jp is not None:
             plans.append(self._jp_notice(jp_links, evolutions))

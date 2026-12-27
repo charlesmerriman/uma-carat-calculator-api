@@ -61,7 +61,7 @@ SECTIONS = (
         "StoryEvent", "EventKind", "Scenario", "DailyLegendRaceRelease", "AnniversaryEvent",
         "Uma", "SupportCard", "Skill", "CharacterNicknames",
         "ClubRank", "TeamTrialsRank", "ChampionsMeetingRank", "LeagueOfHeroesRank",
-        "CalculationConstants",
+        "CalculationConstants", "HintBookStock",
     )),
     Section("site", ("SitePage", "FaqCategory", "ChangelogEntry", "PatreonTier")),
     Section("people", (
@@ -129,6 +129,7 @@ GROUPS = (
     Group("pvp", "PvP", ("PvpGuide", "RaceCourse")),
     Group("income", "Income", (
         "ClubRank", "TeamTrialsRank", "ChampionsMeetingRank", "LeagueOfHeroesRank", "CalculationConstants",
+        "HintBookStock",
     )),
     Group("site", "Site", ("SitePage", "FaqCategory", "ChangelogEntry", "PatreonTier")),
 )

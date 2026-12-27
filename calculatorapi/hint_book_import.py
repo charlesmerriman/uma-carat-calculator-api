@@ -1,0 +1,96 @@
+"""
+The hint book half of import_game_data: both clients' hint_book_stock.json
+into HintBookStock (notes/hint-books-plan.md, PR 2).
+
+The game owns every column, so the table MIRRORS the files: a step is created,
+its two dates follow the files, and a step neither file has any more is
+removed (the game changed the amounts it had announced). A step is its source
+and its four amounts; Global's entry sets `global_start_at`, JP's `jp_start_at`.
+
+Two things it never does:
+  - Read a missing file as "no steps". Without JP's (`--global-only`, or a
+    snapshot from before 2026-12-27) the JP dates stay and nothing is removed;
+    the same without Global's.
+  - Store a repeat. If a source ever went back to amounts it had before, the
+    table couldn't hold both, so the first is kept and the report says so.
+"""
+
+import datetime
+
+from calculatorapi.models import HintBookSource, HintBookStock
+from calculatorapi.models.story_event import HINT_BOOK_FIELDS
+
+
+def _by_step(entries, region, notes):
+    """{(source, amounts): start} of one file's entries."""
+    steps = {}
+    for entry in entries:
+        key = (entry["source"], *entry["amounts"])
+        if entry["source"] not in HintBookSource.values or len(entry["amounts"]) != len(HINT_BOOK_FIELDS):
+            notes.append(f"{region}: not a step this code knows: {entry}")
+        elif key in steps:
+            notes.append(f"{region}: {entry['source']} is back to {entry['amounts']} from {entry['start'][:10]}, "
+                         "which the table can't hold; its first date is kept")
+        else:
+            steps[key] = datetime.datetime.fromisoformat(entry["start"])
+    return steps
+
+
+def plan_hint_books(global_entries, jp_entries):
+    """What a run would write, without writing anything."""
+    notes = []
+    files = {
+        "global_start_at": (global_entries, _by_step(global_entries, "Global", notes)),
+        "jp_start_at": (jp_entries, _by_step(jp_entries, "JP", notes)),
+    }
+    plan = {"label": "hint books", "hint_books": True, "changed": [], "created": [], "removed": [],
+            "unchanged": 0, "notes": notes}
+    # A file that isn't there says nothing about its column.
+    read = {column: steps for column, (entries, steps) in files.items() if entries}
+    rows = {(row.source, *row.amounts): row for row in HintBookStock.objects.all()}
+    wanted = set().union(*read.values()) if read else set()
+    for key, row in rows.items():
+        if key not in wanted:
+            if len(read) == len(files):
+                plan["removed"].append(row)
+            else:
+                plan["unchanged"] += 1
+            continue
+        diff = {column: steps.get(key) for column, steps in read.items() if getattr(row, column) != steps.get(key)}
+        if diff:
+            plan["changed"].append((row, diff))
+        else:
+            plan["unchanged"] += 1
+    for key in sorted(wanted - rows.keys()):
+        source, *amounts = key
+        plan["created"].append(HintBookStock(
+            source=source, **dict(zip(HINT_BOOK_FIELDS, amounts)),
+            **{column: steps.get(key) for column, steps in read.items()},
+        ))
+    return plan
+
+
+def report_lines(plan, dry_run):
+    """The import's report for this plan, as (text, is_warning) pairs."""
+    lines = [(
+        f"\nmonthly hint books: {'would update' if dry_run else 'updating'} {len(plan['changed'])}, "
+        f"{'would create' if dry_run else 'creating'} {len(plan['created'])}, "
+        f"{'would remove' if dry_run else 'removing'} {len(plan['removed'])}, "
+        f"already current {plan['unchanged']}", False,
+    )]
+    lines += [(f"    no longer in the game's files: {row}", True) for row in plan["removed"]]
+    lines += [(f"    {note}", True) for note in plan["notes"]]
+    return lines
+
+
+def write_hint_books(plan):
+    """Apply a plan from plan_hint_books. Runs inside the import's transaction."""
+    HintBookStock.objects.filter(pk__in=[row.pk for row in plan["removed"]]).delete()
+    for row, diff in plan["changed"]:
+        for column, value in diff.items():
+            setattr(row, column, value)
+        row.save(update_fields=list(diff))
+    for row in plan["created"]:
+        # One by one, not bulk_create: a save is what drops the payload cache.
+        row.save()
+    return len(plan["changed"]) + len(plan["created"]) + len(plan["removed"])

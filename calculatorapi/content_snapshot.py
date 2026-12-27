@@ -32,6 +32,8 @@ CONTENT_MODELS = (
     "ChampionsMeetingRankReward",
     "LeagueOfHeroesRankReward",
     "CalculationConstants",
+    # The monthly hint books of the shop and the Training Pass.
+    "HintBookStock",
     # Characters, cards and skills
     "Uma",
     "SupportCard",

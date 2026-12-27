@@ -74,6 +74,9 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   gachas.json         global only: every banner the game has ever run, the paid
                       one-time and guaranteed ticket ones included, by the
                       game's id (see extract_gachas)
+  hint_book_stock.json  the hint books the monthly Friend Point shop sells and
+                      a Training Pass gives, one entry per change of the
+                      amounts (see extract_hint_book_stock)
   characters.json     each character's two UI colours (see extract_characters).
                       Writing it also rewrites the API's merged copy,
                       calculatorapi/data/character_colours.json
@@ -857,6 +860,109 @@ def has_table(conn, name):
     return conn.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
     ).fetchone() is not None
+
+
+# The four hint books, in the order every list of them uses (Book, Textbook,
+# Rare Book, Rare Textbook), as STORY_EVENT_REWARDS names them.
+HINT_BOOKS = tuple(STORY_EVENT_REWARDS[key] for key in (
+    "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks",
+))
+# The Friend Point shop, and the limit type its monthly rows carry (1 and 2
+# are once-ever and per-event limits on other rows).
+FRIEND_POINT_SHOP = 2000
+SHOP_MONTHLY_LIMIT = 4
+
+
+def _hint_book_amounts(rows):
+    """[books, textbooks, rare books, rare textbooks] summed from (category, id, amount) rows."""
+    amounts = [0] * len(HINT_BOOKS)
+    for category, item_id, amount in rows:
+        if (category, item_id) in HINT_BOOKS:
+            amounts[HINT_BOOKS.index((category, item_id))] += amount
+    return amounts
+
+
+def _steps(source, dated):
+    """[(start, amounts)] in date order as the file's entries: one per CHANGE.
+    Nothing is written for the time before the first books."""
+    steps, last = [], [0] * len(HINT_BOOKS)
+    for start, amounts in dated:
+        if amounts != last:
+            steps.append({"source": source, "start": start.isoformat(), "amounts": amounts})
+            last = amounts
+    return steps
+
+
+def _shop_steps(conn):
+    """The monthly Friend Point shop: what it sells in a month, from each day that changes it."""
+    rows = [
+        (_unix(row["start_date"]), _unix(row["end_date"]),
+         (row["change_item_category"], row["change_item_id"],
+          row["change_item_num"] * row["change_item_limit_num"]))
+        for row in conn.execute(
+            "SELECT * FROM item_exchange WHERE item_exchange_top_id = ? AND change_item_limit_type = ?",
+            (FRIEND_POINT_SHOP, SHOP_MONTHLY_LIMIT),
+        )
+        if (row["change_item_category"], row["change_item_id"]) in HINT_BOOKS
+    ]
+    # A step's rows stop at 11:59:59 and the next one's begin at 12:00:00, so
+    # the amounts are read a second after an end, never at it.
+    second = datetime.timedelta(seconds=1)
+    changes = {start for start, _, _ in rows} | {end + second for _, end, _ in rows}
+    return _steps("shop", [
+        (at, _hint_book_amounts(item for start, end, item in rows if start <= at <= end))
+        for at in sorted(changes) if at < NO_END
+    ])
+
+
+def _pass_steps(conn, region):
+    """
+    The Training Pass (`training_report_pass`), per finished pass: `pass_free`
+    is what everyone gets, `pass_paid` what buying it ADDS on top. Dated by
+    the pass each amount begins with.
+    """
+    halves = {}
+    for source, column, table in (
+        ("pass_free", "normal_reward_set", "training_report_normal_reward"),
+        ("pass_paid", "special_reward_set", "training_report_special_reward"),
+    ):
+        sets = {}
+        for row in conn.execute(f"SELECT * FROM {table}"):
+            sets.setdefault(row["reward_set"], []).append(
+                (row["reward_item_category"], row["reward_item_id"], row["reward_item_num"]))
+        halves[source] = (column, sets)
+    passes = []
+    for row in conn.execute("SELECT * FROM training_report_pass"):
+        start, end = (_mission_text_instant(row[column], MISSION_TEXT_ZONE[region])
+                      for column in ("start_date", "end_date"))
+        # One with no end is the game's placeholder, not a pass that gives no
+        # books: JP's 9999 runs from the last dated pass to 2050.
+        if start and end and end < NO_END:
+            passes.append((start, row))
+    passes.sort(key=lambda entry: entry[0])
+    return [
+        step
+        for source, (column, sets) in halves.items()
+        for step in _steps(source, [
+            (start, _hint_book_amounts(sets.get(row[column], ()))) for start, row in passes
+        ])
+    ]
+
+
+def extract_hint_book_stock(conn, region):
+    """
+    The hint books that come every month whatever runs: the Friend Point
+    shop's and a Training Pass's (notes/hint-books-plan.md, PR 2). Both change
+    on a date, so there is one entry per change: `source` (`shop`, `pass_free`,
+    `pass_paid`), `start` and `amounts` in HINT_BOOKS' order. The import puts
+    both clients' entries in HintBookStock (calculatorapi/hint_book_import.py),
+    Global's as the date it happened and JP's as the one to predict from.
+    Checked by hand on 2026-12-26: 8 on JP, and Global's shop as it began.
+    """
+    steps = _shop_steps(conn) if has_table(conn, "item_exchange") else []
+    if has_table(conn, "training_report_pass"):
+        steps += _pass_steps(conn, region)
+    return steps
 
 
 def extract_race_links(conn):
@@ -1656,6 +1762,8 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
         # import's rate-up half (global's are the gachas it has run, JP's the
         # rest).
         region_only["support_gachas.json"] = extract_support_gachas(conn)
+        # Both clients: the hint books the shop and the Training Pass give.
+        region_only["hint_book_stock.json"] = extract_hint_book_stock(conn, region)
         # Both clients: the campaign table, for the mission logos (PR 10).
         if has_table(conn, "campaign_data"):
             region_only["campaigns.json"] = extract_campaigns(conn)
@@ -1692,6 +1800,7 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
             counts["story_events"] = len(region_only["story_events.json"])
         counts["free_card_events"] = len(region_only["free_card_events.json"])
         counts["support_gachas"] = len(region_only["support_gachas.json"])
+        counts["hint_book_stock"] = len(region_only["hint_book_stock.json"])
         if "campaigns.json" in region_only:
             counts["campaigns"] = len(region_only["campaigns.json"])
     else:

@@ -291,6 +291,12 @@ UNFOLD = {
                         "icon": "military_tech",
                         "link": reverse_lazy("admin:calculatorapi_leagueofheroesrank_changelist"),
                     },
+                    {
+                        # To look at: the deploy's import owns every column.
+                        "title": _("Monthly hint books"),
+                        "icon": "menu_book",
+                        "link": reverse_lazy("admin:calculatorapi_hintbookstock_changelist"),
+                    },
                 ],
             },
             {
