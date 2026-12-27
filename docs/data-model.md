@@ -1665,7 +1665,7 @@ matches from them (average, median, best).
 `models/spark.py`, CONTENT and in `_IRRELEVANT_MODELS`, no admin page. A veteran's
 `game_data` lists her sparks (the game's "factors") and each parent's and grandparent's as
 bare ids; `GET /trained-umas/<id>` names them from this table (`trained_umas.spark_names`,
-one query), and so does its batch, `GET /trained-umas/details` (one query for every veteran
+one query; an upgraded spark both before and after), and so does its batch, `GET /trained-umas/details` (one query for every veteran
 asked for, `trained_umas.name_sparks`). The primary key is the game's `factor_id`; `kind` is `stat`, `aptitude`,
 `unique`, `skill`, `race`, `scenario` or `carnival` (the game's `factor_type` 1..7), `stars`
 is 1..3 (the game's `rarity`; the export's own `level` is 0 on every spark) and `name` is
@@ -1674,6 +1674,9 @@ when missing, never deleted. Checked 2026-10-27 against the owner's export: all 
 carry exactly one stat, one aptitude and one unique spark, and every id in it and in each
 lineage is in the table. Design: `notes/collection-redesign-plan.md`. `GET /team-trials/sparks`
 serves the whole table for typing a borrowed parent's sparks (`TeamTrialsPlannedParent.sparks`).
+**An upgraded spark keeps its old id in her list**: the Agnes Tachyon event writes the new one in
+`game_data["factor_extend_array"]`, by position (1 is her, 10 and 20 her parents). Read sparks through
+`trained_umas.sparks_of` with `spark_upgrades`, never `factor_info_array` on its own.
 
 ### `GameGacha`: the game's own list of banners
 

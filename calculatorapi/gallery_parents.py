@@ -22,7 +22,7 @@ doesn't have, a spark it doesn't know), so each parent passes the same checks
 here, and what fails is LEFT OUT, never refused: a parent takes her two with her.
 """
 
-from calculatorapi import parents as parent_rules
+from calculatorapi import parents as parent_rules, trained_umas
 from calculatorapi.models import TEAM_TRIALS_TYPED_SPARKS_MAX, Spark, SparkKind, Uma
 
 # The game file's places for a lineage, and ours.
@@ -123,7 +123,9 @@ def _draft(member):
             "position": parent.position,
             "uma": parent.uma_id,
             # A linked veteran has no typed sparks: hers are in her file, or nowhere.
-            "sparks": parent.sparks if veteran is None else _factors(game),
+            "sparks": parent.sparks if veteran is None else _factors(
+                game, trained_umas.spark_upgrades(game).get(trained_umas.HERSELF)
+            ),
         })
         if game and parent.position in parent_rules.GRANDPARENTS:
             hers = {row["position"]: row for row in _lineage(veteran)}
@@ -151,6 +153,7 @@ def _lineage(veteran):
     things in a row are read: the outfit and the sparks."""
     game = _game_data(veteran)
     lineage = game.get("succession_chara_array") if game else None
+    upgrades = trained_umas.spark_upgrades(game)
     found = {}
     for row in lineage if isinstance(lineage, list) else []:
         if not isinstance(row, dict):
@@ -158,16 +161,16 @@ def _lineage(veteran):
         place, card_id = row.get("position_id"), row.get("card_id")
         if _whole(place) and _whole(card_id) and place in _FROM_FILE:
             position = _FROM_FILE[place]
-            found.setdefault(position, {"position": position, "card_id": card_id, "sparks": _factors(row)})
+            found.setdefault(position, {
+                "position": position, "card_id": card_id, "sparks": _factors(row, upgrades.get(place)),
+            })
     return list(found.values())
 
 
-def _factors(row):
-    factors = row.get("factor_info_array") if row else None
-    if not isinstance(factors, list):
-        return []
-    ids = [factor.get("factor_id") for factor in factors if isinstance(factor, dict)]
-    return [spark_id for spark_id in ids if _whole(spark_id)]
+def _factors(row, upgrades):
+    """The sparks in one row of her file as they are now, without any id the
+    database couldn't hold."""
+    return [spark_id for spark_id in trained_umas.sparks_of(row, upgrades) if _whole(spark_id)]
 
 
 def _whole(value):

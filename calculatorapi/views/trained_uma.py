@@ -29,7 +29,8 @@ GET /pvp-catalogue):
     {id, uma, label, note, speed, stamina, power, guts, wit,
      apt: {turf, dirt, short, mile, medium, long, front, pace, late, end},
      rank_score, rank_grade, source: "import" | "manual" | "lookup", import_key, missing_from_import,
-     memo, is_locked, favorite_icon, is_borrowed, trained_at, running_style, has_game_data,
+     memo, is_locked, favorite_icon, spark_upgrades, is_borrowed, trained_at, running_style,
+     has_game_data,
      skills: [{skill, level}], created_at, updated_at}
 
 `note` is the SITE's note on her, the player's own text, typed in Team Trials
@@ -40,7 +41,9 @@ import never writes `note`: an import item that sends one has it ignored.
 `is_locked` is the game's lock, which the game calls a favorite, and
 `favorite_icon` the icon the player gave that favorite: the game's asset
 number 1..15, null when she is no favorite (trained_umas._GAME_FAVORITE_ICON).
-Both are read in SQL out of game_data, so the list still defers it.
+Both are read in SQL out of game_data, so the list still defers it, as is
+`spark_upgrades`, how many rows her `factor_extend_array` has
+(trained_umas.spark_upgrades).
 
 plus, on GET /trained-umas/<id> and /trained-umas/details, `game_data` (the raw game object, or
 null; about 7 KB a veteran, so the list leaves it out) and `sparks`, the names
@@ -284,6 +287,9 @@ def serialize_veteran(veteran, with_game_data=False, named_sparks=None):
         "is_locked": veteran.game_locked,
         # The icon of the game's favorite, its asset number 1..15 or null; annotated likewise.
         "favorite_icon": veteran.game_favorite_icon,
+        # How many spark upgrades her file lists, her parents' included: the umadump
+        # watch sees by it that the game raised one since the last import.
+        "spark_upgrades": len(veteran.game_spark_upgrades) if isinstance(veteran.game_spark_upgrades, list) else 0,
         "is_borrowed": veteran.is_borrowed,
         "trained_at": veteran.trained_at,
         # The strategy she was trained on, the game's 1..4; null for a hand entry.
