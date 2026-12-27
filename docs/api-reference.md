@@ -541,6 +541,10 @@ exits it normally, so Django would otherwise commit the accepted half.
     "rare_hint_books":        35,
     "rare_hint_textbooks":    10,
     "monthly_shop_books":     true,
+    "rainbow_cleat_books":    false,
+    "gold_cleat_books":       false,
+    "silver_cleat_books":     false,
+    "club_point_books":       false,
     "club_rank":              1,
     "team_trials_rank":       1,
     "champions_meeting_rank": 1,
@@ -2934,6 +2938,10 @@ moderators clicking at once get one `200` and one `409`.
   "rare_hint_books":        0,
   "rare_hint_textbooks":    0,
   "monthly_shop_books":     true,
+  "rainbow_cleat_books":    false,
+  "gold_cleat_books":       false,
+  "silver_cleat_books":     false,
+  "club_point_books":       false,
   "club_rank":              1,
   "team_trials_rank":       1,
   "champions_meeting_rank": 1,
@@ -2959,9 +2967,10 @@ before it take nothing. Any date is accepted, future ones included, so a bad one
 the rest of the block; the client reads a future date as `null`. It is never on a community
 post, and a copy of someone else's shared plan always carries `null`.
 
-`hint_books` and its three siblings are the hint books held, and `monthly_shop_books` whether the
-monthly Friend Point shop's count toward the planner's Hint Books panel, the only thing that reads the
-five. They are never on a community post.
+`hint_books` and its three siblings are the hint books held. `monthly_shop_books` (the Friend Point
+Exchange, on by default), `rainbow_cleat_books`, `gold_cleat_books`, `silver_cleat_books` and
+`club_point_books` (off by default) say which monthly shops the player clears of hint books. The
+planner's Hint Books panel is all that reads them, and they are never on a community post.
 
 `uma_selector_ticket` / `support_selector_ticket` are **not** gacha tickets. A gacha
 ticket is worth one pull and is spent by the pull strategy; a selector takes a specific
@@ -3550,9 +3559,10 @@ Seven things to know:
 
 ### `HintBookStock` (from `hint_book_stock_data`)
 
-What the monthly shop and the Training Pass give in hint books, one row per change, in date order
-within each `source`: `shop` (a month), `pass_free` (a finished pass) and `pass_paid` (added on top
-by buying it). A row is in force from `start` until the same source's next one; before the first,
+The hint books no event pays, in date order within each `source`. **Once, at `start`:** `shop_club_once`,
+`transfer_event`, `monies_shop`, `outing`, `daily_race`. **One row per change:** `shop`, `shop_rainbow`,
+`shop_gold`, `shop_silver`, `shop_club` (a month), `transfers` (a week), `pass_free` (a finished pass) and
+`pass_paid` (added on top by buying it). Such a row is in force from `start` until the same source's next one; before the first,
 that source gives none. `start` may be a prediction, and is null on a paid step that is there from the
 pass's launch. → `data-model.md` ("`HintBookStock`")
 

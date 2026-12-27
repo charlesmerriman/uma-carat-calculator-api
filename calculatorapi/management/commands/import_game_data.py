@@ -70,9 +70,10 @@ WHAT IT WRITES, and what it leaves alone:
                missing, its game columns overwritten, and tied to the site's
                banner while an editor hasn't tied it (calculatorapi/gacha_import.py)
 
-  HintBookStock  what the monthly shop and the Training Pass give in hint
-               books, one row per change, a mirror of the two files: rows are
-               created, updated AND removed (calculatorapi/hint_book_import.py)
+  HintBookStock  the hint books no event pays (the monthly shops, the Training
+               Pass, the weekly transfers, a few one-offs), one row per change,
+               a mirror of the two files: rows are created, updated AND
+               removed (calculatorapi/hint_book_import.py)
 
   Skill        every column the game owns: name, description, rarity, group,
                tier, icon, cost, conditions, effects, and `availability`
@@ -230,7 +231,7 @@ def load_snapshot(directory):
     # Support gachas (each one's SR and R rate-ups) arrived 2026-11-27.
     # The campaign table (the mission logos' ids) arrived 2026-12-02.
     # The game's own banner list (the pull history) arrived 2026-12-26.
-    # The monthly hint books of the shop and the pass arrived 2026-12-27.
+    # The hint books outside events arrived 2026-12-27.
     for name in ("support_events", "skill_text_ahead", "sparks", "objectives", "support_effects",
                  "story_events", "free_card_events", "support_gachas", "campaigns", "gachas",
                  "hint_book_stock"):

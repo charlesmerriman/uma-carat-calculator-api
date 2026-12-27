@@ -30,6 +30,118 @@
   ]
  },
  {
+  "source": "shop_rainbow",
+  "start": "2023-09-01T03:00:00+00:00",
+  "amounts": [
+   16,
+   8,
+   8,
+   4
+  ]
+ },
+ {
+  "source": "shop_rainbow",
+  "start": "2024-09-01T03:00:00+00:00",
+  "amounts": [
+   16,
+   8,
+   16,
+   8
+  ]
+ },
+ {
+  "source": "shop_gold",
+  "start": "2023-03-01T03:00:00+00:00",
+  "amounts": [
+   0,
+   2,
+   0,
+   0
+  ]
+ },
+ {
+  "source": "shop_gold",
+  "start": "2023-09-01T03:00:00+00:00",
+  "amounts": [
+   16,
+   8,
+   8,
+   4
+  ]
+ },
+ {
+  "source": "shop_gold",
+  "start": "2024-09-01T03:00:00+00:00",
+  "amounts": [
+   16,
+   8,
+   16,
+   8
+  ]
+ },
+ {
+  "source": "shop_silver",
+  "start": "2023-03-01T03:00:00+00:00",
+  "amounts": [
+   5,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "source": "shop_silver",
+  "start": "2023-09-01T03:00:00+00:00",
+  "amounts": [
+   16,
+   8,
+   8,
+   4
+  ]
+ },
+ {
+  "source": "shop_silver",
+  "start": "2024-09-01T03:00:00+00:00",
+  "amounts": [
+   16,
+   8,
+   16,
+   8
+  ]
+ },
+ {
+  "source": "shop_club",
+  "start": "2024-10-01T03:00:00+00:00",
+  "amounts": [
+   16,
+   8,
+   16,
+   8
+  ]
+ },
+ {
+  "source": "shop_club_once",
+  "id": 8000,
+  "start": "2024-08-24T03:00:00+00:00",
+  "amounts": [
+   16,
+   8,
+   16,
+   8
+  ]
+ },
+ {
+  "source": "monies_shop",
+  "id": 1002,
+  "start": "2025-10-06T15:00:00+00:00",
+  "amounts": [
+   32,
+   16,
+   32,
+   16
+  ]
+ },
+ {
   "source": "pass_free",
   "start": "2024-08-23T03:00:00+00:00",
   "amounts": [
@@ -77,6 +189,121 @@
    17,
    11,
    14
+  ]
+ },
+ {
+  "source": "transfers",
+  "start": "2023-08-24T03:00:00+00:00",
+  "amounts": [
+   1,
+   1,
+   1,
+   1
+  ],
+  "limited_types": [
+   2,
+   2,
+   1,
+   1
+  ]
+ },
+ {
+  "source": "transfer_event",
+  "id": 13,
+  "start": "2022-07-20T03:00:00+00:00",
+  "amounts": [
+   4,
+   2,
+   2,
+   2
+  ]
+ },
+ {
+  "source": "transfer_event",
+  "id": 20,
+  "start": "2023-02-24T03:00:00+00:00",
+  "amounts": [
+   4,
+   2,
+   2,
+   2
+  ]
+ },
+ {
+  "source": "transfer_event",
+  "id": 26,
+  "start": "2023-10-30T03:00:00+00:00",
+  "amounts": [
+   15,
+   9,
+   9,
+   3
+  ]
+ },
+ {
+  "source": "outing",
+  "id": 226,
+  "start": "2022-10-19T03:00:00+00:00",
+  "amounts": [
+   1,
+   1,
+   1,
+   0
+  ]
+ },
+ {
+  "source": "outing",
+  "id": 279,
+  "start": "2023-01-20T03:00:00+00:00",
+  "amounts": [
+   1,
+   1,
+   1,
+   0
+  ]
+ },
+ {
+  "source": "outing",
+  "id": 333,
+  "start": "2023-04-28T03:00:00+00:00",
+  "amounts": [
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "source": "outing",
+  "id": 370,
+  "start": "2023-08-14T03:00:00+00:00",
+  "amounts": [
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "source": "outing",
+  "id": 663,
+  "start": "2024-08-24T03:00:00+00:00",
+  "amounts": [
+   1,
+   1,
+   1,
+   1
+  ]
+ },
+ {
+  "source": "daily_race",
+  "id": 4,
+  "start": "2025-10-06T15:00:00+00:00",
+  "amounts": [
+   4,
+   4,
+   4,
+   4
   ]
  }
 ]

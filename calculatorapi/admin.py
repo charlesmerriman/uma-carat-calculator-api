@@ -742,11 +742,12 @@ class GameGachaAdmin(ModelAdmin):
 
 @admin.register(HintBookStock)
 class HintBookStockAdmin(ModelAdmin):
-    """What the Friend Point shop and the Training Pass give a month in hint
-    books, from each day it changes. Read-only: the deploy's import owns every
-    column and would undo an edit (hint_book_import.py)."""
+    """The hint books no event pays: the monthly shops', the Training Pass's, the
+    weekly transfers' (from each day they change) and the one-offs'. Read-only:
+    the deploy's import owns every column and would undo an edit
+    (hint_book_import.py)."""
 
-    list_display = ("source", *HINT_BOOK_FIELDS, "jp_start_at", "global_start_at")
+    list_display = ("source", "game_id", *HINT_BOOK_FIELDS, "jp_start_at", "global_start_at")
     list_filter = ("source",)
 
     def has_add_permission(self, request):
@@ -1896,6 +1897,7 @@ CALCULATOR_STATS_FIELDS = (
     "uma_selector_ticket", "support_selector_ticket",
     "ssr_crystals", "sr_crystals", "ssr_shards", "sr_shards",
     "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
+    "rainbow_cleat_books", "gold_cleat_books", "silver_cleat_books", "club_point_books",
 )
 
 

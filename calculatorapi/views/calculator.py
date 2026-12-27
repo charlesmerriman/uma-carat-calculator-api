@@ -725,7 +725,7 @@ class CalculatorViewSet(ViewSet):
             "calculation_constants": CalculationConstantsSerializer(
                 CalculationConstants.load()
             ).data,
-            # The hint books the monthly shop and the Training Pass give, from
+            # The hint books no event pays (shops, Training Pass, transfers), from
             # each day the amounts change. The events' are on the ledger's rows.
             "hint_book_stock_data": stock_payload(),
             "user_stats_data": None,
