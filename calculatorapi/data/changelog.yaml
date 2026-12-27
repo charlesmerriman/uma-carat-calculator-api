@@ -32,6 +32,48 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: pull-history-hint-books-and-compare
+  date: 2026-12-27
+  title: "Your pull history, hint books and comparing support cards"
+  version: "v3.1"
+  changes:
+    - added: "Introducing the Pulls tab in your Collection. The game forgets your pulls after about a week. This won't."
+    - added: "Write down what you spent and what you got on any banner since launch, paid banners, tickets and selectors included. Umadump's gacha history can fill it in, and the folder watch saves new pulls as you make them. See them as tiles or full-width rows, download them as a spreadsheet, or press Record pulls on a banner in your plan that has ended."
+    - added: "Hoarding hint books? The Calculator now counts them, on a switch with Uncap Crystals. Pick an uma to save for, type in what you have, and see how many you can spend today."
+    - added: "Compare up to five support cards side by side in the Encyclopedia, at any limit break, with the unique effect on or off. Every card's page has a Compare button, and every comparison has its own link."
+    - added: "Set the date your balances are from. The Calculator adds what you've earned since, lets you plan banners that ended in between, and uses the Champions Meeting results you logged."
+    - added: "Press Simulate in a banner's odds to try your luck on the pulls you planned. No carats were harmed."
+    - added: "An uma banner's odds say by which pull half the players have her."
+    - added: "The carat forecast can show your tickets, mark anniversaries, PvP events and new scenarios, and zoom in on a long plan. Tick Day by day and pick a day to see what it pays."
+    - added: "Tap a banner's carats to see where the number comes from."
+    - added: "Each banner can count what you'll have at its start, at its end, or when its free pulls run out."
+    - added: "Notes on your banners and campaigns can be bold, italic or red. Name a skill or an uma in one and it opens her details, on plans you post too."
+    - added: "Plan the parents and grandparents of each uma on My team, and see the letters she would start with. You can show them when you post a team."
+    - added: "Two teams for the same event? Compare teams on My team shows which cards differ and which recommended skills each one gets."
+    - added: "CM Runs shows the carats each ticket and day earned, and lets you say you missed the Finals. The Timeline shows what each Champions Meeting paid you."
+    - added: "Edit a plan you posted right from the Pull Plan Library. Its banners only change if you ask."
+    - added: "Point at a PvP guide's course map to see the distance and what's there. On a phone, tap the strip."
+    - added: "Make videos or stream? You can ask for a Content Creator label and put your YouTube or Twitch link on your profile card. The FAQ says how."
+    - added: "Early access can add a veteran to the Collection by her Partner ID. Type the 9 digits, and her stats, aptitudes and skills come straight from the game."
+    - added: "Somebody asked what all those careers cost in carats. Early access can turn on Careers in Projection settings and find out."
+    - changed: "Banners that are over no longer take carats from later ones. If your plan still has some, the banners after them will show more carats than before."
+    - changed: "Pull plans can say how much their author spends in a year, and you can filter by it. It replaces F2P, Minnow, Dolphin, Orca and Whale. Already posted a plan? Add yours with Edit."
+    - changed: "Plans and teams with more written in them sit a little higher in the list. Copying someone else's notes doesn't count."
+    - changed: "The course map opens with the track and the strip together. Real shape draws the course as one loop, the way it is in real life, with a button for each lap. The switch for it is on the map now."
+    - changed: "Skills on this course finds every skill, and says when one can't fire there."
+    - changed: "Guide rankings go by the stars the guides give. Open an uma to see hers at each event."
+    - changed: "Parents and grandparents can show every spark, white ones included. Group races folds the race sparks into one."
+    - changed: "Clicking a comment in your notifications takes you straight to it."
+    - changed: "The Privacy Policy covers what you can now save and share."
+    - fixed: "Signing in with Discord on a phone works when the Discord app opens a new tab."
+    - fixed: "Rewards show on the day they're paid in the carat forecast. They used to show up a day late."
+    - fixed: "Odds for a featured SR or R card count the guaranteed SR in a ten-pull paid with carats."
+    - fixed: "The course map's labels cover much less of the track on tablets and phones."
+    - fixed: "Updating a posted plan keeps showing what it already showed, like your notes."
+    - fixed: "In Team Trials, an uma's own unique is always first in her Skills fired list."
+    - fixed: "Long team and uma names fit on phones."
+    - fixed: "Henry yelled. The nameless thing from last time has been taken down. One thin strip of it survived, so nobody tell him."
+
 - key: merry-christmas-team-trials
   date: 2026-12-24
   title: "Merry Christmas! Team Trials is open to everyone"
