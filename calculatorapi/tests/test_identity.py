@@ -80,6 +80,13 @@ class IdentityBoundaryTests(CalculatorTestCase):
         should have to argue with this test to do it."""
         self.assertEqual(oauth.Identity._fields, ("subject_id",))
 
+    def test_no_provider_is_asked_for_more_than_an_id(self):
+        """A display name and a content creator's channel are typed by the
+        person, so neither is ever a reason to widen one of these."""
+        self.assertEqual(
+            {name: oauth.get_config(name)["scope"] for name in ("google", "discord", "patreon")},
+            {"google": "openid", "discord": "identify", "patreon": "identity"})
+
     # Google ──────────────────────────────────────────────────────────────────
 
     def test_google_scope_is_openid_alone(self):
