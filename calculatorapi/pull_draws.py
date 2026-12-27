@@ -9,9 +9,7 @@ account collects thousands:
 
 `time` is a UTC second (epoch), `count` how many cards came out, `kind` an index
 into COUNTS, `carats` what it cost (0 for a free one or a ticket) and `cards`
-the game ids worth keeping, one entry per copy. The carats aren't shown
-anywhere yet: the page works them out from the banner's prices, as it does for
-a typed record.
+the game ids worth keeping, one entry per copy.
 
 THE SAME DRAW TWICE. On one banner, two draws are the same one when the second
 and the number of cards agree. The game's own id for a draw can't say: umadump
@@ -57,3 +55,8 @@ def tally(draws):
         counts[COUNTS[draw[KIND]]] += draw[COUNT]
         pulled.update(draw[CARDS])
     return counts, dict(pulled)
+
+
+def carats(draws):
+    """What they cost, as the game charged it: right for a pull at a price of its own too."""
+    return sum(draw[CARATS] for draw in draws)
