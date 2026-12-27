@@ -1723,6 +1723,17 @@ source's next one. Eight rows: three for the shop, two and three for the pass.
 - **Both targets are `PROTECT`**: an editor can't delete a selector, or its campaign, that somebody has a
   record on (the admin and Admin mode say so). Removing or merging a site banner only blanks
   `GameGacha`'s link.
+- **`source` is `hand` or `file`, and the two never add up.** A `file` record came from umadump's gacha
+  history (`POST /pull-records/import`): its `draws` (`[time, count, kind, carats, [cards]]`, up to 2,000,
+  `pull_draws.py`) are kept, and its counts and pulled copies are what they come to. An import only adds.
+  A draw is the same one when banner, second and number of cards agree, so a file read twice, or an older
+  one, changes nothing. An import leaves a `hand` record alone unless the player chose the file's.
+  - Typing over a `file` record makes it `hand`; its draws stay. Changing only `exchanged` doesn't, and
+    `exchanged` survives every import: no file has it.
+  - Read `pull_records.source_of(record)`, never the column: a server on the release before could type over
+    a `file` record and leave the column as it was. Both columns have a database default for its new rows.
+  - Known limit: when umadump later moves a draw's time (its own clock repair), it counts twice. Removing
+    the record and importing again fixes it.
 - Deleted with the account. Design: `notes/pull-history-plan.md`.
 
 ### `OwnedUma` / `OwnedSupportCard`: what a player owns

@@ -269,6 +269,11 @@ names** (the owner's choice, 2026-12-26), so it never promises that only the own
 Nothing counts them today; a feature that does publishes figures only, never a row or an account.
 A person can remove one record, start over, or delete the account, and there is no other copy.
 
+A record filled from umadump's gacha history also keeps each draw: when, how many cards, what it cost and
+the cards worth keeping. The page reads the file in the browser and sends those numbers alone. **The game
+account id is in the file's folder name and never reaches the API**: the import route refuses a body with
+any key it doesn't know.
+
 ### A campaign note is shown to nobody but its author, unless they post it
 
 `UserCampaignNote.note`, the text a player writes on a campaign (Selectors page), is sent

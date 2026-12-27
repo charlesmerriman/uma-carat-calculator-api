@@ -177,6 +177,8 @@ Table calculatorapi_pullrecord as PullRecord {
   free_pulls smallint [not null, check: `"free_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
   ticket_pulls smallint [not null, check: `"ticket_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
   cards jsonb [not null, note: 'Django default: []. [{card (a game id), pulled, exchanged}].']
+  source varchar(4) [not null, default: 'hand', note: 'hand (typed) or file (umadump gacha history).']
+  draws jsonb [not null, default: `'[]'`, note: 'The draws a file record is made of: [[time, count, kind, carats, [cards]]].']
   updated_at "timestamp with time zone" [not null, note: 'Django auto_now.']
 
   indexes {

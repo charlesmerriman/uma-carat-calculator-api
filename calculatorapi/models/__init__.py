@@ -60,7 +60,9 @@ from .anniversary_event_banner import AnniversaryEventBanner
 from .anniversary_event_product import AnniversaryEventProduct
 from .user_planned_purchase import UserPlannedPurchase
 from .user_campaign_note import UserCampaignNote
-from .pull_record import PULL_CARD_COPIES_MAX, PULL_COUNT_MAX, PULL_RECORD_CARDS_MAX, PullRecord
+from .pull_record import (
+    PULL_CARD_COPIES_MAX, PULL_COUNT_MAX, PULL_RECORD_CARDS_MAX, PULL_RECORD_DRAWS_MAX, PullRecord, PullRecordSource,
+)
 from .user_step_up_selection import UserStepUpSelection, SELECTION_SLOTS
 from .site_visit import (
     DailyVisit,
