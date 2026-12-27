@@ -1841,7 +1841,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   (a teammate, 2026-10-26; until `0123` a team change cleared them). The post reads "Edited" once
   `content_updated_at` passes `published_at`, and the ranking ages it from `published_at`, so
   a re-post is never a bump. A hidden post stays hidden when re-posted.
-- **`GalleryPost.written_words`** (`0215`, filled for the posts already up by `0216`;
+- **`GalleryPost.written_words`** (`0216`, filled for the posts already up by `0217`;
   `notes/long-posts-boost-plan.md`): how many DIFFERENT words a team's or plan's author wrote where
   readers can see it (the long text, and a plan's posted notes; never the title or a team's
   caption). `post_text.py` counts, with a table of what filler comes to; a formatting mark is no

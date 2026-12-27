@@ -1,5 +1,5 @@
 """How much is written in every team and plan post already up (`written_words`,
-the column `0215` adds).
+the column `0216` adds).
 
 A fill: it sets only empty values, in batches, and creates and deletes nothing.
 A second run changes nothing, and an empty database is left alone.
@@ -77,7 +77,7 @@ def fill(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("calculatorapi", "0215_gallery_post_written_words"),
+        ("calculatorapi", "0216_gallery_post_written_words"),
     ]
 
     operations = [
