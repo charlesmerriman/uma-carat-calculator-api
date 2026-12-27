@@ -39,6 +39,7 @@ from django.shortcuts import render
 
 from calculatorapi import plan_preview, plans
 from calculatorapi.models import Plan
+from calculatorapi.note_marks import plain_note
 from calculatorapi.share_card import HEIGHT, WIDTH
 from calculatorapi.views.gallery import GalleryThrottle
 from calculatorapi.views.gallery_share import IMMUTABLE, SITE_DESCRIPTION, SITE_NAME
@@ -91,10 +92,10 @@ def _banner_names(rows):
 
 
 def _notes(rows):
-    """The plan's notes in planner order, each on one line, joined and cut
-    at a word to NOTES_MAX_CHARS. Empty unless the caller checked
-    share_notes."""
-    notes = [" ".join(row.note.split()) for row in rows if row.note.strip()]
+    """The plan's notes in planner order, each on one line and without its
+    marks (a preview is plain text), joined and cut at a word to
+    NOTES_MAX_CHARS. Empty unless the caller checked share_notes."""
+    notes = [" ".join(plain_note(row.note).split()) for row in rows if row.note.strip()]
     text = "; ".join(notes)
     if len(text) <= NOTES_MAX_CHARS:
         return text

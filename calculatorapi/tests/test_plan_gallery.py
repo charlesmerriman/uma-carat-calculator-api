@@ -19,6 +19,7 @@ from rest_framework.test import APIClient
 
 from calculatorapi import gallery, gallery_moderation, moderation_cards, plan_gallery, plans
 from calculatorapi.models import (
+    BlockedTerm,
     PLAN_CAP,
     GalleryPost,
     GalleryPostVisibility,
@@ -182,6 +183,16 @@ class SnapshotTests(PlanGalleryFixture):
                 self.assertEqual(refused.exception.field, "notes")
                 # Unticked, the same plan posts.
                 self.publish(user, plan)
+
+    def test_marks_inside_a_word_do_not_hide_it_from_the_filter(self):
+        BlockedTerm.objects.create(term="wretch")
+        user = self.member()
+        for note in ("a wretch", "a [[wre]]tch", "a **wret**ch", "a ==wre==tch", "a ***wre***tch"):
+            with self.subTest(note=note), self.assertRaises(gallery.GalleryRefused):
+                self.publish(user, self.plan(user, notes={0: note}, name=note), include_notes=True)
+        # What is posted is the note as typed, marks and all.
+        post = self.publish(user, self.plan(user, notes={0: "**Take** one"}, name="Fine"), include_notes=True)
+        self.assertEqual(post.plan_snapshot["rows"][0]["note"], "**Take** one")
 
     def test_nothing_to_post(self):
         user = self.member()
