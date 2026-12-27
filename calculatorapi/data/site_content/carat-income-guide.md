@@ -121,7 +121,7 @@ come are counted. The days already paid are in the balance you typed in.
 ### Misc Earnings *(your toggle, on by default)*
 
 A flat **90 carats a day** standing in for all the small stuff the calculator doesn't
-model individually: gifts, career mode clears, odd bits of Team Trials, and so on.
+model individually: gifts, odd bits of Team Trials, and so on.
 
 It doesn't start straight away. Nothing is credited for the first **30 days**, and
 the drip begins on day 31. After that every extra day in your plan is worth another
@@ -328,8 +328,8 @@ The calculator is a projection, not a promise. The main sources of difference:
 - **Your starting balance is whatever you typed.** Nothing is read from the game. If
   it's stale, everything downstream is off by the same amount.
 - **Misc Earnings is a flat approximation.** The per-day figure (90 a day at the time of
-  writing, and admin-editable) is a reasonable average, not your actual gifts and career
-  clears.
+  writing, and admin-editable) is a reasonable average, not your actual gifts and
+  Team Trials rewards.
 - **Rank income assumes you hold your rank.** Get promoted, or slip, and reality
   diverges from the plan.
 - **Future dates for unannounced banners are predictions**, based on the Japanese
