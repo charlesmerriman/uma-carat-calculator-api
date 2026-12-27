@@ -206,13 +206,15 @@ class SummaryRouteTests(CalculatorTestCase):
         row.pulls_already_made = 17
         row.free_pulls_left = 50
         row.daily_pulls_to_use = 18
+        row.count_to = "start"
         row.save()
         _share(self.plan)
         shown = self._get().data["rows"][0]
         self.assertNotIn("pulls_already_made", shown)
         self.assertNotIn("free_pulls_left", shown)
-        # The daily limit is a choice, so it does show.
+        # The daily limit and the date counted to are choices, so they do show.
         self.assertEqual(shown["daily_pulls_to_use"], 18)
+        self.assertEqual(shown["count_to"], "start")
 
     def test_a_step_up_row_counts_steps_not_pulls(self):
         """number_of_pulls carries STEPS on a step-up row; the totals keep them apart."""
@@ -318,7 +320,7 @@ class GuestCopyTests(CalculatorTestCase):
             set(row),
             {"number_of_pulls", "reserved_copies", "primary_card", "second_card",
              "primary_target", "tickets_to_use", "paid_carat_use",
-             "daily_pulls_to_use", "excluded_from_projection",
+             "daily_pulls_to_use", "count_to", "excluded_from_projection",
              "banner_uma", "banner_support", "banner_step_up"},
         )
         # Never the sharer's own pull history or free pulls.
@@ -403,6 +405,16 @@ class GuestCopyTests(CalculatorTestCase):
         self.assertEqual(
             [row["quantity"] for row in res.data["user_planned_purchase_data"]], [4]
         )
+
+    def test_the_sharers_balance_date_stays_theirs(self):
+        self.sharer.balances_at = timezone.now()
+        self.sharer.save()
+        _share(self.plan, share_stats=True)
+
+        stats = self._copy(include_stats=True).data["user_stats_data"]
+
+        self.assertEqual(stats["current_carat"], 4321)
+        self.assertIsNone(stats["balances_at"])
 
     def test_a_guest_copy_is_counted_without_touching_the_plan(self):
         _share(self.plan)
@@ -512,6 +524,18 @@ class AccountCopyTests(CalculatorTestCase):
         self.assertEqual(res.data["user_stats_data"]["current_carat"], 100)
         # The copier's own (empty) purchases, not the sharer's.
         self.assertEqual(res.data["user_planned_purchase_data"], [])
+
+    def test_an_account_copy_leaves_the_sharers_balance_date_behind(self):
+        self.sharer.balances_at = timezone.now()
+        self.sharer.save()
+        _share(self.plan, share_stats=True)
+
+        res = self._copy()
+
+        self.assertIsNone(self._copied_plan(res).income_profile.balances_at)
+        self.assertIsNone(res.data["user_stats_data"]["balances_at"])
+        self.sharer.refresh_from_db()
+        self.assertIsNotNone(self.sharer.balances_at)
 
     def test_shared_resources_seed_a_profile_the_copier_owns(self):
         _share(self.plan, share_stats=True)

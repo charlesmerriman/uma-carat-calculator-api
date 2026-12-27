@@ -135,7 +135,8 @@ from django.core.cache import cache
 # v2 (2026-10): the value became gzip bytes instead of raw JSON.
 # v3 (2026-10-27): the value became a CachedPayload (guest gzip + signed-in head).
 # v4 (2026-12-02): `events_data` and the throughout fields left the payload.
-CACHE_KEY = "calculator_data:public:v4"
+# v5 (2026-12-27): `hint_book_stock_data` joined it.
+CACHE_KEY = "calculator_data:public:v5"
 
 # Level 6 is gzip's default. Level 9 saves another 3KB for twice the time,
 # level 1 costs 30KB more for less than half; neither moves the needle when
@@ -198,6 +199,7 @@ _IRRELEVANT_MODELS = frozenset({
     "pvpteam",
     "pvpteammember",
     "pvpteamcard",
+    "pvpteamparent",
     # Logged CM / LoH results: the CM Runs view auto-saves on every
     # dropdown change. Served by /pvp-runs, never here.
     "pvprun",
@@ -225,6 +227,8 @@ _IRRELEVANT_MODELS = frozenset({
     # by an import. Served by /roster, never here.
     "owneduma",
     "ownedsupportcard",
+    # What the player pulled on each banner. Served by /pull-records, never here.
+    "pullrecord",
     # The gallery. A vote, a view or a comment is a write on every click, so
     # the same lesson applies; none of it is on /calculator-data.
     "gallerypost",
@@ -243,6 +247,8 @@ _IRRELEVANT_MODELS = frozenset({
     # Their own endpoints; absent from /calculator-data entirely.
     # A spark is named only on a veteran's own GET (/trained-umas/<id>, /trained-umas/details).
     "spark",
+    # The game's own banner list: its own route (/game-gachas).
+    "gamegacha",
     "changelogentry",
     "changelogchange",
     # Admin mode's "Mark as fine" (site_admin/attention.py): written by an
@@ -266,8 +272,8 @@ _IRRELEVANT_MODELS = frozenset({
     "faqcategory",
     "faqitem",
     # The PvP guide's children: served by GET /pvp-guides, never here. NOT the
-    # guide itself, whose visibility feeds has_guide, guide_visibility and
-    # guide_tools_public on both race arrays (its under_construction feeds
+    # guide itself, whose visibility feeds has_guide and guide_visibility
+    # on both race arrays (its under_construction feeds
     # guide_under_construction), so changing who may read a guide must drop
     # the payload. A few rebuilds per event is fine.
     "pvpstatconfig",

@@ -353,6 +353,67 @@ class FirstReleaseTests(CalculatorTestCase):
         self.assertIsNone(extractor.first_release_dates(sqlite3.connect(":memory:")))
 
 
+class OutsideGachaTests(CalculatorTestCase):
+    def test_what_no_pool_has_ever_held(self):
+        conn = release_db()
+        conn.executescript("""
+            CREATE TABLE card_data (id INTEGER);
+            CREATE TABLE support_card_data (id INTEGER);
+            INSERT INTO card_data VALUES (100101), (100103), (106501);
+            INSERT INTO support_card_data VALUES (30028), (30105), (30019);
+        """)
+        self.assertEqual(extractor.extract_outside_gacha(conn), [30019, 30105, 100103])
+
+    def test_a_client_without_the_table_gives_none(self):
+        self.assertEqual(extractor.extract_outside_gacha(sqlite3.connect(":memory:")), [])
+
+
+class GachaExtractTests(CalculatorTestCase):
+    """gachas.json: every banner the client has run but the tutorial's."""
+
+    def setUp(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.executescript("""
+            CREATE TABLE gacha_data (id INTEGER, type INTEGER, card_type INTEGER, start_date INTEGER,
+                end_date INTEGER, only_once_flag INTEGER, cost_single INTEGER, daily_pay_cost INTEGER);
+            CREATE TABLE gacha_available (gacha_id INTEGER, card_id INTEGER, rarity INTEGER, recommend_order INTEGER);
+            CREATE TABLE text_data (category INTEGER, "index" INTEGER, text TEXT);
+            INSERT INTO gacha_data VALUES
+                (10001, 1, 1, 1609513200, 2524651140, 0, 150, 50),
+                (20001, 2, 1, 1609513200, 2524662000, 0, 0, 0),
+                (30004, 3, 1, 1750897800, 1751493599, 0, 150, 50),
+                (50016, 5, 2, 1764626400, 2524651140, 1, 150, 0),
+                (60001, 9, 2, 1764626400, 1765403999, 0, 150, 50);
+            INSERT INTO gacha_available VALUES
+                (20001, 100101, 3, 1), (20001, 100201, 3, 2),
+                (30004, 101501, 3, 1), (30004, 100101, 3, 0), (30004, 102701, 1, 2),
+                (50016, 30001, 3, 1);
+            INSERT INTO text_data VALUES (26, 30004, 'Spotlight Pretty\nDerby Scout'), (4, 30004, 'another');
+        """)
+        self.gachas = {row["id"]: row for row in extractor.extract_gachas(conn)}
+
+    def test_every_banner_but_the_tutorial_by_its_kind(self):
+        self.assertEqual({key: row["kind"] for key, row in self.gachas.items()},
+                         {20001: "ticket", 30004: "rate_up", 50016: "paid_once", 60001: "other"})
+        self.assertEqual(self.gachas[50016]["card_type"], "support")
+        self.assertTrue(self.gachas[50016]["once"])
+        self.assertEqual(self.gachas[30004]["title"], "Spotlight Pretty Derby Scout")
+
+    def test_a_date_that_is_no_real_date_is_blank(self):
+        self.assertEqual((self.gachas[20001]["start"], self.gachas[20001]["end"]), (None, None))
+        self.assertEqual(self.gachas[30004]["start"], "2025-06-26T00:30:00+00:00")
+        self.assertIsNone(self.gachas[50016]["end"])
+
+    def test_a_rate_up_is_a_marked_top_rarity_card(self):
+        self.assertEqual((self.gachas[30004]["rate_ups"], self.gachas[30004]["whole_pool"]), ([101501], False))
+        self.assertTrue(self.gachas[20001]["whole_pool"])
+        self.assertEqual((self.gachas[60001]["rate_ups"], self.gachas[60001]["whole_pool"]), ([], False))
+
+    def test_a_client_without_the_tables_gives_none(self):
+        self.assertEqual(extractor.extract_gachas(sqlite3.connect(":memory:")), [])
+
+
 class RaceDressTests(CalculatorTestCase):
     """cards.json's race_dress_id, which the trained-icon linker joins on."""
 

@@ -32,6 +32,8 @@ CONTENT_MODELS = (
     "ChampionsMeetingRankReward",
     "LeagueOfHeroesRankReward",
     "CalculationConstants",
+    # The monthly hint books of the shop and the Training Pass.
+    "HintBookStock",
     # Characters, cards and skills
     "Uma",
     "SupportCard",
@@ -50,6 +52,8 @@ CONTENT_MODELS = (
     "BannerStepUp",
     "UmasOnUmaBanner",
     "SupportsOnSupportBanner",
+    # The game's own banner list, tied to the two above.
+    "GameGacha",
     # Before the events, which point at it (models/race_course.py).
     "RaceCourse",
     "ChampionsMeeting",
@@ -103,6 +107,7 @@ PRIVATE_MODELS = (
     "PvpTeam",
     "PvpTeamMember",
     "PvpTeamCard",
+    "PvpTeamParent",
     # A player's logged CM / LoH results (the CM Runs view).
     "PvpRun",
     "PvpRunRunner",
@@ -125,6 +130,8 @@ PRIVATE_MODELS = (
     # What the player owns (the Collection page's Umas and Support cards).
     "OwnedUma",
     "OwnedSupportCard",
+    # What the player pulled on each banner (the Collection page's Pulls).
+    "PullRecord",
     # A guide's saves name who saved them. The guide itself is content.
     "PvpGuideRevision",
     # So does a changelog entry an editor reworded.

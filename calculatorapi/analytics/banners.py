@@ -50,11 +50,7 @@ def active_rows():
     return (
         UserPlannedBanner.objects
         # Never count staff/admin test accounts.
-        .filter(user__is_staff=False)
-        # TRANSITIONAL: the isnull half goes with release 2 of multi-plan. Until
-        # `plan` is NOT NULL, a row the old code wrote during the deploy window
-        # has no plan yet (plans._adopt_planless_rows) and is still a real row.
-        .filter(Q(plan__is_active=True) | Q(plan__isnull=True))
+        .filter(plan__is_active=True, plan__user__is_staff=False)
     )
 
 
@@ -96,8 +92,8 @@ def active_people():
     """
     rows = (
         active_rows()
-        .order_by("user_id")
-        .values_list("user_id", "banner_uma_id", "banner_support_id", "banner_step_up_id",
+        .order_by("plan__user_id")
+        .values_list("plan__user_id", "banner_uma_id", "banner_support_id", "banner_step_up_id",
                      "number_of_pulls", "pulls_already_made")
         .iterator(chunk_size=STREAM_CHUNK)
     )
@@ -325,7 +321,7 @@ def step_up_popularity(timeline_dates):
             .filter(banner_step_up__isnull=False)
             .values("banner_step_up")
             .annotate(
-                planners=Count("user", distinct=True),
+                planners=Count("plan__user", distinct=True),
                 total_steps=Sum("number_of_pulls", filter=sane),
                 avg_steps=Avg("number_of_pulls", filter=sane),
                 excluded=Count("id", filter=~sane),

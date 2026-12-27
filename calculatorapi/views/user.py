@@ -5,6 +5,7 @@ from rest_framework import serializers
 from calculatorapi.models import CustomUser as User
 from calculatorapi.models import ClubRank, TeamTrialsRank, ChampionsMeetingRank, LeagueOfHeroesRank
 from calculatorapi.ledger import KIND_CHAMPIONS_MEETING, KIND_LEAGUE_OF_HEROES
+from calculatorapi.save_only import save_only
 
 # The keys GameStats.skipped_race_events accepts: the ledger's race row kinds,
 # so the client can match a skip to a ledger row without translating names.
@@ -39,13 +40,15 @@ class GameStatsSerializer(serializers.ModelSerializer):
     class Meta:
         fields = [
             "current_carat", "current_paid_carat", "uma_ticket", "support_ticket",
-            "uma_selector_ticket", "support_selector_ticket",
+            "uma_selector_ticket", "support_selector_ticket", "balances_at",
             "daily_carat", "training_pass", "misc_earnings", "custom_misc_earnings_monthly",
             "monthly_shop_tickets", "shop_uma_tickets_bought", "shop_support_tickets_bought",
             "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
             "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
             "include_purchases_in_projection", "webstore_bonus",
+            "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_career", "reroll_pack",
             "sr_shards", "sr_crystals", "ssr_shards", "ssr_crystals",
+            "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
             "club_rank", "team_trials_rank", "champions_meeting_rank", "league_of_heroes_rank",
             "skipped_race_events",
         ]
@@ -93,6 +96,10 @@ class UserStatsSerializer(GameStatsSerializer):
 
     class Meta(GameStatsSerializer.Meta):
         model = User
+
+    def update(self, instance, validated_data):
+        """The stats alone: this row also holds what staff set."""
+        return save_only(instance, validated_data)
 
 
 # Public sign-up was removed when ordinary accounts moved to Google/Discord

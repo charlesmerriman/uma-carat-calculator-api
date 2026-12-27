@@ -11,6 +11,7 @@ up somewhere:
 
     * all three supporter looks (ssr, sr, rose), a supporter who turned the
       badge off, and a lapsed supporter who shows as a free account
+    * two content creators, one with a pledge and one without
     * Hot, Top and New in three different orders
     * a reply by the post's author ("Author"), an edited comment, a deleted
       comment with replies ("[deleted]"), a comment hidden by three reports (an
@@ -98,6 +99,9 @@ CAST = (
 )
 # Who also posts on the event before, with how many votes.
 PREVIOUS_EVENT_POSTS = (("CarrotRun", 3), ("TurfTactician", 2), ("BlueRibbon", 1))
+
+# Content creators: one who also pledges (both pills show) and one who doesn't.
+CREATORS = ("TurfTactician", "NightRacer")
 
 CAPTIONS = (
     "Runaway blocker and two pace, holds up on the long straight",
@@ -308,6 +312,7 @@ class Seeder:  # pylint: disable=too-few-public-methods
             last_name="",
             display_name=name,
             show_supporter_badge=badge,
+            content_creator=name in CREATORS,
         )
         user.set_unusable_password()
         try:

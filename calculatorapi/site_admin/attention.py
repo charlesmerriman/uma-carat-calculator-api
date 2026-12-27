@@ -56,6 +56,7 @@ from ..models import (
     SupportCard,
     Uma,
 )
+from ..models.story_event import HINT_BOOK_FIELDS
 from ..game_data_sources import name_matches
 from . import game_files, registry
 
@@ -182,6 +183,7 @@ def _free_card_events_without_picture(_context):
 
 EVENT_REWARD_FIELDS = (
     "carat_amount", "uma_ticket_amount", "support_ticket_amount", "ssr_shard_amount", "sr_shard_amount",
+    *HINT_BOOK_FIELDS,
 )
 
 

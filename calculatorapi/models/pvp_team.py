@@ -43,6 +43,10 @@ from .pvp_guide import PvpStyle
 from .support_card import SupportCard
 from .uma import Uma
 
+# Where a parent stands: the uma's two parents, then parent 1's own two and
+# parent 2's own two (parents.GRANDPARENTS).
+PVP_PARENT_POSITIONS = (1, 2, 11, 12, 21, 22)
+
 # The most teams one account may hold for ONE event. Checked on creation only,
 # like PLAN_CAP: it never refuses a save to a team that exists, so lowering it
 # later strands nobody's work.
@@ -206,3 +210,34 @@ class PvpTeamCard(models.Model):
 
     def __str__(self):
         return f"{self.slot}: {self.support_card}"
+
+
+class PvpTeamParent(models.Model):
+    """One of a member's planned parents or grandparents
+    (notes/pvp-parents-plan.md): an outfit, and either the player's veteran of
+    it (a LINK, SET_NULL: deleting her leaves the outfit standing) or the
+    sparks the player typed for her. TeamTrialsPlannedParent's shape, plus the
+    four grandparents' places. What a family may be: parents.check_families.
+
+    A member with a linked veteran keeps the parents planned for her: the page
+    shows the veteran's real ones until she is unlinked.
+    """
+
+    member = models.ForeignKey(PvpTeamMember, on_delete=models.CASCADE, related_name="parents")
+    position = models.PositiveSmallIntegerField(choices=[(place, str(place)) for place in PVP_PARENT_POSITIONS])
+    uma = models.ForeignKey(Uma, on_delete=models.CASCADE, related_name="+")
+    trained_uma = models.ForeignKey("TrainedUma", on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    # The game's factor ids (Spark's primary keys), empty on a linked veteran.
+    sparks = models.JSONField(default=list, db_default=[], blank=True)
+
+    class Meta:
+        ordering = ("position",)
+        constraints = [
+            models.UniqueConstraint(fields=["member", "position"], name="unique_pvp_team_parent"),
+            models.CheckConstraint(
+                condition=Q(position__in=PVP_PARENT_POSITIONS), name="pvp_team_parent_position_known"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.member_id} parent {self.position}: {self.uma_id}"

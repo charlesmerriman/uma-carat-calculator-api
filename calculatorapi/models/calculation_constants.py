@@ -31,8 +31,48 @@ worker would not invalidate a local cache held by the others, and the site would
 serve two different sets of constants depending on which worker answered.
 """
 
+from functools import partial
+
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.db import models
+from django.utils.deconstruct import deconstructible
+
+
+@deconstructible
+class WholeNumbers:
+    """A JSON list of exactly `count` whole numbers, 0 or more. A class and not
+    a function because the count is part of the rule, and a migration has to be
+    able to write it down (`deconstructible`, which also wants `__eq__`)."""
+
+    def __init__(self, count):
+        self.count = count
+
+    def __call__(self, value):
+        if (
+            not isinstance(value, list)
+            or len(value) != self.count
+            # A bool is an int in Python, so `true` has to be refused by name.
+            or not all(isinstance(each, int) and not isinstance(each, bool) and each >= 0 for each in value)
+        ):
+            raise ValidationError(f"Enter a list of {self.count} whole numbers, 0 or more.")
+
+    def __eq__(self, other):
+        return isinstance(other, WholeNumbers) and self.count == other.count
+
+    def __hash__(self):
+        return hash((WholeNumbers, self.count))
+
+
+def _number_list(*numbers, help_text):
+    """A short fixed table as one column, typed on the admin page as
+    [10, 15, 20, 30, 40, 50]. The default is a `partial`, so every row gets a
+    list of its own and the migration can spell it out."""
+    return models.JSONField(
+        default=partial(list, numbers),
+        validators=[WholeNumbers(len(numbers))],
+        help_text=help_text,
+    )
 
 
 class CalculationConstants(models.Model):
@@ -125,12 +165,63 @@ class CalculationConstants(models.Model):
         ),
     )
 
+    # ── Careers ──────────────────────────────────────────────────────────────
+    # What the Careers setting works a player's day out from. The days a career
+    # costs half the TP, or its races pay more, are not here: they come from
+    # the game's own files (career_periods.py).
+    career_tp = models.PositiveIntegerField(
+        default=30,
+        help_text="TP to start a career on an ordinary day.",
+    )
+    reroll_tp = models.PositiveIntegerField(
+        default=30,
+        help_text="TP a career's first spark reroll costs. A half-TP period never changes it.",
+    )
+    extra_reroll_carats = models.PositiveIntegerField(
+        default=30, db_default=30,
+        help_text="Carats each reroll after a career's first costs.",
+    )
+    tp_per_refill = models.PositiveIntegerField(
+        default=30, validators=[MinValueValidator(1)],
+        help_text="TP one refill gives.",
+    )
+    refill_carats = models.PositiveIntegerField(
+        default=10,
+        help_text="Carats one TP refill costs.",
+    )
+    career_free_tp_per_day = models.PositiveIntegerField(
+        default=144,
+        help_text=(
+            "TP a player gets back by itself each day (1 every 10 minutes), used up before any "
+            "refill is counted. 0 counts every career as paid for with carats."
+        ),
+    )
+    race_carats = models.PositiveIntegerField(
+        default=5,
+        help_text="Carats a race pays when it pays.",
+    )
+    race_carats_percent = models.PositiveIntegerField(
+        default=5, validators=[MaxValueValidator(100)],
+        help_text="How often a race pays, in percent. A career's first race never does.",
+    )
+    race_carats_daily_max = models.PositiveIntegerField(
+        default=20,
+        help_text="The most races that can pay in one day.",
+    )
+    career_max_rerolls = models.PositiveIntegerField(
+        default=1,
+        help_text=(
+            "The most spark rerolls the game allows in one career today. It goes to 3 by itself on "
+            "the day the 3.5th Anniversary, part 2 starts (career_periods.py); don't raise it for that."
+        ),
+    )
+
     # ── Login campaigns & annual gifts ───────────────────────────────────────
     misc_earnings_monthly = models.IntegerField(
         default=1800,
         validators=[MinValueValidator(0)],
         help_text=(
-            "Monthly approximation of gifts, career and Team Trials extras, "
+            "Monthly approximation of gifts and Team Trials extras (no careers), "
             "dripped daily as monthly/30. Toggled per user. "
             "The live value is 2700 (90 a day), set here in the admin; this "
             "field default is only what a fresh database starts from. For "
@@ -224,6 +315,27 @@ class CalculationConstants(models.Model):
     shards_per_crystal = models.IntegerField(
         default=20, validators=[MinValueValidator(1)],
         help_text="Shards that combine into one uncap crystal.",
+    )
+
+    # ── Hint books ───────────────────────────────────────────────────────────
+    # The game's own totals for one uma: her awakening skills and her unique's
+    # inheritance, each to hint level 5 (notes/hint-books-plan.md, "Four kinds
+    # of book"). db_default: the old code creates this row too, during a deploy.
+    hint_books_per_uma = models.IntegerField(
+        default=60, db_default=60, validators=[MinValueValidator(0)],
+        help_text="Books of Hints to max one uma's skills.",
+    )
+    hint_textbooks_per_uma = models.IntegerField(
+        default=30, db_default=30, validators=[MinValueValidator(0)],
+        help_text="Textbooks of Hints to max one uma's skills.",
+    )
+    rare_hint_books_per_uma = models.IntegerField(
+        default=48, db_default=48, validators=[MinValueValidator(0)],
+        help_text="Rare Books of Hints to max one uma's skills.",
+    )
+    rare_hint_textbooks_per_uma = models.IntegerField(
+        default=24, db_default=24, validators=[MinValueValidator(0)],
+        help_text="Rare Textbooks of Hints to max one uma's skills.",
     )
 
     # ── Step-up banners ──────────────────────────────────────────────────────
@@ -347,6 +459,20 @@ class CalculationConstants(models.Model):
         validators=[MinValueValidator(0), MaxValueValidator(1)],
         help_text="The most the R support card rate-ups can share between them (0.05 = 5%: two Rs are 2.5% each).",
     )
+    # Every ★2 / SR on a banner together, featured or not: what a ten-pull's
+    # last pull shares out. That pull is ★2 / SR or better, so ★3 / SSR keeps its
+    # 3% and the other 97% goes to this 18% in the usual proportions:
+    # one 2.25% SR is 2.25 / 18 of it, 12.125%. Not the pools above, which cap the
+    # rate-ups only. db_default because the version still running while this
+    # deploys doesn't know the column.
+    total_rate_2 = models.DecimalField(
+        max_digits=7, decimal_places=6, default="0.180000", db_default="0.180000",
+        validators=[MinValueValidator(0), MaxValueValidator(1)],
+        help_text=(
+            "Per-pull chance of any ★2 uma or SR support card, on the rate-up or not (0.18 = 18%). "
+            "Only used for a ten-pull's last pull, which is ★2 / SR or better."
+        ),
+    )
 
     # ── Global date prediction ───────────────────────────────────────────────
     prediction_factor = models.DecimalField(
@@ -400,6 +526,75 @@ class CalculationConstants(models.Model):
     loh_finals_hours = models.IntegerField(
         null=True, blank=True,
         help_text="As for Champions Meetings. Leave blank until known.",
+    )
+
+    # ── Champions Meeting ticket carats ──────────────────────────────────────
+    # What one ticket pays, by the league it was run in, the round (and in
+    # Round 2 the group) and how many of its five races were won. A ticket
+    # stopped early pays for the wins it has. Read by the client to say what a
+    # logged day earned, which its projection then counts in place of the rank
+    # rows' `day_amounts`, a typical day.
+    #
+    # A list per row of the table, not 36 columns: 36 would bury this page. Not
+    # a table of rows either, since a migration may not create content in
+    # production, and a default arrives by itself.
+    cm_carats_graded_round1 = _number_list(
+        10, 15, 20, 30, 40, 50,
+        help_text="Graded League, Round 1: carats for a ticket with 0, 1, 2, 3, 4 and 5 wins.",
+    )
+    cm_carats_graded_round2_a = _number_list(
+        20, 30, 40, 50, 75, 150,
+        help_text="Graded League, Round 2, Group A: carats for 0 to 5 wins.",
+    )
+    cm_carats_graded_round2_b = _number_list(
+        15, 20, 30, 40, 50, 100,
+        help_text="Graded League, Round 2, Group B: carats for 0 to 5 wins.",
+    )
+    cm_carats_open_round1 = _number_list(
+        5, 10, 15, 20, 25, 30,
+        help_text="Open League, Round 1: carats for 0 to 5 wins.",
+    )
+    cm_carats_open_round2_a = _number_list(
+        15, 20, 30, 40, 50, 100,
+        help_text="Open League, Round 2, Group A: carats for 0 to 5 wins.",
+    )
+    cm_carats_open_round2_b = _number_list(
+        10, 15, 20, 30, 40, 50,
+        help_text="Open League, Round 2, Group B: carats for 0 to 5 wins.",
+    )
+    cm_free_tickets_a_day = models.PositiveSmallIntegerField(
+        default=3,
+        help_text="Champions Meeting tickets a day that cost nothing to use.",
+    )
+    cm_extra_ticket_carats = models.PositiveIntegerField(
+        default=30,
+        help_text="Carats each ticket used past the free ones costs.",
+    )
+
+    # The Finals of the Open League's Group B. Every other finish is a Champions
+    # Meeting rank row, with its Finals carats as the last of `day_amounts`.
+    # These three are here instead because a rank row is also a choice in the
+    # planner's finish picker, needs a typical day for Rounds 1 and 2 that
+    # nobody has given for them, and would have to be created in production.
+    cm_finals_open_b_carats = _number_list(
+        700, 600, 500,
+        help_text="Open League, Group B Finals: carats for 1st, 2nd and 3rd.",
+    )
+    cm_finals_open_b_later_carats = _number_list(
+        1200, 1050, 900,
+        help_text="The same three from the later Champions Meeting on (the number below).",
+    )
+    cm_finals_open_b_later_from = models.PositiveIntegerField(
+        default=30,
+        help_text="The first Champions Meeting that pays the later amounts.",
+    )
+    cm_finals_open_b_uma_tickets = _number_list(
+        2, 2, 1,
+        help_text="Open League, Group B Finals: uma tickets for 1st, 2nd and 3rd.",
+    )
+    cm_finals_open_b_support_tickets = _number_list(
+        1, 0, 0,
+        help_text="Open League, Group B Finals: support tickets for 1st, 2nd and 3rd.",
     )
 
     class Meta:

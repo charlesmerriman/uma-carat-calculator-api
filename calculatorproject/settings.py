@@ -178,6 +178,12 @@ UNFOLD = {
                         "icon": "stairs",
                         "link": reverse_lazy("admin:calculatorapi_bannerstepup_changelist"),
                     },
+                    {
+                        # The game's own banner list, filled by the deploy.
+                        "title": _("Game banners"),
+                        "icon": "tag",
+                        "link": reverse_lazy("admin:calculatorapi_gamegacha_changelist"),
+                    },
                 ],
             },
             {
@@ -284,6 +290,12 @@ UNFOLD = {
                         "title": _("League of Heroes ranks"),
                         "icon": "military_tech",
                         "link": reverse_lazy("admin:calculatorapi_leagueofheroesrank_changelist"),
+                    },
+                    {
+                        # To look at: the deploy's import owns every column.
+                        "title": _("Monthly hint books"),
+                        "icon": "menu_book",
+                        "link": reverse_lazy("admin:calculatorapi_hintbookstock_changelist"),
                     },
                 ],
             },
@@ -580,6 +592,12 @@ REST_FRAMEWORK = {
         # apart, so 12 an hour at most. This is for the browser that doesn't.
         "veteran_import": "30/hour",
         "roster_import": "30/hour",
+        # Saving one banner's pulls (views/pull_record.py). Every banner since
+        # launch in one sitting is about 200.
+        "pull_record_write": "600/hour",
+        # umadump's gacha history (the same file), counted apart: the folder watch
+        # sends 12 an hour at most, and a player with years of it a few parts at once.
+        "pull_record_import": "30/hour",
         # Saving read Team Trials matches (views/team_trials.py, POST only), up to
         # 50 a request. The folder watch sends one request per match played, and a
         # match takes minutes; a first read of a 1,000 file folder is 20 requests.

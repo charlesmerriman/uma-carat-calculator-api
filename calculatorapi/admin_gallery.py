@@ -97,10 +97,11 @@ class GalleryPostAdmin(_ModerationActions, ModelAdmin):  # pylint: disable=too-m
     # post, which the list shows as "-".
     readonly_fields = (
         "public_id", "author", "kind", "visibility", "listed_at", "caption", "strategy", "published_at",
-        "content_updated_at",
+        "content_updated_at", "written_words",
         "champions_meeting", "league_of_heroes", "team_snapshot", "preview_version", "source_team",
         "winning_uma", "winning_group", "run_record",
-        "plan_snapshot", "plan_spending", "plan_sweat", "plan_strategies", "plan_sticker", "plan_range", "source_plan",
+        "plan_snapshot", "plan_yearly_spend", "plan_spending", "plan_sweat", "plan_strategies", "plan_sticker",
+        "plan_range", "source_plan",
         "guide_snapshot", "source_guide",
         "view_count", "copy_count", "is_hidden", "hidden_reason", "hidden_at",
     )

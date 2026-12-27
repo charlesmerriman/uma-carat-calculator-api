@@ -24,6 +24,10 @@ RESOURCE_FIELDS = [
     # a balance held is still a balance held.
     ("uma_selector_ticket", "Uma Selector Tickets"),
     ("support_selector_ticket", "Support Selector Tickets"),
+    ("hint_books", "Books of Hints"),
+    ("hint_textbooks", "Textbooks of Hints"),
+    ("rare_hint_books", "Rare Books of Hints"),
+    ("rare_hint_textbooks", "Rare Textbooks of Hints"),
 ]
 
 # The four income-rank FKs on CustomUser: (field name, human label).
@@ -44,6 +48,7 @@ INCOME_TOGGLES = [
     ("training_pass", "Training Pass"),
     ("misc_earnings", "Misc earnings"),
     ("monthly_shop_tickets", "Monthly shop tickets"),
+    ("monthly_shop_books", "Monthly shop books"),
     ("spend_tickets_on_banners", "Spend tickets on banners"),
     ("discounted_paid_pulls", "Discounted paid pulls"),
     ("full_price_paid_pulls", "Full-price paid pulls"),
@@ -51,6 +56,8 @@ INCOME_TOGGLES = [
     ("daily_pulls_other_support_banners", "Daily pulls on every support banner"),
     ("include_purchases_in_projection", "Campaign purchases in the projection"),
     ("webstore_bonus", "Webstore bonus"),
+    ("careers_enabled", "Careers"),
+    ("reroll_pack", "Reroll Pack"),
 ]
 
 # The two monthly shop counts: (field name, column key). NULL means "the
@@ -74,7 +81,7 @@ def toggle_default(field):
 def income_settings(engaged, engaged_users):
     """One row per income toggle, counted among ENGAGED users, in one query.
 
-    WHY ENGAGED ONLY. Five of the nine toggles start ON. Every account that
+    WHY ENGAGED ONLY. More than half of the toggles start ON. Every account that
     never opened the calculator has them on too, so "users on" over everyone
     would be mostly lurkers, and "% of engaged" could pass 100. Among engaged
     users both numbers mean something. For a toggle that starts off nothing
@@ -274,7 +281,7 @@ def resource_statistics(engaged):
     Why not in SQL: a median has no portable aggregate — Postgres has
     PERCENTILE_CONT, the SQLite the tests run on has nothing — and doing the
     mean the same way is what guarantees the two figures describe the identical
-    filtered set. The cost is materialising engaged_users x 10 ints; at the
+    filtered set. The cost is materialising engaged_users x 14 ints; at the
     current few thousand accounts that is a single query and well under a
     megabyte. If this page ever reports on a user base two or three orders of
     magnitude larger, move the mean back to a filtered Avg() and the median to a

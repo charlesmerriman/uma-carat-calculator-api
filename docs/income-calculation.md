@@ -13,6 +13,10 @@
 
 This document records the game mechanics behind every carat and ticket income source the frontend projection engine counts. Update this file whenever real game values change.
 
+**"Today" on this page** is the day the calculator is opened, unless the player set "Balances as
+of": then every schedule below counts from that date instead (`balances_at`,
+`frontend/docs/resource-projection-logic.md`, "The date the balances are from").
+
 ---
 
 ## Daily Base Income
@@ -68,8 +72,8 @@ removing banners never changes the total. Constants: `daily_carat_pack_per_day`,
 
 A flat **`misc_earnings_monthly / 30` carats per day, rounded down** (90 with the live value of 2,700),
 approximating miscellaneous earnings the projection doesn't
-model individually — gifts, Team Trials extras, and career-mode rewards. It began as the
-source sheet's "Misc Earnings" figure.
+model individually: gifts and Team Trials extras. None of it is careers, which have their own setting
+below (the team, 2026-12-27). It began as the source sheet's "Misc Earnings" figure.
 
 Gated behind the user's `misc_earnings` boolean (on `GameStats`,
 `default=True`). A player who earns more or less than the estimate can type their own
@@ -87,6 +91,69 @@ from that instant. Constants: `misc_earnings_monthly` and `misc_earnings_delay_d
 > rate (60 × 30 = 1,800), but the lump produced a 0–1,800 sawtooth against the sheet: a
 > banner's estimate jumped by 1,800 the moment its end date crossed a cycle boundary, so
 > two plans a day apart could read very differently for no real reason.
+
+---
+
+## Hint books (their own panel, never income)
+
+The four hint books are counted only by the planner's Hint Books panel, from three places: the events
+(`hint_books` on an income ledger row, paid whole at the event's start), the monthly Friend Point shop
+and the Training Pass. The last two share the clocks of the shop's tickets and the pass's carats below
+(`shopMonths`, `trainingPassMonths`), and each payout pays the `HintBookStock` step in force that day.
+They never enter the tiles, the forecast or a banner row. → `data-model.md` ("`HintBookStock`")
+
+---
+
+## Careers (daily, toggle, off by default)
+
+What a player's daily training careers spend on TP refills and win in race carats. The one source
+that can **lower** a projection. Gated behind `careers_enabled` (on `GameStats`, `default=False`), on
+the player's own `careers_per_day`, `races_per_career` and `rerolls_per_career` (all 0 at first), and
+the `reroll_pack` switch.
+
+**In early access**, so it counts only for an account whose `GET /account` says `early_access`
+(`benefits.early_access`). The website decides (`CAREERS_EARLY_ACCESS_ONLY` in its
+`hooks/useCareersAccess.ts`), because the projection is the website's. The settings are the
+account's and are kept, served and saved either way, so they are there again when access returns.
+
+One day, with the default constants:
+
+| Step | 8 careers, 12 races each, 1 reroll |
+|---|---|
+| TP for careers (`career_tp`, or the period's value) | 8 x 30 = 240 |
+| TP for each career's first reroll (`reroll_tp`, never halved) | 8 x 30 = 240 |
+| Less the free TP (`career_free_tp_per_day`) | 480 - 144 = 336 |
+| Carats spent (`refill_carats` per `tp_per_refill` TP) | 336 / 30 x 10 = 112 |
+| Races that can pay: one fewer than run in each career | 8 x 11 = 88 |
+| Races that pay on average (`race_carats_percent`, never more than `race_carats_daily_max` in a day) | 4.4 |
+| Carats won (`race_carats`, times the period's percentage) | 4.4 x 5 = 22 |
+| **The day** | **-90** |
+
+A day is a daily reset, 15:00 UTC, and the first one counted is the first after the balances are
+from. Which kind of day each reset is comes from `career_periods`
+([data-model.md](data-model.md), "Career periods"): half TP, doubled or tripled rewards, both, or
+neither. Two overlapping periods of one kind count once, and the higher reward wins.
+
+**The carats are not counted twice.** None of the misc earnings estimate above is careers, so the two
+are added as they are.
+
+`career_free_tp_per_day` is the TP that comes back by itself: 1 every 10 minutes, 144 a day, used up
+before any carat is spent. So 3 careers a day with 1 reroll each need 180 TP and buy 36 of it, 12
+carats; without the rerolls they cost nothing.
+
+`career_max_rerolls` caps the player's reroll count where it is read, not where it is saved, like
+the shop ticket caps below.
+
+**Three things change on a day of their own** (`career_periods`, entries with no end;
+[data-model.md](data-model.md), "Career periods"), for the same 8 careers of 12 races on an ordinary
+day:
+
+| From | What changes | Spent | Won | The day |
+|---|---|---|---|---|
+| today, with 1 reroll or with 3 typed (1 counts) | | 112 | 22 | -90 |
+| the 3.5th Anniversary's part 2, 3 rerolls | the second and third cost `extra_reroll_carats` each: 8 x 2 x 30 = 480 more | 592 | 22 | -570 |
+| the same day, with the Reroll Pack | no reroll costs anything: 240 - 144 = 96 TP to buy | 32 | 22 | -10 |
+| JP 2024-12-19's day, with the Daily Carat Pack too | races pay a step more | 32 | 44 | +12 |
 
 ---
 
@@ -336,6 +403,44 @@ counts the days already paid. Worked example, LoH #2-5 at Platinum 4 (390, 300, 
 500, 500, 100, 60): a banner ending after day 4 gets 390 + 300 + 600 + 1000 = 2,290 of the
 3,450, and the other 1,160 go to the next banner.
 
+---
+
+## What a logged Champions Meeting ticket paid
+
+The rank rows above are a TYPICAL day per finish. A player who logs their tickets in CM Runs is
+shown what they really earned, from the constants (`models/calculation_constants.py`, "Champions
+Meeting ticket carats"), and the client's projection counts it in place of the typical day (the web
+repo's `docs/resource-projection-logic.md`, "Logged Champions Meeting results"). **The served ledger
+knows none of this.** A teammate's table, carats per ticket by races won:
+
+| League, round | 0 | 1 | 2 | 3 | 4 | 5 | Constant |
+|---|---|---|---|---|---|---|---|
+| Graded, Round 1 | 10 | 15 | 20 | 30 | 40 | 50 | `cm_carats_graded_round1` |
+| Graded, Round 2 Group A | 20 | 30 | 40 | 50 | 75 | 150 | `cm_carats_graded_round2_a` |
+| Graded, Round 2 Group B | 15 | 20 | 30 | 40 | 50 | 100 | `cm_carats_graded_round2_b` |
+| Open, Round 1 | 5 | 10 | 15 | 20 | 25 | 30 | `cm_carats_open_round1` |
+| Open, Round 2 Group A | 15 | 20 | 30 | 40 | 50 | 100 | `cm_carats_open_round2_a` |
+| Open, Round 2 Group B | 10 | 15 | 20 | 30 | 40 | 50 | `cm_carats_open_round2_b` |
+
+- A ticket stopped early pays for the wins it has. A skipped ticket pays nothing and costs nothing.
+- Three tickets a day are free to use (`cm_free_tickets_a_day`); the fourth one USED costs 30
+  carats (`cm_extra_ticket_carats`), whichever number it has.
+- A Finals result pays its rank row's last `day_amounts` (at the row's "from #30" amounts from CM
+  30 on) and its tickets. The row is found by `finals_league` / `finals_group` / `finals_place`,
+  never by its name; the site's Open League rows are Group A.
+- **The Open League's Group B Finals have no rank row**, because a row is also a choice in the
+  planner's finish picker and needs a typical day nobody has given. They are constants:
+
+| Finish | CM 5-29 | CM 30 on | Uma tickets | Support tickets |
+|---|---|---|---|---|
+| 1st | 700 | 1,200 | 2 | 1 |
+| 2nd | 600 | 1,050 | 2 | 0 |
+| 3rd | 500 | 900 | 1 | 0 |
+
+  (`cm_finals_open_b_carats`, `cm_finals_open_b_later_carats`, `cm_finals_open_b_later_from`,
+  `cm_finals_open_b_uma_tickets`, `cm_finals_open_b_support_tickets`.)
+- CM 1 to 4 paid less. The site has no amounts for them, so it shows none.
+
 ## Event Rewards
 
 Event income comes from the event rows (`StoryEvent`, every kind), each paid on the days the
@@ -347,7 +452,9 @@ An event counts when its `in_income` tick is on and it has a resolved start
 
 - **Day 1, at the event's start:** `first_day_carats` plus the first share of the rest
   (`carat_amount - first_day_carats`), and every ticket and shard
-  (`uma_ticket_amount`, `support_ticket_amount`, `ssr_shard_amount`, `sr_shard_amount`).
+  (`uma_ticket_amount`, `support_ticket_amount`, `ssr_shard_amount`, `sr_shard_amount`). So does
+  every hint book (`hint_book_amount` and its three siblings), which only the planner's Hint Books
+  panel reads.
 - **Days 2 to `payout_days`:** one share each, at the start's time of day on each following
   day (`later_days_at = start_time`), or at each 15:00 UTC daily reset after the start
   (`reset`, the way login gifts pay).
@@ -408,7 +515,8 @@ Constants: `PULL_COST_CARATS` (150) and `DISCOUNTED_PULL_COST_CARATS` (50) in
 `frontend/src/constants/gameConstants.ts`. The three toggles live on `GameStats`, all
 `default=True`. A planned row can override them for itself with `tickets_to_use` and
 `paid_carat_use` (`rowSpendSettings` in `frontend/src/utils/rowOptions.ts`), limit its daily
-paid pulls with `daily_pulls_to_use`, and say how many free pulls remain with `free_pulls_left`.
+paid pulls with `daily_pulls_to_use`, say how many free pulls remain with `free_pulls_left`, and
+be estimated for the banner's start or the end of its free pulls instead of its end with `count_to`.
 
 **Daily pulls on banners outside the plan** (`daily_pulls_other_uma_banners`,
 `daily_pulls_other_support_banners`, both `default=False`) spend 50 paid carats a day on
@@ -452,7 +560,7 @@ The ceiling is a step-up's own `banner_count * 5`.
 
 ### Rate-up rates (odds only, no carats)
 
-An ordinary banner's odds read the rate-up rule's ten constants, also on
+An ordinary banner's odds read the rate-up rule's ten constants and `total_rate_2`, also on
 `CalculationConstants`. They move no carat total, only the copy-count strip:
 
 | Constant | Default | Meaning |
@@ -462,6 +570,7 @@ An ordinary banner's odds read the rate-up rule's ten constants, also on
 | `rate_up_rate_1` / `rate_up_pool_1` | 0.0375 / 0.05 | ★1 umas |
 | `support_rate_up_rate_2` / `support_rate_up_pool_2` | 0.0225 / 0.03 | SR support cards |
 | `support_rate_up_rate_1` / `support_rate_up_pool_1` | 0.0375 / 0.05 | R support cards |
+| `total_rate_2` | 0.18 | any ★2 uma or SR card, featured or not: what a ten-pull's last pull shares out |
 
 The rule, its exceptions and where the numbers came from: `data-model.md`, "Rate-up rates".
 

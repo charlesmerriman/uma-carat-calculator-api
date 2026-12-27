@@ -26,7 +26,7 @@ from calculatorapi.models import (
     RaceCourse,
     Uma, SupportCard, Skill, CharacterNicknames,
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
-    UmasOnUmaBanner, SupportsOnSupportBanner,
+    UmasOnUmaBanner, SupportsOnSupportBanner, GameGacha, HintBookStock,
     StoryEvent, StoryEventCard, EventKind, LegendRaceEntry,
     ChampionsMeeting,
     LeagueOfHeroes,
@@ -53,6 +53,10 @@ CONTENT_MODELS = [
     CharacterNicknames,
     BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
     UmasOnUmaBanner, SupportsOnSupportBanner,
+    # The game's own banner list (which site banner each one is).
+    GameGacha,
+    # The monthly hint books: to look at only, the deploy owns them.
+    HintBookStock,
     # Events on the Timeline, their free rewards, the kinds of event and a
     # Legend Race event's races. The first two were left off this list when
     # they were added (v2.21), so until 2026-12 only a superuser could edit

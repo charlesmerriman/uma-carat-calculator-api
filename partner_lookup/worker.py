@@ -20,8 +20,10 @@ THE RETRY RULES
     208 (too fast)        wait 2 seconds, ask once more on the same session;
                           again 208: this lookup is unavailable, nothing else
     214, 217, 390, 391,   one fresh login, ask once more; again: give up
-    394, a lost answer
-    a login that fails    give up
+    394, a lost answer,
+    a start that got no
+    answer in time
+    a login refused       give up
     any other code        give up (a login wouldn't change the game's mind)
 
 "Give up" means everyone waiting is told "unavailable", the account signs out,
@@ -69,6 +71,11 @@ NO_SUCH_ID = 5200
 EXPIRED_ID = 5201
 # Old data version, a broken chain, and three kinds of login trouble.
 NEEDS_FRESH_LOGIN = frozenset({214, 217, 390, 391, 394})
+# Steam let us in, then the game never answered the start of the session. It
+# happened on the first try from the owner's PC and on the first from the live
+# server (2026-12-27); on the PC a second sign-in was all it took. Only the
+# timeout: a login that was REFUSED would be refused again.
+START_TIMED_OUT = "start_timeout"
 
 # [0-9], not \d: \d also matches digits from other alphabets.
 _PARTNER_ID = re.compile(r"[0-9]{9}")
@@ -379,8 +386,7 @@ class Worker:  # pylint: disable=too-many-instance-attributes
                 await self._wait_our_turn()
                 answer = await self._session.lookup(partner_id)
             except LoginFailed as error:
-                await self._give_up(error.reason)
-                return
+                reason, fresh_login_helps = error.reason, error.reason == START_TIMED_OUT
             except LostAnswer as error:
                 reason, fresh_login_helps = error.reason, True
             except Exception as error:

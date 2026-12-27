@@ -78,6 +78,7 @@ from calculatorapi.views.bot_api import (
 )
 from calculatorapi.views.patreon_supporters import patreon_sync
 from calculatorapi.views.game_data_versions import game_data_versions_view
+from calculatorapi.views.game_gacha import game_gacha_list
 from calculatorapi.views.site_content import site_content
 from calculatorapi.views.pvp_guide import pvp_guide_detail
 from calculatorapi.views.pvp_guide_editor import (
@@ -116,6 +117,7 @@ from calculatorapi.views.partner_lookup import partner_lookup_detail, partner_lo
 from calculatorapi.views.trained_uma import (
     trained_uma_detail, trained_uma_details, trained_uma_import, trained_uma_list, trained_uma_lookup,
 )
+from calculatorapi.views.pull_record import pull_record_detail, pull_record_import, pull_record_list
 from calculatorapi.views.roster import roster_clear, roster_detail, roster_import
 from calculatorapi.views.gallery import (
     gallery_comment_detail,
@@ -344,6 +346,8 @@ urlpatterns = [
     path("rankings/pvp/<str:kind>/<int:event_id>", rankings_pvp, name="rankings-pvp"),
     path("rankings/players", rankings_players, name="rankings-players"),
     path("rankings/team-trials", rankings_team_trials, name="rankings-team-trials"),
+    # The game's own banner list, for the pull history. → views/game_gacha.py
+    path("game-gachas", game_gacha_list, name="game-gachas"),
     # Team Trials' rule tables as the game's files give them: score lines,
     # bonuses, aptitude rates, Team Rank steps, classes. Public, browser-cached.
     # → views/team_trials.py
@@ -408,6 +412,12 @@ urlpatterns = [
     # <int>: a Partner ID can start with 0. → views/partner_lookup.py
     path("partner-lookups", partner_lookup_list, name="partner-lookup-list"),
     path("partner-lookups/<str:partner_id>", partner_lookup_detail, name="partner-lookup-detail"),
+    # What a signed-in player pulled on each banner, and picked with each
+    # selector (the Collection's Pulls). Account only. → views/pull_record.py
+    path("pull-records", pull_record_list, name="pull-record-list"),
+    path("pull-records/import", pull_record_import, name="pull-record-import"),
+    path("pull-records/gacha/<int:target_id>", pull_record_detail, {"kind": "gacha"}, name="pull-record-gacha"),
+    path("pull-records/product/<int:target_id>", pull_record_detail, {"kind": "product"}, name="pull-record-product"),
     # What a signed-in player owns (the Collection's Umas and Support cards),
     # and the import of a game export. Account only. → views/roster.py
     path("roster", roster_detail, name="roster"),

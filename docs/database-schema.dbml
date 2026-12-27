@@ -2,7 +2,7 @@
 // Generated 2026-09-10 from the Django model definitions, without database access; hand-updated since.
 // Last checked against every model 2026-12-21, at migration 0187.
 // Covers the application models, their automatic join tables and the framework tables.
-// It describes the models, not the physical production tables, which still hold the columns retired in 0184 to 0186.
+// It describes the models, not the physical production tables, where calculatorapi_pvpguide still holds tools_public (retired in 0204).
 // Physical PostgreSQL table/column names; aliases are the Django model names.
 // PostgreSQL types are used; local development may use SQLite.
 // Django defaults, choices, validators and on_delete behavior are application rules,
@@ -53,12 +53,23 @@ Table calculatorapi_customuser as CustomUser {
   daily_pulls_other_support_banners boolean [not null, note: 'Django default: False.']
   include_purchases_in_projection boolean [not null, note: 'Django default: False.']
   webstore_bonus boolean [not null, note: 'Django default: False.']
+  careers_enabled boolean [not null, default: false, note: 'Django default: False, and a database default.']
+  careers_per_day smallint [not null, default: 0, check: `"careers_per_day" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
+  races_per_career smallint [not null, default: 0, check: `"races_per_career" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
+  rerolls_per_career smallint [not null, default: 0, check: `"rerolls_per_career" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(10).']
+  reroll_pack boolean [not null, default: false, note: 'Django default: False, and a database default. Buys the Reroll Pack: rerolls are free from the day it goes on sale (career_periods.py).']
   current_carat integer [not null, note: 'Django default: 0.']
   current_paid_carat integer [not null, note: 'Django default: 0.']
   uma_ticket integer [not null, note: 'Django default: 0.']
   support_ticket integer [not null, note: 'Django default: 0.']
   uma_selector_ticket integer [not null, note: 'Django default: 0.']
   support_selector_ticket integer [not null, note: 'Django default: 0.']
+  hint_books integer [not null, default: 0, note: 'Database and Django default: 0. Books of Hints held.']
+  hint_textbooks integer [not null, default: 0, note: 'Database and Django default: 0. Textbooks of Hints held.']
+  rare_hint_books integer [not null, default: 0, note: 'Database and Django default: 0. Rare Books of Hints held.']
+  rare_hint_textbooks integer [not null, default: 0, note: 'Database and Django default: 0. Rare Textbooks of Hints held.']
+  monthly_shop_books boolean [not null, default: true, note: 'Database and Django default: True. Count the monthly shop\'s hint books.']
+  balances_at "timestamp with time zone" [null, note: 'The moment the balances are from. NULL means now.']
   skipped_race_events jsonb [not null, note: 'Django default: {}. {"champions_meeting": [ids], "league_of_heroes": [ids]}: race events the player is not taking part in. No FK; shape checked by GameStatsSerializer.']
   display_name varchar(32) [not null, note: 'Django default: "". The name the person chose. Unique ignoring case among non-blank names (table note). Public beside their gallery posts and comments, and in the supporter list. Blanked by purge_user_pii.']
   show_supporter_badge boolean [not null, note: 'Django default: True. The person\'s choice to show their supporter tier on gallery posts and comments.']
@@ -68,6 +79,8 @@ Table calculatorapi_customuser as CustomUser {
   notifications_seen_at "timestamp with time zone" [null, note: 'When they last opened the bell. NULL = since date_joined.']
   publishing_blocked boolean [not null, note: 'Django default: False. Stops this account posting, commenting, voting or reporting in the gallery, and hides what it already posted until unblocked.']
   early_access boolean [not null, note: 'Django default: False. Opens features still in early access to this account, as a live pledge or staff would. Nothing else a supporter gets.']
+  content_creator boolean [not null, default: false, note: 'Django default: False, and a database default. Set by staff. Every paid feature with no pledge, and the Content Creator label. Turned off by purge_user_pii.']
+  channel_url varchar(100) [not null, default: '', note: 'Django default: empty string, and a database default. A content creator\'s YouTube or Twitch address as channel_links.clean built it. Public on the profile card only.']
 
   indexes {
     club_rank_id
@@ -76,7 +89,7 @@ Table calculatorapi_customuser as CustomUser {
     league_of_heroes_rank_id
   }
 
-  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE (LOWER("display_name")) WHERE NOT ("display_name" = \'\').'
+  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE (LOWER("display_name")) WHERE NOT ("display_name" = \'\'). Check constraint channel_only_for_creators: content_creator OR channel_url = \'\'.'
 }
 
 Table calculatorapi_socialaccount as SocialAccount {
@@ -97,8 +110,8 @@ Table calculatorapi_socialaccount as SocialAccount {
 
 Table calculatorapi_userplannedbanner as UserPlannedBanner {
   id bigint [pk, increment, not null]
-  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
-  plan_id bigint [null, note: 'The plan that owns the row. Nullable, and user_id kept, only until multi-plan release 2. Django on_delete: CASCADE.']
+  user_id bigint [not null, note: 'Transitional: written, never read. The plan says whose the row is. Django on_delete: CASCADE.']
+  plan_id bigint [not null, note: 'The plan that owns the row. Django on_delete: CASCADE.']
   banner_uma_id bigint [null, note: 'Django on_delete: CASCADE.']
   banner_support_id bigint [null, note: 'Django on_delete: CASCADE.']
   banner_step_up_id bigint [null, note: 'Django on_delete: CASCADE.']
@@ -113,6 +126,7 @@ Table calculatorapi_userplannedbanner as UserPlannedBanner {
   pulls_already_made smallint [not null, note: 'Django default: 0. Pulls already made on the live banner; move the 200-pull exchange only. Blanked on a cross-account copy.']
   free_pulls_left smallint [null, note: 'How many of the banner\'s free pulls the player still has. Null = all of them, 0 = none. Blanked to null on a cross-account copy.']
   daily_pulls_to_use smallint [null, note: 'At most this many daily paid pulls on the row. Null = one per day of the banner.']
+  count_to varchar(10) [null, note: 'start / free_pulls: the date the row is estimated for. Null = the banner\'s end.']
   excluded_from_projection boolean [not null, note: 'Django default: False. The row spends nothing and leaves the share totals.']
 
   indexes {
@@ -152,6 +166,35 @@ Table calculatorapi_userplannedpurchase as UserPlannedPurchase {
   }
 
   Note: 'Django model: calculatorapi.UserPlannedPurchase. Source: calculatorapi/models/user_planned_purchase.py. At most one selector target may be set; neither is valid for an unchosen target or a carat pack.'
+}
+
+Table calculatorapi_pullrecord as PullRecord {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  gacha_id integer [null, note: 'Django on_delete: PROTECT.']
+  product_id bigint [null, note: 'Django on_delete: PROTECT.']
+  full_price_pulls smallint [not null, check: `"full_price_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
+  daily_pulls smallint [not null, check: `"daily_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
+  free_pulls smallint [not null, check: `"free_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
+  ticket_pulls smallint [not null, check: `"ticket_pulls" >= 0`, note: 'Django default: 0. Application validator: MaxValueValidator(9999).']
+  cards jsonb [not null, note: 'Django default: []. [{card (a game id), pulled, exchanged}].']
+  source varchar(4) [not null, default: 'hand', note: 'hand (typed) or file (umadump gacha history).']
+  draws jsonb [not null, default: `'[]'`, note: 'The draws a file record is made of: [[time, count, kind, carats, [cards]]].']
+  updated_at "timestamp with time zone" [not null, note: 'Django auto_now.']
+
+  indexes {
+    (user_id, gacha_id) [unique, name: 'one_pull_record_per_gacha']
+    (user_id, product_id) [unique, name: 'one_pull_record_per_product']
+    user_id
+    gacha_id
+    product_id
+  }
+
+  checks {
+    `("gacha_id" IS NOT NULL AND "product_id" IS NULL) OR ("gacha_id" IS NULL AND "product_id" IS NOT NULL)` [name: 'pull_record_exactly_one_target']
+  }
+
+  Note: 'Django model: calculatorapi.PullRecord. Source: calculatorapi/models/pull_record.py. What a player pulled on one banner, or picked with one selector.'
 }
 
 Table calculatorapi_usercampaignnote as UserCampaignNote {
@@ -248,12 +291,23 @@ Table calculatorapi_incomeprofile as IncomeProfile {
   daily_pulls_other_support_banners boolean [not null, note: 'Django default: False.']
   include_purchases_in_projection boolean [not null, note: 'Django default: False.']
   webstore_bonus boolean [not null, note: 'Django default: False.']
+  careers_enabled boolean [not null, default: false, note: 'Django default: False, and a database default.']
+  careers_per_day smallint [not null, default: 0, check: `"careers_per_day" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
+  races_per_career smallint [not null, default: 0, check: `"races_per_career" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(100).']
+  rerolls_per_career smallint [not null, default: 0, check: `"rerolls_per_career" >= 0`, note: 'Django default: 0, and a database default. Application validator: MaxValueValidator(10).']
+  reroll_pack boolean [not null, default: false, note: 'Django default: False, and a database default. Buys the Reroll Pack: rerolls are free from the day it goes on sale (career_periods.py).']
   current_carat integer [not null, note: 'Django default: 0.']
   current_paid_carat integer [not null, note: 'Django default: 0.']
   uma_ticket integer [not null, note: 'Django default: 0.']
   support_ticket integer [not null, note: 'Django default: 0.']
   uma_selector_ticket integer [not null, note: 'Django default: 0.']
   support_selector_ticket integer [not null, note: 'Django default: 0.']
+  hint_books integer [not null, default: 0, note: 'Database and Django default: 0. Books of Hints held.']
+  hint_textbooks integer [not null, default: 0, note: 'Database and Django default: 0. Textbooks of Hints held.']
+  rare_hint_books integer [not null, default: 0, note: 'Database and Django default: 0. Rare Books of Hints held.']
+  rare_hint_textbooks integer [not null, default: 0, note: 'Database and Django default: 0. Rare Textbooks of Hints held.']
+  monthly_shop_books boolean [not null, default: true, note: 'Database and Django default: True. Count the monthly shop\'s hint books.']
+  balances_at "timestamp with time zone" [null, note: 'The moment the balances are from. NULL means now.']
   skipped_race_events jsonb [not null, note: 'Django default: {}.']
   user_id bigint [not null, note: 'Django on_delete: CASCADE.']
   created_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
@@ -336,6 +390,13 @@ Table calculatorapi_championsmeetingrank as ChampionsMeetingRank {
   sr_shard_amount integer [not null, note: 'Django default: 0.']
   day_amounts jsonb [not null, note: 'Django default: []. Carats paid on each payout day, in order, adding up to the carats above. Champions Meeting: 5 (days 1 to 4, then the finals). League of Heroes: 8 (days 1 to 6, then second stage 1 and 2). Blank on a rank: everything on the last day.']
   sort_order integer [not null, note: 'Django default: 0.']
+  finals_league varchar(6) [not null, default: '', note: 'graded | open | blank. The Finals result this finish is; all three or none (cm_rank_finish_whole_or_blank).']
+  finals_group varchar(1) [not null, default: '', note: 'A | B | blank.']
+  finals_place smallint [null, note: '1..3.']
+
+  indexes {
+    (finals_league, finals_group, finals_place) [unique, name: 'one_cm_rank_per_finish', note: 'Partial: only where finals_place is set.']
+  }
 
   Note: 'Django model: calculatorapi.ChampionsMeetingRank. Source: calculatorapi/models/champions_meeting_rank.py.'
 }
@@ -438,6 +499,49 @@ Table calculatorapi_bannersupport as BannerSupport {
   }
 
   Note: 'Django model: calculatorapi.BannerSupport. Source: calculatorapi/models/banner_support.py.'
+}
+
+Table calculatorapi_gamegacha as GameGacha {
+  id integer [pk, not null, check: `"id" >= 0`, note: 'The game\'s own banner id.']
+  card_type varchar(8) [not null, note: 'Django choices: uma (Uma); support (Support card).']
+  kind varchar(16) [not null, note: 'Django default: rate_up. Django choices: rate_up (Banner); paid_once (Paid, once per player); ticket (Guaranteed ticket); other (Other).']
+  title varchar(255) [not null, note: 'Django default: "".']
+  starts_at "timestamp with time zone" [null, note: 'NULL: there from launch.']
+  ends_at "timestamp with time zone" [null, note: 'NULL: no end.']
+  once_only boolean [not null, note: 'Django default: False.']
+  pull_cost smallint [not null, check: `"pull_cost" >= 0`, note: 'Django default: 150.']
+  daily_cost smallint [not null, check: `"daily_cost" >= 0`, note: 'Django default: 50.']
+  featured jsonb [not null, note: 'Django default: []. Game ids of the featured cards.']
+  banner_uma_id bigint [null, note: 'Django on_delete: SET_NULL.']
+  banner_support_id bigint [null, note: 'Django on_delete: SET_NULL.']
+
+  indexes {
+    banner_uma_id
+    banner_support_id
+  }
+
+  checks {
+    `"banner_uma_id" IS NULL OR "banner_support_id" IS NULL` [name: 'game_gacha_at_most_one_banner']
+  }
+
+  Note: 'Django model: calculatorapi.GameGacha. Source: calculatorapi/models/game_gacha.py.'
+}
+
+Table calculatorapi_hintbookstock as HintBookStock {
+  id bigint [pk, increment, not null]
+  source varchar(16) [not null, note: 'Django choices: shop (Friend Point shop, a month); pass_free (Training Pass, free part); pass_paid (Training Pass, added by buying it).']
+  hint_book_amount integer [not null, check: `"hint_book_amount" >= 0`]
+  hint_textbook_amount integer [not null, check: `"hint_textbook_amount" >= 0`]
+  rare_hint_book_amount integer [not null, check: `"rare_hint_book_amount" >= 0`]
+  rare_hint_textbook_amount integer [not null, check: `"rare_hint_textbook_amount" >= 0`]
+  jp_start_at "timestamp with time zone" [null]
+  global_start_at "timestamp with time zone" [null, note: 'NULL until Global\'s own game files date it; the site predicts it from jp_start_at.']
+
+  indexes {
+    (source, hint_book_amount, hint_textbook_amount, rare_hint_book_amount, rare_hint_textbook_amount) [unique, name: 'hint_book_stock_unique_step']
+  }
+
+  Note: 'Django model: calculatorapi.HintBookStock. Source: calculatorapi/models/hint_book_stock.py.'
 }
 
 Table calculatorapi_bannerstepup as BannerStepUp {
@@ -711,12 +815,16 @@ Table calculatorapi_storyevent as StoryEvent {
   support_ticket_amount integer [not null, check: `"support_ticket_amount" >= 0`, note: 'Django default: 0.']
   ssr_shard_amount integer [not null, check: `"ssr_shard_amount" >= 0`, note: 'Django default: 0. Rainbow Crystal Shards.']
   sr_shard_amount integer [not null, check: `"sr_shard_amount" >= 0`, note: 'Django default: 0. Gold Crystal Shards.']
+  hint_book_amount integer [not null, default: 0, check: `"hint_book_amount" >= 0`, note: 'Database and Django default: 0. For white skills, steps 1 and 2. Green on the sheet.']
+  hint_textbook_amount integer [not null, default: 0, check: `"hint_textbook_amount" >= 0`, note: 'Database and Django default: 0. For white skills, step 3. Rare Green on the sheet.']
+  rare_hint_book_amount integer [not null, default: 0, check: `"rare_hint_book_amount" >= 0`, note: 'Database and Django default: 0. For gold skills, steps 1 and 2. Gold on the sheet.']
+  rare_hint_textbook_amount integer [not null, default: 0, check: `"rare_hint_textbook_amount" >= 0`, note: 'Database and Django default: 0. For gold skills, step 3. Rare Gold on the sheet.']
   rewards_edited boolean [not null, note: 'Django default: False. Ticked automatically when a reward is changed here. While ticked, the game-data import leaves the rewards alone. Untick it to let the next deploy refill them from the game files.']
   payout_days smallint [not null, check: `"payout_days" >= 0`, note: 'Django default: 1. How many days the carats are paid over. 1 pays everything at the start. A story event pays over 4. Application validator: MinValueValidator(1).']
   first_day_carats integer [not null, check: `"first_day_carats" >= 0`, note: 'Django default: 0. The part of the carats above that is paid in one go at the start, on top of that day\'s share. A login gift of 3,300 then 300 a day for nine more days is 6,000 carats, 3,000 of them first-day, over 10 days.']
   later_days_at varchar(10) [not null, note: 'Django default: "start_time". Django choices: start_time (The same time of day as the start); reset (The daily reset (15:00 UTC)). When day 2 onward pays. Login gifts usually follow the daily reset.']
   start_hour smallint [not null, check: `"start_hour" >= 0`, note: 'Django default: 22. Django choices: 22 (22:00 UTC, when most things release); 15 (15:00 UTC, the daily reset). The time of day a predicted start lands on. Ignored once Global\'s start is known.']
-  other_rewards jsonb [not null, note: 'Django default: []. What else the event pays that the planner never counts, as [{"label": "Gold", "amount": 100000}]. Kept for the record; not shown on the site. Application validator: validate_other_rewards.']
+  other_rewards jsonb [not null, note: 'Django default: []. What else the event pays that the planner never counts, as [{"label": "Monies", "amount": 100000}]. Kept for the record; not shown on the site. Green, Rare Green, Gold and Rare Gold here are the sheet\'s names for the hint books above, which are what the planner reads. Application validator: validate_other_rewards.']
   in_income boolean [not null, note: 'Django default: False. Whether the planner counts this event\'s rewards as income.']
   sheet_key varchar(200) [not null, note: 'Django default: "".']
   show_on_timeline boolean [null, note: 'Automatic shows the event when it has a picture (its own or its kind\'s) or is a story-type event. Show and Hide are your own choice and always win. A hidden event still counts in the planner.']
@@ -814,14 +922,13 @@ Table calculatorapi_pvpguide as PvpGuide {
   short_description text [not null, note: 'Markdown.']
   meta_analysis text [not null, note: 'Markdown.']
   visibility varchar(10) [not null, note: 'Django default: "private". Django choices: private (Private (staff only)); supporters (Supporters); public (Public). Private: only signed-in staff see it. Supporters: Patreon supporters and anyone with early access. Public: everyone.']
-  tools_public boolean [not null, note: 'Django default: False. Public guides only. Not read by the site since 2026-12-03, when My team and the Gallery opened to everyone; still stored and sent.']
   under_construction boolean [not null, note: 'Django default: False. Shows a banner on the guide saying it is still being updated. Turn it off once the guide is done.']
   admin_comments text [not null, note: 'Never serialized.']
   version integer [not null, check: `"version" >= 0`, note: 'Django default: 0. Bumped by every revision (pvp_guide_revisions.record()); the guide page is cached by it.']
   updated_at "timestamp with time zone" [not null]
   public_at "timestamp with time zone" [null]
 
-  Note: 'Django model: calculatorapi.PvpGuide. Check constraint exactly_one_pvp_event: exactly one of champions_meeting_id / league_of_heroes_id is set. Check constraint tools_public_only_when_public: tools_public needs visibility public.'
+  Note: 'Django model: calculatorapi.PvpGuide. Check constraint exactly_one_pvp_event: exactly one of champions_meeting_id / league_of_heroes_id is set.'
 }
 
 Table calculatorapi_pvpstatconfig as PvpStatConfig {
@@ -960,6 +1067,21 @@ Table calculatorapi_pvpteamcard as PvpTeamCard {
   }
 }
 
+Table calculatorapi_pvpteamparent as PvpTeamParent {
+  id bigint [pk, increment, not null]
+  member_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  position smallint [not null, check: `"position" IN (1, 2, 11, 12, 21, 22)`, note: '1 and 2 the parents, 11 and 12 parent 1\'s own two, 21 and 22 parent 2\'s.']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  trained_uma_id bigint [null, note: 'The player\'s veteran, never a copy. Django on_delete: SET_NULL.']
+  sparks jsonb [not null, default: '[]', note: 'Typed spark ids; empty on a linked veteran (parents.py).']
+
+  indexes {
+    (member_id, position) [unique]
+  }
+
+  Note: 'PRIVATE. The parents and grandparents planned for one uma on a team.'
+}
+
 Table calculatorapi_pvprun as PvpRun {
   id bigint [pk, increment, not null]
   user_id bigint [not null, note: 'Django on_delete: CASCADE.']
@@ -970,6 +1092,8 @@ Table calculatorapi_pvprun as PvpRun {
   ticket smallint [null]
   finals_group varchar(1) [not null, note: 'A | B | blank; the final only.']
   finals_league varchar(6) [not null, default: '', note: 'graded | open | blank (not said); a CM final only.']
+  round_two_group varchar(1) [not null, default: '', note: 'A | B | blank (not said); a CM final only (pvp_run_round_two_group_final_only).']
+  missed_finals boolean [not null, default: false, note: 'Did not qualify; a CM final only, with no group or placement (pvp_run_missed_finals_has_no_result).']
   placement integer [null, note: 'The final only. CM: 1..3. LoH: 1..1,000,000.']
   note varchar(120) [not null]
   skipped boolean [not null, note: 'Django default: False.']
@@ -1532,6 +1656,7 @@ Table calculatorapi_gallerypost as GalleryPost {
   hidden_at "timestamp with time zone" [null]
   view_count integer [not null, check: `"view_count" >= 0`, note: 'Django default: 0.']
   copy_count integer [not null, check: `"copy_count" >= 0`, note: 'Django default: 0.']
+  written_words integer [null, check: `"written_words" >= 0`]
   champions_meeting_id bigint [null, note: 'Django on_delete: CASCADE.']
   league_of_heroes_id bigint [null, note: 'Django on_delete: CASCADE.']
   team_snapshot jsonb [not null, note: 'Django default: [].']
@@ -1539,6 +1664,7 @@ Table calculatorapi_gallerypost as GalleryPost {
   source_team_id bigint [null, note: 'Django on_delete: SET_NULL.']
   plan_snapshot jsonb [not null, note: 'Django default: {}.']
   plan_spending varchar(12) [not null, note: 'Django default: "". Django choices: f2p (F2P); minnow (Minnow); dolphin (Dolphin); orca (Orca); whale (Whale).']
+  plan_yearly_spend integer [null, check: `"plan_yearly_spend" >= 0`]
   plan_sweat varchar(12) [not null, note: 'Django default: "". Django choices: casual (Casual); semi_comp (Semi-Comp); comp (Comp); no_life (No-Life).']
   plan_strategies varchar(24) [not null, note: 'Django default: "".']
   plan_sticker varchar(16) [not null, note: 'Django default: "". Django choices: advice (Advice Wanted); plan_guide (Guide); oshi (Oshi Player).']
@@ -1562,7 +1688,7 @@ Table calculatorapi_gallerypost as GalleryPost {
     `("kind" = 'pvp_guide' OR "source_guide_id" IS NULL)` [name: 'gallery_post_guide_matches_kind']
     `(("hidden_reason" = '' AND NOT "is_hidden") OR ("is_hidden" AND NOT ("hidden_reason" = '')))` [name: 'gallery_post_hidden_has_reason']
     `("kind" = 'plan' OR "visibility" = 'public')` [name: 'gallery_post_levels_are_plans']
-    `("kind" = 'plan' OR ("plan_range_id" IS NULL AND "plan_spending" = '' AND "plan_sticker" = '' AND "plan_strategies" = '' AND "plan_sweat" = '' AND "source_plan_id" IS NULL))` [name: 'gallery_post_plan_matches_kind']
+    `("kind" = 'plan' OR ("plan_range_id" IS NULL AND "plan_spending" = '' AND "plan_sticker" = '' AND "plan_strategies" = '' AND "plan_sweat" = '' AND "plan_yearly_spend" IS NULL AND "source_plan_id" IS NULL))` [name: 'gallery_post_plan_matches_kind']
   }
 
   Note: 'Django model: calculatorapi.GalleryPost. Source: calculatorapi/models/gallery.py. Partial unique index one_gallery_post_per_author_cm: UNIQUE (author_id, champions_meeting_id) WHERE ("champions_meeting_id" IS NOT NULL AND "kind" = \'pvp_team\'). Partial unique index one_gallery_post_per_author_loh: UNIQUE (author_id, league_of_heroes_id) WHERE ("kind" = \'pvp_team\' AND "league_of_heroes_id" IS NOT NULL). Partial unique index one_gallery_post_per_source_guide: UNIQUE (source_guide_id) WHERE "source_guide_id" IS NOT NULL.'
@@ -1709,7 +1835,17 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   training_pass_paid_bonus_uma_tickets integer [not null, note: 'Django default: 2. EXTRA monthly uma tickets from the paid pass, added to the free tier\'s. Application validator: MinValueValidator(0).']
   training_pass_paid_bonus_support_tickets integer [not null, note: 'Django default: 2. EXTRA monthly support tickets from the paid pass, added to the free tier\'s. Application validator: MinValueValidator(0).']
   training_pass_paid_ssr_shards integer [not null, note: 'Django default: 1. Monthly SSR uncap shards from an ACTIVE paid Training Pass. The free tier earns none, so unlike the tickets above there is no free counterpart to add this to. Delivered on the same monthly clock as the pass\'s carats and tickets. Application validator: MinValueValidator(0).']
-  misc_earnings_monthly integer [not null, note: 'Django default: 1800. Monthly approximation of gifts, career and Team Trials extras, dripped daily as monthly/30. Toggled per user. The live value is 2700 (90 a day), set here in the admin; this field default is only what a fresh database starts from. For reference the source sheet\'s own figure (Timeline!AW1) is 3000. Application validator: MinValueValidator(0).']
+  career_tp integer [not null, check: `"career_tp" >= 0`, note: 'Django default: 30. TP to start a career on an ordinary day.']
+  reroll_tp integer [not null, check: `"reroll_tp" >= 0`, note: 'Django default: 30. TP a career\'s first spark reroll costs. A half-TP period never changes it.']
+  extra_reroll_carats integer [not null, check: `"extra_reroll_carats" >= 0`, note: 'Django default: 30. Carats each reroll after a career\'s first costs.']
+  tp_per_refill integer [not null, check: `"tp_per_refill" >= 0`, note: 'Django default: 30. TP one refill gives. Application validator: MinValueValidator(1).']
+  refill_carats integer [not null, check: `"refill_carats" >= 0`, note: 'Django default: 10. Carats one TP refill costs.']
+  career_free_tp_per_day integer [not null, check: `"career_free_tp_per_day" >= 0`, note: 'Django default: 144. TP a player gets back by itself each day (1 every 10 minutes), used up before any refill is counted. 0 counts every career as paid for with carats.']
+  race_carats integer [not null, check: `"race_carats" >= 0`, note: 'Django default: 5. Carats a race pays when it pays.']
+  race_carats_percent integer [not null, check: `"race_carats_percent" >= 0`, note: 'Django default: 5. How often a race pays, in percent. A career\'s first race never does. Application validator: MaxValueValidator(100).']
+  race_carats_daily_max integer [not null, check: `"race_carats_daily_max" >= 0`, note: 'Django default: 20. The most races that can pay in one day.']
+  career_max_rerolls integer [not null, check: `"career_max_rerolls" >= 0`, note: 'Django default: 1. The most spark rerolls the game allows in one career today. It goes to 3 by itself on the day career_periods.py dates.']
+  misc_earnings_monthly integer [not null, note: 'Django default: 1800. Monthly approximation of gifts and Team Trials extras (no careers), dripped daily as monthly/30. Toggled per user. The live value is 2700 (90 a day), set here in the admin; this field default is only what a fresh database starts from. For reference the source sheet\'s own figure (Timeline!AW1) is 3000. Application validator: MinValueValidator(0).']
   misc_earnings_delay_days integer [not null, note: 'Django default: 30. Ramp-in before misc earnings start, counted from today. Sheet: AV42. Application validator: MinValueValidator(0).']
   fifty_day_login_carats integer [not null, note: 'Django default: 150. Carats per completed login-campaign cycle. Sheet: AU42. Application validator: MinValueValidator(0).']
   fifty_day_login_cycle_days integer [not null, note: 'Django default: 50. Length of that login campaign cycle, in days. Application validator: MinValueValidator(1).']
@@ -1727,6 +1863,10 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   pull_cost_carats integer [not null, note: 'Django default: 150. Carats per full-price pull. Application validator: MinValueValidator(1).']
   discounted_pull_cost_carats integer [not null, note: 'Django default: 50. Carats per discounted pull. PAID carats only, and capped at one per day of a banner\'s run. Application validator: MinValueValidator(1).']
   shards_per_crystal integer [not null, note: 'Django default: 20. Shards that combine into one uncap crystal. Application validator: MinValueValidator(1).']
+  hint_books_per_uma integer [not null, default: 60, note: 'Django default: 60. Books of Hints to max one uma\'s skills. Application validator: MinValueValidator(0).']
+  hint_textbooks_per_uma integer [not null, default: 30, note: 'Django default: 30. Textbooks of Hints to max one uma\'s skills. Application validator: MinValueValidator(0).']
+  rare_hint_books_per_uma integer [not null, default: 48, note: 'Django default: 48. Rare Books of Hints to max one uma\'s skills. Application validator: MinValueValidator(0).']
+  rare_hint_textbooks_per_uma integer [not null, default: 24, note: 'Django default: 24. Rare Textbooks of Hints to max one uma\'s skills. Application validator: MinValueValidator(0).']
   step_up_cost_step_1 integer [not null, note: 'Django default: 500. Paid carats for step 1 of a Select Step-Up ladder. Sheet: AL360. Application validator: MinValueValidator(0).']
   step_up_cost_step_2 integer [not null, note: 'Django default: 700. Paid carats for step 2. Application validator: MinValueValidator(0).']
   step_up_cost_step_3 integer [not null, note: 'Django default: 1000. Paid carats for step 3 (first guaranteed card). Application validator: MinValueValidator(0).']
@@ -1745,6 +1885,7 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   support_rate_up_pool_2 numeric(7,6) [not null, note: 'Django default: "0.030000". The most the SR support card rate-ups can share between them (0.03 = 3%: two SRs are 1.5% each). Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   support_rate_up_rate_1 numeric(7,6) [not null, note: 'Django default: "0.037500". Per-pull chance of one R support card rate-up (0.0375 = 3.75%). Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   support_rate_up_pool_1 numeric(7,6) [not null, note: 'Django default: "0.050000". The most the R support card rate-ups can share between them (0.05 = 5%: two Rs are 2.5% each). Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
+  total_rate_2 numeric(7,6) [not null, default: 0.18, note: 'Django default: "0.180000". Per-pull chance of any ★2 uma or SR support card, on the rate-up or not (0.18 = 18%). Only used for a ten-pull\'s last pull, which is ★2 / SR or better. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   prediction_factor numeric(5,3) [not null, note: 'Django default: "0.664". Global covers JP\'s back catalogue faster than real time; each day of JP gap maps to this many days of Global gap. Raising it pushes every unconfirmed banner LATER. Retune if the observed cadence shifts. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(2).']
   cm_registration_opens_hours integer [not null, note: 'Django default: -72. Hours from a Champions Meeting\'s start to registration opening. Negative = before the start.']
   cm_round_two_hours integer [not null, note: 'Django default: 48. Hours from a Champions Meeting\'s start to round 2.']
@@ -1754,6 +1895,19 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   loh_round_two_hours integer [null, note: 'As for Champions Meetings. Leave blank until known.']
   loh_finals_registration_closes_hours integer [null, note: 'As for Champions Meetings. Leave blank until known.']
   loh_finals_hours integer [null, note: 'As for Champions Meetings. Leave blank until known.']
+  cm_carats_graded_round1 jsonb [not null, note: 'Django default: [10, 15, 20, 30, 40, 50]. Graded League, Round 1: carats for a ticket with 0, 1, 2, 3, 4 and 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_graded_round2_a jsonb [not null, note: 'Django default: [20, 30, 40, 50, 75, 150]. Graded League, Round 2, Group A: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_graded_round2_b jsonb [not null, note: 'Django default: [15, 20, 30, 40, 50, 100]. Graded League, Round 2, Group B: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_open_round1 jsonb [not null, note: 'Django default: [5, 10, 15, 20, 25, 30]. Open League, Round 1: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_open_round2_a jsonb [not null, note: 'Django default: [15, 20, 30, 40, 50, 100]. Open League, Round 2, Group A: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_carats_open_round2_b jsonb [not null, note: 'Django default: [10, 15, 20, 30, 40, 50]. Open League, Round 2, Group B: carats for 0 to 5 wins. Application validator: WholeNumbers(6).']
+  cm_free_tickets_a_day smallint [not null, check: `"cm_free_tickets_a_day" >= 0`, note: 'Django default: 3. Champions Meeting tickets a day that cost nothing to use.']
+  cm_extra_ticket_carats integer [not null, check: `"cm_extra_ticket_carats" >= 0`, note: 'Django default: 30. Carats each ticket used past the free ones costs.']
+  cm_finals_open_b_carats jsonb [not null, note: 'Django default: [700, 600, 500]. Open League, Group B Finals: carats for 1st, 2nd and 3rd. Application validator: WholeNumbers(3).']
+  cm_finals_open_b_later_carats jsonb [not null, note: 'Django default: [1200, 1050, 900]. The same three from the later Champions Meeting on (the number below). Application validator: WholeNumbers(3).']
+  cm_finals_open_b_later_from integer [not null, check: `"cm_finals_open_b_later_from" >= 0`, note: 'Django default: 30. The first Champions Meeting that pays the later amounts.']
+  cm_finals_open_b_uma_tickets jsonb [not null, note: 'Django default: [2, 2, 1]. Open League, Group B Finals: uma tickets for 1st, 2nd and 3rd. Application validator: WholeNumbers(3).']
+  cm_finals_open_b_support_tickets jsonb [not null, note: 'Django default: [1, 0, 0]. Open League, Group B Finals: support tickets for 1st, 2nd and 3rd. Application validator: WholeNumbers(3).']
 
   Note: 'Django model: calculatorapi.CalculationConstants. Source: calculatorapi/models/calculation_constants.py. Singleton: model save() pins pk=1 and instance delete() does nothing. These are application rules, not database check constraints.'
 }
@@ -2281,6 +2435,8 @@ Ref: UserStepUpSelection.support_id > SupportCard.id
 Ref: CustomUser.id - Token.user_id
 Ref: BannerUma.banner_timeline_id > BannerTimeline.id
 Ref: BannerSupport.banner_timeline_id > BannerTimeline.id
+Ref: GameGacha.banner_uma_id > BannerUma.id
+Ref: GameGacha.banner_support_id > BannerSupport.id
 Ref: BannerStepUp.banner_timeline_id > BannerTimeline.id
 Ref: BannerStepUp.anniversary_event_id > AnniversaryEvent.id
 Ref: UmasOnUmaBanner.banner_uma_id > BannerUma.id
@@ -2310,6 +2466,9 @@ Ref: PvpTeamMember.team_id > PvpTeam.id
 Ref: PvpTeamMember.uma_id > Uma.id
 Ref: PvpTeamCard.member_id > PvpTeamMember.id
 Ref: PvpTeamCard.support_card_id > SupportCard.id
+Ref: PvpTeamParent.member_id > PvpTeamMember.id
+Ref: PvpTeamParent.uma_id > Uma.id
+Ref: PvpTeamParent.trained_uma_id > TrainedUma.id
 Ref: PvpRun.user_id > CustomUser.id
 Ref: PvpRun.champions_meeting_id > ChampionsMeeting.id
 Ref: PvpRun.league_of_heroes_id > LeagueOfHeroes.id
@@ -2410,6 +2569,9 @@ Ref: AttentionDismissal.dismissed_by_id > CustomUser.id
 Ref: LabScript.saved_by_id > CustomUser.id
 Ref: UserPlannedBanner.plan_id > Plan.id
 Ref: UserPlannedPurchase.income_profile_id > IncomeProfile.id
+Ref: PullRecord.user_id > CustomUser.id
+Ref: PullRecord.gacha_id > GameGacha.id
+Ref: PullRecord.product_id > AnniversaryEventProduct.id
 Ref: UserCampaignNote.user_id > CustomUser.id
 Ref: UserCampaignNote.income_profile_id > IncomeProfile.id
 Ref: UserCampaignNote.anniversary_event_id > AnniversaryEvent.id
@@ -2439,10 +2601,12 @@ TableGroup Accounts_and_Plans {
   UserPlannedBanner
   UserPlannedPurchase
   UserCampaignNote
+  PullRecord
   UserStepUpSelection
   PvpTeam
   PvpTeamMember
   PvpTeamCard
+  PvpTeamParent
   PvpRun
   PvpRunRunner
   PvpRunRace
@@ -2472,6 +2636,8 @@ TableGroup Banners_and_Cards {
   BannerUma
   BannerSupport
   BannerStepUp
+  GameGacha
+  HintBookStock
   Uma
   SupportCard
   UmasOnUmaBanner

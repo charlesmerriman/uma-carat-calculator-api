@@ -23,6 +23,7 @@ from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.views.user_planned_banner import NOTE_MAX_LENGTH
 from calculatorapi.views.calculator import user_context
 from calculatorapi.tests.factories import (
+    make_planned_row,
     make_user,
     make_timeline,
     make_uma_banner,
@@ -105,6 +106,59 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         self.assertFalse(self.user.discounted_paid_pulls)
         self.assertFalse(self.user.full_price_paid_pulls)
 
+    def test_patch_stats_keeps_the_hint_books_held(self):
+        # What the Hint Books panel saves: four counts and its switch, which
+        # starts ON. A block sent without them (the web before they existed)
+        # changes none of them.
+        books = {
+            'hint_books': 40, 'hint_textbooks': 20, 'rare_hint_books': 35, 'rare_hint_textbooks': 10,
+            'monthly_shop_books': False,
+        }
+        stats = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: stats[key] for key in books}, {
+            'hint_books': 0, 'hint_textbooks': 0, 'rare_hint_books': 0, 'rare_hint_textbooks': 0,
+            'monthly_shop_books': True,
+        })
+        for block in ({**stats, **books}, {'current_carat': 1}):
+            res = self.client.patch('/calculator-data', {'user_stats_data': block}, format='json')
+            self.assertEqual(res.status_code, 200)
+        stats = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: stats[key] for key in books}, books)
+
+    def test_hint_books_of_a_plan_on_its_own_numbers_stay_its_own(self):
+        # The whole save the client sends: the block and every collection, for
+        # a plan with its own resources. The account's own block is untouched.
+        timeline = make_timeline()
+        make_planned_row(self.user, banner_uma=make_uma_banner(timeline), number_of_pulls=10)
+        make_anniversary_event(parts=[timeline], products=[{
+            'name': 'Pack', 'product_type': 'carat_pack', 'paid_carat_amount': 100,
+        }])
+        plan = plans.get_active_plan(self.user)
+        plans.attach_income_profile(plan)
+        loaded = self.client.get('/calculator-data').json()
+        row = loaded['user_planned_banner_data'][0]
+        res = self.client.patch('/calculator-data', {
+            'plan_id': plan.id,
+            'user_stats_data': {**loaded['user_stats_data'], 'hint_books': 7, 'monthly_shop_books': False},
+            'user_planned_banner_data': [{
+                'id': row['id'], 'number_of_pulls': 20, 'reserved_copies': 0,
+                'banner_uma': row['banner_uma']['id'], 'banner_support': None,
+            }],
+            'user_planned_purchase_data': [{
+                'product': AnniversaryEventProduct.objects.get().id, 'quantity': 1,
+                'target_uma': None, 'target_support': None,
+            }],
+            'user_campaign_note_data': [],
+            'user_step_up_selection_data': [],
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        saved = self.client.get('/calculator-data').json()
+        self.assertEqual((saved['user_stats_data']['hint_books'], saved['user_stats_data']['monthly_shop_books']),
+                         (7, False))
+        self.assertEqual(len(saved['user_planned_purchase_data']), 1)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.hint_books, self.user.monthly_shop_books), (0, True))
+
     def test_patch_stats_updates_daily_pulls_on_other_banners(self):
         # Unlike the toggles above these start OFF, so turning one on is the
         # change worth proving. Each is read back by GET too, which is how
@@ -126,6 +180,51 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         stats = self.client.get('/calculator-data').json()['user_stats_data']
         self.assertTrue(stats['daily_pulls_other_uma_banners'])
         self.assertTrue(stats['daily_pulls_other_support_banners'])
+
+    def test_patch_stats_sets_careers(self):
+        # Off and at 0 on a new account, so nobody's projection moves.
+        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1,
+                   'reroll_pack': True}
+        before = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: before[key] for key in careers},
+                         {'careers_enabled': False, 'careers_per_day': 0, 'races_per_career': 0,
+                          'rerolls_per_career': 0, 'reroll_pack': False})
+        res = self.client.patch('/calculator-data', {'user_stats_data': careers}, format='json')
+        self.assertEqual(res.status_code, 200)
+        after = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: after[key] for key in careers}, careers)
+
+    def test_careers_outlive_the_early_access_that_shows_them(self):
+        """Careers are early access on the website (hooks/useCareersAccess.ts),
+        which reads this flag off /account. The saved settings are the
+        account's: losing the access hides them there and wipes nothing here."""
+        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1,
+                   'reroll_pack': True}
+        self.user.early_access = True  # the admin's grant; test_patreon_entitlement has the pledge
+        self.user.save(update_fields=['early_access'])
+        self.assertTrue(self.client.get('/account').json()['early_access'])
+        self.client.patch('/calculator-data', {'user_stats_data': careers}, format='json')
+
+        self.user.early_access = False
+        self.user.save(update_fields=['early_access'])
+        self.assertFalse(self.client.get('/account').json()['early_access'])
+        self.client.patch('/calculator-data', {'user_stats_data': {'current_carat': 7}}, format='json')
+        stats = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual({key: stats[key] for key in careers}, careers)
+
+    def test_patch_rejects_out_of_range_careers(self):
+        for field, value in (('careers_per_day', 101), ('races_per_career', 101),
+                             ('rerolls_per_career', 11), ('careers_per_day', -1)):
+            with self.subTest(field=field, value=value):
+                res = self.client.patch(
+                    '/calculator-data', {'user_stats_data': {field: value}}, format='json')
+                self.assertEqual(res.status_code, 400)
+
+    def test_patch_keeps_more_rerolls_than_the_game_allows(self):
+        # The live limit is a constant applied where the count is read: a save
+        # carries the whole stats block and must not fail over it.
+        res = self.client.patch('/calculator-data', {'user_stats_data': {'rerolls_per_career': 3}}, format='json')
+        self.assertEqual(res.status_code, 200)
 
     def test_patch_stats_updates_ticket_settings(self):
         # Defaults first: tickets are spent, and NULL counts mean "the default
@@ -207,6 +306,31 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
             {'champions_meeting': [3, 12]},
         )
 
+    def test_patch_stats_saves_and_clears_the_balance_date(self):
+        # Nobody has a date until they set one: the balances are from now.
+        self.assertIsNone(self.client.get('/calculator-data').json()['user_stats_data']['balances_at'])
+
+        # A date still ahead is stored too. The client reads it as "now", and
+        # refusing it here would refuse the carats saved in the same body.
+        for sent in ('2026-12-07T22:59:59Z', '2099-01-01T00:00:00Z'):
+            res = self.client.patch(
+                '/calculator-data',
+                {'user_stats_data': {'current_carat': 6040, 'balances_at': sent}},
+                format='json',
+            )
+            self.assertEqual(res.status_code, 200)
+            stats = self.client.get('/calculator-data').json()['user_stats_data']
+            self.assertEqual(stats['balances_at'], sent)
+            self.assertEqual(stats['current_carat'], 6040)
+
+        # A body without the key keeps it; null clears it.
+        self.client.patch('/calculator-data', {'user_stats_data': {'current_carat': 1}}, format='json')
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.balances_at)
+        self.client.patch('/calculator-data', {'user_stats_data': {'balances_at': None}}, format='json')
+        self.user.refresh_from_db()
+        self.assertIsNone(self.user.balances_at)
+
     def test_patch_skipped_race_events_accepts_ids_of_no_event(self):
         # Ids are deliberately not checked against the event tables: an editor
         # deleting an event must not turn the owner's next save into a 400.
@@ -273,8 +397,8 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
 
     def test_patch_updates_existing_banner(self):
         uma_banner = make_uma_banner()
-        planned = UserPlannedBanner.objects.create(
-            user=self.user, banner_uma=uma_banner, number_of_pulls=5
+        planned = make_planned_row(
+            self.user, banner_uma=uma_banner, number_of_pulls=5
         )
         res = self.client.patch(
             '/calculator-data',
@@ -291,8 +415,8 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
 
     def test_patch_deletes_banners_absent_from_request(self):
         uma_banner = make_uma_banner()
-        keep = UserPlannedBanner.objects.create(user=self.user, banner_uma=uma_banner, number_of_pulls=5)
-        drop = UserPlannedBanner.objects.create(user=self.user, banner_uma=uma_banner, number_of_pulls=3)
+        keep = make_planned_row(self.user, banner_uma=uma_banner, number_of_pulls=5)
+        drop = make_planned_row(self.user, banner_uma=uma_banner, number_of_pulls=3)
 
         res = self.client.patch(
             '/calculator-data',
@@ -311,8 +435,8 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         """Sending an id that belongs to a different user returns 404."""
         uma_banner = make_uma_banner()
         other_user = make_user('otheruser')
-        other_banner = UserPlannedBanner.objects.create(
-            user=other_user, banner_uma=uma_banner, number_of_pulls=5
+        other_banner = make_planned_row(
+            other_user, banner_uma=uma_banner, number_of_pulls=5
         )
         res = self.client.patch(
             '/calculator-data',
@@ -913,6 +1037,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         self.assertEqual(row['pulls_already_made'], 0)
         self.assertIsNone(row['free_pulls_left'])
         self.assertIsNone(row['daily_pulls_to_use'])
+        self.assertIsNone(row['count_to'])
         self.assertFalse(row['excluded_from_projection'])
 
     def test_round_trip(self):
@@ -920,7 +1045,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             'banner_uma': self.banner.id, 'number_of_pulls': 50,
             'tickets_to_use': 0, 'paid_carat_use': 'none',
             'pulls_already_made': 140, 'excluded_from_projection': True,
-            'free_pulls_left': 0, 'daily_pulls_to_use': 0,
+            'free_pulls_left': 0, 'daily_pulls_to_use': 0, 'count_to': 'free_pulls',
         })
         self.assertEqual(res.status_code, 200)
         planned = UserPlannedBanner.objects.get(user=self.user)
@@ -931,6 +1056,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         self.assertTrue(planned.excluded_from_projection)
         # The same for these two: 0 is none, NULL is the banner's full number.
         self.assertEqual((planned.free_pulls_left, planned.daily_pulls_to_use), (0, 0))
+        self.assertEqual(planned.count_to, 'free_pulls')
 
         res = self._patch({
             'id': planned.id, 'banner_uma': self.banner.id,
@@ -940,6 +1066,20 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         planned.refresh_from_db()
         self.assertEqual((planned.free_pulls_left, planned.daily_pulls_to_use), (None, None))
 
+    def test_count_to_alone_is_a_change_and_null_clears_it(self):
+        """The skip for unchanged rows must see this field too."""
+        self._patch({'banner_uma': self.banner.id, 'number_of_pulls': 50})
+        planned = UserPlannedBanner.objects.get(user=self.user)
+        for value in ('start', 'free_pulls', None):
+            with self.subTest(value=value):
+                res = self._patch({
+                    'id': planned.id, 'banner_uma': self.banner.id,
+                    'number_of_pulls': 50, 'count_to': value,
+                })
+                self.assertEqual(res.status_code, 200)
+                planned.refresh_from_db()
+                self.assertEqual(planned.count_to, value)
+
     def test_a_body_without_them_keeps_what_is_stored(self):
         """A cached bundle from before the options must not wipe them."""
         planned = UserPlannedBanner.objects.create(
@@ -947,6 +1087,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             banner_uma=self.banner, number_of_pulls=50,
             tickets_to_use=4, paid_carat_use='all', pulls_already_made=10,
             excluded_from_projection=True, free_pulls_left=50, daily_pulls_to_use=18,
+            count_to='start',
         )
         res = self._patch({
             'id': planned.id, 'banner_uma': self.banner.id, 'number_of_pulls': 60,
@@ -957,8 +1098,8 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
         self.assertEqual(
             (planned.tickets_to_use, planned.paid_carat_use,
              planned.pulls_already_made, planned.excluded_from_projection,
-             planned.free_pulls_left, planned.daily_pulls_to_use),
-            (4, 'all', 10, True, 50, 18),
+             planned.free_pulls_left, planned.daily_pulls_to_use, planned.count_to),
+            (4, 'all', 10, True, 50, 18, 'start'),
         )
 
     def test_out_of_range_values_are_a_400(self):
@@ -971,6 +1112,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             {'daily_pulls_to_use': -1},
             {'daily_pulls_to_use': 10000},
             {'paid_carat_use': 'some'},
+            {'count_to': 'end'},
         ]
         for extra in bad_rows:
             with self.subTest(extra=extra):
@@ -1019,6 +1161,7 @@ class UnchangedRowsTests(CalculatorTestCase):
             'pulls_already_made': row.pulls_already_made,
             'free_pulls_left': row.free_pulls_left,
             'daily_pulls_to_use': row.daily_pulls_to_use,
+            'count_to': row.count_to,
             'excluded_from_projection': row.excluded_from_projection,
             **changes,
         }

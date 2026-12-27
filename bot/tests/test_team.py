@@ -6,14 +6,14 @@ from types import SimpleNamespace
 
 from bot import format as fmt
 from bot.api import Answer
-from bot.team import AREA_TAGS, PRIORITY_TAGS, STATUS_TAGS, TYPE_TAGS, Team, complete_tags, quote, title_from
-from tests.fakes import CONFIG, FEEDBACK, TEAM_BOARD, TEAM_ROLE, FakeApi, FakeForum, FakeInteraction, FakeThread
-
-TEAM_TAGS = (*TYPE_TAGS, *PRIORITY_TAGS, *AREA_TAGS, *STATUS_TAGS)
-FEEDBACK_TAGS = (
-    "Bug", "Suggestion", "Data correction", "Question",
-    "Under review", "Planned", "Done", "Won't do", "PvP", "Encyclopedia",
+from bot.team import (
+    AREA_TAGS, NOT_DONE, PRIORITY_TAGS, STATUS_TAGS, TYPE_TAGS, Team, complete_tags, fit_tags, quote, title_from,
 )
+from tests.fakes import (
+    CONFIG, FEEDBACK, FEEDBACK_TAGS, TEAM_BOARD, TEAM_ROLE, FakeApi, FakeForum, FakeInteraction, FakeThread, tag,
+)
+
+TEAM_TAGS = (*TYPE_TAGS, *PRIORITY_TAGS, *AREA_TAGS, *STATUS_TAGS, NOT_DONE)
 
 
 def names(thread):
@@ -32,6 +32,13 @@ class TagRuleTests(unittest.TestCase):
     def test_never_past_five(self):
         full = ["Feature", "Planner", "Timeline", "PvP & gallery", "Planned"]
         self.assertEqual(complete_tags(full), full)
+
+    def test_an_extra_area_goes_before_the_only_type_or_priority(self):
+        self.assertEqual(
+            fit_tags(["Planner", "Timeline", "Account", "Bug", "High"], "Not Done", "Planned"),
+            ["Planner", "Bug", "High", "Not Done", "Planned"],
+        )
+        self.assertEqual(fit_tags(["General", "Bug"], "Done"), ["General", "Bug", "Done"])
 
     def test_quote_and_title(self):
         self.assertEqual(quote("one\n\ntwo"), "> one\n>\n> two")
@@ -111,7 +118,7 @@ class RequestTests(TeamFixture):
 
 class SendToBoardTests(TeamFixture):
 
-    def public(self, tags=("Suggestion",)):
+    def public(self, tags=("Feature",)):
         thread = FakeThread(1552020789509755194, FEEDBACK, tags, name="Links to other sources")
         message = SimpleNamespace(id=thread.id, content="Please link Gametora", channel=thread)
         return thread, message
@@ -129,8 +136,8 @@ class SendToBoardTests(TeamFixture):
         self.assertEqual([call[0] for call in self.api.calls], ["claim", "record"])
         self.assertEqual(self.api.calls[0][1], f"promote:{thread.id}")
         self.assertEqual(self.api.calls[1][2], post.id)
-        self.assertEqual(names(thread), ["Suggestion", "Under review"])
-        self.assertEqual(thread.sent, [fmt.PUBLIC_UNDER_REVIEW])
+        self.assertEqual(names(thread), ["Feature", "Not Done"])
+        self.assertEqual(thread.sent, [fmt.PUBLIC_RECEIVED])
         self.assertIn(post.jump_url, interaction.last_text())
 
     async def test_a_second_send_links_the_first(self):
@@ -148,22 +155,62 @@ class SendToBoardTests(TeamFixture):
         self.assertEqual([call[0] for call in self.api.calls], ["claim", "release"])
         self.assertEqual(interaction.last_text(), fmt.BOARD_FAILED)
 
-    async def test_a_bug_stays_a_bug_and_old_status_is_replaced(self):
-        thread, message = self.public(tags=("Bug", "Planned"))
+    async def send(self, *tags):
+        """Send a public post with `tags`; the public post and the team copy."""
+        thread, message = self.public(tags=tags)
         await self.team(Answer(201, {}), Answer(200, {})).send_to_board(self.teammate(), message)
-        self.assertEqual(names(self.board.created[0])[0], "Bug")
-        self.assertEqual(names(thread), ["Bug", "Under review"])
+        return thread, self.board.created[-1]
 
-    async def test_a_pvp_post_lands_in_the_pvp_area_and_keeps_its_tag(self):
-        thread, message = self.public(tags=("Suggestion", "PvP"))
-        await self.team(Answer(201, {}), Answer(200, {})).send_to_board(self.teammate(), message)
-        self.assertEqual(names(self.board.created[0]), ["Feature", "Normal", "PvP & gallery"])
-        self.assertEqual(names(thread), ["Suggestion", "PvP", "Under review"])
+    async def test_type_priority_and_area_carry_over(self):
+        for tags in (
+            ("Bug", "High", "PvP & gallery"), ("Data fix", "Low", "Team Trials"), ("Feature", "Normal", "Encyclopedia"),
+        ):
+            with self.subTest(tags=tags):
+                thread, copy = await self.send(*tags)
+                self.assertEqual(names(copy), list(tags))
+                self.assertEqual(names(thread), [*tags, "Not Done"])
 
-    async def test_an_encyclopedia_question_lands_in_its_own_area(self):
-        _thread, message = self.public(tags=("Question", "Encyclopedia"))
-        await self.team(Answer(201, {}), Answer(200, {})).send_to_board(self.teammate(), message)
-        self.assertEqual(names(self.board.created[0]), ["Feature", "Normal", "Encyclopedia"])
+    async def test_every_public_tag_but_the_statuses_exists_on_the_team_board(self):
+        """What broke when the public tags changed: a name only one side has."""
+        for name in FEEDBACK_TAGS:
+            with self.subTest(tag=name):
+                self.assertIn(name.casefold(), [known.casefold() for known in TEAM_TAGS])
+
+    async def test_what_is_missing_gets_the_defaults(self):
+        for tags, expected in (
+            ((), ["Feature", "Normal", "General"]),
+            (("Bug",), ["Bug", "Normal", "General"]),
+            (("Timeline",), ["Feature", "Normal", "Timeline"]),
+            (("High",), ["Feature", "High", "General"]),
+        ):
+            with self.subTest(tags=tags):
+                _, copy = await self.send(*tags)
+                self.assertEqual(names(copy), expected)
+
+    async def test_a_status_already_there_is_left_alone_and_still_answered(self):
+        """The status is the public post's own: the copy starts without one."""
+        for status in ("Planned", "In Progress", "Not Done", "Done", "Won't do"):
+            with self.subTest(status=status):
+                thread, copy = await self.send("Bug", status)
+                self.assertEqual(names(copy), ["Bug", "Normal", "General"])
+                self.assertEqual(thread.edits, [])
+                self.assertEqual(thread.sent, [fmt.PUBLIC_RECEIVED])
+
+    async def test_five_public_tags(self):
+        """Neither side passes five, and Not Done costs an extra area only."""
+        thread, copy = await self.send("Planner", "Timeline", "Account", "Bug", "High")
+        self.assertEqual(names(copy), ["Bug", "High", "Planner", "Timeline", "Account"])
+        self.assertEqual(names(thread), ["Planner", "Bug", "High", "Timeline", "Not Done"])
+        _, copy = await self.send("Planner", "Timeline", "Account", "Admin", "General")
+        self.assertEqual(names(copy), ["Feature", "Normal", "Planner", "Timeline", "Account"])
+
+    async def test_a_forum_without_the_tags_still_gets_the_post_and_the_reply(self):
+        self.board.available_tags = [tag("Bug")]
+        self.feedback.available_tags = [tag("Bug"), tag("Planner")]
+        thread, copy = await self.send("Bug", "Planner")
+        self.assertEqual(names(copy), ["Bug"])
+        self.assertEqual(names(thread), ["Bug", "Planner"])
+        self.assertEqual(thread.sent, [fmt.PUBLIC_RECEIVED])
 
     async def test_only_in_the_feedback_forum(self):
         thread = FakeThread(7, 12345)
@@ -194,3 +241,11 @@ class AutoTagTests(TeamFixture):
         self.assertIsNone(await team.on_thread_create(complete))
         self.assertIsNone(await team.on_thread_create(elsewhere))
         self.assertEqual(complete.edits + elsewhere.edits, [])
+
+    async def test_not_done_is_kept_and_case_alone_is_no_reason_to_edit(self):
+        thread = FakeThread(5, TEAM_BOARD, ("Bug", "Not Done"))
+        await self.team().on_thread_create(thread)
+        self.assertEqual(names(thread), ["Bug", "Not Done", "Normal", "General"])
+        complete = FakeThread(6, TEAM_BOARD, ("bug", "HIGH", "planner"))
+        self.assertIsNone(await self.team().on_thread_create(complete))
+        self.assertEqual(complete.edits, [])

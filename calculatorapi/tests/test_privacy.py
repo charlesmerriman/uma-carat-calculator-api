@@ -14,7 +14,7 @@ from calculatorapi.models import (
     PatreonSupporter,
 )
 from calculatorapi.tests.base import CalculatorTestCase
-from calculatorapi.tests.factories import make_user, make_timeline, auth_client
+from calculatorapi.tests.factories import auth_client, make_planned_row, make_timeline, make_user
 
 
 class PurgeUserPiiTests(CalculatorTestCase):
@@ -44,6 +44,26 @@ class PurgeUserPiiTests(CalculatorTestCase):
         self.assertEqual(self.user.first_name, '')
         self.assertEqual(self.user.last_name, '')
 
+    def test_purge_turns_off_the_content_creator_mark(self):
+        """Staff know who each creator is, so the mark says whose account it is."""
+        CustomUser.objects.filter(pk=self.user.pk).update(content_creator=True)
+        output = self._run(dry_run=True)
+        self.assertRegex(output, r"marked content creator: +1")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.content_creator)
+        self._run()
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.content_creator)
+
+    def test_purge_blanks_a_creators_channel(self):
+        """The one thing on an account that can say who somebody is."""
+        CustomUser.objects.filter(pk=self.user.pk).update(
+            content_creator=True, channel_url="https://www.twitch.tv/somename")
+        self.assertRegex(self._run(dry_run=True), r"holding a channel link: +1")
+        self._run()
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.content_creator, self.user.channel_url), (False, ""))
+
     def test_purge_makes_password_unusable(self):
         self._run()
         self.user.refresh_from_db()
@@ -68,7 +88,7 @@ class PurgeUserPiiTests(CalculatorTestCase):
         """The purge blanks who someone is, not what they planned."""
         timeline = make_timeline()
         banner = BannerUma.objects.create(name='B', banner_timeline=timeline)
-        UserPlannedBanner.objects.create(user=self.user, banner_uma=banner, number_of_pulls=10)
+        make_planned_row(self.user, banner_uma=banner, number_of_pulls=10)
         self._run()
         self.assertEqual(UserPlannedBanner.objects.filter(user=self.user).count(), 1)
 

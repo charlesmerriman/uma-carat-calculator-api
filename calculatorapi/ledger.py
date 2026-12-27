@@ -38,6 +38,7 @@ already-resolved rows and date maps, so it unit-tests directly without fixtures.
 from datetime import timedelta
 
 from . import race_payouts, reward_schedule
+from .models.story_event import HINT_BOOK_FIELDS
 from .predictions import legend_race_dates
 
 # Row kinds. `event` rows carry amounts; the two race kinds are indicator rows
@@ -118,11 +119,21 @@ def _row(*, date, kind, source_id, name, is_predicted, **amounts):
         # slug, and on a multi-day event the carats each of `payouts` brings.
         "event_kind": None,
         "day_carats": [],
+        # An event's hint books, one list of four, or None for the rows that
+        # pay none (most of them, so not an amount field: four zeros on every
+        # row would be weight in the biggest payload for nothing).
+        "hint_books": None,
     }
     for field in AMOUNT_FIELDS:
         row[field] = 0
     row.update(amounts)
     return row
+
+
+def _hint_books(event):
+    """[Book, Textbook, Rare Book, Rare Textbook], or None when it pays none."""
+    books = [getattr(event, name) for name in HINT_BOOK_FIELDS]
+    return books if any(books) else None
 
 
 def _event_rows(events, event_dates, legend_kinds):
@@ -132,7 +143,8 @@ def _event_rows(events, event_dates, legend_kinds):
     multi-day event carries its payout instants in `payouts` and the carats of
     each in `day_carats` (reward_schedule.py); its `carats` is the WHOLE
     event, so a client that predates `day_carats` counts it all at the start
-    rather than not at all. Tickets and shards come at the start.
+    rather than not at all. Tickets, shards and hint books come at the start.
+    An event that pays only hint books is a row with every amount at 0.
 
     A Legend Race event (a kind in `legend_kinds`) is one row per RACE, each
     at that race's start, with that race's carats and shards.
@@ -165,11 +177,12 @@ def _event_rows(events, event_dates, legend_kinds):
             "ssr_shards": event.ssr_shard_amount,
             "sr_shards": event.sr_shard_amount,
         }
-        if not any(amounts.values()):
+        if not any(amounts.values()) and _hint_books(event) is None:
             continue
         row = _row(date=start, kind=KIND_EVENT, source_id=event.id, name=name,
                    is_predicted=entry["is_predicted"], **amounts)
         row["event_kind"] = event.kind
+        row["hint_books"] = _hint_books(event)
         payouts = reward_schedule.event_payouts(event, start)
         if len(payouts) > 1:
             row["payouts"] = [instant for instant, _carats in payouts]

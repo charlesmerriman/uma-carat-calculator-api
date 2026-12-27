@@ -32,9 +32,10 @@ THE MIRROR
 ----------
 A team copy made by "Send to team board" carries the public post it came from
 (the site's `promote:<public post>` record, whose message is the copy). When
-the copy's status changes, the public post's status follows: Planned or In
-progress show as Planned, Done as Done, Won't do as Won't do, with one short
-reply each time the public status actually changes.
+the copy's status changes, the public post takes the same one (Planned, In
+progress, Done or Won't do) and keeps its other tags, with one short reply when
+that is news (Planned to In progress changes the tag alone). Not Done stays beside Planned and In
+progress, and goes when the post becomes Done or Won't do.
 """
 
 import datetime
@@ -46,25 +47,27 @@ from discord import app_commands
 
 from bot import format as fmt
 from bot.api import SiteUnavailable
-from bot.team import FEEDBACK_STATUS_TAGS, MAX_TAGS, NO_MENTIONS, PRIORITY_TAGS, TYPE_TAGS, resolve_tags
+from bot.team import NO_MENTIONS, NOT_DONE, PRIORITY_TAGS, STATUS_TAGS, TYPE_TAGS, fit_tags, resolve_tags, tag_names
 
 logger = logging.getLogger(__name__)
 
 QUEUED = ("Planned", "In progress")
 FINISHED = ("Done", "Won't do")
-PUBLIC_STATUS = {"Planned": "Planned", "In progress": "Planned", "Done": "Done", "Won't do": "Won't do"}
-PUBLIC_REPLY = {"Planned": fmt.PUBLIC_PLANNED, "Done": fmt.PUBLIC_DONE, "Won't do": fmt.PUBLIC_WONT}
+# In progress says what Planned does, so a post that goes through both is told once.
+PUBLIC_REPLY = {
+    "Planned": fmt.PUBLIC_PLANNED,
+    "In progress": fmt.PUBLIC_PLANNED,
+    "Done": fmt.PUBLIC_DONE,
+    "Won't do": fmt.PUBLIC_WONT,
+}
 DESCRIPTION_LIMIT = 4096
 NEW_POST_DAYS = 7
 TITLES_CACHE_SECONDS = 60
 
 
-def tag_names(thread):
-    return [tag.name for tag in thread.applied_tags]
-
-
 def status_of(thread):
-    """The post's status tag, or None for a new post."""
+    """The post's status tag, or None for a new post. Not Done is no status:
+    it's on every open post, planned or not."""
     return next((name for name in tag_names(thread) if name in (*QUEUED, *FINISHED)), None)
 
 
@@ -251,8 +254,7 @@ class Board:
     async def mirror(self, team_thread, status):
         """Echo a team copy's new status onto the public post it came from.
         Returns the public status set, or None when nothing changed."""
-        public_status = PUBLIC_STATUS.get(status)
-        if public_status is None:
+        if status not in STATUS_TAGS:
             return None
         try:
             record = await self.api.find_record(team_thread.id)
@@ -264,16 +266,22 @@ class Board:
         try:
             public = await self.get_channel(int(key.split(":", 1)[1]))
             names = tag_names(public)
-            if public_status in names:
+            kept = [name for name in names if name not in (*STATUS_TAGS, NOT_DONE)]
+            open_mark = [NOT_DONE] if NOT_DONE in names and status in QUEUED else []
+            wanted = fit_tags(kept, *open_mark, status)
+            if set(wanted) == set(names):
                 return None
-            kept = [name for name in names if name not in FEEDBACK_STATUS_TAGS][: MAX_TAGS - 1]
             forum = await self.get_channel(self.config.feedback_forum_id)
-            await public.edit(archived=False, applied_tags=resolve_tags(forum, [*kept, public_status]))
-            await public.send(PUBLIC_REPLY[public_status], allowed_mentions=NO_MENTIONS)
+            await public.edit(archived=False, applied_tags=resolve_tags(forum, wanted))
+            # Nothing to say when the status it had says the same: Planned before
+            # In progress, or one set by hand with Not Done left on.
+            reply = PUBLIC_REPLY[status]
+            if reply not in {PUBLIC_REPLY.get(name) for name in names}:
+                await public.send(reply, allowed_mentions=NO_MENTIONS)
         except discord.HTTPException:
             logger.warning("Could not mirror %s onto %s", status, key, exc_info=True)
             return None
-        return public_status
+        return status
 
     # ── /queue ──
 

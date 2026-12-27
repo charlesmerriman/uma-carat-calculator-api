@@ -48,8 +48,11 @@ REWARD_COLUMNS = {
     "support_tickets": "support_ticket_amount",
     "ssr_shards": "ssr_shard_amount",
     "sr_shards": "sr_shard_amount",
+    "hint_books": "hint_book_amount",
+    "hint_textbooks": "hint_textbook_amount",
+    "rare_hint_books": "rare_hint_book_amount",
+    "rare_hint_textbooks": "rare_hint_textbook_amount",
 }
-
 
 
 # A story event pays its carats over four days, one equal share a day
@@ -90,10 +93,10 @@ def _take_globals_figures(entry, event):
 
     Global's client ships a coming event's name and dates a snapshot or two
     before its reward tables, and the extractor sums those tables with
-    COALESCE(..., 0), so "not filled in yet" reaches us as five zeros and no
+    COALESCE(..., 0), so "not filled in yet" reaches us as all zeros and no
     cards (event 1023 in snapshot 10008795, 1024 in 10009000). No story event
-    pays nothing, so all five at zero means blank, while one zero among the
-    five is a real figure. An empty card list is the same blank. In either
+    pays nothing, so all of them at zero means blank, while one zero among
+    them is a real figure. An empty card list is the same blank. In either
     case JP's stay, and the event is flagged for the report.
     """
     # JP's entry set both keys; a Global-only event has neither, so Global's

@@ -21,7 +21,10 @@ game's skill id, Skill.game_id), `name_en` (GameTora's translation), plus
 `name_en_global` where global has named it, descriptions and other languages.
 Only `id` and `name_en` are kept.
 
-Run from backend/:
+The file mirrors GameTora's: a name they drop is dropped here too. The site
+loses nothing by it, because the import only ever adds aliases.
+
+Run from backend/ (the daily check does it too: scripts/translations_check.py):
     python scripts/fetch_gametora_skill_names.py             # fetch and write
     python scripts/fetch_gametora_skill_names.py --dry-run   # counts only
 """
@@ -65,6 +68,21 @@ def download():
     return response.json()
 
 
+FILES = ("names.json", "meta.json")
+
+
+def build_files(names):
+    """{file name: contents} for the folder."""
+    meta = {
+        "source": SOURCE_URL,
+        "fetched_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "use": "search aliases only; never displayed (owner, 2026-11-12)",
+        "counts": {"skill_names": len(names)},
+    }
+    return {name: json.dumps(payload, indent=1, ensure_ascii=False) + "\n"
+            for name, payload in (("names.json", names), ("meta.json", meta))}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", maxsplit=1)[0])
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")
@@ -79,16 +97,8 @@ def main():
         return
 
     args.out.mkdir(parents=True, exist_ok=True)
-    meta = {
-        "source": SOURCE_URL,
-        "fetched_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        "use": "search aliases only; never displayed (owner, 2026-11-12)",
-        "counts": {"skill_names": len(names)},
-    }
-    for name, payload in (("names.json", names), ("meta.json", meta)):
-        (args.out / name).write_text(
-            json.dumps(payload, indent=1, ensure_ascii=False) + "\n", encoding="utf-8",
-        )
+    for name, contents in build_files(names).items():
+        (args.out / name).write_text(contents, encoding="utf-8")
     print(f"\nWrote {args.out}")
 
 

@@ -10,8 +10,9 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils.cache import patch_vary_headers
-from calculatorapi import plans, public_payload_cache
+from calculatorapi import career_periods, plans, public_payload_cache
 from calculatorapi.eligibility import build_first_jp_date_maps
+from calculatorapi.hint_book_stock import stock_payload
 from calculatorapi.ledger import (
     KIND_CHAMPIONS_MEETING,
     KIND_LEAGUE_OF_HEROES,
@@ -478,7 +479,9 @@ class CalculatorViewSet(ViewSet):
         # type predicts against its own anchor, so rows are never mixed.
         # Resolved together in one call because schedule offsets DO span content
         # types (one shared calendar) — see schedule_offsets.apply_schedule_offsets.
-        date_maps = build_effective_date_maps()
+        # The career campaigns ride along as events do, moved by the calendar
+        # and moving nothing on it (career_periods.py).
+        date_maps = build_effective_date_maps(events=career_periods.awaiting_global())
         emap = date_maps[BannerTimeline]
         cm_emap = date_maps[ChampionsMeeting]
         loh_emap = date_maps[LeagueOfHeroes]
@@ -712,11 +715,19 @@ class CalculatorViewSet(ViewSet):
                 league_of_heroes_event_data, many=True, context={"effective_dates": loh_emap}
             ).data,
             "income_ledger": IncomeLedgerRowSerializer(income_ledger, many=True).data,
+            # When a career costs half the TP or its races pay more. The same
+            # for everybody: the player's own numbers are applied client-side.
+            "career_periods": career_periods.career_periods(
+                banner_timeline_data, emap, date_maps[StoryEvent]
+            ),
             # Every tunable number the projection uses. Served on each request so
             # an admin edit takes effect on the next page load without a deploy.
             "calculation_constants": CalculationConstantsSerializer(
                 CalculationConstants.load()
             ).data,
+            # The hint books the monthly shop and the Training Pass give, from
+            # each day the amounts change. The events' are on the ledger's rows.
+            "hint_book_stock_data": stock_payload(),
             "user_stats_data": None,
             # The names players call a character by, which the planner's,
             # Timeline's, Legend Races' and Selectors' searches match by
@@ -799,12 +810,10 @@ class CalculatorViewSet(ViewSet):
         # Banners are scoped to the plan; purchases to the stats block the
         # plan reads (the account's own, or its profile's); step-up selections
         # are the account's, the same under every plan.
-        # TRANSITIONAL: a planned banner still carries `user` beside `plan`
-        # until release 2 drops the column -- see models/user_planned_banner.py.
         collections = (
             ("user_planned_banner_data", UserPlannedBanner,
              UserPlannedBannerSerializer, "Banner not found", None,
-             {"user": user, "plan": plan}),
+             {"plan": plan}),
             ("user_planned_purchase_data", UserPlannedPurchase,
              UserPlannedPurchaseSerializer, "Purchase not found",
              contexts["user_planned_purchase_data"],

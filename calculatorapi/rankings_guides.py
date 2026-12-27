@@ -135,14 +135,16 @@ def counted_decks(counted, filters):
     })
 
 
-def _appear(rank, event, style, tier, role):
-    """One appearance, folded into the totals an opened row draws."""
-    if role == "alt":
+def _appear(rank, event, row, count):
+    """One appearance, folded into the totals an opened row draws: `count` is
+    what it adds, 1 for a card's deck and her stars for an uma (the
+    appearance's `count` in guideRankings.ts)."""
+    if row.get("role") == "alt":
         return
-    rank["by_event"][event] = rank["by_event"].get(event, 0) + 1
-    rank["by_style"][style] = rank["by_style"].get(style, 0) + 1
-    if tier is not None:
-        rank["by_tier"][tier] = rank["by_tier"].get(tier, 0) + 1
+    rank["by_event"][event] = rank["by_event"].get(event, 0) + count
+    rank["by_style"][row["style"]] = rank["by_style"].get(row["style"], 0) + count
+    if "tier" in row:
+        rank["by_tier"][row["tier"]] = rank["by_tier"].get(row["tier"], 0) + count
 
 
 def rank_cards(counted, filters, types):
@@ -167,7 +169,7 @@ def rank_cards(counted, filters, types):
                     rank["borrows"] += 1
                 if event not in rank["events"]:
                     rank["events"].append(event)
-            _appear(rank, event, row["style"], row["tier"], row["role"])
+            _appear(rank, event, row, 1)
     decks = counted_decks(counted, filters)
     out = [{**rank, "share": rank["decks"] / decks} for rank in ranks.values() if rank["decks"] > 0]
     out.sort(key=lambda rank: (-rank["decks"], -len(rank["events"])))
@@ -175,27 +177,34 @@ def rank_cards(counted, filters, types):
 
 
 def rank_umas(counted, filters, known):
-    """Umas, most picks first, then more events (rankUmas). A pick is one
-    guide and strategy recommending her; the share is out of every guide and
-    strategy counted, her unknown neighbours included."""
+    """Umas, most stars first, then more events, then first seen (rankUmas).
+    Her stars are the sum of what each guide gave her per strategy (1 to 5 each,
+    a check constraint, so a listed uma always has some); the share is out of
+    every star counted, her unknown neighbours' included.
+
+    `picks` (how many guides and strategies named her) was the score until
+    2026-12-27. Nothing ranks by it: it is sent for a page loaded before the
+    switch, which reads no `stars`."""
     ranks = {}
-    sections = set()
-    for index, (event, guide) in enumerate(counted):
+    given = 0
+    for event, guide in counted:
         for row in guide["umas"]:
             if not _passes(filters["styles"], row["style"]):
                 continue
-            sections.add((index, row["style"]))
+            given += row["stars"]
             if row["uma"] not in known:
                 continue
             rank = ranks.setdefault(row["uma"], {
-                "uma": row["uma"], "picks": 0, "events": [], "by_event": {}, "by_style": {}, "by_tier": {},
+                "uma": row["uma"], "stars": 0, "picks": 0, "events": [],
+                "by_event": {}, "by_style": {}, "by_tier": {},
             })
+            rank["stars"] += row["stars"]
             rank["picks"] += 1
             if event not in rank["events"]:
                 rank["events"].append(event)
-            _appear(rank, event, row["style"], None, None)
-    out = [{**rank, "share": rank["picks"] / len(sections)} for rank in ranks.values()]
-    out.sort(key=lambda rank: (-rank["picks"], -len(rank["events"])))
+            _appear(rank, event, row, row["stars"])
+    out = [{**rank, "share": rank["stars"] / given} for rank in ranks.values()]
+    out.sort(key=lambda rank: (-rank["stars"], -len(rank["events"])))
     return out
 
 

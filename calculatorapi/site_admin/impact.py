@@ -53,7 +53,7 @@ RULE_FIELDS = {
 }
 # How far ahead the bot's moments are compared: its own longest look-ahead.
 BOT_DAYS = announcements.MAX_DAYS
-REWARD_HINTS = ("carat", "ticket", "shard", "payout", "in_income", "later_days_at")
+REWARD_HINTS = ("carat", "ticket", "shard", "book", "payout", "in_income", "later_days_at")
 
 
 def _counts_in_income(model):

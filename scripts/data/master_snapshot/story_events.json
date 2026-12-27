@@ -10,7 +10,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 0,
-   "sr_shards": 0
+   "sr_shards": 0,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30025
@@ -27,7 +31,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 0,
-   "sr_shards": 0
+   "sr_shards": 0,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30030,
@@ -45,7 +53,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 0,
-   "sr_shards": 0
+   "sr_shards": 0,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30041
@@ -62,7 +74,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 0,
-   "sr_shards": 0
+   "sr_shards": 0,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30057
@@ -79,7 +95,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 0,
-   "sr_shards": 0
+   "sr_shards": 0,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30047
@@ -96,7 +116,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30066
@@ -113,7 +137,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30070
@@ -130,7 +158,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30074
@@ -147,7 +179,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30079
@@ -164,7 +200,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30084
@@ -181,7 +221,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 0,
+   "hint_textbooks": 0,
+   "rare_hint_books": 0,
+   "rare_hint_textbooks": 0
   },
   "cards": [
    30087,
@@ -199,7 +243,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30092
@@ -216,7 +264,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30096
@@ -233,7 +285,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30100
@@ -250,7 +306,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30104
@@ -267,7 +327,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30109
@@ -284,7 +348,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30113
@@ -301,7 +369,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30117
@@ -318,7 +390,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30119
@@ -335,7 +411,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30125
@@ -352,7 +432,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30129
@@ -369,7 +453,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 10,
+   "hint_textbooks": 6,
+   "rare_hint_books": 2,
+   "rare_hint_textbooks": 1
   },
   "cards": [
    30133
@@ -386,7 +474,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 20,
+   "hint_textbooks": 10,
+   "rare_hint_books": 10,
+   "rare_hint_textbooks": 4
   },
   "cards": [
    30135
@@ -403,7 +495,11 @@
    "uma_tickets": 2,
    "support_tickets": 2,
    "ssr_shards": 3,
-   "sr_shards": 3
+   "sr_shards": 3,
+   "hint_books": 20,
+   "hint_textbooks": 10,
+   "rare_hint_books": 10,
+   "rare_hint_textbooks": 4
   },
   "cards": [
    30140

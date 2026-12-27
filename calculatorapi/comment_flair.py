@@ -1,6 +1,6 @@
 """
 Comment flair: a title beside the name on some accounts' comments, and for one
-title a whole look, shown to everyone who reads them. It is how the people who
+title a small mark too, shown to everyone who reads them. It is how the people who
 make the site are told apart from its players.
 
 THE TITLE IS A DJANGO GROUP'S NAME
@@ -30,9 +30,9 @@ from calculatorapi.models import CustomUser
 
 TITLE_PREFIX = "Comment title: "
 
-# Titles that change the whole comment, not only the line with the name on it.
-# The web developer's is a joke: hazard tape round everything they say
-# (frontend components/pvp/gallery/LoudComment.tsx).
+# Titles that mark the comment itself, not only the line with the name on it.
+# The web developer's is a joke: a thin strip of hazard tape beside the picture
+# (`.comment-tape` in the frontend's App.css).
 HAZARD_TAPE = "hazard_tape"
 LOOK_BY_TITLE = {"Web Developer": HAZARD_TAPE}
 

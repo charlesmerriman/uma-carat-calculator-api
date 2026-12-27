@@ -128,8 +128,7 @@ class LoadContentSnapshotTests(CalculatorTestCase):
     def test_a_field_retired_from_the_model_still_loads(self):
         """Production runs the release before a field leaves the model, so its
         dump still names the field (PvpGuide.is_published, 0185). The load
-        skips it rather than refusing the whole snapshot, and the column that
-        stays behind fills from its database default."""
+        skips it rather than refusing the whole snapshot."""
         guide = PvpGuide.objects.create(champions_meeting=make_champions_meeting(), visibility="public")
         rows = dump("calculatorapi.ChampionsMeeting", "calculatorapi.PvpGuide")
         for row in rows:

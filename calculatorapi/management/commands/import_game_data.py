@@ -66,6 +66,14 @@ WHAT IT WRITES, and what it leaves alone:
                a link or touches an SSR or an editor's choices
                (calculatorapi/rate_up_import.py)
 
+  GameGacha    every banner in gachas.json by the game's id, created when
+               missing, its game columns overwritten, and tied to the site's
+               banner while an editor hasn't tied it (calculatorapi/gacha_import.py)
+
+  HintBookStock  what the monthly shop and the Training Pass give in hint
+               books, one row per change, a mirror of the two files: rows are
+               created, updated AND removed (calculatorapi/hint_book_import.py)
+
   Skill        every column the game owns: name, description, rarity, group,
                tier, icon, cost, conditions, effects, and `availability`
                ("global" here, "announced" below). Matched on `game_id`, and CREATED
@@ -177,6 +185,10 @@ from calculatorapi.free_card_event_import import (
 from calculatorapi.rate_up_import import (
     plan_rate_ups, report_lines as rate_up_report_lines, write_rate_ups,
 )
+from calculatorapi.gacha_import import plan_gachas, report_lines as gacha_report_lines, write_gachas
+from calculatorapi.hint_book_import import (
+    plan_hint_books, report_lines as hint_book_report_lines, write_hint_books,
+)
 from calculatorapi.campaign_import import (
     plan_campaign_ids, report_lines as campaign_report_lines, write_campaign_ids,
 )
@@ -185,6 +197,17 @@ from calculatorapi.story_event_import import (
 )
 
 CONFIRM_PHRASE = "import"
+
+# The plans whose rules live in a module of their own: the key that marks the
+# plan, what reports it and what writes it.
+_MODULE_PLANS = (
+    ("story", story_report_lines, write_story_events),
+    ("free_events", free_event_report_lines, write_free_card_events),
+    ("rate_ups", rate_up_report_lines, write_rate_ups),
+    ("campaigns", campaign_report_lines, write_campaign_ids),
+    ("gachas", gacha_report_lines, write_gachas),
+    ("hint_books", hint_book_report_lines, write_hint_books),
+)
 
 DEFAULT_SNAPSHOT = SNAPSHOT_DIR
 
@@ -206,8 +229,11 @@ def load_snapshot(directory):
     # Story events arrived 2026-11-17 (notes/story-events-plan.md).
     # Support gachas (each one's SR and R rate-ups) arrived 2026-11-27.
     # The campaign table (the mission logos' ids) arrived 2026-12-02.
+    # The game's own banner list (the pull history) arrived 2026-12-26.
+    # The monthly hint books of the shop and the pass arrived 2026-12-27.
     for name in ("support_events", "skill_text_ahead", "sparks", "objectives", "support_effects",
-                 "story_events", "free_card_events", "support_gachas", "campaigns"):
+                 "story_events", "free_card_events", "support_gachas", "campaigns", "gachas",
+                 "hint_book_stock"):
         path = directory / f"{name}.json"
         files[name] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
     # Every race's English name by race instance id, for a JP route's goals; a
@@ -557,6 +583,11 @@ class Command(BaseCommand):
             ),
             plan_campaign_ids(
                 snapshot["campaigns"], sources.jp.get("campaigns", []) if sources.jp else [],
+            ),
+            plan_gachas(snapshot["gachas"]),
+            plan_hint_books(
+                snapshot["hint_book_stock"],
+                sources.jp.get("hint_book_stock", []) if sources.jp else [],
             ),
         ]
         if sources.jp is not None:
@@ -942,17 +973,9 @@ class Command(BaseCommand):
                 if plan.get("spark"):
                     written += Command._write_sparks(plan)
                     continue
-                if plan.get("story"):
-                    written += write_story_events(plan)
-                    continue
-                if plan.get("free_events"):
-                    written += write_free_card_events(plan)
-                    continue
-                if plan.get("rate_ups"):
-                    written += write_rate_ups(plan)
-                    continue
-                if plan.get("campaigns"):
-                    written += write_campaign_ids(plan)
+                writer = next((write for key, _, write in _MODULE_PLANS if plan.get(key)), None)
+                if writer is not None:
+                    written += writer(plan)
                     continue
                 for row, diff in plan["changed"]:
                     for column, value in diff.items():
@@ -1007,11 +1030,8 @@ class Command(BaseCommand):
 
     def _report_jp_plan(self, plan, verb, dry_run):
         """Report the JP pass's two plan kinds and the story events; False for any other plan."""
-        if plan.get("story") or plan.get("free_events") or plan.get("rate_ups") or plan.get("campaigns"):
-            lines = (story_report_lines if plan.get("story")
-                     else free_event_report_lines if plan.get("free_events")
-                     else campaign_report_lines if plan.get("campaigns")
-                     else rate_up_report_lines)
+        lines = next((report for key, report, _ in _MODULE_PLANS if plan.get(key)), None)
+        if lines is not None:
             for line, warning in lines(plan, dry_run):
                 self.stdout.write(self.style.WARNING(line) if warning else line)
             return True

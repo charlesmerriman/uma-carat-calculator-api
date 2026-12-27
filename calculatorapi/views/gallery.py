@@ -2,7 +2,7 @@
 Everything about ONE gallery post, whatever gallery it is in.
 
 GET    /gallery/posts/<public_id>         the post in full            (anyone)
-PATCH  /gallery/posts/<public_id>         a plan's level or sticker, or a team's
+PATCH  /gallery/posts/<public_id>         a plan's level, sticker or yearly spend, or a team's
                                           {"show_win": true|false,
                                            "show_win_rates": true|false} (its author)
 DELETE /gallery/posts/<public_id>         take it down                (its author)
@@ -77,6 +77,7 @@ answer the same 404, except to the post's own author, who sees theirs with
 import datetime
 
 from django.core.cache import caches
+from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 from rest_framework import permissions, status
@@ -86,7 +87,7 @@ from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
     comment_flair,
-    gallery, gallery_access, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
+    gallery, gallery_access, gallery_parents, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
     public_identity,
 )
 from calculatorapi.models import (
@@ -202,6 +203,7 @@ def known_ids(posts):
     for post in posts:
         for member in post.team_snapshot:
             uma_ids.add(member["uma"])
+            uma_ids.update(gallery_parents.uma_ids(member))
             card_ids.update(card["support_card"] for card in member["cards"])
     return (
         set(Uma.objects.filter(id__in=uma_ids).values_list("id", flat=True)),
@@ -263,8 +265,10 @@ def _team_fields(post, full, known):
     # and in the open team; added here and never stored in the snapshot.
     team = [
         {
-            **member,
+            **{key: value for key, value in member.items() if key != "parents"},
             "cards": [card for card in member["cards"] if card["support_card"] in cards],
+            # Only where the open post shows them: rows below list their own keys.
+            **({"parents": parents} if full and (parents := gallery_parents.shown(member, umas)) else {}),
             **({"won": True} if member["uma"] == post.winning_uma_id else {}),
         }
         for member in post.team_snapshot
@@ -295,7 +299,7 @@ def _team_fields(post, full, known):
 def _plan_fields(post, full, known):
     """A plan post's own fields. A feed row carries enough to draw the whole
     row: its totals, the banners it leads with, whether it has notes, income,
-    balances or purchases, and its four filter values. Opened, the post adds
+    balances or purchases, and its filter values. Opened, the post adds
     every row (each with its note, when the author posted notes), the income
     block and the balances (`resources`), each or null, and the purchases, step-up picks and campaign notes, or null
     (plan_gallery.purchases_for_display). A feed row says it has purchases
@@ -323,6 +327,10 @@ def _plan_fields(post, full, known):
         "caption": plan_gallery.title_of(post, row_count),
         "untitled": not post.caption,
         "visibility": post.visibility,
+        # The amount its author typed, in whole US dollars. 0 is an answer; null
+        # is "didn't say".
+        "yearly_spend": post.plan_yearly_spend,
+        # The label it replaced, for tabs from before it.
         "spending": post.plan_spending or None,
         "sweat": post.plan_sweat or None,
         # What the post is for (models.PlanSticker), its author's pick.
@@ -426,6 +434,10 @@ def serialize_posts(posts, viewer, *, full=False):
             # carrying up to 2,000 characters nobody sees there is waste.
             row["strategy"] = post.strategy
             row["hidden"] = post.is_hidden or post.author.publishing_blocked
+            if post.is_plan:
+                # The author's Edit button. A key of its own, because an API
+                # without set_words says `is_mine` too.
+                row["can_edit"] = row["is_mine"]
         row.update(_KIND_FIELDS[post.kind](post, full, known))
         rows.append(row)
     return rows
@@ -452,8 +464,8 @@ def post_payload(post, viewer):
 
 
 class _LevelThrottle(GalleryThrottle):
-    """A change to a post that is up (a plan's level or sticker, a team's win
-    or win rates) counts as a publish: the same scope, so the same rate
+    """A change to a post that is up (a plan's level, sticker or yearly
+    spend, a team's win or win rates) counts as a publish: the same scope, so the same rate
     and the same bucket as posting (views/pvp_gallery.GalleryPublishThrottle,
     which can't be imported here without a cycle). The detail view itself is
     throttled as a read, and a throttle class applies to a whole view."""
@@ -479,23 +491,31 @@ def _show_or_hide(request, post):
 
 
 def _move_level(request, post):
-    """The author's PATCH: a plan post's level (plan_gallery.set_visibility)
-    and its sticker (plan_gallery.set_sticker), either or both, answered with
-    the post in full. A body with neither key is refused as a level change
-    with no level, as it always was."""
+    """The author's PATCH: a plan post's level (plan_gallery.set_visibility),
+    its sticker (set_sticker), its yearly spend (set_spend) and its words
+    (set_words), any of them, answered with the post in full. All or nothing:
+    one refusal changes none of them. A body with none of the keys is refused
+    as a level change with no level, as it always was."""
     if not _LevelThrottle().allow_request(request, None):
         return Response(_TOO_MANY_CHANGES, status=status.HTTP_429_TOO_MANY_REQUESTS)
     data = request.data
+    words = {key: data[key] for key in plan_gallery.WORD_KEYS if key in data}
     try:
-        if "sticker" in data:
-            post = plan_gallery.set_sticker(request.user, post, data.get("sticker"))
-        if "visibility" in data or "sticker" not in data:
-            post = plan_gallery.set_visibility(
-                request.user,
-                post,
-                data.get("visibility"),
-                confirm_public_identity=data.get("confirm_public_identity", False),
-            )
+        with transaction.atomic():
+            if "sticker" in data:
+                post = plan_gallery.set_sticker(request.user, post, data.get("sticker"))
+            if "yearly_spend" in data:
+                post = plan_gallery.set_spend(request.user, post, data.get("yearly_spend"))
+            if words:
+                # Before the level: joining the Library asks for the title.
+                post = plan_gallery.set_words(request.user, post, words, visibility=data.get("visibility"))
+            if "visibility" in data or not (words or "sticker" in data or "yearly_spend" in data):
+                post = plan_gallery.set_visibility(
+                    request.user,
+                    post,
+                    data.get("visibility"),
+                    confirm_public_identity=data.get("confirm_public_identity", False),
+                )
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
     return Response(post_payload(post, request.user))
@@ -506,9 +526,10 @@ def _move_level(request, post):
 @throttle_classes([GalleryReadThrottle])
 def gallery_post_detail(request, public_id):
     """GET the post; its author may PATCH `visibility` (a plan's level, with
-    `confirm_public_identity` when it starts showing their name) and
-    `sticker` (a plan's, "" to remove it), or `show_win` and `show_win_rates`
-    (a team's), or DELETE it (take it down)."""
+    `confirm_public_identity` when it starts showing their name), `sticker` (a
+    plan's, "" to remove it), `yearly_spend` (a plan's, null to remove it) and
+    its words (plan_gallery.WORD_KEYS), or `show_win` and `show_win_rates` (a
+    team's), or DELETE it (take it down)."""
     post = _post_or_404(public_id, request.user, gated=False)
     if post is None:
         return Response(NOT_FOUND, status=status.HTTP_404_NOT_FOUND)

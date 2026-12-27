@@ -19,6 +19,7 @@ from rest_framework.test import APIClient
 
 from calculatorapi import gallery, gallery_moderation, moderation_cards, plan_gallery, plans
 from calculatorapi.models import (
+    BlockedTerm,
     PLAN_CAP,
     GalleryPost,
     GalleryPostVisibility,
@@ -42,14 +43,17 @@ BALANCES = {
     "sr_shards", "sr_crystals", "ssr_shards", "ssr_crystals",
 }
 # Every stat that may NOT go on a post, whatever is ticked: choices about
-# spending, and the selector tickets, which their owner can't see on the site.
+# spending, the selector tickets, which their owner can't see on the site, and
+# the date the author's balances are from.
 # With POSTED_INCOME_FIELDS and BALANCES this must be the whole stats block, so
 # a new stat has to pick one of the three here.
 NEVER_POSTED = {
     "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
     "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
     "include_purchases_in_projection", "webstore_bonus", "skipped_race_events",
-    "uma_selector_ticket", "support_selector_ticket",
+    "uma_selector_ticket", "support_selector_ticket", "balances_at",
+    "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
+    "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_career", "reroll_pack",
 }
 ROW_FIELDS = set(SharedPlannedBannerSerializer.Meta.fields)
 
@@ -180,6 +184,16 @@ class SnapshotTests(PlanGalleryFixture):
                 self.assertEqual(refused.exception.field, "notes")
                 # Unticked, the same plan posts.
                 self.publish(user, plan)
+
+    def test_marks_inside_a_word_do_not_hide_it_from_the_filter(self):
+        BlockedTerm.objects.create(term="wretch")
+        user = self.member()
+        for note in ("a wretch", "a [[wre]]tch", "a **wret**ch", "a ==wre==tch", "a ***wre***tch"):
+            with self.subTest(note=note), self.assertRaises(gallery.GalleryRefused):
+                self.publish(user, self.plan(user, notes={0: note}, name=note), include_notes=True)
+        # What is posted is the note as typed, marks and all.
+        post = self.publish(user, self.plan(user, notes={0: "**Take** one"}, name="Fine"), include_notes=True)
+        self.assertEqual(post.plan_snapshot["rows"][0]["note"], "**Take** one")
 
     def test_nothing_to_post(self):
         user = self.member()
@@ -516,6 +530,20 @@ class CopyTests(PlanGalleryFixture):
         rows = Plan.objects.get(id=response.data["plan"]["id"]).banners.order_by("id")
         self.assertEqual(
             [(row.free_pulls_left, row.daily_pulls_to_use) for row in rows], [(None, 18), (None, None), (None, 18)])
+
+    def test_the_date_counted_to_is_posted_and_copied(self):
+        author, copier = self.member(), self.member()
+        plan = self.plan(author)
+        plan.banners.update(count_to="start")
+        post = self.publish(author, plan)
+        self.assertEqual(post.plan_snapshot["rows"][0]["count_to"], "start")
+        # A post from before the field has no such key, and copies as the end.
+        del post.plan_snapshot["rows"][1]["count_to"]
+        post.save(update_fields=["plan_snapshot"])
+        response = self.client_for(copier).post(
+            f"/plan-gallery/posts/{post.public_id}/copy", {"name": "Borrowed"}, format="json")
+        rows = Plan.objects.get(id=response.data["plan"]["id"]).banners.order_by("id")
+        self.assertEqual([row.count_to for row in rows], ["start", None, "start"])
 
     def test_the_authors_own_copy_is_not_counted(self):
         self.client_for(self.author).post(self.url, {"name": "Again"}, format="json")

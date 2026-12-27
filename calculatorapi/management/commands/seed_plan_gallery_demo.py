@@ -6,7 +6,7 @@ Ten made-up accounts, three of them on supporter tiers (when the local
 database has the tiers) so the gallery looks show. Each posts one plan built
 from the banners still ahead, through the real publish path
 (plan_gallery.publish_plan), so every rule a real post meets applies. The
-posts carry the four filter values in different mixes, some with notes and
+posts carry the filter values in different mixes, some with notes and
 some with income, and votes cast over the last month so Top's four windows
 and New come out in different orders, plus a few comments.
 
@@ -59,29 +59,31 @@ from calculatorapi.predictions import build_effective_date_maps
 USERNAME_PREFIX = "demoplan_"
 PATREON_ID_PREFIX = "demoplan-"
 
-# (display name, tier name or None, title, spending, sweat, strategies,
-#  banners, notes?, income?, days since posting)
+# (display name, tier name or None, title, yearly spend in dollars, sweat,
+#  strategies, banners, notes?, income?, days since posting)
+# A label (a PlanSpending value) in place of the amount is a post from before
+# the amounts, whose author has not typed one since.
 CAST = (
     ("CaratSaver", "Senior Class", "F2P road to the anniversary",
-     "f2p", "semi_comp", ["pace", "late"], 13, True, True, 8),
+     0, "semi_comp", ["pace", "late"], 13, True, True, 8),
     ("TicketHoarder", "Classic Class", "Supports first, umas later",
-     "minnow", "casual", ["front"], 9, False, False, 5),
+     120, "casual", ["front"], 9, False, False, 5),
     ("SparkChaser", None, "One copy of everything for Champions Meeting",
-     "whale", "comp", ["end"], 21, True, False, 12),
+     2400, "comp", ["end"], 21, True, False, 12),
     ("QuietPlanner", None, "Skip until the anniversary",
      "f2p", "casual", [], 4, False, False, 2),
     ("PaidCaratPal", "Junior Class", "Step-ups only, the paid carat plan",
-     "dolphin", "semi_comp", ["late", "end"], 6, False, True, 3),
+     210, "semi_comp", ["late", "end"], 6, False, True, 3),
     ("FreshTrainer", None, "New player, first six months",
-     "f2p", "casual", ["front", "pace"], 11, True, False, 20),
+     0, "casual", ["front", "pace"], 11, True, False, 20),
     ("SummerWaiter", None, "Saving for the summer outfits",
-     "f2p", "comp", ["pace"], 7, False, False, 0.2),
+     60, "comp", ["pace"], 7, False, False, 0.2),
     ("MLBorBust", None, "Every support MLB, the whale route",
-     "whale", "no_life", ["front", "end"], 24, False, True, 15),
+     30_000, "no_life", ["front", "end"], 24, False, True, 15),
     ("TwoAQuarter", None, "Two umas a quarter and nothing else",
-     "orca", "semi_comp", ["late"], 8, False, False, 6),
+     600, "semi_comp", ["late"], 8, False, False, 6),
     ("PityPlanner", None, "Anniversary step-up plus one pity",
-     "minnow", "comp", [], 5, False, False, 1),
+     "dolphin", "comp", [], 5, False, False, 1),
 )
 NOTES = (
     "Stop at one copy. She is only here for the next Champions Meeting.",
@@ -166,19 +168,20 @@ def seed(rng):  # pylint: disable=too-many-locals
     now = timezone.now()
     banners = upcoming_banners(now)
     authors, posts = [], []
-    for index, (name, tier, title, spending, sweat, strategies, count, notes, income, age) in enumerate(CAST):
+    for index, (name, tier, title, spend, sweat, strategies, count, notes, income, age) in enumerate(CAST):
         user = _account(index, name, tier)
         plan = plans.get_active_plan(user)
         for position, banner in enumerate(banners[:count]):
             kind = "banner_uma" if isinstance(banner, BannerUma) else "banner_support"
             UserPlannedBanner.objects.create(
-                plan=plan, user=user, number_of_pulls=rng.choice((0, 133, 200, 200, 400)) if kind == "banner_uma"
+                plan=plan, number_of_pulls=rng.choice((0, 133, 200, 200, 400)) if kind == "banner_uma"
                 else rng.choice((0, 200, 400, 600)),
                 note=NOTES[position] if notes and position < len(NOTES) else "", **{kind: banner},
             )
         post, _ = plan_gallery.publish_plan(
-            user, plan, caption=title, strategy=ABOUT if index % 3 == 0 else "", spending=spending, sweat=sweat,
+            user, plan, caption=title, strategy=ABOUT if index % 3 == 0 else "", sweat=sweat,
             strategies=strategies, include_notes=notes, include_income=income, confirm_public_identity=True,
+            **({"spending": spend} if isinstance(spend, str) else {"yearly_spend": spend}),
         )
         published = now - datetime.timedelta(days=age)
         GalleryPost.objects.filter(pk=post.pk).update(

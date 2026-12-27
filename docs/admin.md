@@ -155,6 +155,11 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
   an uma's or a card's Encyclopedia page opens it. Nothing on the site shows a nickname: they
   ride `/pvp-catalogue` and `/calculator-data` as the `character_nicknames` map, for search only
   (`notes/character-nicknames-plan.md`).
+- `GameGacha` ("Game banners") is the game's own banner list, filled by the deploy. On a saved row
+  only the two links to a site banner can be edited, a new one can be typed in by hand, and nothing
+  can be deleted (players' pull history hangs off it). To place one, set its uma or support banner.
+- `HintBookStock` ("Monthly hint books", under the ranks) is read-only: the deploy's import owns every
+  column. What maxing one uma takes is typed on the Calculation constants page, "Hint books".
 - `BannerStepUp` is registered top-level, not as an inline. It hangs off **two** parents
   (a `BannerTimeline` and an `AnniversaryEvent`) that have to agree, so an inline under
   either one would hide half of what the editor has to get right. `clean()` rejects a
@@ -466,6 +471,28 @@ actions; both write a row on each account's History page, so who granted what an
 is always on record. The person cannot set it themselves (`PATCH /account` ignores it),
 and `purge_user_pii` leaves it in place.
 
+## Content creators
+
+**Users** carry a "Content creator" fieldset too: one switch, `content_creator`, for
+somebody who makes videos or streams about the game. Ticked, the account has every paid
+feature with no pledge (`benefits.is_complimentary`: no ads, early access, 7 favorites,
+costume variants) and a **Content Creator** label beside its name on posts, comments and
+its profile card. It never counts as a Patreon supporter: no tier, no look, no row on the
+home page's list, and nothing in the Patreon tables changes. A creator who also pledges
+shows both.
+
+The changelist filters on it and has "Mark as content creator" / "Remove content creator"
+actions; both write a row on each account's History page. Like the early-access actions,
+they need the **change** permission on users (Django runs an action that names none for
+anyone who may view the list). The person can't set it themselves, and `purge_user_pii`
+turns it off. How to check a request: [content-editing.md](content-editing.md),
+"Content creators".
+
+Under the switch is their **channel**, the YouTube or Twitch link they set on their Account page,
+also a column in the list. Staff can correct or clear it, held to the same rule as the person
+(`channel_links.clean`). Turning the switch off, by the box or the action, deletes it. History says
+it changed and never what it was.
+
 ## Analytics dashboard
 
 `/admin/analytics/` (staff-only, linked from the admin index) shows aggregate usage
@@ -484,7 +511,7 @@ Full metric definitions: [analytics.md](analytics.md).
 
 `calculatorapi/admin_pvp.py` (its module docstring is the long version). A guide is
 edited on one page with a tab strip: **Guide** (event, scenario, visibility, under
-construction, the retired `tools_public` box, which the site no longer reads, the overview
+construction, the overview
 text, the stats table, team comps, the general skills) and **Runaway, Front, Pace, Late,
 End**, each holding what the site's tab of that name shows, in the site's order: umas,
 the advice paragraph, skills, the example decks with their six cards.
@@ -612,7 +639,6 @@ child are inline-only (`test_join_models_not_registered_top_level`).
   "Make selected guides Public / Supporters only / Private" actions go through
   `pvp_guide_editing.set_visibility`, which calls `public_payload_cache.invalidate()`
   because `queryset.update()` raises no signals and the Timeline's `has_guide` is cached.
-  Public keeps each guide's My team and Gallery switch; the other two clear it.
 - **The list** orders by the event's global start (`get_ordering`, an annotation, so not
   in `ordering` which the checks read), shows the JP date marked "(JP)" when global is not
   confirmed, and "Filled" chips from five `.only("style")` prefetches rather than
@@ -622,7 +648,7 @@ child are inline-only (`test_join_models_not_registered_top_level`).
   tag, the API and the tests read one definition.
 - **The site has an editor of its own since 2026-10-21** (`views/pvp_guide_editor.py`,
   `data-model.md` "The site's guide editor"). Both write the same rows. This page's every
-  save, the list's Visibility and "My team and Gallery" columns and the bulk visibility
+  save, the list's Visibility column and the bulk visibility
   actions record a `PvpGuideRevision` (`save_related`; the actions call
   `pvp_guide_editing.set_visibility`), so the
   history the site's editor shows includes what was done here, and a save here bumps

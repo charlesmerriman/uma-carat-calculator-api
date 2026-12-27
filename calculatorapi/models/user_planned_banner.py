@@ -8,21 +8,17 @@ from .banner_step_up import BannerStepUp
 
 
 class UserPlannedBanner(models.Model):
-    # TRANSITIONAL (multi-plan, release 1 of 2). A row is owned by its PLAN, and
-    # the plan by a user -- `plan.user` is the real owner. `user` survives this
-    # release only because `git push origin master` runs migrate while the old
-    # code is still serving, and that code writes `user` and knows nothing of
-    # `plan`. Release 2 sweeps any plan-less row it left behind into its
-    # owner's active plan, makes `plan` NOT NULL and drops `user`.
-    # Until then: every write sets BOTH, and every read filters on `plan`.
+    # A row is owned by its PLAN, and the plan by a user: `plan.user` is the
+    # owner, and the only one anything reads.
+    #
+    # TRANSITIONAL: `user` is still WRITTEN, by save() below and by the two
+    # bulk copies in plans.py, and never read. The version before this one
+    # finds a row by `user` and `plan` together, so after a rollback a row
+    # without its owner would have its next save refused. It stops being written
+    # one release later and the column goes one after that (docs/data-model.md,
+    # "Three releases: `UserPlannedBanner.user`").
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE)
-    plan = models.ForeignKey(
-        Plan,
-        on_delete=models.CASCADE,
-        related_name="banners",
-        blank=True,
-        null=True,
-    )
+    plan = models.ForeignKey(Plan, on_delete=models.CASCADE, related_name="banners")
     banner_uma = models.ForeignKey(
         BannerUma,
         on_delete=models.CASCADE,
@@ -132,10 +128,26 @@ class UserPlannedBanner(models.Model):
     #   tickets_to_use, so it travels with every copy. Ignored on a step-up.
     daily_pulls_to_use = models.PositiveSmallIntegerField(null=True, blank=True)
 
+    # count_to: the date the row's carats and tickets are estimated for. NULL =
+    #   the banner's end, what every row did before it existed; "start" = the
+    #   moment the banner opens; "free_pulls" = when its last free pulls are
+    #   handed out. A CHOICE, like tickets_to_use, so it travels with every
+    #   copy. The client reads "free_pulls" as the end on a banner with no free
+    #   pulls, a step-up included.
+    COUNT_TO_START = "start"
+    COUNT_TO_FREE_PULLS = "free_pulls"
+    COUNT_TO_CHOICES = [
+        (COUNT_TO_START, "The banner's start"),
+        (COUNT_TO_FREE_PULLS, "The end of its free pulls"),
+    ]
+    count_to = models.CharField(
+        max_length=10, choices=COUNT_TO_CHOICES, null=True, blank=True
+    )
+
     # excluded_from_projection: the row stays in the plan (greyed) but spends
     #   nothing, so a "maybe" banner can be weighed without deleting it. Income
-    #   is unaffected either way: it is a pure function of each banner's end
-    #   date, never of the rows around it.
+    #   is unaffected either way: it is a pure function of the one date each
+    #   row is counted to, never of the rows around it.
     excluded_from_projection = models.BooleanField(default=False)
 
     class Meta:
@@ -182,10 +194,18 @@ class UserPlannedBanner(models.Model):
                 "Only one of banner_uma, banner_support or banner_step_up may be set."
             )
 
+    def save(self, *args, **kwargs):
+        # TRANSITIONAL, with `user` above: goes with the field. pylint can't see
+        # that a ForeignKey also makes `user_id`.
+        # pylint: disable=access-member-before-definition,attribute-defined-outside-init
+        if self.user_id is None:
+            self.user_id = self.plan.user_id
+        super().save(*args, **kwargs)
+
     def __str__(self):
         banner = self.banner_target
         banner_name = banner.name if banner else "(no banner)"
         # "pulls" is the wrong noun on a step-up row, where the same column
         # counts steps.
         unit = "steps" if self.banner_step_up_id else "pulls"
-        return f"{self.user.username} - {banner_name} ({self.number_of_pulls} {unit})"
+        return f"{self.plan.user.username} - {banner_name} ({self.number_of_pulls} {unit})"

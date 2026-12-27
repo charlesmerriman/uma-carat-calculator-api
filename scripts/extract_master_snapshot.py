@@ -58,7 +58,9 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
                       conditions, by number, which the admin's "Link courses"
                       reads (see extract_race_links)
   campaigns.json      every campaign: id, start, end (extract_campaigns), which
-                      ties a mission logo to its event
+                      ties a mission logo to its event. A half-TP or a
+                      multiplied-rewards campaign also says its effect and
+                      value (calculatorapi/career_periods.py reads those)
   story_events.json   every story event: name, start, end, claim deadline,
                       rewards and the free cards it gives (see
                       extract_story_events). Global's are the events it has
@@ -71,6 +73,15 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
                       end and each rate-up card with its rarity and odds (see
                       extract_support_gachas). The import adds the SRs and Rs
                       to the site's banner with the same day and SSRs
+  gachas.json         global only: every banner the game has ever run, the paid
+                      one-time and guaranteed ticket ones included, by the
+                      game's id (see extract_gachas)
+  outside_gacha.json  JP only: the game ids of the umas and support cards that
+                      are in no gacha at all, given by events and story
+                      chapters (see extract_outside_gacha)
+  hint_book_stock.json  the hint books the monthly Friend Point shop sells and
+                      a Training Pass gives, one entry per change of the
+                      amounts (see extract_hint_book_stock)
   characters.json     each character's two UI colours (see extract_characters).
                       Writing it also rewrites the API's merged copy,
                       calculatorapi/data/character_colours.json
@@ -196,7 +207,9 @@ HINT_GAIN_SKILL = 0   # hint_value_1 is a skill id; type 1 rows are stat hints
 # by story_event_id. A reward is (item_category, item_id): read off the
 # client's own text_data 23 item names on 2026-11-17 (43 "Carats", 41 "Trainee
 # Scout Ticket", 111 "Support Card Scout Ticket", 149 "Rainbow Crystal Shard",
-# 150 "Gold Crystal Shard"); category 51 is a support card, by its id.
+# 150 "Gold Crystal Shard"; 2026-12-26: 160 "Book of Hints", 161 "Textbook of
+# Hints", 162 "Rare Book of Hints", 163 "Rare Textbook of Hints"); category 51
+# is a support card, by its id.
 TEXT_STORY_EVENT_NAME = 189
 STORY_EVENT_REWARDS = {
     "carats": (90, 43),
@@ -204,6 +217,10 @@ STORY_EVENT_REWARDS = {
     "support_tickets": (40, 111),
     "ssr_shards": (164, 149),
     "sr_shards": (164, 150),
+    "hint_books": (11, 160),
+    "hint_textbooks": (11, 161),
+    "rare_hint_books": (11, 162),
+    "rare_hint_textbooks": (11, 163),
 }
 STORY_EVENT_CARD_REWARD = 51
 
@@ -218,10 +235,24 @@ FREE_REWARD_TYPES = {51: "card", 50: "uma"}
 TEXT_MAIN_STORY_CHAPTER = 93
 TEXT_MISSION_EVENT = 187
 TEXT_FAN_EVENT = 248
+# A gacha's own title ("Spotlight Pretty Derby Scout"), by gacha_data.id.
+TEXT_GACHA_NAME = 26
+# gacha_data.type -> what kind of banner it is, read off the Global client on
+# 2026-12-26: 3 the normal banners, 5 the paid ones each player can pull once,
+# 2 the guaranteed ticket scouts. 1 is the tutorial's, never written. A type
+# the game adds later comes out as "other", which is still a banner with a
+# title a player can keep a record of.
+GACHA_TUTORIAL = 1
+GACHA_KINDS = {3: "rate_up", 5: "paid_once", 2: "ticket"}
 STORY_EVENT_REPLAY_MISSIONS = 28
 # A main story part dated before this was in the game at launch (the client
 # dates parts 1 and 2 to 2017), so it carries no start of its own.
 LAUNCH_CUTOFF = datetime.datetime(2020, 1, 1, tzinfo=datetime.timezone.utc)
+# The gacha tables date the banners that were there from the start to 2021 and
+# 2023, before Global existed, and the ones with no end to 2050. Neither is a
+# real date, so extract_gachas writes none.
+GLOBAL_LAUNCH = datetime.datetime(2025, 6, 26, tzinfo=datetime.timezone.utc)
+NO_END = datetime.datetime(2049, 1, 1, tzinfo=datetime.timezone.utc)
 # mission_data's dates are text in the client's own clock: Global's starts read
 # 22:00:00, the UTC reset, and JP's read 12:00:00, noon in Japan.
 MISSION_TEXT_ZONE = {
@@ -836,6 +867,109 @@ def has_table(conn, name):
     ).fetchone() is not None
 
 
+# The four hint books, in the order every list of them uses (Book, Textbook,
+# Rare Book, Rare Textbook), as STORY_EVENT_REWARDS names them.
+HINT_BOOKS = tuple(STORY_EVENT_REWARDS[key] for key in (
+    "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks",
+))
+# The Friend Point shop, and the limit type its monthly rows carry (1 and 2
+# are once-ever and per-event limits on other rows).
+FRIEND_POINT_SHOP = 2000
+SHOP_MONTHLY_LIMIT = 4
+
+
+def _hint_book_amounts(rows):
+    """[books, textbooks, rare books, rare textbooks] summed from (category, id, amount) rows."""
+    amounts = [0] * len(HINT_BOOKS)
+    for category, item_id, amount in rows:
+        if (category, item_id) in HINT_BOOKS:
+            amounts[HINT_BOOKS.index((category, item_id))] += amount
+    return amounts
+
+
+def _steps(source, dated):
+    """[(start, amounts)] in date order as the file's entries: one per CHANGE.
+    Nothing is written for the time before the first books."""
+    steps, last = [], [0] * len(HINT_BOOKS)
+    for start, amounts in dated:
+        if amounts != last:
+            steps.append({"source": source, "start": start.isoformat(), "amounts": amounts})
+            last = amounts
+    return steps
+
+
+def _shop_steps(conn):
+    """The monthly Friend Point shop: what it sells in a month, from each day that changes it."""
+    rows = [
+        (_unix(row["start_date"]), _unix(row["end_date"]),
+         (row["change_item_category"], row["change_item_id"],
+          row["change_item_num"] * row["change_item_limit_num"]))
+        for row in conn.execute(
+            "SELECT * FROM item_exchange WHERE item_exchange_top_id = ? AND change_item_limit_type = ?",
+            (FRIEND_POINT_SHOP, SHOP_MONTHLY_LIMIT),
+        )
+        if (row["change_item_category"], row["change_item_id"]) in HINT_BOOKS
+    ]
+    # A step's rows stop at 11:59:59 and the next one's begin at 12:00:00, so
+    # the amounts are read a second after an end, never at it.
+    second = datetime.timedelta(seconds=1)
+    changes = {start for start, _, _ in rows} | {end + second for _, end, _ in rows}
+    return _steps("shop", [
+        (at, _hint_book_amounts(item for start, end, item in rows if start <= at <= end))
+        for at in sorted(changes) if at < NO_END
+    ])
+
+
+def _pass_steps(conn, region):
+    """
+    The Training Pass (`training_report_pass`), per finished pass: `pass_free`
+    is what everyone gets, `pass_paid` what buying it ADDS on top. Dated by
+    the pass each amount begins with.
+    """
+    halves = {}
+    for source, column, table in (
+        ("pass_free", "normal_reward_set", "training_report_normal_reward"),
+        ("pass_paid", "special_reward_set", "training_report_special_reward"),
+    ):
+        sets = {}
+        for row in conn.execute(f"SELECT * FROM {table}"):
+            sets.setdefault(row["reward_set"], []).append(
+                (row["reward_item_category"], row["reward_item_id"], row["reward_item_num"]))
+        halves[source] = (column, sets)
+    passes = []
+    for row in conn.execute("SELECT * FROM training_report_pass"):
+        start, end = (_mission_text_instant(row[column], MISSION_TEXT_ZONE[region])
+                      for column in ("start_date", "end_date"))
+        # One with no end is the game's placeholder, not a pass that gives no
+        # books: JP's 9999 runs from the last dated pass to 2050.
+        if start and end and end < NO_END:
+            passes.append((start, row))
+    passes.sort(key=lambda entry: entry[0])
+    return [
+        step
+        for source, (column, sets) in halves.items()
+        for step in _steps(source, [
+            (start, _hint_book_amounts(sets.get(row[column], ()))) for start, row in passes
+        ])
+    ]
+
+
+def extract_hint_book_stock(conn, region):
+    """
+    The hint books that come every month whatever runs: the Friend Point
+    shop's and a Training Pass's (notes/hint-books-plan.md, PR 2). Both change
+    on a date, so there is one entry per change: `source` (`shop`, `pass_free`,
+    `pass_paid`), `start` and `amounts` in HINT_BOOKS' order. The import puts
+    both clients' entries in HintBookStock (calculatorapi/hint_book_import.py),
+    Global's as the date it happened and JP's as the one to predict from.
+    Checked by hand on 2026-12-26: 8 on JP, and Global's shop as it began.
+    """
+    steps = _shop_steps(conn) if has_table(conn, "item_exchange") else []
+    if has_table(conn, "training_report_pass"):
+        steps += _pass_steps(conn, region)
+    return steps
+
+
 def extract_race_links(conn):
     """Which course each Champions Meeting and League of Heroes runs on, by number.
 
@@ -1146,6 +1280,56 @@ def _fan_events(conn):
     return events
 
 
+# The two campaign effects the Calculator's Careers setting reads
+# (calculatorapi/career_periods.py), as `campaign_data` numbers them:
+# effect_type_1 = 1 multiplies a race's rewards (the value is a percentage,
+# 200 or 300), 4 sets what starting a career costs in TP (15).
+CAREER_EFFECTS = (1, 4)
+# target_type 1 is "careers"; target_id then names ONE scenario, 0 for all.
+CAREER_TARGET = 1
+# A campaign that starts a clock per player: effect_value_1 is its seconds.
+PLAYER_WINDOW_TARGET = 11
+# The longest a real career campaign has run is 47 days. Anything past this is
+# not a stretch of the calendar everybody shares (see career_effects).
+CAREER_CAMPAIGN_MAX_DAYS = 60
+
+
+def career_effects(conn):
+    """
+    {campaign id: {"effect", "value"[, "window_seconds"]}} for the campaigns
+    that change what a career costs or its races pay, for everybody.
+
+    Left out:
+      - a campaign for one scenario (target_id is not 0)
+      - one longer than CAREER_CAMPAIGN_MAX_DAYS: the returning players' (to
+        2049) and the launch one. A rule and not a list of ids, so the next
+        one like them stays out too.
+
+    One long row is real: New Year's triple is dated to 2050, because it lasts
+    72 hours from the moment each player draws the fortune. Its `open_flag_id`
+    names the campaign that starts that clock and holds its length, which goes
+    in as `window_seconds`. (The returning players' row has a flag as well, but
+    it names no such campaign.)
+    """
+    windows = dict(conn.execute(
+        "SELECT campaign_id, effect_value_1 FROM campaign_data WHERE target_type = ?",
+        (PLAYER_WINDOW_TARGET,),
+    ).fetchall())
+    effects = {}
+    for campaign_id, effect, value, flag, start, end in conn.execute(
+        "SELECT campaign_id, effect_type_1, effect_value_1, open_flag_id, start_time, end_time"
+        " FROM campaign_data WHERE target_type = ? AND target_id = 0 AND effect_type_1 IN (?, ?)",
+        (CAREER_TARGET, *CAREER_EFFECTS),
+    ):
+        row = {"effect": effect, "value": value}
+        if windows.get(flag):
+            row["window_seconds"] = windows[flag]
+        elif end - start > CAREER_CAMPAIGN_MAX_DAYS * 86400:
+            continue
+        effects[campaign_id] = row
+    return effects
+
+
 def extract_campaigns(conn):
     """
     Every campaign the client knows (`campaign_data`): its id and its two
@@ -1155,9 +1339,13 @@ def extract_campaigns(conn):
     campaign that starts on its day (calculatorapi/campaign_import.py,
     notes/carat-data-sheet-plan.md PR 10). The two regions share ids for the
     same campaign (63 of 64 rows both date, checked 2026-12-02).
+
+    The few that change a career's TP or its races' rewards say so as well
+    (career_effects); every other row has the three keys only.
     """
+    effects = career_effects(conn)
     return [
-        {"id": campaign_id, "start": _iso(start), "end": _iso(end)}
+        {"id": campaign_id, "start": _iso(start), "end": _iso(end), **effects.get(campaign_id, {})}
         for campaign_id, start, end in conn.execute(
             "SELECT campaign_id, start_time, end_time FROM campaign_data ORDER BY campaign_id"
         )
@@ -1311,6 +1499,68 @@ def extract_support_gachas(conn):
             "start": _iso(int(row["start_date"] or 0)),
             "end": _iso(int(row["end_date"] or 0)),
             "rate_ups": cards,
+        })
+    return gachas
+
+
+def extract_outside_gacha(conn):
+    """
+    Every uma and support card the client holds that no gacha has ever had in
+    its pool, by game id: what story events, main story chapters and the like
+    give away. Nobody can pull one, so the Pulls tab doesn't offer it.
+
+    Read from JP's file only. The two clients share ids, every Global gacha
+    card is in a JP gacha too, and JP knows the cards still to come here.
+    """
+    if not has_table(conn, "gacha_available"):
+        return []
+    # The game leaves the pools of some old banners out of its file, but each
+    # of their cards is in the pool of another one.
+    pulled = {int(row[0]) for row in conn.execute("SELECT DISTINCT card_id FROM gacha_available")}
+    held = {int(row[0]) for table in ("card_data", "support_card_data") for row in conn.execute(f"SELECT id FROM {table}")}
+    return sorted(held - pulled)
+
+
+def extract_gachas(conn):
+    """
+    Every banner this client has run, by the game's own id: what a player's
+    pull history hangs off (models/game_gacha.py, notes/pull-history-plan.md).
+    Global only: JP's ids are the same, but its banners haven't run here.
+
+    `rate_ups` is every ★3 or SSR the banner marks as recommended, which is what
+    finds the site's banner. On a banner with no feature of its own (the
+    launch pool, the paid and ticket ones) the game marks the WHOLE ★3 pool,
+    up to 97 cards; `whole_pool` says so, and the import then features none.
+    """
+    if not (has_table(conn, "gacha_data") and has_table(conn, "gacha_available")):
+        return []
+    titles = text_map(conn, TEXT_GACHA_NAME)
+    rate_ups, pools = {}, {}
+    for row in conn.execute(
+        "SELECT gacha_id, card_id, recommend_order FROM gacha_available WHERE rarity = 3 ORDER BY gacha_id, card_id"
+    ):
+        gacha_id = int(row["gacha_id"])
+        pools[gacha_id] = pools.get(gacha_id, 0) + 1
+        if int(row["recommend_order"] or 0) > 0:
+            rate_ups.setdefault(gacha_id, []).append(int(row["card_id"]))
+    gachas = []
+    for row in conn.execute("SELECT * FROM gacha_data WHERE type != ? ORDER BY id", (GACHA_TUTORIAL,)):
+        gacha_id = int(row["id"])
+        start, end = _unix(row["start_date"]), _unix(row["end_date"])
+        cards = rate_ups.get(gacha_id, [])
+        gachas.append({
+            "id": gacha_id,
+            "kind": GACHA_KINDS.get(int(row["type"]), "other"),
+            "card_type": "support" if int(row["card_type"]) == 2 else "uma",
+            # Some titles are broken over two lines for the game's own banner.
+            "title": " ".join(titles.get(gacha_id, "").split()),
+            "start": start.isoformat() if start and start >= GLOBAL_LAUNCH else None,
+            "end": end.isoformat() if end and end < NO_END else None,
+            "once": bool(row["only_once_flag"]),
+            "pull_cost": int(row["cost_single"] or 0),
+            "daily_cost": int(row["daily_pay_cost"] or 0),
+            "rate_ups": cards,
+            "whole_pool": bool(cards) and len(cards) == pools[gacha_id],
         })
     return gachas
 
@@ -1560,6 +1810,8 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
                     if text.strip()
                 },
                 "sparks.json": extract_sparks(conn),
+                # Every banner Global has run, for the pull history.
+                "gachas.json": extract_gachas(conn),
                 "race_names.json": {
                     str(race_id): text
                     for race_id, text in sorted(text_map(conn, TEXT_RACE_INSTANCE).items())
@@ -1572,7 +1824,10 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
         # The course links come from JP's tables: they know every event
         # global will run, while global's stop at the events it has run.
         if region == "jp":
-            region_only = {"race_links.json": extract_race_links(conn)}
+            region_only = {
+                "race_links.json": extract_race_links(conn),
+                "outside_gacha.json": extract_outside_gacha(conn),
+            }
         # Both clients: JP's routes cover the characters global doesn't have.
         region_only["objectives.json"] = extract_objectives(conn)
         region_only["characters.json"] = extract_characters(conn)
@@ -1587,6 +1842,8 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
         # import's rate-up half (global's are the gachas it has run, JP's the
         # rest).
         region_only["support_gachas.json"] = extract_support_gachas(conn)
+        # Both clients: the hint books the shop and the Training Pass give.
+        region_only["hint_book_stock.json"] = extract_hint_book_stock(conn, region)
         # Both clients: the campaign table, for the mission logos (PR 10).
         if has_table(conn, "campaign_data"):
             region_only["campaigns.json"] = extract_campaigns(conn)
@@ -1617,12 +1874,14 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
     if region == "jp":
         counts.update({f"race_links_{kind}": len(region_only["race_links.json"][kind])
                        for kind in ("champions", "heroes")})
+        counts["outside_gacha"] = len(region_only["outside_gacha.json"])
         counts["objectives"] = len(region_only["objectives.json"])
         counts["characters"] = len(region_only["characters.json"])
         if "story_events.json" in region_only:
             counts["story_events"] = len(region_only["story_events.json"])
         counts["free_card_events"] = len(region_only["free_card_events.json"])
         counts["support_gachas"] = len(region_only["support_gachas.json"])
+        counts["hint_book_stock"] = len(region_only["hint_book_stock.json"])
         if "campaigns.json" in region_only:
             counts["campaigns"] = len(region_only["campaigns.json"])
     else:

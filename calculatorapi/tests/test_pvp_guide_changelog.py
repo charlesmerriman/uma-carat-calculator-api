@@ -477,7 +477,7 @@ class NewGuideTests(ChangelogTestCase):
         """The last save of a guide nobody has touched since says is_published."""
         PvpGuide.objects.filter(pk=self.guide.pk).update(visibility="public")
         revision = PvpGuideRevision.objects.get()
-        for old_field in ("visibility", "under_construction", "tools_public"):
+        for old_field in ("visibility", "under_construction"):
             del revision.document[old_field]
         revision.document["is_published"] = True
         revision.save()

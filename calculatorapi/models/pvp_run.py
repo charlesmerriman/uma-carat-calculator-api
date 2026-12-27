@@ -86,7 +86,8 @@ class PvpRunStage(models.TextChoices):
 
 class PvpFinalsGroup(models.TextChoices):
     """Which finals the player reached. 1st in Group B is not 1st in Group A,
-    so a placement means nothing without it."""
+    so a placement means nothing without it. Round 2 has the same two groups
+    (PvpRun.round_two_group)."""
     A = "A", "Group A"
     B = "B", "Group B"
 
@@ -133,6 +134,15 @@ class PvpRun(models.Model):
     finals_league = models.CharField(
         max_length=6, choices=PvpFinalsLeague.choices, blank=True, default="", db_default=""
     )
+    # Two more things the player says once about the whole Champions Meeting,
+    # kept on its final's row beside the league: the group they were in for
+    # Round 2 (a ticket's carats depend on it), and that they never reached the
+    # Finals. Neither is guessed. pvp_runs.py: a save that leaves one out keeps
+    # it, and clearing the final keeps all three. db_default as above.
+    round_two_group = models.CharField(
+        max_length=1, choices=PvpFinalsGroup.choices, blank=True, default="", db_default=""
+    )
+    missed_finals = models.BooleanField(default=False, db_default=False)
     # 1..3 on a CM final, 1..PVP_LOH_MAX_PLACEMENT on a LoH one: past a small
     # integer's 32,767, so a PositiveIntegerField.
     placement = models.PositiveIntegerField(null=True, blank=True)
@@ -186,6 +196,19 @@ class PvpRun(models.Model):
             models.CheckConstraint(
                 condition=Q(stage=PvpRunStage.FINAL) | Q(finals_league=""),
                 name="pvp_run_league_final_only",
+            ),
+            models.CheckConstraint(
+                condition=Q(stage=PvpRunStage.FINAL) | Q(round_two_group=""),
+                name="pvp_run_round_two_group_final_only",
+            ),
+            # Someone who missed the Finals has no result there. A race can't
+            # be checked here (another table): pvp_runs.py refuses it.
+            models.CheckConstraint(
+                condition=(
+                    Q(missed_finals=False)
+                    | Q(stage=PvpRunStage.FINAL, finals_group="", placement__isnull=True)
+                ),
+                name="pvp_run_missed_finals_has_no_result",
             ),
             models.UniqueConstraint(
                 fields=["user", "champions_meeting", "day", "ticket"],

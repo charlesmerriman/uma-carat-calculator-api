@@ -79,7 +79,7 @@ from .admin_pvp import PVP_GUIDE_FIELDSET, PicturePickersMixin, PvpGuideLinkMixi
 from . import admin_gallery  # noqa: F401  pylint: disable=unused-import
 from . import admin_race_course  # noqa: F401  pylint: disable=unused-import
 from . import admin_game_data  # noqa: F401  pylint: disable=unused-import
-from . import digitalocean_api, patreon_api, skill_text
+from . import channel_links, digitalocean_api, patreon_api, skill_text
 from .admin_patreon_import import (
     PatreonCsvImportForm,
     PatreonSyncForm,
@@ -89,6 +89,7 @@ from .admin_patreon_import import (
 from .global_release import card_is_released, uma_is_released
 from .predictions import build_effective_date_maps, resolve_event_dates
 from .site_admin.registry import SITE_TAB_CLASS
+from .models.story_event import HINT_BOOK_FIELDS
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
     CustomUser, Uma, UmaKind, Skill, SkillAlias, SkillEvolutionCondition, UmaSkill, SupportCardSkill,
@@ -97,7 +98,7 @@ from .models import (
     Plan, IncomeProfile,
     TeamTrialsRank, ClubRank, ChampionsMeetingRank, LeagueOfHeroesRank,
     ChampionsMeetingRankReward, LeagueOfHeroesRankReward,
-    BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
+    BannerTimeline, BannerUma, BannerSupport, BannerStepUp, GameGacha, HintBookStock,
     ChampionsMeeting,
     SupportsOnSupportBanner, UmasOnUmaBanner,
     LeagueOfHeroes, Scenario,
@@ -665,16 +666,11 @@ class PlannedByColumnMixin:  # pylint: disable=too-few-public-methods
         # "Planners" column (analytics._banner_popularity), so the two figures
         # agree for the same banner. The spare plans are what-ifs: a banner
         # someone keeps only in "What if I skip X" is not one they plan to
-        # pull on. The isnull half is TRANSITIONAL (multi-plan, release 1 of
-        # 2): a row the old code wrote during the deploy window has no plan
-        # yet and is still a real row. Goes with release 2.
-        active = (
-            Q(userplannedbanner__plan__is_active=True)
-            | Q(userplannedbanner__plan__isnull=True)
-        )
+        # pull on.
+        active = Q(userplannedbanner__plan__is_active=True)
         return super().get_queryset(request).annotate(
             planned_count=Count(
-                "userplannedbanner__user", distinct=True, filter=active))
+                "userplannedbanner__plan__user", distinct=True, filter=active))
 
     @admin.display(description="Planned by", ordering="planned_count")
     def planned_by(self, obj):
@@ -708,6 +704,59 @@ class BannerSupportAdmin(PlannedByColumnMixin, ModelAdmin):
     search_fields = ("name",)
     autocomplete_fields = ("banner_timeline",)
     inlines = (SupportOnBannerInline,)
+
+
+@admin.register(GameGacha)
+class GameGachaAdmin(ModelAdmin):
+    """The game's own list of banners, which players' pull history is kept
+    against. The deploy fills it (gacha_import.py); what an editor does here is
+    fix which site banner one is, or add one the game file doesn't have yet."""
+
+    list_display = ("id", "title", "kind", "card_type", "starts_at", "banner_uma", "banner_support")
+    list_filter = ("kind", "card_type")
+    list_select_related = ("banner_uma", "banner_support")
+    search_fields = ("=id", "title", "banner_uma__name", "banner_support__name")
+    autocomplete_fields = ("banner_uma", "banner_support")
+    fieldsets = (
+        (None, {
+            "description": (
+                "Filled from the game's files on every deploy. The two links are yours: "
+                "set the one that fits, and the deploy leaves it alone."
+            ),
+            "fields": ("banner_uma", "banner_support"),
+        }),
+        ("From the game", {
+            "fields": ("id", "title", "kind", "card_type", "starts_at", "ends_at", "once_only",
+                       "pull_cost", "daily_cost", "featured"),
+        }),
+    )
+
+    def get_readonly_fields(self, request, obj=None):
+        # The game's columns are typed once, on a banner added by hand.
+        return self.fieldsets[1][1]["fields"] if obj is not None else ()
+
+    def has_delete_permission(self, request, obj=None):
+        # A player's record may hang off any of them.
+        return False
+
+
+@admin.register(HintBookStock)
+class HintBookStockAdmin(ModelAdmin):
+    """What the Friend Point shop and the Training Pass give a month in hint
+    books, from each day it changes. Read-only: the deploy's import owns every
+    column and would undo an edit (hint_book_import.py)."""
+
+    list_display = ("source", *HINT_BOOK_FIELDS, "jp_start_at", "global_start_at")
+    list_filter = ("source",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(BannerStepUp)
@@ -1184,7 +1233,7 @@ class SupportCardAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
 
 STORY_EVENT_REWARD_FIELDS = (
     "carat_amount", "uma_ticket_amount", "support_ticket_amount",
-    "ssr_shard_amount", "sr_shard_amount",
+    "ssr_shard_amount", "sr_shard_amount", *HINT_BOOK_FIELDS,
 )
 # What the game-data import writes. Read-only on a saved event, so an edit can't
 # be quietly undone by the next deploy; editable on a new one, for the rare
@@ -1840,10 +1889,13 @@ CALCULATOR_STATS_FIELDS = (
     "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
     "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
     "include_purchases_in_projection", "webstore_bonus",
+    "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_career", "reroll_pack",
+    "balances_at",
     "current_carat", "current_paid_carat",
     "uma_ticket", "support_ticket",
     "uma_selector_ticket", "support_selector_ticket",
     "ssr_crystals", "sr_crystals", "ssr_shards", "sr_shards",
+    "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
 )
 
 
@@ -1884,6 +1936,36 @@ class StaticDeviceInline(_ReadOnlyDeviceInline):
         return obj.token_set.count()
 
 
+class CustomUserChangeForm(UserChangeForm):
+    """The user form, holding a content creator's channel to the same rule as
+    the Account page (channel_links)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Absent when the account may only view users.
+        if "channel_url" in self.fields:
+            # With maxlength the browser cuts a long pasted address short, and
+            # half a name can be somebody else's. Too long is refused instead.
+            self.fields["channel_url"].widget.attrs.pop("maxlength", None)
+
+    def clean_channel_url(self):
+        try:
+            return channel_links.clean(self.cleaned_data["channel_url"])
+        except channel_links.NotAChannel as refusal:
+            raise forms.ValidationError(str(refusal)) from refusal
+
+    def clean(self):
+        """No channel without the switch. A link that was already there goes
+        with it; typing a new one without it is a mistake worth saying."""
+        cleaned = super().clean()
+        if "channel_url" in self.fields and cleaned.get("channel_url") and not cleaned.get("content_creator"):
+            if "channel_url" in self.changed_data:
+                self.add_error("channel_url", "Turn on content creator first.")
+            else:
+                cleaned["channel_url"] = ""
+        return cleaned
+
+
 @admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin, ModelAdmin):
     """
@@ -1891,14 +1973,22 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
     extended with a collapsed section for the calculator's stat fields.
     """
     # Unfold's variants of the auth forms — same behavior, themed widgets.
-    form = UserChangeForm
+    form = CustomUserChangeForm
     add_form = UserCreationForm
     change_password_form = AdminPasswordChangeForm
-    list_display = ("username", "display_name", "is_staff", "early_access", "date_joined")
-    # UserAdmin's defaults plus the early-access switch, so "who has it" is
-    # one click rather than a scroll through every account.
-    list_filter = ("is_staff", "is_superuser", "is_active", "early_access", "groups")
-    actions = ("grant_early_access", "revoke_early_access")
+    list_display = (
+        "username", "display_name", "is_staff", "early_access", "content_creator", "channel_url",
+        "date_joined",
+    )
+    # UserAdmin's defaults plus the two switches staff give out, so "who has
+    # it" is one click rather than a scroll through every account.
+    list_filter = (
+        "is_staff", "is_superuser", "is_active", "early_access", "content_creator", "groups",
+    )
+    actions = (
+        "grant_early_access", "revoke_early_access",
+        "mark_content_creator", "remove_content_creator",
+    )
     # UserAdmin's default searches email and the real-name fields, which
     # ordinary accounts never hold. The handle and the chosen name are the
     # two things a person can quote from their account page.
@@ -1925,8 +2015,8 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
         ("Permissions", {
             "fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions"),
         }),
-        # The owner's grant of early access: the third way in beside a live
-        # pledge and staff (benefits.early_access_for). A field here and not a
+        # The owner's grant of early access: one more way in beside a live
+        # pledge, staff and creators (benefits.early_access_for). A field here and not a
         # Group, because it is a site entitlement rather than an admin
         # permission, and a group costs a query on every request. Its own
         # fieldset, directly under Permissions, so the eye lands on it before
@@ -1938,6 +2028,19 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
                 "the same as a live pledge or staff. Use this for testers instead "
                 "of making them staff: staff can sign in to this admin and skip "
                 "every supporter limit. It gives nothing else a supporter gets."
+            ),
+        }),
+        # The same kind of field for the same reasons, giving every paid
+        # feature and the label (benefits.is_complimentary).
+        ("Content creator", {
+            "fields": ("content_creator", "channel_url"),
+            "description": (
+                "For someone who makes videos or streams about the game, once you "
+                "have checked the channel is theirs. They get no ads, every "
+                "supporter feature, and a Content Creator label beside their name. "
+                "They don't count as a Patreon supporter anywhere. They set the "
+                "channel themselves, on their Account page. Clear it here if it "
+                "should not stand. Turning the switch off removes it too."
             ),
         }),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
@@ -1965,30 +2068,39 @@ class CustomUserAdmin(UserAdmin, ModelAdmin):
             return (*self.inlines, TOTPDeviceInline, StaticDeviceInline)
         return self.inlines
 
-    def _set_early_access(self, request, queryset, value, verb):
-        """Flip the switch on every selected account that is not already
-        there, and write a history row for each. The change form logs through
-        the admin's own machinery; a bulk action has to say so itself, or the
-        account's History page stays silent about who granted what. One save
-        per row rather than a queryset update() for the same reason, and
-        because the list is a handful of testers, never thousands."""
+    # The four list actions below each name the change permission. Django runs
+    # an action that names none for anyone who may VIEW the list.
+    def _set_switch(self, request, queryset, field, value, did):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+        """Flip one of the switches staff give out (`field`) on every selected
+        account that is not already there, and write a history row for each.
+        The change form logs through the admin's own machinery; a bulk action
+        has to say so itself, or the account's History page stays silent about
+        who granted what. One save per row rather than a queryset update() for
+        the same reason, and because the list is a handful of people, never
+        thousands. `did` is what happened, for the history and the message."""
         changed = 0
-        for user in queryset.exclude(early_access=value):
-            user.early_access = value
-            user.save(update_fields=["early_access"])
-            self.log_change(request, user, f"{verb} early access.")
+        for user in queryset.exclude(**{field: value}):
+            setattr(user, field, value)
+            user.save(update_fields=[field])
+            self.log_change(request, user, f"{did}.")
             changed += 1
-        self.message_user(
-            request, f"{verb} early access for {changed} account(s).", messages.SUCCESS
-        )
+        self.message_user(request, f"{did} for {changed} account(s).", messages.SUCCESS)
 
-    @admin.action(description="Grant early access to selected users")
+    @admin.action(description="Grant early access to selected users", permissions=["change"])
     def grant_early_access(self, request, queryset):
-        self._set_early_access(request, queryset, True, "Granted")
+        self._set_switch(request, queryset, "early_access", True, "Granted early access")
 
-    @admin.action(description="Revoke early access from selected users")
+    @admin.action(description="Revoke early access from selected users", permissions=["change"])
     def revoke_early_access(self, request, queryset):
-        self._set_early_access(request, queryset, False, "Revoked")
+        self._set_switch(request, queryset, "early_access", False, "Revoked early access")
+
+    @admin.action(description="Mark as content creator", permissions=["change"])
+    def mark_content_creator(self, request, queryset):
+        self._set_switch(request, queryset, "content_creator", True, "Turned on content creator")
+
+    @admin.action(description="Remove content creator", permissions=["change"])
+    def remove_content_creator(self, request, queryset):
+        self._set_switch(request, queryset, "content_creator", False, "Turned off content creator")
 
 
 @admin.register(SocialAccount)
@@ -2077,16 +2189,20 @@ class IncomeProfileAdmin(ModelAdmin):
 @admin.register(UserPlannedBanner)
 class UserPlannedBannerAdmin(ModelAdmin):
     list_display = (
-        "user", "plan", "banner_uma", "banner_support", "number_of_pulls",
+        "owner", "plan", "banner_uma", "banner_support", "number_of_pulls",
         "reserved_copies",
     )
-    # plan__user because Plan.__str__ prints its owner's handle; without it the
-    # new column costs one user lookup per row.
-    list_select_related = ("user", "plan__user", "banner_uma", "banner_support")
-    search_fields = ("user__username",)
+    # plan__user for the owner, and because Plan.__str__ prints their handle.
+    list_select_related = ("plan__user", "banner_uma", "banner_support")
+    search_fields = ("plan__user__username",)
     # A row's note is the owner's private text. Staff have no reason to read
-    # it, so it is kept off the change form as well as the list.
-    exclude = ("note",)
+    # it, so it is kept off the change form as well as the list. `user` is
+    # TRANSITIONAL (models/user_planned_banner.py): the plan says whose it is.
+    exclude = ("note", "user")
+
+    @admin.display(description="User", ordering="plan__user")
+    def owner(self, obj):
+        return obj.plan.user
 
 
 @admin.register(UserPlannedPurchase)
@@ -2187,6 +2303,26 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "training_pass_paid_ssr_shards",
             ),
         }),
+        ("Careers", {
+            "description": (
+                "The carats a player's daily careers spend on TP refills and win in races. The "
+                "half-TP and double-reward periods are not typed anywhere: they come from the "
+                "game's own files. Nor are the days the game starts allowing 3 rerolls, sells the "
+                "Reroll Pack and gives the Daily Carat Pack its extra step of race carats."
+            ),
+            "fields": (
+                "career_tp",
+                "reroll_tp",
+                "extra_reroll_carats",
+                "career_max_rerolls",
+                "tp_per_refill",
+                "refill_carats",
+                "career_free_tp_per_day",
+                "race_carats",
+                "race_carats_percent",
+                "race_carats_daily_max",
+            ),
+        }),
         ("Login campaigns & gifts", {
             "fields": (
                 "misc_earnings_monthly",
@@ -2207,6 +2343,15 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "pull_cost_carats",
                 "discounted_pull_cost_carats",
                 "shards_per_crystal",
+            ),
+        }),
+        ("Hint books", {
+            "description": "What maxing the hints of ONE uma's skills takes. The Hint Books panel's goal.",
+            "fields": (
+                "hint_books_per_uma",
+                "hint_textbooks_per_uma",
+                "rare_hint_books_per_uma",
+                "rare_hint_textbooks_per_uma",
             ),
         }),
         ("Step-up banners", {
@@ -2259,6 +2404,13 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "support_rate_up_pool_1",
             ),
         }),
+        ("A ten-pull's last pull", {
+            "description": (
+                "The 10th pull of a ten-pull is a 2-star / SR or better. A featured one takes "
+                "its usual share of that pull, worked out from this total."
+            ),
+            "fields": ("total_rate_2",),
+        }),
         ("Global date prediction", {
             "description": (
                 "How unconfirmed Global dates are predicted from the JP schedule. "
@@ -2282,6 +2434,32 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "loh_round_two_hours",
                 "loh_finals_registration_closes_hours",
                 "loh_finals_hours",
+            ),
+        }),
+        ("Champions Meeting ticket carats", {
+            "description": (
+                "What a logged ticket and a logged day earned, in CM Runs and on the Timeline. "
+                "The calculator's own forecast uses the Champions Meeting ranks instead."
+            ),
+            "fields": (
+                "cm_carats_graded_round1",
+                "cm_carats_graded_round2_a",
+                "cm_carats_graded_round2_b",
+                "cm_carats_open_round1",
+                "cm_carats_open_round2_a",
+                "cm_carats_open_round2_b",
+                "cm_free_tickets_a_day",
+                "cm_extra_ticket_carats",
+            ),
+        }),
+        ("Open League, Group B Finals", {
+            "description": "Every other Finals result is a Champions Meeting rank.",
+            "fields": (
+                "cm_finals_open_b_carats",
+                "cm_finals_open_b_later_carats",
+                "cm_finals_open_b_later_from",
+                "cm_finals_open_b_uma_tickets",
+                "cm_finals_open_b_support_tickets",
             ),
         }),
     )

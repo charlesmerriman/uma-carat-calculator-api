@@ -244,6 +244,7 @@ class VisitLandingAndReferrerTests(CalculatorTestCase):
         """About 2,650 pages: the lists by name, each kind's pages as one row."""
         self.assertEqual(landing_route('/app/umas'), '/app/umas')
         self.assertEqual(landing_route('/app/cards/'), '/app/cards')
+        self.assertEqual(landing_route('/app/compare?cards=30028:4'), '/app/compare')
         self.assertEqual(landing_route('/app/umas/100101'), '/app/umas/<id>')
         self.assertEqual(landing_route('/app/cards/30001?x=1'), '/app/cards/<id>')
         self.assertEqual(landing_route('/app/skills/201351'), '/app/skills/<id>')

@@ -582,17 +582,22 @@ def at_caps(effects, rarity):
 def unique_parts(unique):
     """
     The unique effect's parts for a sort: {"level", "values": {type: value},
-    "conditional"}. Each part this card gives itself counts at its most (as
+    "varies": [type], "conditional"}. Each part this card gives itself counts at its most (as
     if its condition is met; owner, 2026-11-14 for the gauge, 2026-11-16 for
     the rest), summed under every type in its `sorts`. A deck effect, or one
     whose stat depends on the deck, counts nowhere (owner, 2026-11-16). A
     slot no reader can read is left out and `conditional` says so, so the
     list can mark the card instead of guessing. None when the card has no
     unique effect, or none with any parts.
+
+    `varies` names the types in `values` that come at least partly from a
+    conditional slot (type 101 and up): their value is a most, reached when a
+    condition is met, so Compare writes "up to 20%" (notes/card-compare-plan.md).
+    30086 gives 1% per 10,000 fans up to 20: values {8: 20}, varies [8].
     """
     if not unique or not unique.get("effects"):
         return None
-    values, conditional = {}, False
+    values, varies, conditional = {}, set(), False
     for effect in unique["effects"]:
         amounts = effect_amounts(effect)
         if amounts is None:
@@ -601,4 +606,6 @@ def unique_parts(unique):
         for found in amounts:
             for kind in found["sorts"]:
                 values[kind] = values.get(kind, 0) + found["value"]
-    return {"level": unique["level"], "values": values, "conditional": conditional}
+                if effect["type"] >= FRIENDSHIP_GAUGE:
+                    varies.add(kind)
+    return {"level": unique["level"], "values": values, "varies": sorted(varies), "conditional": conditional}

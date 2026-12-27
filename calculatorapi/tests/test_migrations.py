@@ -1,0 +1,405 @@
+"""Migrations that change what is stored, or the shape of a live table, run for real.
+
+Every other test starts on a finished, empty schema, so it can't see what a
+migration does to rows that were there before it. These step the test database
+back, put rows in it the way the old schema allowed, and migrate forward.
+
+A class here is worth keeping until its release is live. Stepping back also
+reverses every migration written since, so once one of those can't be
+reversed, delete the class rather than work around it.
+"""
+
+from importlib import import_module
+
+from django.db import IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
+
+APP = "calculatorapi"
+
+
+def columns_of(table):
+    with connection.cursor() as cursor:
+        return {column.name for column in connection.introspection.get_table_description(cursor, table)}
+
+
+class MigrationTestCase(TransactionTestCase):
+    """Starts on `migrate_from`; `migrate(name)` moves on. Always ends on the newest schema.
+
+    A TransactionTestCase because a schema change can't run inside the
+    transaction TestCase wraps a test in. Django runs these after every
+    TestCase, so the tables they empty are not missed by anyone.
+    """
+
+    migrate_from = None
+
+    def setUp(self):
+        self.addCleanup(self._migrate_to_newest)
+        self.migrate(self.migrate_from)
+
+    def migrate(self, name):
+        """Move the database to migration `name`. Returns the models as they were there."""
+        executor = MigrationExecutor(connection)
+        executor.migrate([(APP, name)])
+        # A fresh executor: the one above still holds the graph as it was applied before.
+        return MigrationExecutor(connection).loader.project_state([(APP, name)]).apps
+
+    @staticmethod
+    def _migrate_to_newest():
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class DropRetiredColumnsTests(MigrationTestCase):
+    """0202 and the helper every column drop uses (migrations/_retired_columns.py)."""
+
+    migrate_from = "0201_pull_record"
+    STATS = {f"{stat}_recommendation" for stat in ("speed", "stamina", "power", "guts", "wit")}
+    RETIRED = {
+        "calculatorapi_patreonsupporter": {"is_public"},
+        "calculatorapi_pvpguide": {"is_published"},
+        "calculatorapi_championsmeeting": STATS,
+        "calculatorapi_leagueofheroes": STATS,
+    }
+
+    def test_the_columns_come_back_and_go_and_the_rows_stay(self):
+        for table, retired in self.RETIRED.items():
+            self.assertLessEqual(retired, columns_of(table))
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO calculatorapi_patreonsupporter"
+                " (display_name, is_active, email, patreon_user_id) VALUES ('Kept', true, '', '')"
+            )
+            # Written without the column, as the live version writes: its default fills in.
+            cursor.execute("SELECT is_public FROM calculatorapi_patreonsupporter")
+            self.assertFalse(cursor.fetchone()[0])
+
+        apps = self.migrate("0202_drop_retired_columns")
+
+        for table, retired in self.RETIRED.items():
+            self.assertFalse(retired & columns_of(table))
+        self.assertEqual(apps.get_model(APP, "PatreonSupporter").objects.get().display_name, "Kept")
+
+    def test_a_column_already_gone_is_skipped(self):
+        """SQLite loses an unknown column whenever Django rebuilds its table."""
+        with connection.cursor() as cursor:
+            cursor.execute("ALTER TABLE calculatorapi_pvpguide DROP COLUMN is_published")
+
+        self.migrate("0202_drop_retired_columns")
+
+        self.assertNotIn("is_published", columns_of("calculatorapi_pvpguide"))
+
+
+class RetireToolsPublicTests(MigrationTestCase):
+    """0204: the switch leaves the model, its column stays, and its rule goes."""
+
+    migrate_from = "0202_drop_retired_columns"
+
+    def test_a_guide_ticked_before_it_can_leave_public(self):
+        old = self.migrate("0202_drop_retired_columns")
+        meeting = old.get_model(APP, "ChampionsMeeting").objects.create(name="CM", cm_number=1)
+        guide = old.get_model(APP, "PvpGuide").objects.create(
+            champions_meeting=meeting, visibility="public", tools_public=True,
+        )
+
+        guides = self.migrate("0204_retire_pvpguide_tools_public").get_model(APP, "PvpGuide").objects
+
+        # What pvp_guide_editing.set_visibility writes. The rule would refuse it.
+        guides.filter(pk=guide.pk).update(visibility="supporters")
+        self.assertEqual(guides.get().visibility, "supporters")
+
+    def test_a_guide_made_without_the_column_gets_its_default(self):
+        """The new code never names the column; the version before it reads it."""
+        new = self.migrate("0204_retire_pvpguide_tools_public")
+        meeting = new.get_model(APP, "ChampionsMeeting").objects.create(name="CM", cm_number=1)
+        new.get_model(APP, "PvpGuide").objects.create(champions_meeting=meeting)
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT tools_public FROM calculatorapi_pvpguide")
+            self.assertIs(bool(cursor.fetchone()[0]), False)
+
+
+class CmRankFinishTests(MigrationTestCase):
+    """0205 and 0206: the ticket table reaches a constants row that is already
+    there, and the nine finishes learn which Finals result they are."""
+
+    migrate_from = "0204_retire_pvpguide_tools_public"
+    NAMES = (
+        "Champion", "Second", "Third", "Group B 1st", "Group B 2nd", "Group B 3rd",
+        "Open League 1st", "Open League 2nd", "Open League 3rd", "None",
+    )
+
+    def _finishes(self, apps):
+        return {
+            rank.name: (rank.finals_league, rank.finals_group, rank.finals_place, rank.income_amount)
+            for rank in apps.get_model(APP, "ChampionsMeetingRank").objects.all()
+        }
+
+    def test_the_nine_rows_are_filled_and_nothing_else_changes(self):
+        before = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        before.get_model(APP, "CalculationConstants").objects.create(pk=1, daily_base_carats=80)
+        for order, name in enumerate(self.NAMES):
+            before.get_model(APP, "ChampionsMeetingRank").objects.create(name=name, income_amount=order)
+
+        apps = self.migrate("0206_cm_rank_finishes")
+
+        self.assertEqual(self._finishes(apps), {
+            "Champion": ("graded", "A", 1, 0), "Second": ("graded", "A", 2, 1), "Third": ("graded", "A", 3, 2),
+            "Group B 1st": ("graded", "B", 1, 3), "Group B 2nd": ("graded", "B", 2, 4),
+            "Group B 3rd": ("graded", "B", 3, 5),
+            "Open League 1st": ("open", "A", 1, 6), "Open League 2nd": ("open", "A", 2, 7),
+            "Open League 3rd": ("open", "A", 3, 8),
+            "None": ("", "", None, 9),
+        })
+        constants = apps.get_model(APP, "CalculationConstants").objects.get()
+        self.assertEqual(constants.daily_base_carats, 80)
+        self.assertEqual(constants.cm_carats_graded_round2_a, [20, 30, 40, 50, 75, 150])
+        self.assertEqual(constants.cm_finals_open_b_support_tickets, [1, 0, 0])
+
+    def test_an_answer_already_there_and_a_shared_name_are_left_alone(self):
+        ranks = self.migrate("0205_cm_ticket_carats").get_model(APP, "ChampionsMeetingRank").objects
+        # An editor typed these in between; the fill keeps them.
+        ranks.create(name="Champion", income_amount=1, finals_league="open", finals_group="B", finals_place=1)
+        ranks.create(name="My own winner", income_amount=2, finals_league="graded", finals_group="A", finals_place=2)
+        ranks.create(name="Second", income_amount=3)
+        ranks.create(name="Third", income_amount=4)
+        ranks.create(name="Third", income_amount=5)
+        # The version live during the deploy inserts without the new columns.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO calculatorapi_championsmeetingrank (name, income_amount, uma_ticket_amount,"
+                " support_ticket_amount, ssr_shard_amount, sr_shard_amount, day_amounts, sort_order)"
+                " VALUES ('Group B 1st', 6, 0, 0, 0, 0, '[]', 0)"
+            )
+
+        apps = self.migrate("0206_cm_rank_finishes")
+
+        found = sorted(
+            apps.get_model(APP, "ChampionsMeetingRank").objects.values_list(
+                "income_amount", "finals_league", "finals_group", "finals_place"
+            )
+        )
+        self.assertEqual(found, [
+            (1, "open", "B", 1), (2, "graded", "A", 2), (3, "", "", None), (4, "", "", None), (5, "", "", None),
+            (6, "graded", "B", 1),
+        ])
+
+
+class RunEventAnswersTests(MigrationTestCase):
+    """0208: a final logged before it has none of the new answers, and the
+    version live during the deploy still saves one without naming them."""
+
+    migrate_from = "0207_pvp_team_parent"
+
+    def test_old_rows_and_old_inserts(self):
+        old = self.migrate("0207_pvp_team_parent")
+        user = old.get_model(APP, "CustomUser").objects.create(username="trainer")
+        meetings = old.get_model(APP, "ChampionsMeeting").objects
+        meeting, later = (meetings.create(name=f"CM {n}", cm_number=n) for n in (1, 2))
+        old.get_model(APP, "PvpRun").objects.create(
+            user=user, champions_meeting=meeting, stage="final", finals_league="open", finals_group="A", placement=2,
+        )
+
+        runs = self.migrate("0208_pvp_run_event_answers").get_model(APP, "PvpRun").objects
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO calculatorapi_pvprun (user_id, champions_meeting_id, stage, finals_group, note, skipped,"
+                " created_at, updated_at) VALUES (%s, %s, 'final', 'B', '', %s, %s, %s)",
+                [user.pk, later.pk, False, "2026-12-26 00:00:00+00:00", "2026-12-26 00:00:00+00:00"],
+            )
+
+        self.assertEqual(
+            sorted(runs.values_list("champions_meeting__cm_number", "finals_league", "finals_group", "placement",
+                                    "round_two_group", "missed_finals")),
+            [(1, "open", "A", 2, "", False), (2, "", "B", None, "", False)],
+        )
+
+
+class PlanlessRowsTests(MigrationTestCase):
+    """0209 and 0210: rows without a plan join one, then a row can't be without."""
+
+    migrate_from = "0208_pvp_run_event_answers"
+    migrate_to = "0210_planned_banner_plan_required"
+
+    def setUp(self):
+        super().setUp()
+        self.old = self.migrate(self.migrate_from)
+        timeline = self.old.get_model(APP, "BannerTimeline").objects.create(name="Timeline")
+        self.banner = self.old.get_model(APP, "BannerUma").objects.create(banner_timeline=timeline, name="Banner")
+
+    def person(self, username, plans=(), rows=1):
+        """An account with `plans` ((name, is_active), oldest first) and `rows` rows in none of them."""
+        user = self.old.get_model(APP, "CustomUser").objects.create(username=username, password="!")
+        for name, is_active in plans:
+            self.old.get_model(APP, "Plan").objects.create(user=user, name=name, is_active=is_active)
+        for pulls in range(rows):
+            self.old.get_model(APP, "UserPlannedBanner").objects.create(
+                user=user, banner_uma=self.banner, number_of_pulls=pulls,
+            )
+        return user.pk
+
+    def test_rows_join_the_plan_the_site_would_have_picked(self):
+        active = self.person("active", plans=(("First", False), ("Second", True)), rows=2)
+        dormant = self.person("dormant", plans=(("Oldest", False), ("Newest", False)), rows=2)
+        nothing = self.person("nothing", rows=3)
+        also_nothing = self.person("also nothing")
+        self.person("no rows", rows=0)
+
+        new = self.migrate(self.migrate_to)
+
+        plan, row = new.get_model(APP, "Plan"), new.get_model(APP, "UserPlannedBanner")
+        placed = {
+            username: (row.objects.filter(plan__user=pk).count(), plan.objects.get(user=pk, is_active=True).name)
+            for username, pk in {
+                "active": active, "dormant": dormant, "nothing": nothing, "also nothing": also_nothing,
+            }.items()
+        }
+        self.assertEqual(placed, {
+            "active": (2, "Second"),
+            "dormant": (2, "Oldest"),
+            "nothing": (3, "Main plan"),
+            "also nothing": (1, "Main plan"),
+        })
+        # Nobody without rows gets a plan here, and nobody a second one.
+        self.assertEqual(plan.objects.count(), 6)
+        self.assertEqual(len(set(plan.objects.values_list("public_id", flat=True))), 6)
+
+    def test_a_row_already_in_a_plan_stays_there(self):
+        user = self.person("both", plans=(("Active", True), ("Spare", False)), rows=1)
+        spare = self.old.get_model(APP, "Plan").objects.get(name="Spare")
+        kept = self.old.get_model(APP, "UserPlannedBanner").objects.create(
+            user_id=user, plan=spare, banner_uma=self.banner, number_of_pulls=9,
+        )
+
+        rows = self.migrate(self.migrate_to).get_model(APP, "UserPlannedBanner").objects
+
+        self.assertEqual(rows.get(pk=kept.pk).plan_id, spare.pk)
+        self.assertEqual(rows.filter(plan__name="Active").count(), 1)
+
+    def test_a_row_without_a_plan_is_refused_afterwards_and_its_plan_link_stays(self):
+        user = self.person("later", plans=(("Main plan", True),))
+        self.migrate(self.migrate_to)
+
+        def insert(plan_id):
+            with transaction.atomic(), connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO calculatorapi_userplannedbanner (user_id, plan_id, banner_uma_id, number_of_pulls,"
+                    " reserved_copies, note, excluded_from_projection, pulls_already_made)"
+                    " VALUES (%s, %s, %s, 1, 0, '', false, 0)", [user, plan_id, self.banner.pk],
+                )
+        for plan_id in (None, 987654):
+            with self.subTest(plan_id=plan_id), self.assertRaises(IntegrityError):
+                insert(plan_id)
+
+
+class StoryEventHintBooksTests(MigrationTestCase):
+    """0211 and 0212: the hint books an event keeps under the sheet's names reach
+    their columns, and the figures the game's files correct are corrected."""
+
+    migrate_from = "0210_planned_banner_plan_required"
+    migrate_to = "0212_fill_story_event_hint_books"
+    BOOKS = ("hint_book_amount", "hint_textbook_amount", "rare_hint_book_amount", "rare_hint_textbook_amount")
+
+    @staticmethod
+    def kept(book, textbook, rare_book, rare_textbook):
+        """`other_rewards` as the sheet's import left it: no entry for a zero."""
+        amounts = {"Monies": 57000, "Rare Gold": rare_textbook, "Gold": rare_book, "Rare Green": textbook,
+                   "Green": book}
+        return [{"label": label, "amount": amount} for label, amount in amounts.items() if amount]
+
+    def stored(self, apps):
+        return {row[0]: row[1:] for row in apps.get_model(APP, "StoryEvent").objects.values_list("name", *self.BOOKS)}
+
+    def test_the_labels_reach_the_columns_and_the_files_corrections_win(self):
+        events = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps.get_model(
+            APP, "StoryEvent").objects
+        for name, kind, game_id, kept in (
+            ("Story", "story", 1030, self.kept(10, 6, 2, 1)),
+            ("Only one kind", "missions", None, self.kept(0, 0, 0, 3)),
+            ("No books", "login_gift", None, [{"label": "Monies", "amount": 5}]),
+            ("Nothing kept", "story", 1001, []),
+            # The same figures, corrected on the row the files disagree with only.
+            ("Skill test 8", "trainer_skill_test", 8001, self.kept(20, 10, 10, 4)),
+            ("Skill test 9", "trainer_skill_test", 9001, self.kept(20, 10, 10, 4)),
+            ("5th shop", "anniversary", 12017, self.kept(16, 8, 8, 2)),
+            # The same game id under another kind is another event.
+            ("Factor study 24", "agnes_tachyon", 1024, self.kept(20, 10, 12, 6)),
+            ("Story 24", "story", 1024, self.kept(20, 10, 12, 6)),
+            ("Already right", "anniversary", 12019, self.kept(48, 24, 24, 12)),
+        ):
+            events.create(name=name, kind=kind, game_id=game_id, other_rewards=kept)
+
+        apps = self.migrate(self.migrate_to)
+
+        expected = {
+            "Story": (10, 6, 2, 1), "Only one kind": (0, 0, 0, 3), "No books": (0,) * 4, "Nothing kept": (0,) * 4,
+            "Skill test 8": (20, 10, 10, 4), "Skill test 9": (20, 10, 10, 6), "5th shop": (48, 24, 24, 12),
+            "Factor study 24": (30, 15, 18, 9), "Story 24": (20, 10, 12, 6), "Already right": (48, 24, 24, 12),
+        }
+        self.assertEqual(self.stored(apps), expected)
+        story = apps.get_model(APP, "StoryEvent").objects.get(name="Story")
+        self.assertEqual(story.other_rewards, self.kept(10, 6, 2, 1))
+
+        # Again, with one row set by hand in between: nothing moves.
+        apps.get_model(APP, "StoryEvent").objects.filter(name="Story").update(hint_book_amount=99)
+        import_module(f"calculatorapi.migrations.{self.migrate_to}").fill(apps, None)
+        self.assertEqual(self.stored(apps), {**expected, "Story": (99, 6, 2, 1)})
+
+    def test_the_version_before_can_still_make_an_event(self):
+        apps = self.migrate("0211_story_event_hint_books")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO calculatorapi_storyevent (kind, name, working_name, jp_name, carat_amount,"
+                " uma_ticket_amount, support_ticket_amount, ssr_shard_amount, sr_shard_amount, rewards_edited,"
+                " payout_days, first_day_carats, later_days_at, start_hour, other_rewards, in_income, sheet_key,"
+                " jp_link, global_link, extra_links, editor_notes)"
+                " VALUES ('story', 'Old code', '', '', 0, 0, 0, 0, 0, false, 1, 0, 'start_time', 22, '[]', true, '',"
+                " '', '', '[]', '')"
+            )
+        self.assertEqual(self.stored(apps), {"Old code": (0,) * 4})
+
+
+class CareerAnswersTests(MigrationTestCase):
+    """0220: the free TP a day reaches the row of constants that is already there."""
+
+    migrate_from = "0217_fill_written_words"
+    migrate_to = "0220_career_answers"
+
+    def free_tp(self, apps):
+        return apps.get_model(APP, "CalculationConstants").objects.get(pk=1).career_free_tp_per_day
+
+    def test_the_first_deploy_ends_on_144(self):
+        """The live site's row is older than 0218, so both run on it in one go."""
+        MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps.get_model(
+            APP, "CalculationConstants").objects.create(pk=1, misc_earnings_monthly=2700)
+
+        apps = self.migrate(self.migrate_to)
+
+        self.assertEqual(self.free_tp(apps), 144)
+        self.assertEqual(apps.get_model(APP, "CalculationConstants").objects.get().misc_earnings_monthly, 2700)
+        self.assertNotIn("misc_earnings_career_share_monthly", columns_of("calculatorapi_calculationconstants"))
+
+    def test_a_number_an_editor_typed_stays(self):
+        apps = self.migrate("0219_pull_record_draws")
+        apps.get_model(APP, "CalculationConstants").objects.create(pk=1, career_free_tp_per_day=100)
+
+        self.assertEqual(self.free_tp(self.migrate(self.migrate_to)), 100)
+
+    def test_a_new_database_starts_on_144(self):
+        apps = self.migrate(self.migrate_to)
+        apps.get_model(APP, "CalculationConstants").objects.create(pk=1)
+        self.assertEqual(self.free_tp(apps), 144)
+
+
+class CareerPackTests(MigrationTestCase):
+    """0221: the Reroll Pack's switch is on the user table, so the version still
+    running while it is added has to keep making accounts."""
+
+    migrate_from = "0220_career_answers"
+
+    def test_an_account_made_without_the_column_does_not_buy_the_pack(self):
+        old = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        apps = self.migrate("0221_career_packs")
+        # Its model doesn't know the column, so its INSERT leaves it out.
+        old.get_model(APP, "CustomUser").objects.create(username="old-code")
+        self.assertIs(apps.get_model(APP, "CustomUser").objects.get(username="old-code").reroll_pack, False)

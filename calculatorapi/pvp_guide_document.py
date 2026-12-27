@@ -34,8 +34,8 @@ has_guide and guide_visibility), so a save() would drop the whole
 The two changes the payload cares about, who may read it and a flipped
 "under construction", invalidate on purpose (pvp_guide_editing.set_visibility
 and save_document). The document carries visibility
-and tools_public to show them; a save never writes them (DocumentPut has
-neither), only PATCH /pvp-guides/<id> does.
+to show it; a save never writes it (DocumentPut has none), only
+PATCH /pvp-guides/<id> does.
 
 NO full_clean() PER ROW. The admin's lesson (admin.md, "A save validates
 what changed"): five queries a row. The checks below cost one query per
@@ -375,7 +375,6 @@ def serialize(guide):
         "event_type": guide.event_type,
         "event": guide.champions_meeting_id or guide.league_of_heroes_id,
         "visibility": guide.visibility,
-        "tools_public": guide.tools_public,
         "updated_at": serializers.DateTimeField().to_representation(guide.updated_at),
         "scenario": guide.scenario_id,
         "style_ranking": guide.style_ranking,

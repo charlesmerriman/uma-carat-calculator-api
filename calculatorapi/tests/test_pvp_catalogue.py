@@ -172,6 +172,18 @@ class CatalogueTests(CalculatorTestCase):  # pylint: disable=too-many-public-met
         cards = {card["name"]: card for card in self.fetch()["support_cards"]}
         self.assertEqual(cards["Team Sirius"]["group_members"], ["Silence Suzuka", "Special Week"])
 
+    def test_a_card_only_events_give_away_is_not_in_gacha(self):
+        # Real ids in the committed file: Haru Urara's and Mejiro
+        # McQueen's story cards, and the main story's Special Week.
+        for game_id in (30019, 30022):
+            SupportCard.objects.create(name=f"Card {game_id}", game_id=game_id, image="support_cards/x.png")
+        Uma.objects.create(name="Special Week (Commander)", game_id=100103, image="umas/100103.png")
+        body = self.fetch()
+        cards = {card["game_id"]: card["in_gacha"] for card in body["support_cards"]}
+        self.assertEqual((cards[30028], cards[30019]), (True, False))
+        umas = {uma["game_id"]: uma["in_gacha"] for uma in body["umas"]}
+        self.assertEqual((umas[100401], umas[100103]), (True, False))
+
     def test_on_global_is_the_imported_flag_not_having_links(self):
         # A JP card has skill links now (from the JP snapshot), and is still
         # not on global; its links never reach the builder.
@@ -185,6 +197,14 @@ class CatalogueTests(CalculatorTestCase):  # pylint: disable=too-many-public-met
         self.assertTrue(body["umas"][0]["on_global"])
         jp_card = next(card for card in body["support_cards"] if card["name"] == "JP Card")
         self.assertEqual(jp_card["skills"], [])
+
+    def test_a_skill_says_whether_it_is_out_or_only_announced(self):
+        """The course map's skill search offers only what is out on Global."""
+        make_skill("Soon", 200051, availability="announced")
+        self.assertEqual(
+            {skill["name"]: skill["availability"] for skill in self.fetch()["skills"]},
+            {"Groundwork": "global", "Soon": "announced"},
+        )
 
     def test_skills_not_on_global_are_left_out_with_their_links(self):
         body = self.fetch()

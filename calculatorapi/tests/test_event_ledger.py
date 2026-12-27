@@ -99,6 +99,20 @@ class EventRowTests(CalculatorTestCase):
         events = list(type(counted).objects.all())
         self.assertEqual([row["source_id"] for row in self._rows(*events)], [counted.pk])
 
+    def test_hint_books_ride_as_one_list_of_four_and_only_where_an_event_pays_them(self):
+        banner = make_timeline()
+        books = {"hint_book_amount": 10, "hint_textbook_amount": 6, "rare_hint_book_amount": 2,
+                 "rare_hint_textbook_amount": 1}
+        both, books_only, neither = self._rows(
+            _event(game_id=1, banner=banner, carat_amount=2160, payout_days=4, in_income=True, **books),
+            _event(game_id=2, banner=banner, rare_hint_textbook_amount=2, in_income=True),
+            _event(game_id=3, banner=banner, carat_amount=100, in_income=True),
+        )
+        self.assertEqual((both["carats"], both["hint_books"]), (2160, [10, 6, 2, 1]))
+        # An event that pays nothing else is still a row, with every amount at 0.
+        self.assertEqual((books_only["carats"], books_only["hint_books"]), (0, [0, 0, 0, 2]))
+        self.assertEqual((neither["carats"], neither["hint_books"]), (100, None))
+
     def test_a_one_day_event_has_no_payout_list(self):
         (row,) = self._rows(_event(banner=make_timeline(), carat_amount=150, in_income=True))
         self.assertEqual((row["payouts"], row["day_carats"]), ([], []))
@@ -127,3 +141,11 @@ class PayloadTests(CalculatorTestCase):
         ledger = self.client.get("/calculator-data").json()["income_ledger"]
         (row,) = [row for row in ledger if row["kind"] == "event"]
         self.assertEqual((row["source_id"], row["carats"], row["day_carats"]), (event.pk, 2160, [540] * 4))
+        self.assertIsNone(row["hint_books"])
+
+    def test_the_payload_carries_an_events_hint_books(self):
+        _event(banner=make_timeline(), hint_book_amount=20, hint_textbook_amount=10, rare_hint_book_amount=10,
+               rare_hint_textbook_amount=5, in_income=True)
+        invalidate()
+        (row,) = self.client.get("/calculator-data").json()["income_ledger"]
+        self.assertEqual(row["hint_books"], [20, 10, 10, 5])
