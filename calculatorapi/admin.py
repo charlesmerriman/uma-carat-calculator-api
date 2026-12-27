@@ -2319,7 +2319,6 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "race_carats",
                 "race_carats_percent",
                 "race_carats_daily_max",
-                "misc_earnings_career_share_monthly",
             ),
         }),
         ("Login campaigns & gifts", {

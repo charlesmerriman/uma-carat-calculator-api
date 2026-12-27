@@ -74,6 +74,7 @@ class CareerCampaignExtractTests(SimpleTestCase):
             (16, 3, 0, 1, 200, 0, start, start + 5 * DAY),       # not a career
             (17, 1, 0, 1, 300, 18, start, start + 9_000 * DAY),  # New Year's triple
             (18, 11, 0, 0, NEW_YEAR_WINDOW, 0, start, start + 3 * DAY),
+            (19, 1, 0, 4, 10, 0, start, start + 14 * DAY),       # a third of the TP
         ])
         effects = {key: {k: v for k, v in row.items() if k not in ("start", "end")} for key, row in rows.items()}
         self.assertEqual(effects, {
@@ -82,6 +83,7 @@ class CareerCampaignExtractTests(SimpleTestCase):
             12: {}, 13: {}, 14: {}, 15: {}, 16: {},
             17: {"effect": 1, "value": 300, "window_seconds": NEW_YEAR_WINDOW},
             18: {},
+            19: {"effect": 4, "value": 10},
         })
 
 
@@ -140,6 +142,15 @@ class CareerPeriodDatingTests(SimpleTestCase):
         self.assertEqual([(p["kind"], p["start"]) for p in periods],
                          [(TP, _dt(2027, 1, 20, 22)), (REWARDS, _dt(2027, 1, 20, 22))])
 
+    def test_a_third_of_the_tp_is_a_tp_period_like_any_other(self):
+        """New in Japan on 2026-12-28; its file sets a career's TP to 10 there, not 15."""
+        japan = {1170: _row(_dt(2026, 12, 28, 3), _dt(2027, 1, 11, 2, 59, 59), TP, 10)}
+        with campaign_files(japan):
+            period, = career_periods.career_periods([], {}, {1170: {"start_date": _dt(2029, 9, 1, 22)}})
+        self.assertEqual(period, {
+            "kind": TP, "value": 10, "start": _dt(2029, 9, 1, 22), "end": _dt(2029, 9, 15, 21, 59, 59),
+        })
+
     def test_a_campaign_with_no_date_is_left_out(self):
         with campaign_files(japan={340: _row(_dt(2023, 4, 28, 3), _dt(2023, 5, 17, 19, 59, 59))}):
             self.assertEqual(career_periods.career_periods([], {}, {}), [])
@@ -155,7 +166,7 @@ class CommittedCampaignFileTests(SimpleTestCase):
             for campaign_id, row in campaigns.items():
                 (kind, value), = row["effects"]
                 with self.subTest(folder=folder.name, campaign=campaign_id):
-                    self.assertIn((kind, value), {(TP, 15), (REWARDS, 200), (REWARDS, 300)})
+                    self.assertIn((kind, value), {(TP, 15), (TP, 10), (REWARDS, 200), (REWARDS, 300)})
                     length = row["window"] or row["end"] - row["start"]
                     self.assertLessEqual(length, datetime.timedelta(days=60))
 

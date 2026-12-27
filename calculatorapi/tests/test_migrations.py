@@ -357,3 +357,35 @@ class StoryEventHintBooksTests(MigrationTestCase):
                 " '', '', '[]', '')"
             )
         self.assertEqual(self.stored(apps), {"Old code": (0,) * 4})
+
+
+class CareerAnswersTests(MigrationTestCase):
+    """0220: the free TP a day reaches the row of constants that is already there."""
+
+    migrate_from = "0217_fill_written_words"
+    migrate_to = "0220_career_answers"
+
+    def free_tp(self, apps):
+        return apps.get_model(APP, "CalculationConstants").objects.get(pk=1).career_free_tp_per_day
+
+    def test_the_first_deploy_ends_on_144(self):
+        """The live site's row is older than 0218, so both run on it in one go."""
+        MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps.get_model(
+            APP, "CalculationConstants").objects.create(pk=1, misc_earnings_monthly=2700)
+
+        apps = self.migrate(self.migrate_to)
+
+        self.assertEqual(self.free_tp(apps), 144)
+        self.assertEqual(apps.get_model(APP, "CalculationConstants").objects.get().misc_earnings_monthly, 2700)
+        self.assertNotIn("misc_earnings_career_share_monthly", columns_of("calculatorapi_calculationconstants"))
+
+    def test_a_number_an_editor_typed_stays(self):
+        apps = self.migrate("0219_pull_record_draws")
+        apps.get_model(APP, "CalculationConstants").objects.create(pk=1, career_free_tp_per_day=100)
+
+        self.assertEqual(self.free_tp(self.migrate(self.migrate_to)), 100)
+
+    def test_a_new_database_starts_on_144(self):
+        apps = self.migrate(self.migrate_to)
+        apps.get_model(APP, "CalculationConstants").objects.create(pk=1)
+        self.assertEqual(self.free_tp(apps), 144)

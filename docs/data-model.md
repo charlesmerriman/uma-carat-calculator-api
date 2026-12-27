@@ -604,7 +604,7 @@ draws the fortune; its row carries `window_seconds`, and the draw is taken to be
 
 What a day costs or wins is the player's own four columns on `GameStats` (`careers_enabled`,
 `careers_per_day`, `races_per_career`, `rerolls_per_career`, `0218`, each with a `db_default`) and
-ten `CalculationConstants`: [income-calculation.md](income-calculation.md), "Careers". They are never
+nine `CalculationConstants`: [income-calculation.md](income-calculation.md), "Careers". They are never
 on a posted plan.
 
 ### `Plan` — a named list of planned banners, and nothing else

@@ -43,16 +43,15 @@ CAMPAIGNS_FILE = "campaigns.json"
 JP_SNAPSHOT_DIR = SNAPSHOT_DIR.parent / "jp_snapshot"
 
 # `campaign_data`'s effect numbers, and what this module calls them.
-TP = "tp"            # value: what starting a career costs, 15
+TP = "tp"            # value: what starting a career costs, 15 (half) or 10 (a third)
 REWARDS = "rewards"  # value: a percentage of the usual race carats, 200 or 300
 KINDS = {1: REWARDS, 4: TP}
 
 # What Japan's players saw and its file doesn't say: (campaign id, kind,
 # value), an effect to add for the very days of that campaign, whichever way
-# they are dated. Empty until somebody who was there confirms one; put the
-# link to their words beside the line. For example, races that also paid
-# double in the 2023 Gal Week, which the file has as half TP only:
-#     (340, REWARDS, 200),
+# they are dated. Empty: the one difference anybody found, races paying double
+# in the 2023 Gal Week, was a mistake in our own table and the file was right
+# (the team, 2026-12-27). A line here needs a link to the words that confirm it.
 JP_ONLY_CORRECTIONS = ()
 
 

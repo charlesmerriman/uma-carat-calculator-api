@@ -72,8 +72,8 @@ removing banners never changes the total. Constants: `daily_carat_pack_per_day`,
 
 A flat **`misc_earnings_monthly / 30` carats per day, rounded down** (90 with the live value of 2,700),
 approximating miscellaneous earnings the projection doesn't
-model individually — gifts, Team Trials extras, and career-mode rewards. It began as the
-source sheet's "Misc Earnings" figure.
+model individually: gifts and Team Trials extras. None of it is careers, which have their own setting
+below (the team, 2026-12-27). It began as the source sheet's "Misc Earnings" figure.
 
 Gated behind the user's `misc_earnings` boolean (on `GameStats`,
 `default=True`). A player who earns more or less than the estimate can type their own
@@ -121,24 +121,24 @@ One day, with the default constants:
 |---|---|
 | TP for careers (`career_tp`, or the period's value) | 8 x 30 = 240 |
 | TP for rerolls (`reroll_tp`, never halved) | 8 x 30 = 240 |
-| Less the free TP (`career_free_tp_per_day`) | 0 |
-| Carats spent (`refill_carats` per `tp_per_refill` TP) | 480 / 30 x 10 = 160 |
+| Less the free TP (`career_free_tp_per_day`) | 480 - 144 = 336 |
+| Carats spent (`refill_carats` per `tp_per_refill` TP) | 336 / 30 x 10 = 112 |
 | Races that can pay: one fewer than run in each career | 8 x 11 = 88 |
 | Races that pay on average (`race_carats_percent`, never more than `race_carats_daily_max` in a day) | 4.4 |
 | Carats won (`race_carats`, times the period's percentage) | 4.4 x 5 = 22 |
-| **The day** | **-138** |
+| **The day** | **-90** |
 
 A day is a daily reset, 15:00 UTC, and the first one counted is the first after the balances are
 from. Which kind of day each reset is comes from `career_periods`
 ([data-model.md](data-model.md), "Career periods"): half TP, doubled or tripled rewards, both, or
 neither. Two overlapping periods of one kind count once, and the higher reward wins.
 
-**The carats are not counted twice.** The misc earnings estimate above includes some careers. While
-Careers is on, `misc_earnings_career_share_monthly` comes off that estimate. It is 0 until the team
-says how much of the 2,700 is careers, and it never comes off a figure the player typed.
+**The carats are not counted twice.** None of the misc earnings estimate above is careers, so the two
+are added as they are.
 
-`career_free_tp_per_day` is 0 for the same reason: nobody has confirmed how much TP comes back by
-itself. Until it is set, every career is counted as paid for with carats.
+`career_free_tp_per_day` is the TP that comes back by itself: 1 every 10 minutes, 144 a day, used up
+before any carat is spent. So 3 careers a day with 1 reroll each need 180 TP and buy 36 of it, 12
+carats; without the rerolls they cost nothing.
 
 `career_max_rerolls` caps the player's reroll count where it is read, not where it is saved, like
 the shop ticket caps below.
