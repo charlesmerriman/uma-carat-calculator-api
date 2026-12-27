@@ -57,12 +57,56 @@ class ParityTests(CalculatorTestCase):
             )
             umas = [sent(rank, events) for rank in rankings_guides.rank_umas(counted, filters, known)]
             self.assertEqual(
-                [(u["uma"], u["picks"], round(u["share"], 6), u["events"], [list(p) for p in u["by_event"]],
+                [(u["uma"], u["stars"], round(u["share"], 6), u["events"], [list(p) for p in u["by_event"]],
                   [list(p) for p in u["by_style"]], u["usage"]) for u in umas],
-                [(u["uma"], u["picks"], u["share"], u["events"], u["by_event"], u["by_style"], u["usage"])
+                [(u["uma"], u["stars"], u["share"], u["events"], u["by_event"], u["by_style"], u["usage"])
                  for u in expected["umas"]],
                 case["name"],
             )
+
+
+def starred_guide(event, *umas):
+    """A published guide's rows: thirty full decks (the floor) and the given (uma, stars)."""
+    return {
+        "kind": "cm", "event": event, "scenario": None,
+        "cards": [
+            {"card": 1, "deck": event * 100 + deck, "style": "front", "tier": "standard", "role": "main"}
+            for deck in range(30)
+        ],
+        "umas": [{"uma": uma, "style": "front", "stars": stars} for uma, stars in umas],
+    }
+
+
+class StarsTests(CalculatorTestCase):
+    """An uma's score is the stars the guides gave her (owner, 2026-12-27)."""
+
+    def limited(self, guides, previous=None):
+        payload = {
+            "generated_at": "2026-12-27T00:00:00Z", "scenarios": [], "guides": guides,
+            "previous": previous and {"generated_at": "2026-12-21T00:00:00Z", "guides": previous},
+        }
+        with mock.patch.object(rankings_guides, "card_types", return_value={1: "speed"}), \
+                mock.patch.object(rankings_guides, "known_ids", return_value=(set(range(1, 20)), set())):
+            return rankings_guides.limited(payload, {"events": "cm-1,cm-2", "lens": "umas"})
+
+    def test_stars_rank_her_and_picks_still_ride_along(self):
+        # Uma 1: two picks, two stars. Uma 2: one pick, five stars.
+        body = self.limited([starred_guide(1, (1, 1), (2, 5)), starred_guide(2, (1, 1))])
+        self.assertEqual([(u["uma"], u["stars"], u["picks"]) for u in body["umas"]], [(2, 5, 1), (1, 2, 2)])
+        self.assertAlmostEqual(body["umas"][0]["share"], 5 / 7)
+        self.assertEqual(body["umas"][0]["usage"], [5, 0])
+
+    def test_the_cut_is_the_top_ten_by_stars(self):
+        # Twelve umas, 1 star for the first two seen: they are the two left out.
+        umas = [(1, 1), (2, 1), *((uma, 3) for uma in range(3, 13))]
+        body = self.limited([starred_guide(1, *umas)])
+        self.assertEqual([u["uma"] for u in body["umas"]], list(range(3, 13)))
+        self.assertEqual(body["lens_counts"]["umas"], 12)
+
+    def test_last_week_is_counted_in_stars_too(self):
+        # By picks uma 1 led last week; by stars uma 2 did, as she does now.
+        week = [starred_guide(1, (1, 1), (2, 5)), starred_guide(2, (1, 1))]
+        self.assertEqual(self.limited(week, previous=week)["previous"]["umas"], [2, 1])
 
 
 class ParseTests(CalculatorTestCase):

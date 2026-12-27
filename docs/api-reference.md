@@ -1705,7 +1705,10 @@ filter menus' counts over every guide), `counted_events`, `decks`, `scenario_cou
 `lens_counts`, the top 10 `cards` (overall, for the search's places), `lens_cards` (under the
 lens) and `umas`, each with its totals by
 event, strategy and tier and its `usage` per counted event (never the deck rows), and
-`previous` (sparse). Under `FREE_MIN_DECKS` (30) counted decks it says `too_narrow` and sends
+`previous` (sparse). A card's figures count decks; **an uma's count the stars the guides gave
+her** (since 2026-12-27, times recommended before): `stars` is her score, `share` her part of
+every star counted, and `by_event`, `by_style` and `usage` add stars. `picks` (how many guides
+and strategies name her) is no longer the score; it is sent for a page loaded before the switch. Under `FREE_MIN_DECKS` (30) counted decks it says `too_narrow` and sends
 no rows: one strategy, one tier and one guide is one deck. About 4 ms a request on prod's
 51 guides. **Built at most once every half day** and never invalidated
 (`rankings_cache.py`, the `rankings` cache alias); `generated_at` says when. Four queries on
