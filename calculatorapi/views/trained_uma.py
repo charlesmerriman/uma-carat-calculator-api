@@ -5,6 +5,7 @@ GET    /trained-umas/<id>     one veteran.
 PATCH  /trained-umas/<id>     change it (a game veteran: its label and note only).
 DELETE /trained-umas/<id>     delete it; a team or run linking it keeps its uma.
 GET    /trained-umas/details?ids=1,2,3   many veterans, each as GET /trained-umas/<id> gives her.
+GET    /trained-umas/sparks   who holds which spark, for every veteran the caller has.
 POST   /trained-umas/import   write a game export: {items: [...], replace_account?}; 30 an hour.
                               See trained_umas.import_veterans.
 POST   /trained-umas/lookup   add one found by her Partner ID: the body is ONE import item, bare.
@@ -49,6 +50,10 @@ plus, on GET /trained-umas/<id> and /trained-umas/details, `game_data` (the raw 
 null; about 7 KB a veteran, so the list leaves it out) and `sparks`, the names
 of the sparks in it: {"<factor_id>": {name, kind, stars}}, hers and her
 lineage's (trained_umas.spark_names; {} for a hand entry).
+
+GET /trained-umas/sparks is what a filter on sparks reads: every spark named
+once, and per veteran only ids (trained_umas.sparks_held has the shape). Its own
+route, asked for when a filter opens, so the list stays small for everybody else.
 
 `apt` values are the game's 1..8 (G..S), null when not known. An import item is
 the same minus id, label, note, source, memo, is_borrowed and the dates, plus
@@ -402,6 +407,15 @@ def trained_uma_details(request):
         wanted |= trained_umas.spark_ids(veteran.game_data)
     named = trained_umas.name_sparks(wanted)
     return Response([serialize_veteran(veteran, with_game_data=True, named_sparks=named) for veteran in veterans])
+
+
+@api_view(["GET"])
+@permission_classes([permissions.IsAuthenticated])
+def trained_uma_sparks(request):
+    """GET /trained-umas/sparks: every spark the caller's veterans hold, and whose
+    it is. At most three queries however many veterans: the token, the veterans,
+    and their sparks named once."""
+    return Response(trained_umas.sparks_held(request.user))
 
 
 @api_view(["POST"])

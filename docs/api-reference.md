@@ -2123,6 +2123,7 @@ included.
 | `POST /trained-umas` | `{uma, label?, note?, speed, stamina, power, guts, wit, apt?, skills?, rank_score?}` | `201` the veteran (`source: "manual"`) |
 | `GET /trained-umas/<id>` | | the veteran, with `game_data` (the raw game object; the list leaves it out) and `sparks`: `{"<factor_id>": {name, kind, stars}}` for every spark in it, hers and her lineage's (`{}` for a hand entry; an id the `Spark` table doesn't know is left out) |
 | `GET /trained-umas/details?ids=1,2,3` | | a list of veterans, each exactly as `GET /trained-umas/<id>` returns her (`game_data` and `sparks` included), newest first. See "The batch" below |
+| `GET /trained-umas/sparks` | | who holds which spark, for every veteran the caller has. See "Every spark at once" below |
 | `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` and `note` only; nobody changes `uma` |
 | `DELETE /trained-umas/<id>` | | `204`. Teams and runs that linked it keep their uma, link `null` |
 | `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}], replace_account?}`, plain or gzipped | `{created, updated, removed, kept, veterans}`. 30 an hour per account, then `429` |
@@ -2219,6 +2220,27 @@ serializer call as `GET /trained-umas/<id>`, so the two shapes cannot drift.
   one, is `200 []`.
 - **At most four queries however many ids**: the token, the veterans, their skills, and
   every spark they hold named once (no spark query when none of them has a spark).
+
+**Every spark at once**, `GET /trained-umas/sparks`: what a filter on sparks needs, for all of
+the caller's veterans in one answer (`trained_umas.sparks_held`). Ask for it when a filter
+opens, not with the list.
+
+```json
+{ "sparks": {"1103": {"name": "Dirt", "kind": "aptitude", "stars": 3}},
+  "veterans": {"7": [[1103], [1103], []]} }
+```
+
+- **`veterans`** has three lists of spark ids under each veteran's id: hers, then those of the
+  parent the game keeps at position 10, then of the one at 20. A parent the file doesn't have
+  is an empty list. Her grandparents aren't in it.
+- **`sparks`** names every id in those lists, once. An id the `Spark` table doesn't know is in
+  neither part. Every kind is sent, the Carnival Bonus too, as on `GET /team-trials/sparks`.
+- **Each spark is as it is now**, after any upgrade. The id it replaced is not sent, unlike in
+  the `sparks` of `GET /trained-umas/<id>`.
+- **A veteran with no game data** (typed by hand, or imported before it was kept) is left out:
+  her sparks aren't known. Borrowed and looked-up veterans are in it.
+- **At most three queries however many veterans**: the token, the veterans, and their sparks
+  named once. Only the three parts of `game_data` that hold sparks are read.
 
 ### `/partner-lookups`
 
