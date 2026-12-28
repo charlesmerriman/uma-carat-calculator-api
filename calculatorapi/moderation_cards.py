@@ -262,6 +262,12 @@ def refresh(item):
     channel = _channel()
     if not discord_messages.is_configured(channel):
         return
+    # A "[deleted]" placeholder keeps its row and its open reports. Its card was
+    # cut down when the comment went, and rebuilding it (a reporter deleting
+    # their account does) would bring the other reporters' names back.
+    if getattr(item, "is_deleted", False):
+        mark_deleted("comment", item.pk)
+        return
     reports = list(item.reports.select_related("reporter", "resolved_by").order_by("created_at"))
     open_reports = [report for report in reports if report.resolved_at is None]
     key = card_key(_kind(item), item.pk)
