@@ -25,10 +25,10 @@ created even through the shell, and deletion is refused. Read it with `load()`.
 NOT CACHED, DELIBERATELY
 ------------------------
 `load()` runs one primary-key lookup per request, which is noise next to the
-queries `/calculator-data` already makes. Caching it would be worse than
-useless: production runs several worker processes, so an edit saved by one
-worker would not invalidate a local cache held by the others, and the site would
-serve two different sets of constants depending on which worker answered.
+queries `/calculator-data` already makes. A cache would save nothing worth having
+and add one more thing to invalidate. Production runs one process today
+(gunicorn.conf.py); with a second, a local cache would also go stale in one of
+them, and the site would serve two sets of constants.
 """
 
 from functools import partial

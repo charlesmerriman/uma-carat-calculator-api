@@ -90,7 +90,7 @@ def match_tally():
     """
     # ONE PASS, ONE RACE OF ONE MATCH AT A TIME. A runner row carries her two
     # skill lists (about 2.7 KB in Python), so holding every row at once grew
-    # with every stored match: some 270 MB at 100,000 runners, on a 0.5 GB
+    # with every stored match: some 270 MB at 100,000 runners, on a 1 GB
     # web container. Rows stream in (match, race) order and only one race's
     # three runners are held, the most the replay check needs.
     skill_ids = dict(Skill.objects.on_global().exclude(game_id=None).values_list("game_id", "id"))

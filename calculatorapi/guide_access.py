@@ -3,8 +3,8 @@ Who may read a PvP guide (owner, 2026-11-02, notes/guide-visibility-plan.md).
 The ONE place the API decides it.
 
     Private     staff only (pvp_guide_editing.can_edit)
-    Supporters  early access (benefits.early_access: a pledge, staff, or the
-                admin's grant) and staff
+    Supporters  early access (benefits.early_access: a pledge, staff, a
+                content creator, or the admin's grant)
     Public      everyone
 
 The rule is data, PvpGuide.visibility, set in the site's editor or the admin.

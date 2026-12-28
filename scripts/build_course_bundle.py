@@ -6,7 +6,7 @@ JSON bundle per region, every course's record plus one screen-ready path,
 which an editor uploads on the Race courses page ("Import courses").
 
 Why a bundle and not the zips: the raw files are ~50 MB of path JSON plus the
-records, and parsing them in one admin request would run on the 0.5 GB server
+records, and parsing them in one admin request would run on the small server
 that a console script has already taken down once. The bundle is ~3 MB and
 holds only what the site keeps (owner, 2026-11-02).
 
