@@ -742,11 +742,12 @@ class GameGachaAdmin(ModelAdmin):
 
 @admin.register(HintBookStock)
 class HintBookStockAdmin(ModelAdmin):
-    """What the Friend Point shop and the Training Pass give a month in hint
-    books, from each day it changes. Read-only: the deploy's import owns every
-    column and would undo an edit (hint_book_import.py)."""
+    """The hint books no event pays: the monthly shops', the Training Pass's, the
+    weekly transfers' (from each day they change) and the one-offs'. Read-only:
+    the deploy's import owns every column and would undo an edit
+    (hint_book_import.py)."""
 
-    list_display = ("source", *HINT_BOOK_FIELDS, "jp_start_at", "global_start_at")
+    list_display = ("source", "game_id", *HINT_BOOK_FIELDS, "jp_start_at", "global_start_at")
     list_filter = ("source",)
 
     def has_add_permission(self, request):
@@ -1889,13 +1890,14 @@ CALCULATOR_STATS_FIELDS = (
     "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
     "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
     "include_purchases_in_projection", "webstore_bonus",
-    "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_career", "reroll_pack",
+    "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_day", "reroll_pack",
     "balances_at",
     "current_carat", "current_paid_carat",
     "uma_ticket", "support_ticket",
     "uma_selector_ticket", "support_selector_ticket",
     "ssr_crystals", "sr_crystals", "ssr_shards", "sr_shards",
     "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
+    "rainbow_cleat_books", "gold_cleat_books", "silver_cleat_books", "club_point_books",
 )
 
 
@@ -2307,14 +2309,12 @@ class CalculationConstantsAdmin(ModelAdmin):
             "description": (
                 "The carats a player's daily careers spend on TP refills and win in races. The "
                 "half-TP and double-reward periods are not typed anywhere: they come from the "
-                "game's own files. Nor are the days the game starts allowing 3 rerolls, sells the "
-                "Reroll Pack and gives the Daily Carat Pack its extra step of race carats."
+                "game's own files. Nor are the days the game starts selling the Reroll Pack and gives "
+                "the Daily Carat Pack its extra step of race carats."
             ),
             "fields": (
                 "career_tp",
                 "reroll_tp",
-                "extra_reroll_carats",
-                "career_max_rerolls",
                 "tp_per_refill",
                 "refill_carats",
                 "career_free_tp_per_day",

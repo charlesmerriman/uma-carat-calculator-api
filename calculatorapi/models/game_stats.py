@@ -122,11 +122,9 @@ class GameStats(models.Model):
     # default, and it starts at 0 careers, so nobody's projection moves until
     # they type one. It can lower a projection, which no other income here does.
     #
-    # The ceilings only stop a typo. The rerolls the game allows today are
-    # CalculationConstants.career_max_rerolls and, from the day the game raises
-    # them, career_periods.py's `max_rerolls`, applied where the count is read
-    # and NOT checked here: these travel in the same PATCH as the whole stats
-    # block, and a limit an editor lowers must not turn a save into a 400.
+    # The ceilings only stop a typo. Rerolls count for one per career at most,
+    # applied where the number is read and NOT checked here: lowering the
+    # careers must neither lose what was typed nor turn a save into a 400.
     #
     # `db_default` for the accounts the code from before these columns creates
     # while a deploy runs, and after one that rolled back.
@@ -137,8 +135,8 @@ class GameStats(models.Model):
     races_per_career = models.PositiveSmallIntegerField(
         default=0, db_default=0, validators=[MaxValueValidator(100)]
     )
-    rerolls_per_career = models.PositiveSmallIntegerField(
-        default=0, db_default=0, validators=[MaxValueValidator(10)]
+    rerolls_per_day = models.PositiveSmallIntegerField(
+        default=0, db_default=0, validators=[MaxValueValidator(100)]
     )
     # Whether the player buys the Reroll Pack: every reroll free, from the day
     # it goes on sale (career_periods.py). Only the setting above reads it.
@@ -157,9 +155,9 @@ class GameStats(models.Model):
     uma_selector_ticket = models.IntegerField(default=0)
     support_selector_ticket = models.IntegerField(default=0)
     # Hint books held (game items 160 to 163), typed in the Hint Books panel,
-    # which is all that reads them and the switch below
+    # which is all that reads them and the switches below
     # (notes/hint-books-plan.md). They are balances like the ones above, so
-    # `balances_at` dates them too. `db_default` on the five: they are on the
+    # `balances_at` dates them too. `db_default` on all of them: they are on the
     # user table, and the version before this one must keep creating accounts
     # while both run and after a rollback.
     hint_books = models.IntegerField(default=0, db_default=0)
@@ -169,6 +167,12 @@ class GameStats(models.Model):
     # Whether the player buys the monthly Friend Point shop's hint books. On,
     # like the shop's tickets above.
     monthly_shop_books = models.BooleanField(default=True, db_default=True)
+    # The same for the other monthly shops, one each. Off: Cleats and Club
+    # Points buy other things too, so only the player can say they go on books.
+    rainbow_cleat_books = models.BooleanField(default=False, db_default=False)
+    gold_cleat_books = models.BooleanField(default=False, db_default=False)
+    silver_cleat_books = models.BooleanField(default=False, db_default=False)
+    club_point_books = models.BooleanField(default=False, db_default=False)
     # The moment the balances above are from: the projection adds only what is
     # paid after it. NULL is "now", which is how every plan counted before this
     # existed and how one with no date set still does. Never required, so an

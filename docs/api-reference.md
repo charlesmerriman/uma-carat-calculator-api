@@ -530,7 +530,7 @@ exits it normally, so Django would otherwise commit the accepted half.
     "careers_enabled":        false,
     "careers_per_day":        0,
     "races_per_career":       0,
-    "rerolls_per_career":     0,
+    "rerolls_per_day":        0,
     "reroll_pack":            false,
     "sr_shards":              0,
     "sr_crystals":            0,
@@ -541,6 +541,10 @@ exits it normally, so Django would otherwise commit the accepted half.
     "rare_hint_books":        35,
     "rare_hint_textbooks":    10,
     "monthly_shop_books":     true,
+    "rainbow_cleat_books":    false,
+    "gold_cleat_books":       false,
+    "silver_cleat_books":     false,
+    "club_point_books":       false,
     "club_rank":              1,
     "team_trials_rank":       1,
     "champions_meeting_rank": 1,
@@ -1323,6 +1327,29 @@ left out; one with no `starts_at` was there from launch and is listed.
 - `featured` is GAME ids (`game_id` on an uma or a card). `banner_uma` / `banner_support` are the site's.
 - `pull_cost` and `daily_cost` are carats, 0 where there is none.
 
+### `GET /gacha-pools/<uma|support>/<banner id>`
+
+Everything one of our banners can give, by name and art, with its chance (`views/gacha_pool.py`,
+`calculatorapi/gacha_pools.py`). Public, `Cache-Control: public, max-age=3600`, up to about 110 KB raw and
+10 KB gzipped. The planner's pull simulator asks for it when its window opens; it is never part of
+`/calculator-data`. The id is the site's, the one in `banner_uma_data` / `banner_support_data`.
+
+```json
+{"pool": {"gacha": 30250, "odds": {"1": 0.775, "2": 0.18, "3": 0.045},
+          "cards": [{"id": 159, "game_id": 105602, "name": "Jungle Pocket", "rarity": 3, "rate": 0.0075,
+                     "image": "...", "portrait": "...", "portrait_layers": {"base": "...", "foreground": "..."}},
+                    {"id": 1, "game_id": 101501, "name": "T.M. Opera O", "rarity": 3, "rate": null, "...": "..."}]}}
+```
+
+- **`{"pool": null}` when the game's files have no pool for the banner**, an ordinary answer. An unknown
+  banner or kind is a 404.
+- `odds` is each rarity's chance on a pull. A featured card has its own `rate`; every other card of a rarity
+  shares what is left of it evenly.
+- `rarity` is the pool's, since an uma not on Global yet has none on our row. `id` is null for a card
+  the site has no row for; it still has its name.
+- A support card has `image`, `image_borderless` and `card_type` in place of the portraits.
+- On a "10 Select 2" banner the ten have no `rate`: only the player knows which two are picked.
+
 ### `GET /team-trials/rules`
 
 Team Trials' rule tables as the game's own files give them (`views/team_trials.py`). Public,
@@ -1619,7 +1646,7 @@ the Team Trials page draws it, in place of its drawn ring, so this is the one ro
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",
             "portrait_layers": "object | null", "trained_icon": "url | null", "title": "string",
-            "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true,
+            "rarity": 3, "running_style": 1, "character_id": 1004, "is_variant": false, "on_global": true, "in_gacha": true,
             "apt": {"turf": 8, "dirt": 1, "short": 6, "mile": 8, "medium": 7, "long": 4,
                     "front": 8, "pace": 5, "late": 2, "end": 1},
             "growth": {"speed": 20, "wit": 10},
@@ -1627,7 +1654,7 @@ the Team Trials page draws it, in place of its drawn ring, so this is the one ro
   "support_cards": [{"id": 302, "name": "Kitasan Black", "game_id": 30086, "image": "url",
                      "image_borderless": "url | null", "card_type": "speed",
                      "rarity": 3, "title": "[Fire at My Heels]", "character_id": 1068,
-                     "group_members": [], "on_global": true, "placeholder": false,
+                     "group_members": [], "on_global": true, "in_gacha": true, "placeholder": false,
                      "released_at": "2026-03-12T00:00:00+00:00",
                      "gold_types": ["recovery"],
                      "skills": [{"skill": 88, "source": "hint"}]}],
@@ -1657,6 +1684,10 @@ growth bonus, in percent (`{}` when every one is 0, `null` when not imported). A
 A skill's `other_names` (`Skill.search_names`) are every name a search should match besides
 `name`: UmaTL's when global's is shown, its aliases (old names, and GameTora's names, which
 are never displayed), and the Japanese name.
+
+`in_gacha` (umas and cards) is false for one only events or the story give away, which no banner
+has ever had in its pool (`outside_gacha.py`, from the game's file). The Collection's Pulls tab
+leaves those out of its search.
 
 `umas` is `Uma.trainees()` (no casual outfit, no NPC); `support_cards` is every card
 with art. `released_at` is `SupportCard.global_release_at`, null for a card not out on Global: the
@@ -2092,6 +2123,7 @@ included.
 | `POST /trained-umas` | `{uma, label?, note?, speed, stamina, power, guts, wit, apt?, skills?, rank_score?}` | `201` the veteran (`source: "manual"`) |
 | `GET /trained-umas/<id>` | | the veteran, with `game_data` (the raw game object; the list leaves it out) and `sparks`: `{"<factor_id>": {name, kind, stars}}` for every spark in it, hers and her lineage's (`{}` for a hand entry; an id the `Spark` table doesn't know is left out) |
 | `GET /trained-umas/details?ids=1,2,3` | | a list of veterans, each exactly as `GET /trained-umas/<id>` returns her (`game_data` and `sparks` included), newest first. See "The batch" below |
+| `GET /trained-umas/sparks` | | who holds which spark, for every veteran the caller has. See "Every spark at once" below |
 | `PATCH /trained-umas/<id>` | any of the above | the veteran. A game veteran takes `label` and `note` only; nobody changes `uma` |
 | `DELETE /trained-umas/<id>` | | `204`. Teams and runs that linked it keep their uma, link `null` |
 | `POST /trained-umas/import` | `{items: [{import_key, uma, rank_score?, speed..wit, apt?, skills?, game_data?}], replace_account?}`, plain or gzipped | `{created, updated, removed, kept, veterans}`. 30 an hour per account, then `429` |
@@ -2104,7 +2136,7 @@ A veteran:
   "apt": {"turf": 8, "dirt": 1, "short": 3, "mile": 7, "medium": 7, "long": 6,
           "front": 2, "pace": 7, "late": 7, "end": 4},
   "rank_score": 12000, "rank_grade": 13, "source": "import", "import_key": 12, "missing_from_import": false,
-  "memo": "Ace", "is_locked": true, "favorite_icon": 1, "is_borrowed": false, "trained_at": "2026-09-01T10:00:00Z",
+  "memo": "Ace", "is_locked": true, "favorite_icon": 1, "spark_upgrades": 0, "is_borrowed": false, "trained_at": "2026-09-01T10:00:00Z",
   "running_style": 2, "has_game_data": true,
   "skills": [{"skill": 310, "level": 2}], "created_at": "ISO8601", "updated_at": "ISO8601" }
 ```
@@ -2118,7 +2150,9 @@ which the game calls a favorite (`game_data["is_locked"]`, read in SQL so the li
 defers `game_data`), `false` for a hand entry. `favorite_icon` is the icon the player gave that
 favorite, as the game's asset number 1..15 (`game_data["icon_type"]` 0..14, plus one; asset 0 is
 the game's "no favorite"), `null` when she is no favorite, for a hand entry, and for any other
-`icon_type` (matched exactly in SQL, never cast).
+`icon_type` (matched exactly in SQL, never cast). `spark_upgrades` is how many spark upgrades her
+file lists, her parents' included (`game_data["factor_extend_array"]`), 0 for a hand entry: the
+umadump watch compares it with the file.
 `apt` is the game's 1..8 (G..S), `null` when not known. `rank_grade` is the game's grade
 number for `rank_score` (1 G ... 18 SS+, 19 UG, 20 UG1 ... 29 UF), from an import only; a
 hand entry may carry a score but never a grade (the thresholds aren't published). The
@@ -2186,6 +2220,27 @@ serializer call as `GET /trained-umas/<id>`, so the two shapes cannot drift.
   one, is `200 []`.
 - **At most four queries however many ids**: the token, the veterans, their skills, and
   every spark they hold named once (no spark query when none of them has a spark).
+
+**Every spark at once**, `GET /trained-umas/sparks`: what a filter on sparks needs, for all of
+the caller's veterans in one answer (`trained_umas.sparks_held`). Ask for it when a filter
+opens, not with the list.
+
+```json
+{ "sparks": {"1103": {"name": "Dirt", "kind": "aptitude", "stars": 3}},
+  "veterans": {"7": [[1103], [1103], []]} }
+```
+
+- **`veterans`** has three lists of spark ids under each veteran's id: hers, then those of the
+  parent the game keeps at position 10, then of the one at 20. A parent the file doesn't have
+  is an empty list. Her grandparents aren't in it.
+- **`sparks`** names every id in those lists, once. An id the `Spark` table doesn't know is in
+  neither part. Every kind is sent, the Carnival Bonus too, as on `GET /team-trials/sparks`.
+- **Each spark is as it is now**, after any upgrade. The id it replaced is not sent, unlike in
+  the `sparks` of `GET /trained-umas/<id>`.
+- **A veteran with no game data** (typed by hand, or imported before it was kept) is left out:
+  her sparks aren't known. Borrowed and looked-up veterans are in it.
+- **At most three queries however many veterans**: the token, the veterans, and their sparks
+  named once. Only the three parts of `game_data` that hold sparks are sent by the database.
 
 ### `/partner-lookups`
 
@@ -2917,7 +2972,7 @@ moderators clicking at once get one `200` and one `409`.
   "careers_enabled":        false,
   "careers_per_day":        0,
   "races_per_career":       0,
-  "rerolls_per_career":     0,
+  "rerolls_per_day":        0,
   "reroll_pack":            false,
   "sr_shards":              0,
   "sr_crystals":            0,
@@ -2928,6 +2983,10 @@ moderators clicking at once get one `200` and one `409`.
   "rare_hint_books":        0,
   "rare_hint_textbooks":    0,
   "monthly_shop_books":     true,
+  "rainbow_cleat_books":    false,
+  "gold_cleat_books":       false,
+  "silver_cleat_books":     false,
+  "club_point_books":       false,
   "club_rank":              1,
   "team_trials_rank":       1,
   "champions_meeting_rank": 1,
@@ -2953,9 +3012,10 @@ before it take nothing. Any date is accepted, future ones included, so a bad one
 the rest of the block; the client reads a future date as `null`. It is never on a community
 post, and a copy of someone else's shared plan always carries `null`.
 
-`hint_books` and its three siblings are the hint books held, and `monthly_shop_books` whether the
-monthly Friend Point shop's count toward the planner's Hint Books panel, the only thing that reads the
-five. They are never on a community post.
+`hint_books` and its three siblings are the hint books held. `monthly_shop_books` (the Friend Point
+Exchange, on by default), `rainbow_cleat_books`, `gold_cleat_books`, `silver_cleat_books` and
+`club_point_books` (off by default) say which monthly shops the player clears of hint books. The
+planner's Hint Books panel is all that reads them, and they are never on a community post.
 
 `uma_selector_ticket` / `support_selector_ticket` are **not** gacha tickets. A gacha
 ticket is worth one pull and is spent by the pull strategy; a selector takes a specific
@@ -3544,9 +3604,10 @@ Seven things to know:
 
 ### `HintBookStock` (from `hint_book_stock_data`)
 
-What the monthly shop and the Training Pass give in hint books, one row per change, in date order
-within each `source`: `shop` (a month), `pass_free` (a finished pass) and `pass_paid` (added on top
-by buying it). A row is in force from `start` until the same source's next one; before the first,
+The hint books no event pays, in date order within each `source`. **Once, at `start`:** `shop_club_once`,
+`transfer_event`, `monies_shop`, `outing`, `daily_race`. **One row per change:** `shop`, `shop_rainbow`,
+`shop_gold`, `shop_silver`, `shop_club` (a month), `transfers` (a week), `pass_free` (a finished pass) and
+`pass_paid` (added on top by buying it). Such a row is in force from `start` until the same source's next one; before the first,
 that source gives none. `start` may be a prediction, and is null on a paid step that is there from the
 pass's launch. → `data-model.md` ("`HintBookStock`")
 
@@ -3560,7 +3621,7 @@ pass's launch. → `data-model.md` ("`HintBookStock`")
 ### `CareerPeriod` (from `career_periods`)
 
 When starting a career costs half the TP, or its races pay two or three times the carats, and the
-three changes to careers that start on a day and never end. Oldest first, past ones included, the same for every visitor
+two changes to careers that start on a day and never end. Oldest first, past ones included, the same for every visitor
 (`calculatorapi/career_periods.py`; the dating rule is in `data-model.md`, "Career periods").
 
 ```json
@@ -3569,8 +3630,7 @@ three changes to careers that start on a day and never end. Oldest first, past o
 
 - **`kind`** is `tp` (`value` is what a career costs in TP: 15, or 10) or `rewards` (`value` is a
   percentage of the usual race carats, 200 or 300).
-- **A change that never ends has `end: null`**: `max_rerolls` (`value` is the most rerolls in one
-  career, 3), `reroll_pack` (a reroll costs its owner `value`, 0) and `daily_pack_rewards` (`value` is
+- **A change that never ends has `end: null`**: `reroll_pack` (a reroll costs its owner `value`, 0) and `daily_pack_rewards` (`value` is
   the percentage points the Daily Carat Pack adds to whatever a race pays that day: 100 makes 100 into
   200 and 300 into 400). One that is missing has no date yet, so it hasn't started. A client skips a
   kind it doesn't know.

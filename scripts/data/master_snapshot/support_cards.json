@@ -3109,6 +3109,39 @@
   ]
  },
  {
+  "id": 30138,
+  "chara_id": 1060,
+  "chara_name": "Nice Nature",
+  "name": "[Don't Close Your Eyes Now] Nice Nature",
+  "title": "[Don't Close Your Eyes Now]",
+  "rarity": 3,
+  "card_type": "power",
+  "skill_set_id": 9081060,
+  "start_date": 1798408800
+ },
+ {
+  "id": 30139,
+  "chara_id": 1013,
+  "chara_name": "Mejiro McQueen",
+  "name": "[Heart Aflutter in the Evening Breeze] Mejiro McQueen",
+  "title": "[Heart Aflutter in the Evening Breeze]",
+  "rarity": 3,
+  "card_type": "stamina",
+  "skill_set_id": 9081013,
+  "start_date": 1798408800
+ },
+ {
+  "id": 30140,
+  "chara_id": 1003,
+  "chara_name": "Tokai Teio",
+  "name": "[Soaring Waltz] Tokai Teio",
+  "title": "[Soaring Waltz]",
+  "rarity": 3,
+  "card_type": "speed",
+  "skill_set_id": 9081003,
+  "start_date": 1798408800
+ },
+ {
   "id": 30145,
   "chara_id": 1084,
   "chara_name": "Tanino Gimlet",

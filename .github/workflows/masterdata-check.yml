@@ -8,6 +8,10 @@ name: Masterdata check
 # jp_snapshot. All of it in scripts/masterdata_check.py; the plan is
 # notes/masterdata-cdn-plan.md in the notes repo.
 #
+# The second job, translations, keeps UmaTL's slice and GameTora's skill names
+# fresh: one PR into develop when either differs from the committed files
+# (scripts/translations_check.py). Its own job so neither can stop the other.
+#
 # Runs here, not on App Platform: the download and extract need memory the web
 # container doesn't have to spare, and a GitHub Action costs nothing.
 #
@@ -84,3 +88,32 @@ jobs:
           if [ "${{ inputs.report_only }}" = "true" ]; then args+=(--report-only); fi
           if [ -n "$ALSO_CHECK" ]; then args+=(--also-check "$ALSO_CHECK"); fi
           python scripts/masterdata_check.py "${args[@]}"
+
+  translations:
+    # Whatever became of the check: a red one says nothing about these. After
+    # it, not beside it, because a JP snapshot PR it opens carries UmaTL's slice.
+    needs: check
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      # lz4 because the script borrows helpers from masterdata_check.py.
+      - name: Install dependencies
+        run: pip install requests==2.32.5 lz4==4.4.5
+
+      - name: Check the translations
+        env:
+          # For `gh`, and for the one api.github.com call that would otherwise
+          # share the runner's anonymous limit.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=()
+          if [ "${{ inputs.report_only }}" = "true" ]; then args+=(--report-only); fi
+          python scripts/translations_check.py "${args[@]}"

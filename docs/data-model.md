@@ -602,20 +602,25 @@ New Year's triple is dated to 2050 in both files because it runs 72 hours from t
 draws the fortune; its row carries `window_seconds`, and the draw is taken to be on the first day.
 `JP_ONLY_CORRECTIONS` adds an effect Japan's players saw and its file doesn't have. It is empty.
 
-**Three changes start on a day and never end** (`LASTING_CHANGES`), served in the same list with
+**Two changes start on a day and never end** (`LASTING_CHANGES`), served in the same list with
 `end: null`. Each has the day it started in Japan; rules 2 and 3 date it on Global, so nobody types it
 and it moves with the calendar:
 
 | `kind` | From in Japan | What it does | Dated by |
 |---|---|---|---|
-| `max_rerolls` 3 | 2024-08-24, the 3.5th Anniversary's part 2 | a career allows 3 rerolls, not 1 | that day's banner |
-| `reroll_pack` | the same day | rerolls are free for whoever buys the pack | that day's banner |
+| `reroll_pack` | 2024-08-24, the 3.5th Anniversary's part 2 | rerolls are free for whoever buys the pack | that day's banner |
 | `daily_pack_rewards` 100 | 2024-12-19 (`subscription_effect` in Japan's file) | the Daily Carat Pack adds a step: normal pays double, double triple, triple quadruple | that day's banner |
 
 What a day costs or wins is the player's own five columns on `GameStats` (`careers_enabled`,
-`careers_per_day`, `races_per_career`, `rerolls_per_career`, `0218`; `reroll_pack`, `0221`; each with a
-`db_default`) and ten `CalculationConstants`: [income-calculation.md](income-calculation.md), "Careers". They are never
+`careers_per_day`, `races_per_career`, `0218`; `reroll_pack`, `0221`; `rerolls_per_day`, `0225`; each with a
+`db_default`) and eight `CalculationConstants`: [income-calculation.md](income-calculation.md), "Careers". They are never
 on a posted plan.
+
+`0225` replaced `rerolls_per_career`. It filled the new column with the careers a day of everyone who had
+typed one, so 8 careers with 1 reroll each became 8 a day at the same price. The old column,
+`extra_reroll_carats` and `career_max_rerolls` are out of the models and still in the database
+(step 1 of "Removing a column takes two releases"). A tab from before it still sends
+`rerolls_per_career`; the API ignores it, so it can't overwrite a number typed in a newer tab.
 
 ### `Plan` — a named list of planned banners, and nothing else
 
@@ -1665,8 +1670,9 @@ matches from them (average, median, best).
 `models/spark.py`, CONTENT and in `_IRRELEVANT_MODELS`, no admin page. A veteran's
 `game_data` lists her sparks (the game's "factors") and each parent's and grandparent's as
 bare ids; `GET /trained-umas/<id>` names them from this table (`trained_umas.spark_names`,
-one query), and so does its batch, `GET /trained-umas/details` (one query for every veteran
-asked for, `trained_umas.name_sparks`). The primary key is the game's `factor_id`; `kind` is `stat`, `aptitude`,
+one query; an upgraded spark both before and after), and so does its batch, `GET /trained-umas/details` (one query for every veteran
+asked for, `trained_umas.name_sparks`). `GET /trained-umas/sparks` names, in one query too, what all of a player's
+veterans and their parents hold now (`trained_umas.sparks_held`). The primary key is the game's `factor_id`; `kind` is `stat`, `aptitude`,
 `unique`, `skill`, `race`, `scenario` or `carnival` (the game's `factor_type` 1..7), `stars`
 is 1..3 (the game's `rarity`; the export's own `level` is 0 on every spark) and `name` is
 global's English. Filled by `import_game_data` from `sparks.json` on every deploy, created
@@ -1674,6 +1680,9 @@ when missing, never deleted. Checked 2026-10-27 against the owner's export: all 
 carry exactly one stat, one aptitude and one unique spark, and every id in it and in each
 lineage is in the table. Design: `notes/collection-redesign-plan.md`. `GET /team-trials/sparks`
 serves the whole table for typing a borrowed parent's sparks (`TeamTrialsPlannedParent.sparks`).
+**An upgraded spark keeps its old id in her list**: the Agnes Tachyon event writes the new one in
+`game_data["factor_extend_array"]`, by position (1 is her, 10 and 20 her parents). Read sparks through
+`trained_umas.sparks_of` with `spark_upgrades`, never `factor_info_array` on its own.
 
 ### `GameGacha`: the game's own list of banners
 
@@ -1696,17 +1705,24 @@ row, and both links are `SET_NULL`.
 - An editor can add a banner by hand before a release's game file knows it; the import takes it over
   by its id. On a row that exists only the two links can be edited.
 
-### `HintBookStock`: the hint books that come every month
+### `HintBookStock`: the hint books no event pays
 
-`models/hint_book_stock.py`, CONTENT. What the monthly Friend Point shop sells (`shop`), what a
-finished Training Pass gives everyone (`pass_free`) and what buying it adds (`pass_paid`), in the four
-hint books. A table because the amounts change on a date: one row per STEP, in force until the same
-source's next one. Eight rows: three for the shop, two and three for the pass.
+`models/hint_book_stock.py`, CONTENT. In the four hint books, two shapes of row. A table
+because the amounts change on a date.
+
+- A **step**, in force until the same source's next one: what a monthly shop sells (`shop` is the Friend
+  Point one, `shop_rainbow`, `shop_gold`, `shop_silver`, `shop_club`), what a finished Training Pass gives
+  everyone (`pass_free`) and what buying it adds (`pass_paid`), and a week's transfer requests
+  (`transfers`).
+- A **one-off**, given once on its date, with the game's id in `game_id` (0 on a step):
+  `shop_club_once` (that shop's first lot), `transfer_event`, `monies_shop`, `outing`, `daily_race`.
+
+Rules:
 
 - **Filled by `import_game_data`** (`hint_book_import.py`) from `hint_book_stock.json` in both
   snapshot folders, and a MIRROR of them: rows are created, dated and removed. The admin page is
   read-only. A file that isn't there says nothing: its dates stay and nothing is removed.
-- **A step is its source and its four amounts** (unique), which is how Global's file finds JP's row:
+- **A row is its source, `game_id` and four amounts** (unique), which is how Global's file finds JP's row:
   `jp_start_at` from one, `global_start_at` from the other. The game going back to old amounts can't
   be held; the import reports it and keeps the first date.
 - **Dates** (`hint_book_stock.stock_payload`, sent as `hint_book_stock_data`): Global's own, else
@@ -1714,6 +1730,10 @@ source's next one. Eight rows: three for the shop, two and three for the pass.
   predicted step JP had before one Global confirmed is left out. The paid pass's first step goes out
   with `start: null` while it is only predicted: a payout can't precede `training_pass_start_date`,
   so a second estimate of the same launch would only disagree with it.
+- **An Uma Outing is a `StoryEvent` too** (kind `special`, the campaign's id), where its carats are. The
+  payload dates its books by that event, and drops them once the event carries books itself.
+- **Transfers are stored as a week's total.** The file has what each request gives once and its
+  `limited_type`; `hint_book_import.TRANSFER_TIMES` says how often that is: once for type 1, twice for type 2 (confirmed by a player, 2026-12-27).
 - What one uma takes is four constants, `hint_books_per_uma` and its siblings (60 / 30 / 48 / 24).
 
 ### `PullRecord`: what a player pulled on a banner
@@ -2812,7 +2832,7 @@ are from early extracts; `meta.json` has the current ones for the files it count
 | group card members | `support_card_group` | one row per (`support_card_id`, `chara_id`): every uma a group card stands for. `support_card_data.chara_id` files the card under just one of them (Team Sirius under Special Week). Written as names (`text_data` category 6), because the team builder's deck rules match cards to umas by name |
 | support card hints | `single_mode_hint_gain` (2063) | **keyed per card by `support_card_id`**, not by the card's `skill_set_id` (several cards of one character share that as `hint_id`, with different rows each). `hint_gain_type` 0 rows are skills (`hint_value_1`); type 1 are stat hints, skipped. The cards with none are friend, group and Haru Urara cards |
 | support card text | `text_data` cat 75 (full), 76 (title), 77 (character) | |
-| the game's banners | `gacha_data` (187), `gacha_available`, titles in `text_data` cat 26 | `type` 1 tutorial (left out), 2 guaranteed ticket, 3 normal, 5 paid once; `card_type` 1 uma, 2 support; `recommend_order` above 0 marks a rate-up, which on a banner with no feature is the whole ★3 pool. Written to `gachas.json`, global only |
+| the game's banners | `gacha_data` (187), `gacha_available`, titles in `text_data` cat 26 | `type` 1 tutorial (left out), 2 guaranteed ticket, 3 normal, 5 paid once; `card_type` 1 uma, 2 support; `recommend_order` above 0 marks a rate-up, which on a banner with no feature is the whole ★3 pool. Written to `gachas.json`, global only. The pools of the normal banners and JP's "10 Select 2" (type 12) go to `gacha_pools.json`, both clients ("Banner pools") |
 | sparks | `succession_factor` (1,205), names in `text_data` cat 147 | keyed by `factor_id`, which a veteran's export uses. `rarity` is the stars (1..3); `factor_type` the kind: 1 stat (blue), 2 aptitude (pink), 3 unique (green), 4 skill, 5 race, 6 scenario, 7 carnival. Written to `sparks.json`, global only |
 
 What the ids encode, which the import asserts on: an outfit id `100101` is character
@@ -2867,6 +2887,27 @@ snapshots and to plain hex. The JP half comes from the JP snapshot, which the
 masterdata check refreshes (`scripts/masterdata_check.py`), so a character newer than it has
 no pair until the next refresh; the page then wears the theme's accent.
 
+### Banner pools: a snapshot file with no model (2026-12-27)
+
+`gacha_pools.json`, in both snapshots, holds every normal banner's full pool (`extract_gacha_pools`), for
+the planner's pull simulator. `calculatorapi/gacha_pools.py` reads it and `GET /gacha-pools/<kind>/<banner id>`
+serves one.
+
+- **Written as changes.** A pool is nearly the one before it, so each banner lists what joined (`add`, by rarity)
+  and left (`drop`) since the last banner of its kind. `odds` is each rarity's chance out of 1,000,000 and
+  `featured` the rate-ups with theirs; the rest of a rarity share what is left evenly, which gives the
+  game's own numbers to 1 in 1,000,000. The API keeps the changes in memory (under 1 MB) and builds one pool
+  a request.
+- **The match to our banner**: the same kind and day (JP's, or Global's once it is confirmed) and exactly
+  the same featured ★3s or SSRs. Global's pool wins where it has the banner. No match is no pool, never a
+  guess. On 2026-12-27 it found 403 of the live site's 410 banners; the other seven are the two "(All)" rows, a
+  banner that merges two of JP's, one waiting for its `rate_up_picks`, and three newer than JP's file.
+- **A "10 Select 2" pool holds slots, not cards**: 301 and 302 at 0.75% are the player's two picks, 201 to 208 the
+  eight left. The slots are dropped and the banner's own ten put in, matched by the day alone.
+- **Nine JP uma banners give a ★3 on 4.5% of pulls** (`rarity_odds_id` 4001, Jungle Pocket's first) and a ★1 on
+  77.5%. The featured ★3 is still 0.75%, so the planner's odds are right on them.
+- The guaranteed SR of a ten-pull (`draw_guarantee_rarity`, `draw_guarantee_num`) has no odds in either file.
+
 ### Team Trials rules: a snapshot file with no model (2026-12-14)
 
 `team_trials.json` in the global snapshot holds Team Trials' six rule tables, about 210 rows:
@@ -2876,8 +2917,8 @@ id), `team_stadium_score_bonus` (named by 148), `support_card_team_score_bonus`,
 (`extract_team_trials`). `calculatorapi/team_trials_rules.py` reads the file once per process
 and `GET /team-trials/rules` serves it whole.
 
-**It and `affinity.json` are the two snapshot files the API serves as they are, with no import
-and no model.** Every
+**It and `affinity.json` are the two snapshot files the API serves whole, with no import
+and no model** (`gacha_pools.json` has none either, but goes out one banner at a time). Every
 other game table goes `master.mdb` → snapshot JSON → `import_game_data` → a model. These are
 only ever read whole, by one page, and never joined to anything, so a model each would be
 five models, five admin decisions and a migration for no query anyone runs. The cost is a
@@ -2965,12 +3006,21 @@ yourself; wherever the CSV comes from, the extractor's check below decides if it
   to `scripts/data/umatl/` with the pinned commit (`meta.json`) and `ATTRIBUTION.md`. UmaTL
   is not openly licensed: attributed use only, credited wherever its text shows. Its text
   ranks below global's official English, always.
+  **An entry UmaTL drops is kept** (2026-12-27): on 2026-12-06 it removed 51 support card
+  titles whose text was exactly the JP game's own title, already in English, so nothing was
+  being translated. Nothing falls back to `jp_title`, so 23 of those cards would have shown
+  no title at all. `meta.json`'s `kept` names the last commit that had each kept entry, and
+  `ATTRIBUTION.md` says they are older than its commit. `--drop-vanished` lets them go.
 - `fetch_gametora_skill_names.py` saves **GameTora's English skill names** (from
   `gametora.com/loc/umamusume/skills.json`, `id` and `name_en` only) to
   `scripts/data/gametora/`. The import makes each one a `SkillAlias` when the skill doesn't
   already answer to it. **The site never displays GameTora's text** (owner and a teammate,
   2026-11-12: their loc files read as meant for projects that don't compete with GameTora),
   so only the names are kept, and only for search.
+  The file mirrors theirs, a dropped name included: aliases are only ever added, so the live
+  site loses none.
+- **Both are refreshed by the daily check** (`scripts/translations_check.py`,
+  `docs/development.md`), in a PR of their own; UmaTL's also inside each JP snapshot PR.
 
 **What the JP snapshot gives an outfit or card global doesn't have** (since 2026-11-12, for
 the Encyclopedia): an outfit takes its running style, aptitudes, base stats, growth and

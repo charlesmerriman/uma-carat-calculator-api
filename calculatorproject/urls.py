@@ -78,6 +78,7 @@ from calculatorapi.views.bot_api import (
 )
 from calculatorapi.views.patreon_supporters import patreon_sync
 from calculatorapi.views.game_data_versions import game_data_versions_view
+from calculatorapi.views.gacha_pool import gacha_pool
 from calculatorapi.views.game_gacha import game_gacha_list
 from calculatorapi.views.site_content import site_content
 from calculatorapi.views.pvp_guide import pvp_guide_detail
@@ -116,6 +117,7 @@ from calculatorapi.views.pvp_run import (
 from calculatorapi.views.partner_lookup import partner_lookup_detail, partner_lookup_list
 from calculatorapi.views.trained_uma import (
     trained_uma_detail, trained_uma_details, trained_uma_import, trained_uma_list, trained_uma_lookup,
+    trained_uma_sparks,
 )
 from calculatorapi.views.pull_record import pull_record_detail, pull_record_import, pull_record_list
 from calculatorapi.views.roster import roster_clear, roster_detail, roster_import
@@ -348,6 +350,8 @@ urlpatterns = [
     path("rankings/team-trials", rankings_team_trials, name="rankings-team-trials"),
     # The game's own banner list, for the pull history. → views/game_gacha.py
     path("game-gachas", game_gacha_list, name="game-gachas"),
+    # One of our banners' full pool, for the planner's pull simulator. → views/gacha_pool.py
+    path("gacha-pools/<str:kind>/<int:banner_id>", gacha_pool, name="gacha-pool"),
     # Team Trials' rule tables as the game's files give them: score lines,
     # bonuses, aptitude rates, Team Rank steps, classes. Public, browser-cached.
     # → views/team_trials.py
@@ -407,6 +411,8 @@ urlpatterns = [
     # Many veterans in one request (?ids=1,2,3). A word, so it can never be
     # taken for the <int> id below.
     path("trained-umas/details", trained_uma_details, name="trained-uma-details"),
+    # Who holds which spark, for every veteran at once: the pickers' spark filters.
+    path("trained-umas/sparks", trained_uma_sparks, name="trained-uma-sparks"),
     path("trained-umas/<int:veteran_id>", trained_uma_detail, name="trained-uma-detail"),
     # A Partner ID lookup: asked for, then polled. Early access. A <str>, never
     # <int>: a Partner ID can start with 0. → views/partner_lookup.py

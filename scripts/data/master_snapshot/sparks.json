@@ -4770,6 +4770,24 @@
   "name": "Locked On"
  },
  {
+  "id": 2025801,
+  "kind": "skill",
+  "stars": 1,
+  "name": "Undistracted"
+ },
+ {
+  "id": 2025802,
+  "kind": "skill",
+  "stars": 2,
+  "name": "Undistracted"
+ },
+ {
+  "id": 2025803,
+  "kind": "skill",
+  "stars": 3,
+  "name": "Undistracted"
+ },
+ {
   "id": 2100101,
   "kind": "skill",
   "stars": 1,
@@ -7362,6 +7380,24 @@
   "name": "Ambition to Surpass the Sakura"
  },
  {
+  "id": 10690201,
+  "kind": "unique",
+  "stars": 1,
+  "name": "Watch! Me! BLOOM!"
+ },
+ {
+  "id": 10690202,
+  "kind": "unique",
+  "stars": 2,
+  "name": "Watch! Me! BLOOM!"
+ },
+ {
+  "id": 10690203,
+  "kind": "unique",
+  "stars": 3,
+  "name": "Watch! Me! BLOOM!"
+ },
+ {
   "id": 10710101,
   "kind": "unique",
   "stars": 1,
@@ -7378,6 +7414,24 @@
   "kind": "unique",
   "stars": 3,
   "name": "A Lifelong Dream, A Moment's Flight"
+ },
+ {
+  "id": 10710201,
+  "kind": "unique",
+  "stars": 1,
+  "name": "Danser le Présent"
+ },
+ {
+  "id": 10710202,
+  "kind": "unique",
+  "stars": 2,
+  "name": "Danser le Présent"
+ },
+ {
+  "id": 10710203,
+  "kind": "unique",
+  "stars": 3,
+  "name": "Danser le Présent"
  },
  {
   "id": 10720101,

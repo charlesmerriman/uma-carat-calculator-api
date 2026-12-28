@@ -141,6 +141,7 @@ class FakeGame:  # pylint: disable=too-many-instance-attributes
         self.script = list(script)
         self.start_code = 1
         self.steam_refuses = False
+        self.silent_starts = 0  # how many session starts get no answer
         self.steam_logins = self.steam_logouts = self.starts = 0
         self.signed_in = self.most_signed_in = 0
         self.while_leaving = lambda: None
@@ -171,6 +172,8 @@ class FakeGame:  # pylint: disable=too-many-instance-attributes
             self.starts += 1
             assert header[52:68] == HEADER[52:68], "a login starts from the captured key"
             assert payload["steam_session_ticket"] == TICKET
+            if self.starts <= self.silent_starts:
+                await asyncio.Event().wait()
             return self.reply(self.start_code, {"resource_version": "200"})
         self.lookups.append((payload["partner_id"], self.clock and self.clock.now(), payload, headers))
         if header[52:68] != self.expected:
@@ -644,6 +647,34 @@ class ResultCodeTests(WorkerCase):
                 self.start(**failing)
                 self.assertEqual(self.answer(), "unavailable")
                 self.assertEqual((self.game.steam_logins, len(self.game.lookups)), (1, 0))
+
+    def test_a_start_with_no_answer_gets_one_fresh_login(self):
+        self.start(silent_starts=1)
+        self.assertEqual(self.answer(), "found")
+        self.assertEqual((self.game.steam_logins, self.game.steam_logouts, self.game.starts), (2, 1, 2))
+        self.assertEqual(self.failures(), {"start_timeout": 1})
+        self.assertTrue(self.worker.is_available())
+
+    def test_two_starts_with_no_answer_give_up(self):
+        self.start(silent_starts=2)
+        self.assertEqual(self.answer(), "unavailable")
+        self.assertEqual((self.game.steam_logins, len(self.game.lookups)), (2, 0))
+        self.assertFalse(self.worker.is_available())
+
+    def test_one_lookup_never_costs_a_third_login(self):
+        # The one fresh login is spent on the lost answer, so its own silent
+        # start is the end of it.
+        self.start("hang")
+        real_send = self.game.send
+
+        async def second_start_is_silent(url, *rest):
+            if url.endswith(session.START_ROUTE) and self.game.starts == 1:
+                self.game.silent_starts = 2
+            return await real_send(url, *rest)
+
+        self.game.send = second_start_is_silent
+        self.assertEqual(self.answer(), "unavailable")
+        self.assertEqual((self.game.steam_logins, len(self.game.lookups)), (2, 1))
 
 
 @needs_libraries

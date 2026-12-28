@@ -107,17 +107,20 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         self.assertFalse(self.user.full_price_paid_pulls)
 
     def test_patch_stats_keeps_the_hint_books_held(self):
-        # What the Hint Books panel saves: four counts and its switch, which
-        # starts ON. A block sent without them (the web before they existed)
-        # changes none of them.
+        # What the Hint Books panel saves: four counts and a switch per
+        # shop, of which only the Friend Point one starts ON. A block sent
+        # without them (the web before they existed) changes none of them.
         books = {
             'hint_books': 40, 'hint_textbooks': 20, 'rare_hint_books': 35, 'rare_hint_textbooks': 10,
             'monthly_shop_books': False,
+            'rainbow_cleat_books': True, 'gold_cleat_books': True, 'silver_cleat_books': True, 'club_point_books': True,
         }
         stats = self.client.get('/calculator-data').json()['user_stats_data']
         self.assertEqual({key: stats[key] for key in books}, {
             'hint_books': 0, 'hint_textbooks': 0, 'rare_hint_books': 0, 'rare_hint_textbooks': 0,
             'monthly_shop_books': True,
+            'rainbow_cleat_books': False, 'gold_cleat_books': False, 'silver_cleat_books': False,
+            'club_point_books': False,
         })
         for block in ({**stats, **books}, {'current_carat': 1}):
             res = self.client.patch('/calculator-data', {'user_stats_data': block}, format='json')
@@ -183,12 +186,12 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
 
     def test_patch_stats_sets_careers(self):
         # Off and at 0 on a new account, so nobody's projection moves.
-        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1,
+        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_day': 5,
                    'reroll_pack': True}
         before = self.client.get('/calculator-data').json()['user_stats_data']
         self.assertEqual({key: before[key] for key in careers},
                          {'careers_enabled': False, 'careers_per_day': 0, 'races_per_career': 0,
-                          'rerolls_per_career': 0, 'reroll_pack': False})
+                          'rerolls_per_day': 0, 'reroll_pack': False})
         res = self.client.patch('/calculator-data', {'user_stats_data': careers}, format='json')
         self.assertEqual(res.status_code, 200)
         after = self.client.get('/calculator-data').json()['user_stats_data']
@@ -198,7 +201,7 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         """Careers are early access on the website (hooks/useCareersAccess.ts),
         which reads this flag off /account. The saved settings are the
         account's: losing the access hides them there and wipes nothing here."""
-        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_career': 1,
+        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_day': 5,
                    'reroll_pack': True}
         self.user.early_access = True  # the admin's grant; test_patreon_entitlement has the pledge
         self.user.save(update_fields=['early_access'])
@@ -214,17 +217,35 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
 
     def test_patch_rejects_out_of_range_careers(self):
         for field, value in (('careers_per_day', 101), ('races_per_career', 101),
-                             ('rerolls_per_career', 11), ('careers_per_day', -1)):
+                             ('rerolls_per_day', 101), ('careers_per_day', -1)):
             with self.subTest(field=field, value=value):
                 res = self.client.patch(
                     '/calculator-data', {'user_stats_data': {field: value}}, format='json')
                 self.assertEqual(res.status_code, 400)
 
-    def test_patch_keeps_more_rerolls_than_the_game_allows(self):
-        # The live limit is a constant applied where the count is read: a save
-        # carries the whole stats block and must not fail over it.
-        res = self.client.patch('/calculator-data', {'user_stats_data': {'rerolls_per_career': 3}}, format='json')
+    def test_patch_keeps_more_rerolls_than_careers(self):
+        # One per career is the most that counts, applied where the number is
+        # read: lowering the careers loses nothing and never fails a save.
+        res = self.client.patch(
+            '/calculator-data', {'user_stats_data': {'careers_per_day': 3, 'rerolls_per_day': 12}}, format='json')
         self.assertEqual(res.status_code, 200)
+        stats = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual((stats['careers_per_day'], stats['rerolls_per_day']), (3, 12))
+
+    def test_a_tab_from_before_rerolls_a_day_saves_and_changes_none(self):
+        """It sends the whole stats block on every save, with the count per
+        career it loaded and no count per day. Read as an answer, that old 1
+        would replace the 5 typed in a newer tab with 12."""
+        self.client.patch(
+            '/calculator-data', {'user_stats_data': {'careers_per_day': 12, 'rerolls_per_day': 5}}, format='json')
+        res = self.client.patch(
+            '/calculator-data',
+            {'user_stats_data': {'current_carat': 900, 'careers_per_day': 12, 'rerolls_per_career': 1}},
+            format='json')
+        self.assertEqual(res.status_code, 200)
+        stats = self.client.get('/calculator-data').json()['user_stats_data']
+        self.assertEqual((stats['current_carat'], stats['rerolls_per_day']), (900, 5))
+        self.assertNotIn('rerolls_per_career', stats)
 
     def test_patch_stats_updates_ticket_settings(self):
         # Defaults first: tickets are spent, and NULL counts mean "the default

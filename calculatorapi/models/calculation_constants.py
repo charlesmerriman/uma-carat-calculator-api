@@ -175,11 +175,7 @@ class CalculationConstants(models.Model):
     )
     reroll_tp = models.PositiveIntegerField(
         default=30,
-        help_text="TP a career's first spark reroll costs. A half-TP period never changes it.",
-    )
-    extra_reroll_carats = models.PositiveIntegerField(
-        default=30, db_default=30,
-        help_text="Carats each reroll after a career's first costs.",
+        help_text="TP one spark reroll costs. A half-TP period never changes it.",
     )
     tp_per_refill = models.PositiveIntegerField(
         default=30, validators=[MinValueValidator(1)],
@@ -207,13 +203,6 @@ class CalculationConstants(models.Model):
     race_carats_daily_max = models.PositiveIntegerField(
         default=20,
         help_text="The most races that can pay in one day.",
-    )
-    career_max_rerolls = models.PositiveIntegerField(
-        default=1,
-        help_text=(
-            "The most spark rerolls the game allows in one career today. It goes to 3 by itself on "
-            "the day the 3.5th Anniversary, part 2 starts (career_periods.py); don't raise it for that."
-        ),
     )
 
     # ── Login campaigns & annual gifts ───────────────────────────────────────

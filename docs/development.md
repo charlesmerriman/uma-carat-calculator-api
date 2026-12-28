@@ -106,7 +106,7 @@ admin, Admin mode and the Lab. Git history has them.
 | `import_game_data` also creates every `StoryEvent` and its free cards from `story_events.json` in both snapshot folders (Global's events with English names, JP's for the ones still to come), matching each to its banner by start date. It never touches what editors own (logo, working name, a card's mark and note, a banner set by hand, rewards once changed): `calculatorapi/story_event_import.py`. The other events that give free cards (main story chapters, anniversary missions, fan events) come from `free_card_events.json` the same way: `calculatorapi/free_card_event_import.py` |
 | `import_game_data` also adds each support gacha's SR and R rate-ups (`support_gachas.json`, both folders) to the site's banner with the same day and SSRs, as `auto` links the Timeline lists at once. It never removes a link or touches an SSR or an editor's choices, and reports the gachas it couldn't place: `calculatorapi/rate_up_import.py` |
 | `import_game_data` also keeps the game's own banner list (`gachas.json`, Global only) in `GameGacha` and ties each normal banner to the site's: `calculatorapi/gacha_import.py`. Read its report for a banner matched by the day alone, or one whose cards differ |
-| `import_game_data` also mirrors the monthly hint books of the Friend Point shop and the Training Pass (`hint_book_stock.json`, both folders) into `HintBookStock`, removing a step neither file has any more: `calculatorapi/hint_book_import.py` |
+| `import_game_data` also mirrors the hint books no event pays, from the monthly shops, the Training Pass, the weekly transfers and a few one-offs (`hint_book_stock.json`, both folders) into `HintBookStock`, removing a step neither file has any more: `calculatorapi/hint_book_import.py` |
 | `import_game_data` also reads `support_events.json` in both snapshot folders, written by `scripts/convert_jp_support_events.py` from a JP server capture (the mdb has no clean table for support card event skills) |
 | `link_skill_images` | Points every Skill without an image at `skills/<icon_id>.png` in the Space, after `scripts/fetch_skill_icons.py --upload` put the files there. Runs on every deploy |
 | `link_borderless_art --kind umas\|cards` | Points every Uma (six-digit ids, `umas_borderless/`) or SupportCard (five-digit ids, `support_cards_borderless/`) without a borderless image at the file whose name starts with its `game_id`, after `scripts/upload_borderless_umas.py <export.zip> --upload` or `scripts/upload_borderless_cards.py <the Data zips> --upload` put the files there. Never touches a hand pick; reports files with no row and rows with no file; `--dry-run` first. `--kind cards` runs on every deploy (a Space it can't list skips the link, never the deploy). `link_borderless_umas` is the older name for `--kind umas`. **`--kind layers`** sets `Uma.image_layer_base` and `image_layer_foreground` together from `umas_layered/base/` and `umas_layered/foreground/`, only for a full pair and only when both are empty, after `scripts/upload_layered_umas.py <the Characters export> --upload` (lossless WebP; the 392x420 foregrounds); it runs on every deploy too. **`--kind trained`** sets `Uma.trained_icon` (Team Trials' horseshoe portrait) from `umas_trained/`, whose files keep the game's names, `trained_chr_icon_<character>_<dress>_<variant>.png` (or `.webp`; the `__<number>` the Drive export adds before the dot may stay), uploaded by hand from a teammate's Drive (no upload script). The dress is the outfit's race dress at her top star, read from the snapshots' `cards.json` (`race_dress_id`), never the card id; `_02` (gold) where there is one, else `_01` (silver), `_03` never. Only blanks are filled, so a silver link stays when a gold file arrives later; runs on every deploy too |
@@ -148,7 +148,8 @@ which belongs in the same commit.
 The global extract also writes `team_trials.json`, Team Trials' rule tables, and
 `affinity.json`, the game's affinity tables. Nothing imports them: the API serves each file as
 it is (`GET /team-trials/rules`, `GET /team-trials/affinity`), so a change to either is live on
-the next deploy (`docs/data-model.md`, "Team Trials rules").
+the next deploy (`docs/data-model.md`, "Team Trials rules"). Both extracts write
+`gacha_pools.json` the same way, which `GET /gacha-pools/<kind>/<banner id>` reads.
 
 **The daily masterdata check does this by itself** (`.github/workflows/masterdata-check.yml`,
 06:47 UTC at the earliest: GitHub starts this repo's scheduled runs hours late, so expect
@@ -178,6 +179,29 @@ the PR names any new skill still without one, to fill from a teammate's
 `skill_data_processed.csv` (`--skill-icons`) before merging. If uma.moe or the JP CDN fails,
 Global's part still runs and the run ends red with `::error::JP skipped`. By hand:
 `python scripts/cdn_masterdata.py jp-check`.
+If UmaTL is down when a JP PR opens, the PR says its slice was not refreshed.
+
+**The same workflow keeps two translation files fresh** (since 2026-12-27; a second job,
+`scripts/translations_check.py`, so neither job can stop the other). It downloads UmaTL's
+text and GameTora's skill names, compares them with `scripts/data/umatl/` and
+`scripts/data/gametora/` by content (a new commit or fetch date alone is no change), and
+opens one PR into `develop` from the fixed branch `data/translations`, with counts and ids
+of what is new, changed or gone upstream. Never the text: UmaTL's terms keep it away from AI
+features, so read it in the PR's file diff, and don't paste it into one. While that PR waits:
+
+- Same content the next day: nothing happens. Content moved on: the branch is rebuilt on the
+  current `develop` and the same PR's text is updated. Nothing differs any more: it is closed.
+- Commit to the branch yourself and the check leaves it alone from then on (a `::warning::`
+  in the log says when it has gone out of date).
+- Close it unmerged and leave the branch: it isn't opened again until the content moves.
+- While a JP snapshot PR is open, UmaTL waits for it, because that PR carries the slice.
+
+An entry UmaTL drops is kept and called out in the PR (`docs/data-model.md`, "The JP snapshot
+and the UmaTL slice"). A source that can't be read, or answers with less than half of what we
+hold, ends the run red with `::error::UmaTL skipped` or `::error::GameTora skipped`; the other
+one still goes through. By hand: `python scripts/translations_check.py --report-only`, with
+`GH_TOKEN="$(gh auth token)"` in front if GitHub answers 429 (anonymous calls are limited per
+address).
 
 Five more are one-off data repairs, kept for the record: `classify_banner_categories`,
 `backfill_race_prep_supports`, `fix_support_card_variants`, `repair_launch_banner` and

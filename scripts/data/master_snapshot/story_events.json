@@ -491,16 +491,18 @@
   "end": "2027-01-08T21:59:59+00:00",
   "claim_end": "2027-01-11T21:59:59+00:00",
   "rewards": {
-   "carats": 0,
-   "uma_tickets": 0,
-   "support_tickets": 0,
-   "ssr_shards": 0,
-   "sr_shards": 0,
-   "hint_books": 0,
-   "hint_textbooks": 0,
-   "rare_hint_books": 0,
-   "rare_hint_textbooks": 0
+   "carats": 2160,
+   "uma_tickets": 2,
+   "support_tickets": 2,
+   "ssr_shards": 3,
+   "sr_shards": 3,
+   "hint_books": 20,
+   "hint_textbooks": 10,
+   "rare_hint_books": 10,
+   "rare_hint_textbooks": 4
   },
-  "cards": []
+  "cards": [
+   30140
+  ]
  }
 ]

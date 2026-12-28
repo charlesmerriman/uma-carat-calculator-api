@@ -4,8 +4,8 @@ into HintBookStock (notes/hint-books-plan.md, PR 2).
 
 The game owns every column, so the table MIRRORS the files: a step is created,
 its two dates follow the files, and a step neither file has any more is
-removed (the game changed the amounts it had announced). A step is its source
-and its four amounts; Global's entry sets `global_start_at`, JP's `jp_start_at`.
+removed (the game changed the amounts it had announced). A step is its source,
+its game id (0 unless it is given once) and its four amounts; Global's entry sets `global_start_at`, JP's `jp_start_at`.
 
 Two things it never does:
   - Read a missing file as "no steps". Without JP's (`--global-only`, or a
@@ -20,16 +20,32 @@ import datetime
 from calculatorapi.models import HintBookSource, HintBookStock
 from calculatorapi.models.story_event import HINT_BOOK_FIELDS
 
+# How many times a week a transfer request can be filled, by the game's
+# `limited_type`. The files never say what the type means: a player confirmed
+# on 2026-12-27 that 2 is twice a week, so a week gives 2 / 2 / 1 / 1. A type
+# not listed counts once. A change here needs no new game files and no
+# migration: the next deploy's import rewrites the row.
+TRANSFER_TIMES = {1: 1, 2: 2}
+
+
+def _amounts(entry):
+    """What one entry gives: the file's amounts, except that a transfer
+    request's are for filling it once, and it counts TRANSFER_TIMES of them."""
+    types = entry.get("limited_types")
+    if types is None:
+        return entry["amounts"]
+    return [amount * TRANSFER_TIMES.get(kind, 1) for amount, kind in zip(entry["amounts"], types)]
+
 
 def _by_step(entries, region, notes):
-    """{(source, amounts): start} of one file's entries."""
+    """{(source, game id, amounts): start} of one file's entries."""
     steps = {}
     for entry in entries:
-        key = (entry["source"], *entry["amounts"])
+        key = (entry["source"], entry.get("id", 0), *_amounts(entry))
         if entry["source"] not in HintBookSource.values or len(entry["amounts"]) != len(HINT_BOOK_FIELDS):
             notes.append(f"{region}: not a step this code knows: {entry}")
         elif key in steps:
-            notes.append(f"{region}: {entry['source']} is back to {entry['amounts']} from {entry['start'][:10]}, "
+            notes.append(f"{region}: {entry['source']} is back to {_amounts(entry)} from {entry['start'][:10]}, "
                          "which the table can't hold; its first date is kept")
         else:
             steps[key] = datetime.datetime.fromisoformat(entry["start"])
@@ -47,7 +63,7 @@ def plan_hint_books(global_entries, jp_entries):
             "unchanged": 0, "notes": notes}
     # A file that isn't there says nothing about its column.
     read = {column: steps for column, (entries, steps) in files.items() if entries}
-    rows = {(row.source, *row.amounts): row for row in HintBookStock.objects.all()}
+    rows = {(row.source, row.game_id, *row.amounts): row for row in HintBookStock.objects.all()}
     wanted = set().union(*read.values()) if read else set()
     for key, row in rows.items():
         if key not in wanted:
@@ -62,9 +78,9 @@ def plan_hint_books(global_entries, jp_entries):
         else:
             plan["unchanged"] += 1
     for key in sorted(wanted - rows.keys()):
-        source, *amounts = key
+        source, game_id, *amounts = key
         plan["created"].append(HintBookStock(
-            source=source, **dict(zip(HINT_BOOK_FIELDS, amounts)),
+            source=source, game_id=game_id, **dict(zip(HINT_BOOK_FIELDS, amounts)),
             **{column: steps.get(key) for column, steps in read.items()},
         ))
     return plan
@@ -73,7 +89,7 @@ def plan_hint_books(global_entries, jp_entries):
 def report_lines(plan, dry_run):
     """The import's report for this plan, as (text, is_warning) pairs."""
     lines = [(
-        f"\nmonthly hint books: {'would update' if dry_run else 'updating'} {len(plan['changed'])}, "
+        f"\nhint books outside events: {'would update' if dry_run else 'updating'} {len(plan['changed'])}, "
         f"{'would create' if dry_run else 'creating'} {len(plan['created'])}, "
         f"{'would remove' if dry_run else 'removing'} {len(plan['removed'])}, "
         f"already current {plan['unchanged']}", False,
