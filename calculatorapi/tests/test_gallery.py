@@ -420,7 +420,7 @@ class PublishTests(GalleryFixture):
         self.assertEqual((again.caption, again.strategy), ("New", "New plan"))
         self.assertEqual(again.votes.count(), 1)
         self.assertEqual(again.content_updated_at, before)
-        # One card is a different team: the votes stay (Henry, 2026-10-26),
+        # One card is a different team: the votes stay (the team, 2026-10-26),
         # and the post is marked edited.
         PvpTeamCard.objects.filter(member__team=team, slot=6).update(support_card=self.cards[6])
         changed, _ = self.publish(user, team, caption="New", strategy="New plan")

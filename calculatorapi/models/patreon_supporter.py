@@ -171,7 +171,7 @@ class PatreonSupporter(models.Model):
         return str(self.display_name)
 
 
-# THE SUPPORTER LIST'S ONE RULE (Henry, 2026-12-11, notes/supporter-names-plan.md):
+# THE SUPPORTER LIST'S ONE RULE (the team, 2026-12-11, notes/supporter-names-plan.md):
 # a supporter is thanked on the home page by the display name they set on THEIR
 # OWN site account, and is counted without a name otherwise. Named only when:
 #
@@ -179,7 +179,7 @@ class PatreonSupporter(models.Model):
 #   - a site account is linked (the Patreon-side `display_name` above is never
 #     shown: it is often a billing name, and it needed an editor's tick),
 #   - the account has a display name (blank means "goes by the handle", the
-#     user_xxxxxx Henry means, and a handle is not a name to thank),
+#     user_xxxxxx the team means, and a handle is not a name to thank),
 #   - the account's own `show_name_on_supporters` switch is on (default on),
 #   - the account is not blocked from publishing (a moderated name stays off
 #     every public page, this one included).

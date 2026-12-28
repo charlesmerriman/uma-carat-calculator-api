@@ -284,7 +284,7 @@ class PublishTests(PlanGalleryFixture):
         self.assertEqual(GalleryPost.objects.filter(author=user).count(), 1)
 
     def test_as_new_posts_the_same_plan_again(self):
-        # Several posts per plan (owner, 2026-11-24): Henry, with one plan,
+        # Several posts per plan (owner, 2026-11-24): someone with one plan,
         # could only ever update the one post.
         user = self.member()
         plan = self.plan(user)

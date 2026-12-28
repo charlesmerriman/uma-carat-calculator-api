@@ -71,7 +71,7 @@ class GuideSharePageTests(CalculatorTestCase):
     def guide(event, ranking="", visibility="public", **fields):
         return PvpGuide.objects.create(
             champions_meeting=event, style_ranking=ranking, visibility=visibility,
-            meta_analysis="Henry's private reasoning, never in a preview.", **fields,
+            meta_analysis="the team's private reasoning, never in a preview.", **fields,
         )
 
     def page(self, path):
@@ -89,7 +89,7 @@ class GuideSharePageTests(CalculatorTestCase):
             "Pace ≫ End &gt; Late &gt; Front. Speed 1600, Stamina 350, Power 1200+, Guts 700+, Wit 1100+ "
             "(and 1 more stat row). Tokyo 2400m Long, Turf, Right.",
         )
-        self.assertNotIn("Henry", html)
+        self.assertNotIn("private reasoning", html)
         # People go on to the page (the <noscript> link holds the plain address).
         self.assertIn(f'href="https://site.example/app/pvp?event=cm-{self.open_cm.id}"', html)
         self.assertRegex(

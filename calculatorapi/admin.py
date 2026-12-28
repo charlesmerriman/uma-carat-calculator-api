@@ -2529,7 +2529,7 @@ class PatreonSupporterAdmin(ModelAdmin):
     change_list_template = "admin/calculatorapi/patreonsupporter/change_list.html"
 
     # No "Show name publicly" column: the supporter list names people only by
-    # the display name they set on their own account (Henry, 2026-12-11,
+    # the display name they set on their own account (the team, 2026-12-11,
     # notes/supporter-names-plan.md), so there is no consent box to tick.
     list_display = (
         "display_name", "email", "tier", "is_active",

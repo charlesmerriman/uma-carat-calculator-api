@@ -60,7 +60,7 @@ from calculatorapi.site_admin import lab_scripts, trail as site_admin_trail
 # the same day is not a second view.
 VIEW_WINDOW_SECONDS = 24 * 60 * 60
 
-# A post whose score reaches this tells the moderators, once ever (Henry,
+# A post whose score reaches this tells the moderators, once ever (the team,
 # 2026-10-26: "notified if post goes below -10"; the owner, 2026-10-30: at -10
 # or lower, posts only).
 DOWNVOTE_ALERT_SCORE = -10
@@ -316,7 +316,7 @@ def publish_team(  # pylint: disable=too-many-arguments,too-many-locals
     Returns (post, created). A replacement keeps the post's public id, so its
     link keeps working, and its comments. When the TEAM changed (any uma,
     style or card), the comments read "On an earlier version" from then on
-    and the post reads "Edited". The votes stay either way (Henry,
+    and the post reads "Edited". The votes stay either way (the team,
     2026-10-26), and the post keeps its place in every sort, which ages it
     from `published_at` (gallery_ranking.py). `confirm_public_identity` must be
     literally True: it is the person's agreement, in the dialog, to show

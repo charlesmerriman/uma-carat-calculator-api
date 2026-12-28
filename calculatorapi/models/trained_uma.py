@@ -28,7 +28,7 @@ removed is OTHER players' account ids (a borrowed veteran's owner, a borrowed
 parent's owner): stripped in the browser before upload and again here
 (trained_umas.strip_other_players), so they are never stored. `is_borrowed`
 remembers that a veteran was someone else's after the id is gone.
-`manual`: typed in on the Collection page, the path for phone players. Henry's
+`manual`: typed in on the Collection page, the path for phone players. The team's
 "enter the stats and skills of your umas" is this.
 `lookup`: found by her Partner ID (notes/partner-lookup-plan.md). Her numbers are
 the game's, so they are locked like an import's, but she is no part of the

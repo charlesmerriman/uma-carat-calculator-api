@@ -95,7 +95,7 @@ THE RULES (each a test in tests/test_skill_verdicts.py):
    its stretched cooldown has run out, the points in between spent (the game
    fires a cooldown skill again; uma-skill-tools leaves that as a TODO).
    On Funabashi 1,600 m (CM 26) Crescent Gale carries 13% and Professor of
-   Curvature 10% (Henry, board, 2026-12-02: Gale runs longer, so more often).
+   Curvature 10% (the team, board, 2026-12-02: Gale runs longer, so more often).
    The four points used to be independent draws with the first of them
    firing, which gave 4% and, counting any point for Professor, 34%.
 9. A speed skill ranks by the speed it adds, times how many times it fires
@@ -770,7 +770,7 @@ _OWN_WORDS = (ACCELERATION, VELOCITY, CURRENT_SPEED_UP)
 
 def effect_words(effects, context):
     """What the skill does to its own runner's speed, in its card's words
-    ("Acceleration +0.4"): the base value, never stretched or ranked (Henry,
+    ("Acceleration +0.4"): the base value, never stretched or ranked (the team,
     board "Accels -> Skills", 2026-11-20: "just show that it has 0.4 increase
     acceleration for base and 0.2 increase acceleration for inherit"). Words
     the card shows as game code (`raw`) are left out."""

@@ -95,7 +95,7 @@ class RequestTests(TeamFixture):
     async def test_make_this_a_request_opens_the_form(self):
         interaction = self.teammate()
         message = SimpleNamespace(
-            content="Can the timeline show local time?", author=SimpleNamespace(display_name="Henry"),
+            content="Can the timeline show local time?", author=SimpleNamespace(display_name="Mejiro"),
         )
         await self.team().make_request(interaction, message)
         self.assertEqual(interaction.kinds(), ["send_modal"])
@@ -103,7 +103,7 @@ class RequestTests(TeamFixture):
     async def test_the_form_posts_a_quote_and_a_link(self):
         interaction = self.teammate()
         message = SimpleNamespace(
-            content="Can the timeline show local time?", author=SimpleNamespace(display_name="Henry"),
+            content="Can the timeline show local time?", author=SimpleNamespace(display_name="Mejiro"),
             jump_url="https://discord.com/channels/1/2/3",
         )
         await self.team().submit_request(
@@ -113,7 +113,7 @@ class RequestTests(TeamFixture):
         (post,) = self.board.created
         self.assertEqual(names(post), ["Feature", "Normal", "Timeline"])
         self.assertIn("> Can the timeline show local time?", post.content)
-        self.assertIn("From Henry: https://discord.com/channels/1/2/3", post.content)
+        self.assertIn("From Mejiro: https://discord.com/channels/1/2/3", post.content)
 
 
 class SendToBoardTests(TeamFixture):

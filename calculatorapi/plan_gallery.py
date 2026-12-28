@@ -95,12 +95,12 @@ Worked example: 60 people open Top this week in the same minute and there are
 3,000 plans. Ranked per request: 60 ranking queries, 180,000 posts loaded.
 Remembered: 1 ranking query, and 60 pages of 20 posts.
 
-TOP BY WINDOW (Henry's leaderboards)
+TOP BY WINDOW (the team's leaderboards)
 ------------------------------------
 Top counts the points (ups minus downs, every vote equal) a plan RECEIVED inside
 a rolling window: the last 1, 7 or 30 days, or ever. A month-old plan people
 are upvoting this week belongs in this week's Top. Ties go to the newer post,
-then the higher id. (Waiting on Henry: whether "daily" might mean plans
+then the higher id. (Waiting on the team: whether "daily" might mean plans
 posted that day instead. Received is the default.)
 
 A long write-up sorts as if it had up to 3 more upvotes, cast the moment it

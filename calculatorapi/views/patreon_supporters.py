@@ -11,7 +11,7 @@ leaves the server.
 WHO IS NAMED (since 2026-12-11, notes/supporter-names-plan.md): a supporter is
 thanked by the display name they chose on THIS site, and only that. The
 Patreon-side name is never shown: it is often a billing name, and it needed an
-editor's tick per person, which is the chore Henry asked to retire. The one
+editor's tick per person, which is the chore the team asked to retire. The one
 rule is `NAMED_ON_SUPPORTER_LIST` (models/patreon_supporter.py), shared with
 the admin analytics; every active supporter it leaves out is counted.
 

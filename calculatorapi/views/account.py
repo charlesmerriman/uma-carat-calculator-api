@@ -81,7 +81,7 @@ same shape the card gets.
 The display name is public in two places only: beside the gallery posts and
 comments the person makes (public_identity.py), and on GET /supporters while
 their Patreon is linked and `show_name_on_supporters` is on (on by default,
-Henry 2026-12-11; views/patreon_supporters.py). The supporter list shows no
+the team 2026-12-11; views/patreon_supporters.py). The supporter list shows no
 Patreon-side name any more (notes/supporter-names-plan.md).
 
 OSHIS: ONE FOR EVERYONE, MORE FOR SUPPORTERS (AND STAFF)

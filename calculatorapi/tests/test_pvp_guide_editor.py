@@ -49,7 +49,7 @@ def editor_client(username="editor", is_staff=True):
     return client, user
 
 
-def content_editor_client(username="henry"):
+def content_editor_client(username="editor"):
     """A NON-staff account in the "Content editors" group: the permission way in."""
     call_command("create_content_editor_group", stdout=StringIO())
     user = make_user(username=username, is_staff=False)
@@ -149,7 +149,7 @@ class EditorPermissionTests(CalculatorTestCase):
     def test_the_permission_alone_does_not_edit(self):
         """A non-staff account in the Content editors group, and a non-staff
         superuser, are plain accounts to the editor."""
-        content, _ = content_editor_client("henry")
+        content, _ = content_editor_client("editor")
         superuser_client, superuser = editor_client("root", is_staff=False)
         superuser.is_superuser = True
         superuser.save()
@@ -478,7 +478,7 @@ class ValidationTests(CalculatorTestCase):
         paths = {p for p, _ in self.refuse(skill_recommendations=[dict(twice, category="magic")])}
         self.assertIn("skill_recommendations[0].category", paths)
 
-    def test_henrys_groups_save_beside_the_old_ones(self):
+    def test_the_teams_groups_save_beside_the_old_ones(self):
         # Early-Race / Mid-Game and Late-Race join the groups; Speed and the
         # ungrouped "other" stay valid, so an old guide or revision still saves.
         skill = self.fixture.skill.id
@@ -547,7 +547,7 @@ class ValidationTests(CalculatorTestCase):
     # CI's media bucket is blank.
     @override_settings(STORAGES=PLAIN_TEST_STORAGES)
     def test_uma_mentions_name_a_trainee_outfit(self):
-        # Henry's ((Uma)) (board 1572760259066601513): an outfit's exact name,
+        # The team's ((Uma)) (board 1572760259066601513): an outfit's exact name,
         # its own brackets included, in the style ranking or any text.
         Uma.objects.create(name="Oguri Cap (Christmas)", image="umas/oguri-xmas.png")
         errors = self.refuse(style_ranking="((Oguri Cap (Xmas))) >> Pace")

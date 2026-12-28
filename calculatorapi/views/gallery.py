@@ -55,7 +55,7 @@ and each uma's wins in them. On the row and not on each uma in `umas` or
 from the post's own columns, never from CM Runs, which are private
 (gallery_wins.py).
 
-VOTES ON THE WIRE (Henry, 2026-10-26)
+VOTES ON THE WIRE (the team, 2026-10-26)
 -------------------------------------
 `score` is ups minus downs, never below 0 for anyone; the ranking uses the
 real number. `my_vote` is "up", "down" or "none", null for a guest (who

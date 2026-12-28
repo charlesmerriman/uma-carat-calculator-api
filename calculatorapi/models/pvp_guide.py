@@ -83,7 +83,7 @@ def unknown_skill_mentions(names):
 
 
 # ((Uma name)): a mention of an uma, drawn on the site as her framed picture,
-# which opens her card (Henry, board "Allow us to use (( )) on the guide to add
+# which opens her card (the team, board "Allow us to use (( )) on the guide to add
 # uma picture anywhere", 2026-11-18; first used in the style ranking). Matched
 # ignoring case against the trainee outfits' exact names (Uma.trainees, what
 # /pvp-catalogue offers), never a nickname: "Rickey" stays a word. An outfit's
@@ -230,7 +230,7 @@ class PvpSkillCategory(models.TextChoices):
     How a guide groups its skills. The sheet's "Green" and "Debuffs" groups are
     `style=everyone` rows in the green and debuff categories.
 
-    EARLY_MID and LATE are Henry's (board, 2026-11-13: "Acceleration,
+    EARLY_MID and LATE are the team's (board, 2026-11-13: "Acceleration,
     Early-Race / Mid-Game, and Late-Race"). Nothing is retired: an editor
     may pick any group, and the reader hides one with no skills (owner,
     2026-11-13), so old guides keep Speed and "other" until re-filed and
@@ -343,7 +343,7 @@ class PvpGuide(SkillMentionsMixin, models.Model):
             "and anyone with early access. Public: everyone."
         ),
     )
-    # Henry, 2026-10-24: a guide published early, before its author has
+    # The team, 2026-10-24: a guide published early, before its author has
     # updated it for the event, says so in a banner instead of passing off
     # last event's picks as this one's. Part of the document, so it autosaves
     # with the rest and a revision restores it.
@@ -604,7 +604,7 @@ class PvpDeck(SkillMentionsMixin, models.Model):
     )
     note = models.CharField(max_length=300, blank=True, help_text=HIGHLIGHT_HELP)
     # A gold box round the deck, to set it apart from the others: the sheet's
-    # "Honorable Mentions" row (Henry, 2026-10-22). An editor's choice per
+    # "Honorable Mentions" row (the team, 2026-10-22). An editor's choice per
     # deck rather than a rule keyed to the label (owner, 2026-10-22), so any
     # deck can carry it and a label can change without losing it.
     is_highlighted = models.BooleanField(

@@ -461,7 +461,7 @@ def _inherited_owners(skill_ids):
 
     No outfit lists a unique's inherited copy (it is learnt from a parent), so
     the copy's card named no uma at all while its unique's named its owner:
-    "two types of popup" (Henry, board, 2026-11-19: "inherit should also
+    "two types of popup" (the team, board, 2026-11-19: "inherit should also
     include source umas"). The copy is paired with its unique by game id
     (INHERITED_OFFSET), the one link the game has.
     """
@@ -492,7 +492,7 @@ def _sources(skill_ids):
      "cards": [{"id", "name", "source", "on_global"}], "card_count"}.
     Outfits and cards on global come first, so a player sees what they can get.
     `id` is the outfit's or card's row id, so a name in the card can open its
-    own card (Henry, board, 2026-11-19). A unique's inherited copy lists its
+    own card (the team, board, 2026-11-19). A unique's inherited copy lists its
     unique's owners as `source: "inherited"` (_inherited_owners).
     """
     found = {}

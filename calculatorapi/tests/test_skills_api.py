@@ -342,7 +342,7 @@ class GuideSkillFieldsTests(CalculatorTestCase):
         self.assertEqual(skill["unique_of"], "Special Week (New)")
 
     def test_an_inherited_copy_names_its_uniques_owner(self):
-        # Henry, board, 2026-11-19: the inherited version's card had no Umas row.
+        # The team, board, 2026-11-19: the inherited version's card had no Umas row.
         cm = make_champions_meeting()
         guide = PvpGuide.objects.create(champions_meeting=cm, visibility="public")
         unique = make(100201, name="Angling and Scheming", rarity=5)
@@ -446,7 +446,7 @@ class SkillOwnersAndTypeTests(CalculatorTestCase):
 
 
 class InheritedMentionTests(CalculatorTestCase):
-    """`[[Name (inherited)]]` names a unique's inherited copy (Henry, 2026-11-20)."""
+    """`[[Name (inherited)]]` names a unique's inherited copy (the team, 2026-11-20)."""
 
     def setUp(self):
         self.unique = make(100201, name="Angling and Scheming", rarity=5)

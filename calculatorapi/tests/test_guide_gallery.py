@@ -345,14 +345,14 @@ class StartTests(WritingFixture):
     def test_starting_from_the_site_guide(self):
         site = PvpGuide.objects.create(
             champions_meeting=self.cm, visibility="public", style_ranking="Pace > End",
-            admin_comments="Henry's private note",
+            admin_comments="the team's private note",
         )
         PvpUmaRecommendation.objects.create(guide=site, style="pace", uma=self.umas[2], stars=4)
         document = self.start(start="official").data
         self.assertEqual(document["style_ranking"], "Pace > End")
         self.assertEqual(document["uma_recommendations"][0]["uma"], self.umas[2].id)
         self.assertEqual(document["admin_comments"], "")
-        self.assertNotIn("Henry's private note", str(document))
+        self.assertNotIn("the team's private note", str(document))
 
     def test_no_site_guide_to_start_from_unless_it_is_public(self):
         # A posted guide is public, so a copy of a Supporters guide would hand
