@@ -1,6 +1,6 @@
 {
  "region": "jp",
- "extracted_at": "2026-12-28T05:08:32+00:00",
+ "extracted_at": "2026-12-28T17:16:11+00:00",
  "mdb_size_bytes": 46690304,
  "counts": {
   "skills": 2274,
@@ -24,8 +24,8 @@
   "hint_book_stock": 29,
   "campaigns": 1059
  },
- "cdn_version": 10021530,
- "cdn_token": "10021530:TYN4AGColaX7",
+ "cdn_version": 10021535,
+ "cdn_token": "10021535:TadvYIXD9JRn",
  "cdn_master_size": 16437609,
  "cdn_master_hash": "0d9c5ee0d11675480000000000000000"
 }
