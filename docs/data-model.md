@@ -654,7 +654,7 @@ someone holds or spends. **Do not add a field to `Plan` that describes the perso
 pays for each copy is derived on render from the viewer's own balances.
 
 `note` is the one row column that does NOT pass it: it is the owner's private free text
-(capped at 1,000 characters by the serializer, `NOTE_MAX_LENGTH`; 500 until 2026-11-23). It lives on the row
+(capped at 2,000 characters by the serializer, `NOTE_MAX_LENGTH`; 1,000 until 2026-12-28). It lives on the row
 because it is about the choice and should differ per plan, and `copy_plan()` keeps the
 portability rule true by blanking every note when the copy changes owner, exactly as it
 drops `income_profile`. The two overrides are the owner's own: a shared plan with
@@ -899,7 +899,7 @@ purchases. Step-up picks stay on the account: they change no rate.
 
 Migration `0191`. One row is what a player wrote about one `AnniversaryEvent` on the
 Selectors page: `user`, `income_profile` (null is the account's own), `anniversary_event`,
-`note` (1,000 characters, the banner note's `NOTE_MAX_LENGTH`, checked by the serializer).
+`note` (2,000 characters, the banner note's `NOTE_MAX_LENGTH`, checked by the serializer).
 A campaign has no row of the user's own to put a column on, hence a table.
 
 - **It follows the stats block exactly as purchases do**: `plans.purchase_scope()` decides
