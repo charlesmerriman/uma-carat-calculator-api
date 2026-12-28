@@ -73,11 +73,12 @@ posts that aren't tasks ("How this board works") and posts from before the forum
 - A post closed in the last ten minutes waits for the next run, in case its tag is on the way,
   and every post is read again right before it is reopened.
 - **Renaming Done or Won't do** stops the reopening in that forum, with a log warning, until
-  `bot/team.py` knows the new name. A post carrying a tag its forum has deleted is left alone.
+  `bot/team.py` and `FINISHED` in `bot/board.py` know the new name. A post carrying a tag its forum has deleted is left alone.
 - Reopening takes *Send Messages in Threads* on an unlocked post, listing the closed ones *Read
   Message History*. The production bot has both.
-- Discord closes these posts after about 30 days without a message, whatever their auto-archive
-  time (that one only decides how long a post stays in the channel list), so the bot leaves it alone.
+- The auto-archive time only decides how long a post stays in the channel list, so the bot leaves
+  it alone: posts set to one or three days close after about 30 days without a message (seen on
+  these forums; Discord's documentation gives no figure).
 
 ## The hourly upkeep
 

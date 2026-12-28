@@ -28,9 +28,10 @@ is archived. What could still go wrong, and what stops it:
 WHY NOT A LONGER AUTO-ARCHIVE TIME
 ----------------------------------
 `auto_archive_duration` (at most a week) only decides how long a post stays in the
-channel list. Both forums' posts, set to one or three days, really close after 30 days
-without a message, so raising it would save no reopening. A reopening counts as
-activity, so a quiet post needs one about once a month.
+channel list. Both forums' posts, set to one or three days, were seen to close after
+about 30 days without a message (Discord documents no figure), so raising it would save
+no reopening. A reopening counts as activity, so a quiet post needs one about once a
+month.
 """
 
 import datetime
