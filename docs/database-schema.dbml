@@ -2,8 +2,7 @@
 // Generated 2026-09-10 from the Django model definitions, without database access; hand-updated since.
 // Last checked against every model 2026-12-21, at migration 0187.
 // Covers the application models, their automatic join tables and the framework tables.
-// It describes the models, not the physical production tables, where calculatorapi_pvpguide still holds tools_public (retired in 0204), and both stats tables rerolls_per_career
-// and calculatorapi_calculationconstants extra_reroll_carats and career_max_rerolls (retired in 0225).
+// It describes the models, which since 0227 name every column of the physical production tables.
 // Physical PostgreSQL table/column names; aliases are the Django model names.
 // PostgreSQL types are used; local development may use SQLite.
 // Django defaults, choices, validators and on_delete behavior are application rules,

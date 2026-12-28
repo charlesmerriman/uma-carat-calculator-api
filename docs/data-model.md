@@ -411,7 +411,7 @@ live before a release must work on the database after it**, and a column leaves 
 | Release | Code | Database |
 |---|---|---|
 | Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`) |
-| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`) |
+| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`, `0227`) |
 
 A column the live version uses to **find** rows takes one release more, before both: the code
 that finds them another way, still writing the old column.
@@ -617,9 +617,8 @@ What a day costs or wins is the player's own five columns on `GameStats` (`caree
 on a posted plan.
 
 `0225` replaced `rerolls_per_career`. It filled the new column with the careers a day of everyone who had
-typed one, so 8 careers with 1 reroll each became 8 a day at the same price. The old column,
-`extra_reroll_carats` and `career_max_rerolls` are out of the models and still in the database
-(step 1 of "Removing a column takes two releases"). A tab from before it still sends
+typed one, so 8 careers with 1 reroll each became 8 a day at the same price. `0227` dropped the old
+column with `extra_reroll_carats` and `career_max_rerolls`. A tab from before `0225` still sends
 `rerolls_per_career`; the API ignores it, so it can't overwrite a number typed in a newer tab.
 
 ### `Plan` — a named list of planned banners, and nothing else
@@ -1260,8 +1259,7 @@ erDiagram
   `notes/guide-visibility-plan.md`): `private` (staff only), `supporters` (early access),
   `public`. My team and the Gallery are open to everyone on every event since 2026-12-03.
   The switch that used to open them, `tools_public`, left the model in `0204`, together with the
-  rule that kept it on Public guides only. Its column stays, with a database default of false,
-  until the release after that one drops it.
+  rule that kept it on Public guides only, and its column went in `0227`.
   `guide_access.py` is the one place the API decides (`can_read`, `open_to_everyone`); it
   replaced `pvp_gate.py`, a hand-kept copy of the frontend's old rule (the rolling free
   guide, `PVP_OPEN_CM_NUMBER`). `PvpGuide.objects.published()` and
