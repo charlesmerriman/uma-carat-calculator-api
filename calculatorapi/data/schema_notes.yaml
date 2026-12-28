@@ -1,0 +1,334 @@
+# The half of docs/database-schema.dbml that the models can't say.
+#
+# After a change here, or in a model: python manage.py write_schema_diagram
+#
+# sections: the order the tables are drawn in, by model class name. A model
+#   named in none is drawn last, under "Not in a section yet".
+# tables, columns: a sentence or two, added after what the model already says
+#   (its default, choices, checks and help_text), so don't repeat those here.
+#   Columns go by database name: user_id, not user. A test refuses a name that
+#   no model has.
+
+sections:
+  Accounts and Plans:
+  - CustomUser
+  - SocialAccount
+  - UserPlannedBanner
+  - UserPlannedPurchase
+  - UserCampaignNote
+  - PullRecord
+  - UserStepUpSelection
+  - PvpTeam
+  - PvpTeamMember
+  - PvpTeamCard
+  - PvpTeamParent
+  - PvpRun
+  - PvpRunRunner
+  - PvpRunRace
+  - PvpRunRacePlace
+  - TrainedUma
+  - TrainedUmaSkill
+  - OwnedUma
+  - OwnedSupportCard
+  - Token
+  - Plan
+  - IncomeProfile
+  - UserOshi
+  - Notification
+  Ranks:
+  - ClubRank
+  - TeamTrialsRank
+  - ChampionsMeetingRank
+  - LeagueOfHeroesRank
+  - ChampionsMeetingRankReward
+  - LeagueOfHeroesRankReward
+  Banners and Cards:
+  - BannerTimeline
+  - BannerUma
+  - BannerSupport
+  - BannerStepUp
+  - GameGacha
+  - HintBookStock
+  - Uma
+  - SupportCard
+  - UmasOnUmaBanner
+  - SupportsOnSupportBanner
+  Events and Campaigns:
+  - AnniversaryEvent
+  - AnniversaryEventBanner
+  - AnniversaryEventProduct
+  - Scenario
+  - ChampionsMeeting
+  - LeagueOfHeroes
+  - EventKind
+  - StoryEvent
+  - StoryEventCard
+  - LegendRaceEntry
+  - DailyLegendRaceRelease
+  - DailyLegendRaceUma
+  PvP guides:
+  - PvpGuide
+  - PvpStatConfig
+  - PvpUmaRecommendation
+  - PvpSkillRecommendation
+  - PvpStyleNote
+  - PvpDeck
+  - PvpDeckSlot
+  - PvpTeamComp
+  - PvpGuideRevision
+  - PvpGuideChangelogEntry
+  - PvpCommunityGuide
+  Configuration and Changelog:
+  - CalculationConstants
+  - ChangelogEntry
+  - ChangelogChange
+  Patreon:
+  - PatreonTier
+  - PatreonSupporter
+  - PatreonCredentials
+  Analytics:
+  - DailyVisit
+  - MonthlyVisit
+  - VisitorHash
+  - LandingPageVisit
+  - ReferrerVisit
+  - AnalyticsSnapshot
+  - RankingsSnapshot
+  Game data:
+  - Skill
+  - SkillAlias
+  - SkillEvolutionCondition
+  - UmaSkill
+  - SupportCardSkill
+  - Spark
+  - RaceCourse
+  - CharacterNicknames
+  - GameDataVersion
+  Team Trials:
+  - TeamTrialsLineup
+  - TeamTrialsSlot
+  - TeamTrialsPlannedRunner
+  - TeamTrialsPlannedCard
+  - TeamTrialsPlannedParent
+  - TeamTrialsWeek
+  - TeamTrialsMatch
+  - TeamTrialsMatchRunner
+  Gallery:
+  - GalleryPost
+  - GalleryVote
+  - GallerySave
+  - GalleryComment
+  - GalleryCommentVote
+  - GalleryReport
+  - BlockedTerm
+  Site content and Operations:
+  - SitePage
+  - FaqCategory
+  - FaqItem
+  - DiscordMessage
+  - TeamQueueEntry
+  - AdminChange
+  - AttentionDismissal
+  - LabScript
+  Django Infrastructure:
+  - Group
+  - Permission
+  - Group_permissions
+  - CustomUser_groups
+  - CustomUser_user_permissions
+  - ContentType
+  - LogEntry
+  - Session
+  - Migration
+  - TOTPDevice
+  - StaticDevice
+  - StaticToken
+  - AccessAttempt
+  - AccessAttemptExpiration
+  - AccessFailureLog
+  - AccessLog
+
+tables:
+  CustomUser: Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous
+    handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches
+    and notifications_off are account preferences written by PATCH /account; early_access, content_creator
+    and publishing_blocked are set only in the admin.
+  UserPlannedBanner: Exactly one of the three banner FKs must be set. number_of_pulls stores STEPS for
+    step-up rows and pulls otherwise. reserved_copies are copies obtained without pulling. Production's
+    table still holds user_id, retired in migration 0229, until a later release drops it.
+  UserPlannedPurchase: At most one selector target may be set; neither is valid for an unchosen target
+    or a carat pack.
+  PullRecord: What a player pulled on one banner, or picked with one selector.
+  UserCampaignNote: What a player wrote on a campaign, one per campaign per stats block. Public only
+    on a Library post whose author ticked notes and purchases.
+  UserStepUpSelection: One filled slot per user and step-up. Slots 1..10 and matching card_type are
+    validated in application code. Selections survive deleting a planned banner. An empty slot has no
+    row.
+  Token: DRF authentication token. TokenProxy is a proxy over this same table and has no separate table.
+  BannerTimeline: Stores JP dates and confirmed global dates. Effective start/end dates and applied
+    schedule offsets are computed. banner_category is separate from a planner row kind (Uma, Support,
+    Step Up).
+  BannerStepUp: Paid-carats-only banners. max_steps (banner_count * 5, or banner_count on a scout) is
+    computed, not stored. Application validation requires banner_timeline to be a part of anniversary_event
+    when there is one.
+  AnniversaryEvent: Campaign parts are linked through AnniversaryEventBanner. Start, end and main_start_date
+    are derived from those parts, not database columns.
+  Scenario: Training scenario release. Its start is derived from BannerTimeline. It has no end date.
+  PvpTeam: PRIVATE. A player's own team for one CM or LoH event. Cap 5 per event, on create only.
+  PvpTeamParent: PRIVATE. The parents and grandparents planned for one uma on a team.
+  PvpRun: PRIVATE. One ticket or the final of one CM / LoH event. One row per slot by partial unique
+    constraints.
+  TrainedUma: PRIVATE. A veteran. Teams and runs LINK it, never copy it.
+  GalleryPost: Production's table still holds plan_spending, retired in migration 0228, until a later
+    release drops it.
+  CalculationConstants: 'Singleton: model save() pins pk=1 and instance delete() does nothing. These
+    are application rules, not database check constraints.'
+  PatreonSupporter: linked_user is optional and one-to-one. Account or tier deletion preserves the supporter.
+    Entitlement is derived from linked_user, is_active and tier. patreon_user_id is matched to SocialAccount.subject_id
+    for provider=patreon in application code; there is no FK between those strings.
+  PatreonCredentials: 'Singleton: model save() pins pk=1 and instance delete() does nothing. Stores
+    the rotating credential pair; never registered in admin. This diagram includes field definitions
+    only.'
+  DailyVisit: Permanent daily aggregate counters; no relationship to individual users.
+  MonthlyVisit: Permanent monthly aggregate counters. month represents the first day of the month. Monthly
+    uniques are not the sum of daily uniques.
+  VisitorHash: Temporary visitor deduplication rows. Stores month-scoped salted digests, not IP addresses.
+    No user FK.
+  LogEntry: Django admin audit log. object_id identifies an object of content_type; it is a generic
+    identifier, not a database FK to that object.
+  Migration: Django migration bookkeeping model, included explicitly because it lives outside the installed-app
+    model registry.
+
+columns:
+  CustomUser:
+    custom_misc_earnings_monthly: NULL = the site's misc_earnings_monthly (CalculationConstants).
+    shop_uma_tickets_bought: NULL = the default purchase (CalculationConstants).
+    shop_support_tickets_bought: NULL = the default purchase (CalculationConstants).
+    reroll_pack: 'Buys the Reroll Pack: rerolls are free from the day it goes on sale (career_periods.py).'
+    hint_books: Books of Hints held.
+    hint_textbooks: Textbooks of Hints held.
+    rare_hint_books: Rare Books of Hints held.
+    rare_hint_textbooks: Rare Textbooks of Hints held.
+    monthly_shop_books: Count the monthly shop's hint books.
+    rainbow_cleat_books: Count the Rainbow Cleat Exchange's hint books.
+    gold_cleat_books: Count the Gold Cleat Exchange's hint books.
+    silver_cleat_books: Count the Silver Cleat Exchange's hint books.
+    club_point_books: Count the Club Point Exchange's hint books.
+    balances_at: The moment the balances are from. NULL means now.
+    skipped_race_events: '{"champions_meeting": [ids], "league_of_heroes": [ids]}: race events the player
+      is not taking part in. No FK; shape checked by GameStatsSerializer.'
+    display_name: Public beside their gallery posts and comments, and in the supporter list. Blanked
+      by purge_user_pii.
+    show_shared_plans_on_card: 'Has no effect: the profile card lists no shared plans since 2026-12-01.'
+    notifications_off: Keys of the bell kinds this person switched off (notifications.KINDS).
+    notifications_seen_at: When they last opened the bell. NULL = since date_joined.
+    content_creator: Set by staff. Turned off by purge_user_pii.
+    channel_url: Stored as channel_links.clean built it. Public on the profile card only.
+  UserPlannedBanner:
+    plan_id: The plan that owns the row.
+    note: Owner-only free text; 1,000-char cap enforced by the serializer.
+    primary_card: Card id (uma or support, following the row's target) the odds strip is about. Null
+      = the client's default. Not an FK; never checked against the banner.
+    second_card: Card id for two-card odds. Null = off.
+    primary_target: Copies the two-card odds take primary_card to (1..5, serializer-checked) before
+      a free copy goes to second_card. Null = the client's default for the banner type.
+    tickets_to_use: At most this many matching tickets pay for the row. Null = automatic (follows spend_tickets_on_banners).
+    paid_carat_use: Overrides the two paid-pull toggles. Null = follow them. Ignored on step-ups.
+    pulls_already_made: Pulls already made on the live banner; move the 200-pull exchange only. Blanked
+      on a cross-account copy.
+    free_pulls_left: How many of the banner's free pulls the player still has. Null = all of them, 0
+      = none. Blanked to null on a cross-account copy.
+    daily_pulls_to_use: At most this many daily paid pulls on the row. Null = one per day of the banner.
+    count_to: The date the row is estimated for. Null = the banner's end.
+    excluded_from_projection: The row spends nothing and leaves the share totals.
+  UserPlannedPurchase:
+    income_profile_id: NULL = the account's own purchases; set = that stats block's.
+  PullRecord:
+    cards: '[{card (a game id), pulled, exchanged}].'
+    source: hand (typed) or file (umadump gacha history).
+    draws: 'The draws a file record is made of: [[time, count, kind, carats, [cards]]].'
+  UserCampaignNote:
+    income_profile_id: NULL = the account's own notes; set = that stats block's.
+    note: Owner-only free text; 1,000-char cap enforced by the serializer. An empty note is no row.
+  IncomeProfile:
+    reroll_pack: 'Buys the Reroll Pack: rerolls are free from the day it goes on sale (career_periods.py).'
+    hint_books: Books of Hints held.
+    hint_textbooks: Textbooks of Hints held.
+    rare_hint_books: Rare Books of Hints held.
+    rare_hint_textbooks: Rare Textbooks of Hints held.
+    monthly_shop_books: Count the monthly shop's hint books.
+    rainbow_cleat_books: Count the Rainbow Cleat Exchange's hint books.
+    gold_cleat_books: Count the Gold Cleat Exchange's hint books.
+    silver_cleat_books: Count the Silver Cleat Exchange's hint books.
+    club_point_books: Count the Club Point Exchange's hint books.
+    balances_at: The moment the balances are from. NULL means now.
+  ChampionsMeetingRank:
+    finals_league: All three finals_ columns or none (cm_rank_finish_whole_or_blank).
+  BannerTimeline:
+    offset_reference_point: start or end of the reference banner.
+    offset_own_point: start or end of this banner.
+  GameGacha:
+    starts_at: 'NULL: there from launch.'
+    ends_at: 'NULL: no end.'
+  HintBookStock:
+    global_start_at: NULL until Global's own game files date it; the site predicts it from jp_start_at.
+  Uma:
+    rarity: The star half of the intrinsic selector gate, read through the Uma.is_three_star property.
+  SupportCard:
+    rarity: Imported; otherwise read off the first digit of game_id on save.
+  PvpGuide:
+    version: Bumped by every revision (pvp_guide_revisions.record()); the guide page is cached by it.
+  PvpSkillRecommendation:
+    skill_id: 'limit_choices_to: shown_q.'
+  PvpTeam:
+    champions_meeting_id: Exactly one of this and league_of_heroes_id (exactly_one_pvp_team_event).
+    name: Private to the owner.
+    is_focus: The team drawer's pin; at most one per user (one_focus_pvp_team_per_user, partial unique).
+    notes: '[{text, color}], max 10 notes of 1000 chars, serializer-checked. Private.'
+  PvpTeamMember:
+    uma_id: Two outfits of one character may not share a team (checked by pvp_teams.py).
+    trained_uma_id: The linked veteran, never a copy.
+  PvpTeamCard:
+    slot: Slot 6 is the borrowed card.
+    support_card_id: No card twice in a deck except a placeholder (pvp_teams.check_deck).
+  PvpTeamParent:
+    position: 1 and 2 the parents, 11 and 12 parent 1's own two, 21 and 22 parent 2's.
+    trained_uma_id: The player's veteran, never a copy.
+    sparks: Typed spark ids; empty on a linked veteran (parents.py).
+  PvpRun:
+    champions_meeting_id: Exactly one of the two events.
+    day: Set for a day, NULL for the final.
+    finals_group: The final only.
+    finals_league: Blank is not said. A CM final only.
+    round_two_group: Blank is not said. A CM final only.
+    missed_finals: Did not qualify; a CM final only, with no group or placement (pvp_run_missed_finals_has_no_result).
+    placement: 'The final only. CM: 1..3. LoH: 1..1,000,000.'
+    team_id: The team an unraced ticket still follows.
+  PvpRunRunner:
+    uma_id: A copy of the lineup, never a team pointer.
+    trained_uma_id: The linked veteran that ran.
+  PvpRunRace:
+    winner: The winning runner position; NULL = lost. No row = not raced.
+    lost_to_uma_id: Who beat you; only on a loss (pvp_run_lost_to_only_on_loss).
+    lost_to_style: Only on a loss.
+  TrainedUma:
+    uma_id: One outfit.
+    apt_turf: 1..8 = G..S; the same for the other nine apt_ columns.
+    rank_grade: The game grade number (1 G .. 18 SS+, 19 UG ..); import only.
+    running_style: 1 front, 2 pace, 3 late, 4 end.
+    import_key: The game trained_chara_id; set exactly for an import. Unique per user among rows not
+      missing_from_import.
+    game_data: The raw game object, other players stripped. NULL for a hand entry.
+    memo: The player's own game note; shown only to them.
+    note: The site's own note, typed by the player; an import never touches it.
+    trained_at: The game create_time; the list orders by it, else created_at.
+  OwnedUma:
+    stars: 1..5
+    talent_level: 1..5
+    source: Where the values last came from.
+  OwnedSupportCard:
+    limit_break: 0..4
+  CalculationConstants:
+    step_up_max_rounds: Read by nothing today.
+  PatreonSupporter:
+    display_name: The public list uses the linked account's display_name.

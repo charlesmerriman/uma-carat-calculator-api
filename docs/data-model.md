@@ -3,10 +3,11 @@
 Entity-relationship overview for the `calculatorapi` app. All models live in `calculatorapi/models/`, one file per entity or family.
 
 For the complete diagram, paste [database-schema.dbml](database-schema.dbml) into
-[dbdiagram.io](https://dbdiagram.io). The DBML snapshot covers every application model, the
-automatic join tables and the framework tables; its header names the migration it was last
-checked against. It uses PostgreSQL types and documents Django defaults, deletion behavior,
-and partial unique indexes in notes. Update the snapshot when models change; the Mermaid
+[dbdiagram.io](https://dbdiagram.io). It covers every application model, the automatic join
+tables and the framework tables, in PostgreSQL types, with Django defaults, deletion behavior and
+partial unique indexes in notes. `python manage.py write_schema_diagram` writes it from the models:
+run that after any model change and commit the file, or `tests/test_schema_diagram.py` fails. What a
+model can't say goes in `calculatorapi/data/schema_notes.yaml`, never in the file itself. The Mermaid
 diagram below is a selected overview.
 
 ---
