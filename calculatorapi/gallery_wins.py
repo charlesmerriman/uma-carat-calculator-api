@@ -20,6 +20,8 @@ races, and each has the ones she won. One race, one row (PvpRunRace):
 So a ticket won, lost, won and left there is 2 wins of 3. `winner` is the one
 fact read, as in every other win rate on the site: the Finals placement isn't.
 Sent as numbers, never a percentage: "100%" of one race would mislead.
+A stand-in (Uma.is_placeholder) has no wins on show, a Finals' included: a team
+may hold her twice, and a post names its winner by uma. The races still count.
 
 NOTHING IS EVER SHOWN BUT BY ITS PLAYER'S CHOICE. CM Runs are private
 (models/pvp_run.py), so the split is:
@@ -77,6 +79,7 @@ from calculatorapi.models import (
     GalleryPostKind,
     PvpRun,
     PvpRunStage,
+    Uma,
 )
 
 
@@ -97,8 +100,8 @@ class FinalsWin:
     uma_id: int
     # "", "A" or "B", as logged. "" is a win in a group they didn't name.
     group: str
-    # {(uma id, style)} of the team that raced.
-    lineup: frozenset
+    # lineup_of's key for the team that raced.
+    lineup: tuple
 
 
 def finals_win(user, meeting_id):
@@ -121,21 +124,27 @@ def finals_win(user, meeting_id):
     race = run.races.first()
     if race is None or race.winner is None:
         return None
-    runners = {runner.position: runner for runner in run.runners.all()}
+    runners = {runner.position: runner for runner in run.runners.select_related("uma")}
     # The winning spot always has a runner when it is saved; it can lose her
     # later, when an uma leaves the catalogue.
-    if race.winner not in runners:
+    if race.winner not in runners or runners[race.winner].uma.is_placeholder:
         return None
     return FinalsWin(
         uma_id=runners[race.winner].uma_id,
         group=run.finals_group,
-        lineup=frozenset((runner.uma_id, runner.style) for runner in runners.values()),
+        lineup=_lineup_key((runner.uma_id, runner.style) for runner in runners.values()),
     )
 
 
+def _lineup_key(pairs):
+    """(uma id, style) pairs in one fixed order. Not a set: a stand-in may be on
+    a team twice in one style."""
+    return tuple(sorted(pairs))
+
+
 def lineup_of(snapshot):
-    """{(uma id, style)} of a post's frozen team."""
-    return frozenset((member["uma"], member["style"]) for member in snapshot)
+    """The (uma id, style) pairs of a post's frozen team, for same_lineup."""
+    return _lineup_key((member["uma"], member["style"]) for member in snapshot)
 
 
 def same_lineup(snapshot, lineup):
@@ -151,9 +160,9 @@ def run_record(user, meeting_id, snapshot):
 
         {"races": 20, "umas": [{"uma": 41, "wins": 12}, ...]}
 
-    in the team's order. A list and not {uma: wins}: JSON turns number keys
-    into text, and the stored copy would never equal a fresh one. Call it
-    while holding the post's lock (module docstring, "LOCKS").
+    in the team's order, a stand-in left out. A list and not {uma: wins}: JSON
+    turns number keys into text, and the stored copy would never equal a fresh
+    one. Call it while holding the post's lock (module docstring, "LOCKS").
     """
     if meeting_id is None:
         return None
@@ -163,7 +172,7 @@ def run_record(user, meeting_id, snapshot):
         # Spots differ between tickets, so a winning spot is read through the
         # runners of its own ticket.
         runners = {runner.position: runner for runner in run.runners.all()}
-        if not same_lineup(snapshot, frozenset((runner.uma_id, runner.style) for runner in runners.values())):
+        if not same_lineup(snapshot, _lineup_key((runner.uma_id, runner.style) for runner in runners.values())):
             continue
         for race in run.races.all():
             races += 1
@@ -171,7 +180,11 @@ def run_record(user, meeting_id, snapshot):
                 wins[runners[race.winner].uma_id] += 1
     if not races:
         return None
-    return {"races": races, "umas": [{"uma": member["uma"], "wins": wins[member["uma"]]} for member in snapshot]}
+    team = [member["uma"] for member in snapshot]
+    stand_ins = set(Uma.objects.filter(id__in=team, is_placeholder=True).values_list("id", flat=True))
+    return {"races": races, "umas": [
+        {"uma": uma, "wins": wins[uma]} for uma in team if uma not in stand_ins
+    ]}
 
 
 def finals_begun(meeting_id):

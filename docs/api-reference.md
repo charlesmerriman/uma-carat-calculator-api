@@ -265,7 +265,7 @@ reflecting the write.
   stored; the first becomes the picture. `[]` clears them. `400` for an unknown
   id, a uma with no image, a repeated id, or a list longer than seven.
   **Pickable:** an id being *added* must be one `GET /umas` offers
-  (`Uma.pickable()`: pictured, and not the `(All)` placeholder); `400` "That
+  (`Uma.pickable()`: pictured, and no placeholder); `400` "That
   one can't be picked." otherwise. A costume variant (`is_variant`) may be
   added only while `oshi_variants` is true: `400` "Costume variants are a
   Patreon supporter perk." A held id that a rule would now refuse may still be
@@ -836,7 +836,7 @@ The rank tables and the site's other small public lists. All are public and read
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus the YouTube channel's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
-| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
+| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder and the stand-in uma), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
 
 All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object of `pages`, `faq` and `latest_video`; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters`, `/site-content` and `/leagueofheroes` have no retrieve action.
 
@@ -1654,6 +1654,10 @@ An uma's `trained_icon` (`Uma.trained_icon`, notes/team-trials-plan-2.md PR 3) i
 own portrait already inside its gold (or silver) horseshoe frame, or `null` until linked. Only
 the Team Trials page draws it, in place of its drawn ring, so this is the one route that sends it.
 
+`placeholder_umas` holds the stand-ins a team slot may hold ("NPC uma", `Uma.is_placeholder`),
+`[]` until the row exists: an uma's fields with `placeholder: true`, and null `game_id`,
+`character_id` and aptitudes and no skills. They are never in `umas`.
+
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",
             "portrait_layers": "object | null", "trained_icon": "url | null", "title": "string",
@@ -1810,7 +1814,8 @@ each style's of every post too; a card's of every full deck (`decks`), `borrowed
 own decks. The counting is `views/rankings.count_teams`, shared with the PvP tab, and the shares
 `rankings_shares.team_shares`. Only a team of three counts, and of its decks only those with six
 cards, never a debuffer's (her uma and style still count). A card counts once per deck, the
-borrowed card (slot 6) included and counted apart; placeholder cards never count. Most first,
+borrowed card (slot 6) included and counted apart; placeholder cards never count, nor does a
+stand-in uma or her deck (the team still does). Most first,
 ties by id. `trios` is the top ten exact three-uma teams (sorted ids,
 any styles).
 
@@ -2013,7 +2018,8 @@ veteran from the game (`parents.py`). A parent edit moves no CM Runs ticket.
 `kind` is `cm` or `loh`. `style` is `runaway` / `front` / `pace` / `late` / `end`. A draft
 may leave positions and slots empty (no entry). **`400 {"error": "<one sentence>"}`**,
 written for the player, for: an unknown event, more than 3 umas or 6 cards, two members in
-one position or two cards in one slot, the same uma twice, **two outfits of one character**,
+one position or two cards in one slot, the same uma twice (a stand-in from
+`placeholder_umas` may repeat, and takes no `parents`), **two outfits of one character**,
 a casual outfit or an NPC, the same card twice in one deck (borrow slot included; a
 placeholder card may repeat), an unknown uma or card, more than 10
 notes, a note over 1000 characters or an unknown colour (`yellow` / `pink` / `blue` /
@@ -2073,7 +2079,7 @@ LoH days 1..6 with tickets 1..5, plus the Top 96 (`PVP_RUN_DAYS` / `PVP_RUN_TICK
 ticket can be saved for later, so its `day` only groups the 30 tickets. An
 unknown kind, event, day or ticket is **`404`**. **`400 {"error": "<one
 sentence>"}`** for: more than 3 runners or two in one spot, the team rules on the lineup
-(the same uma twice, two outfits of one character, an unknown uma; shared through
+(the same uma twice unless a stand-in, two outfits of one character, an unknown uma; shared through
 `pvp_teams.check_lineup`), more than 5 races (1 in a final) or the same race twice, a
 winner in a spot with no runner, a league, group or placement on a day's ticket, a league or
 group on a League of Heroes, a placement

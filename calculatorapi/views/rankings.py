@@ -82,7 +82,7 @@ from calculatorapi.analytics.team_trials_sitewide import match_tally, training_t
 from calculatorapi.models import (
     PUBLISHED_VISIBILITIES, PVP_DECK_SIZE, PVP_TEAM_SIZE, BannerStepUp, BannerTimeline, PvpDeckSlot, PvpGuide,
     PvpRunRace, PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember, PvpUmaRecommendation, Scenario, SupportCard,
-    UserPlannedPurchase,
+    Uma, UserPlannedPurchase,
 )
 from calculatorapi.predictions import build_effective_date_maps
 from calculatorapi.views.gallery import GalleryThrottle, use_scope
@@ -193,7 +193,9 @@ def _add_cards(guides):
 
 def _add_umas(guides):
     umas = (
-        PvpUmaRecommendation.objects.filter(guide__visibility__in=PUBLISHED_VISIBILITIES)
+        PvpUmaRecommendation.objects.filter(
+            guide__visibility__in=PUBLISHED_VISIBILITIES, uma__is_placeholder=False,
+        )
         .order_by("guide_id", "order", "id")
         .values_list("guide_id", "style", "uma_id", "stars")
     )
@@ -237,6 +239,8 @@ def count_teams(teams):
         apart in `borrows`;
       - placeholder cards ("your best SSR Speed card") never: they are no
         card to pull, though one still fills its slot;
+      - a stand-in uma ("NPC uma") never, nor her deck: she is nobody players
+        build. The team still counts, for the umas beside her;
       - only a team of three, and of its decks only the full ones: half-built
         teams pulled every share down (owner, 2026-10-30). A posted team is
         complete but for a debuffer's deck;
@@ -246,13 +250,17 @@ def count_teams(teams):
         as before.
 
     `teams` is every team counted (an uma's share is out of it), `decks`
-    every full deck in them (a card's share). Ties go to the lower id. One
-    query.
+    every full deck in them (a card's share). Ties go to the lower id. Two
+    queries.
 
     `trios`: the exact three-uma teams built most, any styles, as sorted id
     triples, the top TOP_TRIOS (the redesign's "Trios players build most").
     """
-    teams = [team for team in teams if len(team) == PVP_TEAM_SIZE]
+    stand_ins = set(Uma.objects.filter(is_placeholder=True).values_list("id", flat=True))
+    teams = [
+        [member for member in team if member["uma"] not in stand_ins]
+        for team in teams if len(team) == PVP_TEAM_SIZE
+    ]
     card_ids = {card["support_card"] for team in teams for member in team for card in member["cards"]}
     placeholders = set(
         SupportCard.objects.filter(id__in=card_ids, is_placeholder=True).values_list("id", flat=True)
@@ -467,7 +475,9 @@ def run_results(event):
     # (run, spot) -> the row its runner counts in, for the places below.
     spots = {}
     for run_id, user_id, position, uma_id, style in (
-        PvpRunRunner.objects.filter(**base).values_list("run_id", "run__user_id", "position", "uma_id", "style")
+        # A stand-in ("NPC uma") is nobody to rank; her places drop with her row.
+        PvpRunRunner.objects.filter(uma__is_placeholder=False, **base)
+        .values_list("run_id", "run__user_id", "position", "uma_id", "style")
     ):
         if not races[run_id]:
             continue

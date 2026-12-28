@@ -134,8 +134,8 @@ def replace_team(team, *, members, notes=None):
 
 def _kept_parents(team, members):
     """{uma id: [PvpTeamParent]} the team holds for the members sent without a
-    `parents` key. By uma, not by place: a team never holds one twice, and an
-    old tab may have moved her. No query when every member names its parents.
+    `parents` key. By uma, not by place: a team holds none twice but a stand-in,
+    who has no parents, and an old tab may have moved her. No query when every member names its parents.
     """
     silent = {member["uma"] for member in members if "parents" not in member}
     if not silent:
@@ -206,17 +206,21 @@ def team_lineup(team):
     return sorted(_lineup_entry(member) for member in team.members.all())
 
 
-def check_lineup(uma_ids):
+def check_lineup(uma_ids, *, placeholders=False):
     """{id: Uma} for a lineup's umas, or TeamRefused for one the game refuses:
     an uma not on the site, the same uma twice, a casual outfit or an NPC, or
     two outfits of one character.
 
     Shared with pvp_runs.py, so a logged ticket's lineup obeys the same rules
-    as the team it was copied from.
+    as the team it was copied from. Those two pass `placeholders=True`: a
+    stand-in (Uma.is_placeholder) is no one uma, so she may fill any number of
+    spots. Team Trials, which scores and trains its umas, refuses her.
     """
     umas = Uma.objects.in_bulk(uma_ids)
     if len(umas) != len(set(uma_ids)):
         raise TeamRefused("One of those umas isn't on the site any more.")
+    if placeholders:
+        uma_ids = [uma_id for uma_id in uma_ids if not umas[uma_id].is_placeholder]
     if len(set(uma_ids)) != len(uma_ids):
         raise TeamRefused("A team can't have the same uma twice.")
     # The pickers offer trainees only (Uma.trainees); this is the same rule for
@@ -302,7 +306,7 @@ def _write_members(team, members, kept_parents=None):
     saved, for this same uma, so they are written back unasked: an old tab
     could do nothing about a refusal.
     """
-    umas = check_lineup([member["uma"] for member in members])
+    umas = check_lineup([member["uma"] for member in members], placeholders=True)
     veterans = trained_umas.check_links(team.user, members)
     check_cards_on_site(card["support_card"] for member in members for card in member["cards"])
     parent_veterans = parent_rules.check_families(

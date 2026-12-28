@@ -314,6 +314,21 @@ repeats and blank lines are dropped when you save. For a long list at once, use 
 Sheet has a **Character nicknames** table under Characters, and a script can add records for
 characters who have none yet.
 
+### The stand-in uma
+
+The "NPC uma" a player can put in a team slot when any filler will do. She is one row in
+**Umas**, made once:
+
+1. **Add uma**, and type the **Name** as players should read it: `NPC uma`, with no brackets
+   (brackets mean an outfit).
+2. Upload her **Image**. She isn't offered until she has one. A see-through PNG is fine until
+   she has art.
+3. Tick **Placeholder**, leave **Game id** and everything else blank, and save.
+
+She then shows in the uma picker of **My team** and nowhere else. To swap her picture later,
+upload a new **Image** on the same row; never delete the row, or she leaves every team that
+has her.
+
 ### A card's purpose
 
 Every uma and support card has a **Purpose** box, under **Shown to players**.
