@@ -45,7 +45,13 @@ class UserStepUpSelectionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = UserStepUpSelection
-        fields = ("id", "user", "banner_step_up", "uma", "support", "slot", "is_target")
+        # `later_pick` past the step-up's `banner_count` is accepted on purpose:
+        # an editor correcting a count must not 400 a whole plan. The client
+        # ignores it (UserStepUpSelection's docstring).
+        fields = (
+            "id", "user", "banner_step_up", "uma", "support", "slot", "is_target",
+            "later_pick",
+        )
         read_only_fields = ("user",)
 
     def validate_slot(self, value):
@@ -78,6 +84,12 @@ class UserStepUpSelectionSerializer(serializers.ModelSerializer):
         if step_up is None:
             return attrs
 
+        # A scout has nothing to pick. Checked with the stored pairs in mind, as
+        # the cutoff is: an editor who corrects a banner's kind must not 400
+        # every save of the people who had picked cards on it.
+        if step_up.is_scout and not self._was_stored(step_up, uma, support):
+            raise serializers.ValidationError("A scout has no cards to pick.")
+
         # The pool is fixed by the step-up's card_type, so a mismatch is a
         # client bug rather than data drift -- reject it outright.
         if step_up.card_type == "uma" and support:
@@ -91,6 +103,12 @@ class UserStepUpSelectionSerializer(serializers.ModelSerializer):
 
         self._validate_eligibility(step_up, uma, support)
         return attrs
+
+    def _was_stored(self, step_up, uma, support):
+        """Did this user already have this card saved on this step-up?"""
+        stored_pairs = self.context.get("stored_pairs")
+        pair = (step_up.id, "uma" if uma else "support", (uma or support).id)
+        return stored_pairs is not None and pair in stored_pairs
 
     def _validate_eligibility(self, step_up, uma, support):
         """Reject a pick this step-up cannot actually grant.
@@ -123,16 +141,14 @@ class UserStepUpSelectionSerializer(serializers.ModelSerializer):
         dropping someone's pick because shared data moved is worse than showing
         a flag.
         """
-        card = uma or support
-        kind = "uma" if uma else "support"
-        stored_pairs = self.context.get("stored_pairs")
-        if stored_pairs is not None and (step_up.id, kind, card.id) in stored_pairs:
+        if self._was_stored(step_up, uma, support):
             return
+        card = uma or support
 
         # No early return on a null cutoff: that only makes the TEMPORAL gate
         # unrestricted. A time-limited or non-★3 uma is refused by every
         # step-up there is, cutoff or no cutoff.
-        cutoff = step_up.anniversary_event.jp_cutoff_date
+        cutoff = step_up.jp_cutoff_date
         first_jp = None
         if cutoff is not None:
             uma_dates, support_dates = self._first_jp_dates()

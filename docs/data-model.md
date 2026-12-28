@@ -220,7 +220,8 @@ erDiagram
     BannerStepUp {
         int id PK
         int banner_timeline_id FK
-        int anniversary_event_id FK
+        int anniversary_event_id FK "null on a scout sold alone"
+        string kind "step_up | scout"
         string name
         string card_type "uma | support"
         int banner_count
@@ -371,7 +372,7 @@ erDiagram
     UserPlannedBanner }o--o| BannerSupport : "banner_support"
     UserPlannedBanner }o--o| BannerStepUp : "banner_step_up"
     BannerStepUp }o--|| BannerTimeline : "banner_timeline"
-    BannerStepUp }o--|| AnniversaryEvent : "anniversary_event"
+    BannerStepUp }o--o| AnniversaryEvent : "anniversary_event"
 
     StoryEvent }o--o| BannerTimeline : "banner_timeline"
     StoryEventCard }o--|| StoryEvent : "story_event"
@@ -638,7 +639,7 @@ An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the acti
 | The income toggles | same row as the balances | income side |
 | `UserPlannedPurchase` | the same stats block as the balances (`income_profile`, nullable) | money the person spends; it feeds income, so it follows the income it feeds |
 | `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
-| `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its pick only dates a step-up row's reserved copies) |
+| `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its step 5 picks say which card each climb's certain copy is of, and the first one dates a step-up row's reserved copies) |
 
 So the same plan projected for two people gives two different answers, which is the point.
 Worked example: Alice (80,000 carats, top ranks) and Bob (12,000 carats, middling ranks)
@@ -932,7 +933,20 @@ has to be expressible in SQL and enumerating the legal combinations is what Djan
 This is the discriminated union that the frontend mirrors — narrowed with
 `plannedBannerTarget()`, never by checking which FK happens to be set.
 
-### `BannerStepUp` — a campaign's Select Step-Up ladder
+### `BannerStepUp` — the paid banners: Select Step-Ups and guaranteed scouts
+
+`kind` says which. A **scout** is one 10-pull with a guaranteed ★3 or SSR for a flat
+`CalculationConstants.paid_scout_cost`, each sold once: one row per batch and pool, with
+`banner_count` scouts and their distances or teams in `groups`. It shares the step-up's dates,
+pool and paid-only rule, which is why it shares the table, and has none of the rest: no ladder,
+no odds, no picks (`UserStepUpSelection` refuses it), and no campaign when it is sold alone.
+`max_steps` is `banner_count` there. `step_up_needs_a_campaign` keeps `anniversary_event`
+required on a step-up, where it supplies the picks' cutoff.
+
+`is_shown` off takes a banner of either kind out of everything a player can choose from
+(`banner_step_up_data`, the Timeline, Rankings). Planned rows keep working: a signed-in row
+nests its own banner, and ids are looked up in `banner_step_up_hidden_data`. PATCH accepts a
+hidden banner for the same reason. The rest of this section is a step-up.
 
 A Select Step-Up is not a banner you pull on; it is a five-step cost ladder bought with
 paid carats, where the fifth step of each round hands over a card the player chooses from
@@ -966,13 +980,32 @@ Hanging it off `UserPlannedBanner` would have forced a writable nested serialize
 because a newly staged planner row has no id until the same request creates it — the
 client could not have referenced it.
 
-Three constraints:
+Five constraints:
 
 | Constraint | What it says |
 |---|---|
 | `exactly_one_selection_card` | one of `uma` / `support`. **Exactly** one, unlike `UserPlannedPurchase.at_most_one_selector_target` — an empty slot is an absent row, so a row with no card means nothing |
 | `unique_step_up_selection_slot` | one card per `(user, banner_step_up, slot)` |
-| `one_step_up_target_per_banner` | partial unique index on `is_target=True` — at most one step 5 pick per banner |
+| `one_step_up_target_per_banner` | partial unique index on `is_target=True` — at most one first-climb step 5 pick per banner |
+| `step_up_later_pick_is_a_climb` | `later_pick` is null, 2 or 3 |
+| `one_step_up_pick_per_later_climb` | partial unique index — one card per `(user, banner_step_up, later_pick)` |
+
+**A step-up sold more than once has a step 5 pick per climb** (`0231`). A campaign sells the
+same ladder up to three times (`banner_count`). `is_target` is the first climb's pick and
+`later_pick` (2 or 3) a later climb's. A climb with no pick of its own repeats the one
+before it, so one column holds every case of three:
+
+| Climbs 1, 2, 3 | Stored |
+|---|---|
+| A, A, A | A is the target |
+| A, B, B | A is the target, B has 2 |
+| A, A, B | A is the target, B has 3 |
+| A, B, A | A is the target and has 3, B has 2 |
+| A, B, C | A is the target, B has 2, C has 3 |
+
+A `later_pick` past `banner_count` is stored and served, never refused, and the web ignores
+it: an editor correcting a count must not `400` a whole plan. Only the admin form
+(`clean()`) objects. The ten cards themselves are one set for every climb.
 
 The card FKs **CASCADE**, not `SET_NULL`. A nulled FK would leave a row the first
 constraint forbids, and nothing is lost: the UI renders slots 1–10 and derives the empty
@@ -988,7 +1021,7 @@ cannot work here because selections are replaced wholesale with **id-less** rows
 every row is a create. `_stored_selection_pairs` snapshots the prior set before the
 reconcile instead.
 
-The projection reads one thing from it: the step 5 pick is the card a row's reserved copies
+The projection reads one thing from it: the first climb's step 5 pick is the card a row's reserved copies
 are of, so its JP date decides which selectors can pay for them (`stepUpReservedCards` in
 `useBannerResources.ts`). See `frontend/docs/resource-projection-logic.md`.
 
@@ -1242,7 +1275,7 @@ erDiagram
     (form and admin autocomplete), `clean()`, and the prefetch filter in
     `pvp_guides.guide_queryset`, so a skill that loses its name later stays stored but
     unshown. A reader without early access is sent only the skills on global
-    (`pvp_guide_editing.sees_skills_preview`).
+    (`pvp_guide_editing.sees_jp_only_skills`).
   - `PvpStyleNote`: one markdown block per style, unique `(guide, style)`.
   - `PvpDeck` → `PvpDeckSlot`: slot 1..6, `is_borrow`, `order` 0 = the card and 1+ =
     alternatives for the same slot, unique `(deck, slot, order)`; `support_card` is
@@ -1359,7 +1392,7 @@ What is compared and how it reads is `pvp_guide_changes.py`.
   `PATCH /pvp-guides/<id>/changelog/<entry_id>` (`pvp_guide_changelog.edit_entry`, `api-reference.md`). When a sitting is worked out again, a rewording is dropped if its
   line's facts changed, a deletion stays, and an edit whose line is gone goes.
 - **A deleted roll-up is stored on the lines under it**, never on its own `many:` key: a reader
-  without the skills preview may see too few of them for a roll-up, and would be shown the single
+  without early access may see too few of them for a roll-up, and would be shown the single
   lines. Its rewording does stay on the `many:` key, so such a reader gets the automatic single lines.
 - **It never costs a save**: `note` runs in its own savepoint and a failure is logged.
 - **Only `public_entries` goes out with a guide**, in the cached body. Held and internal entries
@@ -2654,7 +2687,7 @@ holds no copy). **`on_global_q()`** (`Skill.objects.on_global()` / `.not_on_glob
 `Skill.is_on_global`) is what counts as in the game on global: on global; or announced and not
 evolved. The team builder's catalogue, a skill's "other versions", the track greens and the
 course map read it, and so does a guide for a reader without early access
-(`pvp_guide_editing.sees_skills_preview`), who sees no other skills there. The admin filter
+(`pvp_guide_editing.sees_jp_only_skills`), who sees no other skills there. The admin filter
 titled "shown to players" is this second rule.
 
 **Announced skills count (2026-10-16).** The global client ships the official English

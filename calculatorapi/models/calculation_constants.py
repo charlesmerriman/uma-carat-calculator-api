@@ -377,6 +377,12 @@ class CalculationConstants(models.Model):
             "lookup table's extent rather than a game rule."
         ),
     )
+    # Database default: the version still running during the deploy, or after a
+    # rollback, never names this column.
+    paid_scout_cost = models.IntegerField(
+        default=1500, db_default=1500, validators=[MinValueValidator(0)],
+        help_text="Paid carats for one guaranteed scout (a 10-pull with a guaranteed ★3 or SSR).",
+    )
 
     # ── Rate-up rates ────────────────────────────────────────────────────────
     # One rate-up card's per-pull chance on an ordinary uma or support banner.

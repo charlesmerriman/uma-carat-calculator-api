@@ -309,12 +309,13 @@ def _plan_fields(post, full, known):
     for the range: every gallery test forbids a "name" key."""
     snapshot = post.plan_snapshot or {}
     rows = plan_gallery.rows_for_display(snapshot, known["plan"])
-    row_count, pulls, steps = plan_gallery.summary(rows)
+    row_count, pulls, steps, scouts = plan_gallery.summary(rows, known["plan"])
     fields = {
         "plan": {
             "row_count": row_count,
             "pull_count": pulls,
             "step_count": steps,
+            "scout_count": scouts,
             "lead": plan_gallery.lead_rows(snapshot, known["plan"]),
             "has_notes": any(row.get("note") for row in rows) or "campaign_notes" in snapshot,
             "has_income": "income" in snapshot,
@@ -547,7 +548,7 @@ def gallery_post_detail(request, public_id):
     payload = post_payload(post, request.user)
     if post.is_guide:
         # The guide itself, in the reader's own shape, drawn for this reader
-        # (JP-only skills and skill text follow sees_skills_preview).
+        # (JP-only skills follow sees_jp_only_skills).
         payload["guide"] = guide_gallery.render_post(post, request)
     return Response(payload)
 

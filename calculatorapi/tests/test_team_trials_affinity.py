@@ -8,8 +8,6 @@ The sum itself is the web's (utils/affinity.ts) and is tested there.
 """
 
 import sqlite3
-import tempfile
-from pathlib import Path
 from unittest import mock
 
 from calculatorapi import team_trials_rules
@@ -148,7 +146,7 @@ class AffinityFileTests(CalculatorTestCase):
         self.assertTrue(all(len(group["members"]) >= 2 for group in self.payload["relations"]))
 
     def test_a_file_missing_a_list_is_refused(self):
-        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        folder = self.scratch_folder()
         (folder / team_trials_rules.AFFINITY_FILE).write_text('{"relations": [{"type": 1}]}', encoding="utf-8")
         team_trials_rules.affinity.cache_clear()
         with mock.patch.object(team_trials_rules, "SNAPSHOT_DIR", folder):

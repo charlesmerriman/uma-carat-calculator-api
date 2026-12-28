@@ -6,7 +6,6 @@ share_notes, and nothing about the owner ever.
 """
 
 import io
-import os
 import re
 
 from unittest import mock

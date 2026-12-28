@@ -115,6 +115,15 @@ def make_step_up_banner(event=None, timeline=None, name='Test Step-Up',
     )
 
 
+def make_paid_scout(name='Test Scout', card_type='support', banner_count=4, timeline=None, **fields):
+    """Create a guaranteed scout. Unlike a step-up it has no campaign unless
+    `anniversary_event` names one."""
+    return BannerStepUp.objects.create(
+        kind='scout', name=name, card_type=card_type, banner_count=banner_count,
+        banner_timeline=timeline or make_timeline(name=f'{name} Window'), **fields,
+    )
+
+
 def make_champions_meeting(name='Test CM', cm_number=1, jp_start_date=None,
                            jp_end_date=None, global_start_date=None,
                            global_end_date=None, schedule_offset_days=0):

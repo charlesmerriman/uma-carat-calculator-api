@@ -763,32 +763,34 @@ class HintBookStockAdmin(ModelAdmin):
 
 @admin.register(BannerStepUp)
 class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
-    """A Select Step-Up banner, sold during a campaign for paid carats only.
+    """A banner that takes paid carats only: a Select Step-Up or a guaranteed scout.
 
-    Unlike its uma/support peers there is no card inline: the player picks their
-    own 10 cards from the back catalogue, bounded by the campaign's JP cutoff,
-    so there is nothing to list here.
+    Unlike its uma/support peers there is no card inline. On a step-up the
+    player picks their own 10 cards from the back catalogue, bounded by the
+    campaign's JP cutoff, and on a scout they pick nothing.
     """
 
-    list_display = ("name", "anniversary_event", "card_type", "banner_count",
+    list_display = ("name", "kind", "is_shown", "anniversary_event", "card_type", "banner_count",
                     "max_steps", "banner_timeline")
-    list_filter = ("card_type", "anniversary_event")
+    # Hiding one is a tick in the list, so a batch can be switched off together.
+    list_editable = ("is_shown",)
+    list_filter = ("kind", "is_shown", "card_type", "anniversary_event")
     list_select_related = ("anniversary_event", "banner_timeline")
     search_fields = ("name",)
     ordering = ("anniversary_event", "order")
     autocomplete_fields = ("banner_timeline",)
     readonly_fields = ("image_preview",)
     fieldsets = (
-        (None, {"fields": ("name", "anniversary_event", "banner_timeline", "order")}),
-        ("Ladder", {
+        (None, {"fields": ("kind", "name", "is_shown", "anniversary_event", "banner_timeline", "order")}),
+        ("What it sells", {
             "description": (
-                "Card type picks which pool this draws from and how its odds are "
-                "labelled. Banner count is how many of this type the campaign "
-                "sells — the ceiling on steps is five times that. The step COSTS "
-                "are shared across every step-up and live in Calculation "
-                "constants, not here."
+                "Card type picks which pool this draws from. Banner count is how "
+                "many of this type are sold: a step-up can be climbed that many "
+                "times, five steps each, and a scout batch is one row with a "
+                "count of all its scouts. The step costs and the price of a scout "
+                "are shared and live in Calculation constants, not here."
             ),
-            "fields": ("card_type", "banner_count"),
+            "fields": ("card_type", "banner_count", "groups"),
         }),
         ("Artwork", {"fields": ("image", "image_preview")}),
         ("Notes", {"fields": ("admin_comments",)}),
@@ -804,13 +806,13 @@ class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         The model's clean() is the real guard; this keeps an editor from having
         to hunt through ~200 timelines to find one of the three that are valid.
         Falls back to the full list while adding, when there is no campaign to
-        filter by yet.
+        filter by yet, and on a scout sold without one.
         """
         if db_field.name == "banner_timeline":
             step_up_id = request.resolver_match.kwargs.get("object_id")
             if step_up_id:
                 step_up = BannerStepUp.objects.filter(pk=step_up_id).first()
-                if step_up:
+                if step_up and step_up.anniversary_event_id:
                     kwargs["queryset"] = BannerTimeline.objects.filter(
                         anniversary_links__anniversary_event=step_up.anniversary_event_id
                     ).distinct()
@@ -2246,8 +2248,8 @@ class UserStepUpSelectionAdmin(ModelAdmin):
     """Read-mostly: users own these, and the app writes them through
     /calculator-data. Here so support can see what someone actually picked."""
 
-    list_display = ("user", "banner_step_up", "slot", "selected_card", "is_target")
-    list_filter = ("is_target", "banner_step_up__card_type", "banner_step_up")
+    list_display = ("user", "banner_step_up", "slot", "selected_card", "is_target", "later_pick")
+    list_filter = ("is_target", "later_pick", "banner_step_up__card_type", "banner_step_up")
     list_select_related = ("user", "banner_step_up", "uma", "support")
     search_fields = ("user__username", "uma__name", "support__name")
 
@@ -2354,13 +2356,14 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "rare_hint_textbooks_per_uma",
             ),
         }),
-        ("Step-up banners", {
+        ("Paid banners", {
             "description": (
                 "The Select Step-Up cost ladder. The five step costs repeat every "
                 "five steps, so they describe a ladder of any length. The target "
                 "rate is DERIVED from the pool size (~3% total rate across 10 "
                 "selected cards), so it is not an independent dial. The maximum "
-                "number of rounds is not used by the site today."
+                "number of rounds is not used by the site today. A guaranteed "
+                "scout costs the same every time."
             ),
             "fields": (
                 "step_up_cost_step_1",
@@ -2371,6 +2374,7 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "step_up_pulls_per_step",
                 "step_up_target_rate",
                 "step_up_max_rounds",
+                "paid_scout_cost",
             ),
         }),
         ("Rate-up rates", {

@@ -543,7 +543,8 @@ class SkillMentionTests(CalculatorTestCase):
         # "Not Yet" is JP only (setUp). Its translation and an old name work too.
         Skill.objects.filter(game_id=900002).update(translated_name="Fan Name")
         SkillAlias.objects.create(skill=Skill.objects.get(game_id=900002), name="Older Name")
-        PvpTeamComp(text="2 Front", note="with [[Not Yet]], [[fan name]], [[Older Name]]").clean_fields(exclude=["guide"])
+        row = PvpTeamComp(text="2 Front", note="with [[Not Yet]], [[fan name]], [[Older Name]]")
+        row.clean_fields(exclude=["guide"])
 
     def test_a_skill_with_only_a_japanese_name_cannot_be_mentioned(self):
         make_skill("", 900003, availability="jp", jp_name="日本語")

@@ -625,7 +625,7 @@ def lines(changes, edits=None, *, preview, names=None):
         {"<key>": {"text": "their wording"}}   or   {"<key>": {"hidden": true}}
     A key is a change's own, or a rolled-up line's ("many:skill:front"). Other
     fields in an edit are ignored. `preview` is whether the reader sees skills
-    only out in Japan (pvp_guide_editing.sees_skills_preview). `names` is a
+    only out in Japan (pvp_guide_editing.sees_jp_only_skills). `names` is a
     Names shared between entries.
     """
     return [line["text"] for line in every_line(changes, edits, preview=preview, names=names) if not line["hidden"]]

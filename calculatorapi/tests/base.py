@@ -1,6 +1,7 @@
 """The base class every test inherits, and the test-only settings shared across modules."""
 
 import tempfile
+from pathlib import Path
 
 from django.core.cache import caches
 from django.test import Client, TestCase, override_settings
@@ -66,6 +67,10 @@ class CalculatorTestCase(TestCase):
             caches[alias].clear()
         return super().run(result)
 
+    def scratch_folder(self):
+        """An empty folder of this test's own, deleted when it ends."""
+        return Path(self.enterContext(tempfile.TemporaryDirectory()))  # pylint: disable=consider-using-with
+
 
 class ScratchMediaMixin:  # pylint: disable=too-few-public-methods
     """Gives the class an empty MEDIA_ROOT of its own (`self.media`), deleted
@@ -78,8 +83,8 @@ class ScratchMediaMixin:  # pylint: disable=too-few-public-methods
     media = None
 
     @classmethod
-    def setUpClass(cls):
-        cls.media = cls.enterClassContext(tempfile.TemporaryDirectory())
+    def setUpClass(cls):  # pylint: disable=invalid-name
+        cls.media = cls.enterClassContext(tempfile.TemporaryDirectory())  # pylint: disable=consider-using-with
         cls.enterClassContext(override_settings(MEDIA_ROOT=cls.media))
         super().setUpClass()
 

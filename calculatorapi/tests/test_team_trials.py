@@ -11,9 +11,7 @@ who may read it.
 
 import datetime
 import sqlite3
-import tempfile
 from importlib import import_module
-from pathlib import Path
 from unittest import mock
 
 from django.apps import apps
@@ -199,7 +197,7 @@ class TeamTrialsRulesFileTests(CalculatorTestCase):
         self.assertEqual((step["name"], step["group"]), ("SS3", 8))
 
     def test_a_file_missing_a_list_is_refused(self):
-        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        folder = self.scratch_folder()
         (folder / team_trials_rules.RULES_FILE).write_text('{"scores": [{"id": 1}]}', encoding="utf-8")
         with mock.patch.object(team_trials_rules, "SNAPSHOT_DIR", folder):
             with self.assertRaisesMessage(ValueError, "bonuses"):

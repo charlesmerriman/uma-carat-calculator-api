@@ -6,7 +6,7 @@ Public and read-only; editors write guides in the admin. `kind` is "cm" or
 
 CACHED since 2026-12-02 (pvp_guide_cache.py, which says why): the body is
 built once per guide version and kept as JSON bytes, two per guide (with and
-without the skills preview). Three things are NOT cached and run on every
+without the JP-only skills). Three things are NOT cached and run on every
 request, in this order: the guide row (one query), who may read it, and the
 comment counts. A miss still costs the fixed number of prefetches (a test
 pins the count). No throttle: editorial content, nothing about a person.
@@ -220,7 +220,7 @@ class _SkillSerializer(serializers.ModelSerializer):
         model = Skill
         fields = (
             # game_id: the skill's Encyclopedia page (/app/skills/<game_id>), which the
-            # hover card links for early access.
+            # hover card links.
             "id", "game_id", "name", "description", "image", "rarity", "unique_of", "is_inherited",
             "version", "tier", "is_evolved", "versions",
             "availability", "uses_translation", "readable", "sources",
@@ -542,17 +542,18 @@ def serialize_guide(guide, request=None, *, comment_counts=True, changelog=()):
     pvp_guide_changelog.public_entries, and nothing else: this body is cached
     and shared. A player's guide has none."""
     # JP-only skills on a guide are early access (pvp_guide_editing
-    # .sees_skills_preview): everyone else gets the guide with global's skills only.
-    preview = pvp_guide_editing.sees_skills_preview(getattr(request, "user", None))
+    # .sees_jp_only_skills): everyone else gets the guide with global's skills
+    # only. A skill that IS sent carries every fact of its card for everyone.
+    jp_only = pvp_guide_editing.sees_jp_only_skills(getattr(request, "user", None))
     skill_rows = sorted(
-        (row for row in guide.skill_recommendations.all() if preview or row.skill.is_on_global),
+        (row for row in guide.skill_recommendations.all() if jp_only or row.skill.is_on_global),
         key=_skill_key,
     )
-    told = pvp_guide_changelog.for_reader(changelog, preview=preview)
+    told = pvp_guide_changelog.for_reader(changelog, preview=jp_only)
     # The changelog's lines are read for mentions with the guide's own texts,
     # so a skill or an uma the guide no longer has still draws as a chip there.
     texts = [*_guide_texts(guide), *(line for entry in told for line in entry["lines"])]
-    mentioned = _mentioned_skills(texts, None if preview else Skill.objects.on_global())
+    mentioned = _mentioned_skills(texts, None if jp_only else Skill.objects.on_global())
     skills = [row.skill for row in skill_rows] + list(mentioned.values())
     skill_ids = [skill.id for skill in skills]
     context = {
@@ -657,7 +658,7 @@ def pvp_guide_detail(request, kind, event_id):
     # that same key (pvp_guide_cache.body_key says why).
     key = pvp_guide_cache.body_key(
         guide,
-        pvp_guide_editing.sees_skills_preview(request.user),
+        pvp_guide_editing.sees_jp_only_skills(request.user),
         request.build_absolute_uri("/"),
     )
     body = pvp_guide_cache.read(key)
