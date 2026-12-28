@@ -23,7 +23,7 @@ class UserCampaignNoteSerializer(serializers.ModelSerializer):
         min_value=1,
         max_value=BigIntegerField.MAX_BIGINT,
     )
-    # The banner note's limit. Blank is allowed: it is how a note is cleared.
+    # The banner note's limit (NOTE_MAX_LENGTH says what it is not). Blank is allowed: it is how a note is cleared.
     note = serializers.CharField(max_length=NOTE_MAX_LENGTH, allow_blank=True)
 
     class Meta:

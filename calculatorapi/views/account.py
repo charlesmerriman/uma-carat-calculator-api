@@ -488,6 +488,9 @@ def _account_summary(request):
         # count (supporter, creator or staff), so the picker locks the right tiles
         # without a second copy of the rule.
         "oshi_variants": benefits.oshi_variants_for(supporter, complimentary=complimentary),
+        # The limits a pledge raises, as numbers (benefits.LIMITS): how long a
+        # note in the planner may be.
+        "limits": benefits.limits_for(supporter, complimentary=complimentary),
         # Whether the ad script should show this account no ads (supporter,
         # creator or staff). The client adds a body class on true and Raptive's layout
         # honours it; nothing here changes what the API serves.

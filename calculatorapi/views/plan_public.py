@@ -56,7 +56,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
-from calculatorapi import plans
+from calculatorapi import note_limits, plans
 from calculatorapi.models import (
     PLAN_CAP,
     BannerTimeline,
@@ -240,6 +240,7 @@ def _guest_copy(request, source):
         "user_planned_banner_data": rows,
         "user_stats_data": stats,
         "user_planned_purchase_data": purchases,
+        **note_limits.pass_for(rows),
     })
 
 

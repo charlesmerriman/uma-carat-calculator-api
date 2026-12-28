@@ -114,6 +114,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "oshi_slots": 3,
   "oshi_uma_ids": [42, 57],
   "oshi_variants": true,
+  "limits": { "note_length": 2000 },
   "ad_free": true,
   "early_access": true,
   "content_creator": false,
@@ -126,7 +127,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
     { "provider": "google", "linked_at": "2026-07-02" },
     { "provider": "patreon", "linked_at": "2026-09-08" }
   ],
-  "supporter": { "is_supporter": true, "tier": "Junior Class", "benefits": ["ad_free", "oshi"] }
+  "supporter": { "is_supporter": true, "tier": "Junior Class", "benefits": ["ad_free", "longer_notes", "oshi"] }
 }
 ```
 
@@ -161,6 +162,10 @@ meaning anything instead of rendering a signed-in shell around nothing.
 - **`oshi_variants`** is whether a costume variant (`is_variant` on `GET /umas`)
   may be *added*: `true` for a supporter on any paid tier, a content creator and staff. The
   picker locks those tiles on `false`; the rule itself is in the `PATCH` check.
+- **`limits`** are the limits a pledge raises, already resolved (`benefits.LIMITS`):
+  `note_length` is the characters a note in the planner holds, 1,000, or 2,000 for a supporter
+  on any paid tier, a content creator and staff. A guest has the free number. A client reads
+  the number and does no arithmetic, and treats a missing key as the free limit.
 - **`ad_free`** is whether the ad script should show this account no ads:
   `true` for a supporter on any paid tier (the `ad_free` benefit key), a content
   creator and staff (`benefits.ad_free_for`). The client adds the `ad-free-member` body
@@ -500,7 +505,7 @@ and `user_step_up_selection_data`:
 `{ "anniversary_event", "note" }` rows:
 - Key absent (or `null`) → the notes are left alone, which is how an older client saves
 - A campaign left out, or sent with a blank `note` → its note is deleted; `[]` deletes all
-- A `note` is trimmed and at most 2,000 characters (longer is a `400`)
+- A `note` is trimmed, and its length is limited as a banner row's is ("How long a note may be" below)
 - The same campaign twice, or a note on a campaign that does not exist, is a `400`
 - An `id` on a row is ignored
 
@@ -579,9 +584,24 @@ Rank fields accept the integer primary key of the corresponding rank row. Exactl
 SSR crystal rather than by pulling. Only the count is stored — which resource pays is
 derived client-side per render from the projected balances and JP eligibility.
 
-`note` is an optional free-text reminder on the row, at most 2,000 characters (longer is a
-400), trimmed, `""` when unset. Omitting it on a row that carries an `id` keeps the stored
-note; send `""` to clear it.
+`note` is an optional free-text reminder on the row, trimmed, `""` when unset. Omitting it on
+a row that carries an `id` keeps the stored note; send `""` to clear it.
+
+**How long a note may be** (`note_limits.py`; banner rows and campaigns alike): the account's
+`limits.note_length`, or the length of the note stored in its place when that is longer. So a
+note written while its owner was a supporter can be kept and shortened after the pledge ends,
+and not lengthened. A note over that is **refused alone, never the save**: the stored note stays
+(a new row gets none), everything else in the body is written, and the `200` says so:
+
+```json
+{ "message": "Data updated successfully", "refused_notes": { "count": 1, "limit": 1000 } }
+```
+
+`refused_notes` is there only when a note was refused. A row without an `id` is compared with the
+stored rows the save replaces: the one with the same text, then the one on the same banner, then
+any other. `note_pass` (optional, top level) is what a guest's copy of a plan carries when it holds
+notes over the free limit. The client keeps it on the device and sends it with the import at
+sign-in, so those notes are taken whole. It counts only in a save to a plan that has no rows yet.
 
 `primary_card` / `second_card` are optional card ids (an uma id on an uma row, a support
 card id on a support row), `null` when unset. `primary_card` names the card the odds are
@@ -817,7 +837,8 @@ the `UserStats` block, and `user_planned_purchase_data` that block's purchases
 (`[{ "product", "quantity", "target_uma", "target_support" }]`, ids only), only when the
 owner turned `share_stats` on AND the guest sent `include_stats: true`; else both are
 `null`. A device holds one set of resources, so taking the owner's replaces the guest's own: that is the guest's choice, made on the landing card, never a
-consequence of the owner's. This is the one route that hands
+consequence of the owner's. When a row's `note` is over the free limit there is a `note_pass` too
+("How long a note may be" above), and a posted plan's copy does the same. This is the one route that hands
 a plan's full rows to someone other than its owner, and only for a plan its owner shared.
 
 ---

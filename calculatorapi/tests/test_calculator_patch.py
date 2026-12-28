@@ -20,7 +20,6 @@ from calculatorapi.models import (
 )
 from calculatorapi import plans
 from calculatorapi.tests.base import CalculatorTestCase
-from calculatorapi.views.user_planned_banner import NOTE_MAX_LENGTH
 from calculatorapi.views.calculator import user_context
 from calculatorapi.tests.factories import (
     make_planned_row,
@@ -895,20 +894,6 @@ class PlannedBannerNoteTests(CalculatorTestCase):
         self.assertEqual(res.status_code, 200)
         planned.refresh_from_db()
         self.assertEqual(planned.note, '')
-
-    def test_a_note_over_the_cap_is_a_400_and_saves_nothing(self):
-        res = self._patch({
-            'banner_uma': self.banner.id, 'number_of_pulls': 100,
-            'note': 'x' * (NOTE_MAX_LENGTH + 1),
-        })
-        self.assertEqual(res.status_code, 400)
-        self.assertFalse(UserPlannedBanner.objects.filter(plan__user=self.user).exists())
-
-        res = self._patch({
-            'banner_uma': self.banner.id, 'number_of_pulls': 100,
-            'note': 'x' * NOTE_MAX_LENGTH,
-        })
-        self.assertEqual(res.status_code, 200)
 
 
 class PlannedBannerOddsCardTests(CalculatorTestCase):
