@@ -107,8 +107,8 @@ income ledger row, paid whole at the event's start) and everything in `HintBookS
 | Transfer requests | the day they arrive, then every Monday | everyone |
 | One-offs (limited transfers, the Monies shop, Uma Outings, Daily Races' first clears) | once, on their day | everyone; the Club Point shop's first lot with its switch |
 
-Each payout pays the step in force that day. How many times a week a transfer request can be filled is
-UNCONFIRMED: `hint_book_import.TRANSFER_TIMES` holds it, once.
+Each payout pays the step in force that day. A week's transfer requests give 2 / 2 / 1 / 1:
+`hint_book_import.TRANSFER_TIMES` holds how often each can be filled.
 They never enter the tiles, the forecast or a banner row. → `data-model.md` ("`HintBookStock`")
 
 ---

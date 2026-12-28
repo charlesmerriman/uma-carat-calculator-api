@@ -1733,7 +1733,7 @@ Rules:
 - **An Uma Outing is a `StoryEvent` too** (kind `special`, the campaign's id), where its carats are. The
   payload dates its books by that event, and drops them once the event carries books itself.
 - **Transfers are stored as a week's total.** The file has what each request gives once and its
-  `limited_type`; `hint_book_import.TRANSFER_TIMES` says how often that is. Unconfirmed: 1 for both types.
+  `limited_type`; `hint_book_import.TRANSFER_TIMES` says how often that is: once for type 1, twice for type 2 (confirmed by a player, 2026-12-27).
 - What one uma takes is four constants, `hint_books_per_uma` and its siblings (60 / 30 / 48 / 24).
 
 ### `PullRecord`: what a player pulled on a banner

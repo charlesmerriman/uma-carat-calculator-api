@@ -108,13 +108,12 @@ class ImportTests(CalculatorTestCase):
 
     def test_a_transfer_request_counts_as_often_as_one_constant_says(self):
         run(GLOBAL_FILE, JP_FILE)
-        self.assertEqual(HintBookStock.objects.get(source="transfers").amounts, [1, 1, 1, 1])
-        # Twice a week for type 2, if a player confirms it: the same files, one
-        # row out and one in.
-        with mock.patch.dict(hint_book_import.TRANSFER_TIMES, {2: 2}):
-            self.assertEqual(shape(run(GLOBAL_FILE, JP_FILE)), (1, 0, 1, ROWS - 1))
         row = HintBookStock.objects.get(source="transfers")
         self.assertEqual((row.amounts, row.jp_start_at.date()), ([2, 2, 1, 1], datetime.date(2023, 8, 24)))
+        # Another count for a type: the same files, one row out and one in.
+        with mock.patch.dict(hint_book_import.TRANSFER_TIMES, {2: 1}):
+            self.assertEqual(shape(run(GLOBAL_FILE, JP_FILE)), (1, 0, 1, ROWS - 1))
+        self.assertEqual(HintBookStock.objects.get(source="transfers").amounts, [1, 1, 1, 1])
 
     def test_the_deploy_command_reads_both_folders(self):
         with tempfile.TemporaryDirectory() as tmp:
