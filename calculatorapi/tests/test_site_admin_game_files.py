@@ -42,7 +42,7 @@ def _superuser():
 class GameFilesTests(CalculatorTestCase):
     def setUp(self):
         self.api, _ = auth_client(_superuser())
-        self.root = Path(tempfile.mkdtemp())
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.global_dir = self.root / "master_snapshot"
         self.jp_dir = self.root / "jp_snapshot"
         self.global_dir.mkdir()

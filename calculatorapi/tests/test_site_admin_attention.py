@@ -43,9 +43,8 @@ class AttentionTests(CalculatorTestCase):
         self.root = _superuser()
         self.api, _ = auth_client(self.root)
         # A real snapshot is in the repo; these tests name their own (none).
-        patcher = mock.patch.object(game_data_sources, "SNAPSHOT_DIR", Path(tempfile.mkdtemp()))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(mock.patch.object(game_data_sources, "SNAPSHOT_DIR", Path(folder)))
 
     def checks(self, client=None):
         response = (client or self.api).get("/site-admin/attention")
@@ -135,7 +134,7 @@ class AttentionTests(CalculatorTestCase):
         self.assertEqual(urgency["window-no-picture"], "backlog")
 
     def test_missing_from_the_game_files(self):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (folder / "cards.json").write_text(json.dumps([
             {"id": 109901, "name": "[Test] Durandal", "chara_name": "Durandal"},
             {"id": 106801, "name": "[Wild] Kitasan Black", "chara_name": "Kitasan Black"},

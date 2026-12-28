@@ -74,8 +74,7 @@ LEFT_OUT = {
     # The raw rows: each guide's decks, most of them Supporters only.
     "guides": {"guides"},
     "pvp": set(),
-    # Most copied posts: no reader since web #446.
-    "gallery": {"copied"},
+    "gallery": set(),
     "players": set(),
     "pull-plans": set(),
     "team-trials": set(),

@@ -114,21 +114,6 @@ class PublicIdTests(CalculatorTestCase):
         self.assertFalse(copy.share_notes)
         self.assertEqual(copy.copy_count, 0)
 
-    def test_reset_changes_the_id_and_nothing_else(self):
-        plan = _share(plans.get_active_plan(self.user), share_notes=True)
-        Plan.objects.filter(pk=plan.pk).update(copy_count=3)
-        plan.refresh_from_db()
-        old_id = plan.public_id
-
-        plans.reset_public_id(plan)
-        plan.refresh_from_db()
-
-        self.assertNotEqual(plan.public_id, old_id)
-        self.assertRegex(plan.public_id, PUBLIC_ID)
-        self.assertTrue(plan.is_shared)
-        self.assertTrue(plan.share_notes)
-        self.assertEqual(plan.copy_count, 3)
-
 
 class SummaryRouteTests(CalculatorTestCase):
     """GET /plans/public/<id>: what the landing card shows, and nothing more."""

@@ -62,7 +62,7 @@ def write_export(root, tables, counts=None):
 
 class JpExportRebuildTests(CalculatorTestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.export = self.tmp / "export"
         self.export.mkdir()
         self.out = self.tmp / "out" / "master.mdb"

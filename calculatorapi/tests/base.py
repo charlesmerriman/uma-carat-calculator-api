@@ -1,7 +1,9 @@
 """The base class every test inherits, and the test-only settings shared across modules."""
 
+import tempfile
+
 from django.core.cache import caches
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django_otp import DEVICE_ID_SESSION_KEY
 from django_otp.plugins.otp_static.models import StaticDevice
 
@@ -63,6 +65,23 @@ class CalculatorTestCase(TestCase):
         for alias in caches:
             caches[alias].clear()
         return super().run(result)
+
+
+class ScratchMediaMixin:  # pylint: disable=too-few-public-methods
+    """Gives the class an empty MEDIA_ROOT of its own (`self.media`), deleted
+    after its last test. First in the bases, so it is there before setUpTestData.
+
+    Made when the class starts, never at import: a parallel run imports every
+    test module in every worker, and a folder made there is left behind by each
+    worker that doesn't run the class."""
+
+    media = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.media = cls.enterClassContext(tempfile.TemporaryDirectory())
+        cls.enterClassContext(override_settings(MEDIA_ROOT=cls.media))
+        super().setUpClass()
 
 
 # Swaps out whitenoise's manifest static storage, which raises on any admin

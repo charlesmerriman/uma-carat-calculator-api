@@ -1791,20 +1791,17 @@ the PvP tab's limited answer shows, nothing else.
 { "generated_at": "2026-10-27T20:15:03.120000+00:00", "posts": 143, "decks": 429,
   "umas": [{"uma": 41, "share": 0.84, "styles": {"pace": 0.49, "end": 0.35}}],
   "cards": [{"card": 12, "share": 0.93, "borrowed": 0.05}],
-  "trios": [{"umas": [41, 52, 77], "share": 0.08}],
-  "copied": [{"public_id": "k3x9...", "caption": "Pace core", "copies": 12, "umas": [41, 52, 77]}] }
+  "trios": [{"umas": [41, 52, 77], "share": 0.08}] }
 ```
 
-Posts are public (the post page shows them and their copies), so `posts`, `decks` and
-`copies` stay counts. An uma's `share` is of every post (a team never repeats a character),
+Posts are public (the post page shows them), so `posts` and `decks` stay counts. An uma's `share` is of every post (a team never repeats a character),
 each style's of every post too; a card's of every full deck (`decks`), `borrowed` of the card's
 own decks. The counting is `views/rankings.count_teams`, shared with the PvP tab, and the shares
 `rankings_shares.team_shares`. Only a team of three counts, and of its decks only those with six
 cards, never a debuffer's (her uma and style still count). A card counts once per deck, the
 borrowed card (slot 6) included and counted apart; placeholder cards never count. Most first,
 ties by id. `trios` is the top ten exact three-uma teams (sorted ids,
-any styles). `copied` is the event's three most copied visible posts (`copy_count`, none at
-0), without the poster's name: the client links to the post, which shows it.
+any styles).
 
 ### `GET /rankings/pull-plans`
 

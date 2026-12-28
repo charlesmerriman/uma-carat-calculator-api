@@ -4,7 +4,7 @@ one per tab:
 
   GET /rankings/guides                     every pick in the published PvP guides
   GET /rankings/gallery/<kind>/<event_id>  one event's gallery posts, counted
-                                           (the PvP page's Rankings tab)
+                                           (the PvP tab's share of posts)
   GET /rankings/pull-plans                 the banners players plan to pull
                                            on, and when (?type= &sort= &ended=
                                            for a free reader's cut)
@@ -96,8 +96,6 @@ from calculatorapi.rankings_figures import PlanFigures, budget_by_class, selecto
 TIERS = ("beginner", "standard", "whale")
 # Exact three-uma teams listed under "Trios players build most".
 TOP_TRIOS = 10
-# Posts listed under the PvP page's "Most copied posts".
-TOP_COPIED = 3
 # A gallery member's borrowed card sits in slot 6 (gallery.snapshot_from_team).
 BORROW_SLOT = 6
 # Matched as the label's START, any case: prod has "Honorable mention",
@@ -299,26 +297,10 @@ def gallery_payload(event):
     """One event's visible gallery posts, counted (count_teams); `posts` is
     its `teams`. COUNTED HERE, unlike the guides: the tab has no filters, so
     the client needs totals, and a few hundred posts' snapshots stay on the
-    server. Two queries."""
+    server. One query."""
     counted = count_teams(gallery.visible_teams().filter(**event).values_list("team_snapshot", flat=True))
     counted["posts"] = counted.pop("teams")
-    counted["copied"] = most_copied(event)
     return counted
-
-
-def most_copied(event):
-    """The event's TOP_COPIED most copied visible posts, as {"public_id",
-    "caption", "copies", "umas"}: what the post page already shows anyone,
-    minus the poster's name (the client links to the post, which carries it).
-    A post nobody copied isn't listed. One query."""
-    return [
-        {"public_id": public_id, "caption": caption, "copies": copies, "umas": [member["uma"] for member in snapshot]}
-        for public_id, caption, copies, snapshot in (
-            gallery.visible_teams().filter(copy_count__gt=0, **event)
-            .order_by("-copy_count", "id")
-            .values_list("public_id", "caption", "copy_count", "team_snapshot")[:TOP_COPIED]
-        )
-    ]
 
 
 def _most_first(counter):

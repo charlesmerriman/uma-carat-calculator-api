@@ -18,7 +18,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from calculatorapi import public_payload_cache, pvp_guide_cache, pvp_guide_revisions, pvp_guides, pvp_track_skills
+from calculatorapi import (
+    public_payload_cache, pvp_guide_cache, pvp_guide_document, pvp_guide_revisions, pvp_guides, pvp_track_skills,
+)
 from calculatorapi.deck_limit_breaks import split_limit_break
 from calculatorapi.models.skill import skill_families, total_costs
 from calculatorapi.models import (
@@ -532,7 +534,7 @@ class SkillMentionTests(CalculatorTestCase):
     def test_an_unknown_mention_is_refused_with_a_suggestion(self):
         guide = PvpGuide(champions_meeting=self.cm, short_description="Take [[Grondwork]] first.")
         with self.assertRaises(ValidationError) as caught:
-            guide.clean()
+            guide.clean_fields()
         message = str(caught.exception.message_dict["short_description"])
         self.assertIn("[[Grondwork]]", message)
         self.assertIn("Groundwork", message)
@@ -541,12 +543,12 @@ class SkillMentionTests(CalculatorTestCase):
         # "Not Yet" is JP only (setUp). Its translation and an old name work too.
         Skill.objects.filter(game_id=900002).update(translated_name="Fan Name")
         SkillAlias.objects.create(skill=Skill.objects.get(game_id=900002), name="Older Name")
-        PvpTeamComp(text="2 Front", note="with [[Not Yet]], [[fan name]], [[Older Name]]").clean()
+        PvpTeamComp(text="2 Front", note="with [[Not Yet]], [[fan name]], [[Older Name]]").clean_fields(exclude=["guide"])
 
     def test_a_skill_with_only_a_japanese_name_cannot_be_mentioned(self):
         make_skill("", 900003, availability="jp", jp_name="日本語")
-        with self.assertRaises(ValidationError):
-            PvpTeamComp(text="2 Front", note="with [[日本語]]").clean()
+        with self.assertRaisesMessage(ValidationError, "No skill has this name"):
+            PvpTeamComp(text="2 Front", note="with [[日本語]]").clean_fields(exclude=["guide"])
 
     def test_the_api_resolves_an_old_name_to_the_skill(self):
         skill = Skill.objects.get(game_id=900002)
@@ -564,7 +566,7 @@ class SkillMentionTests(CalculatorTestCase):
         self.assertEqual(guide.visibility, "public")
 
     def test_known_mentions_pass_ignoring_case(self):
-        PvpGuide(champions_meeting=self.cm, short_description="[[groundwork]] then [[Final Push]]").clean()
+        PvpGuide(champions_meeting=self.cm, short_description="[[groundwork]] then [[Final Push]]").clean_fields()
 
     def test_the_api_resolves_every_mention_once(self):
         guide = PvpGuide.objects.create(
@@ -845,6 +847,31 @@ class GuideTabsTests(CalculatorTestCase):
         res = self.client.post(self.change_url(), data)
         self.assertEqual(res.status_code, 200)
         self.assertContains(res, "No skill has this name")
+
+    def test_the_style_ranking_refuses_the_names_the_sites_editor_refuses(self):
+        Uma.objects.create(name="Oguri Cap (Christmas)", image="umas/oguri-xmas.png")
+        data = self.page_data()
+        ranking = "[[Groundwrk]] > ((Oguri Cap (Xmas))) >> Pace"
+        res = self.client.post(self.change_url(), {**data, "style_ranking": ranking})
+        self.assertEqual(res.status_code, 200)
+        said = pvp_guide_document.mention_errors({"style_ranking": ranking})
+        self.assertEqual(len(said), 2)
+        self.assertEqual(res.context["errors"], [[" ".join(error["message"] for error in said)]])
+        ranking = "[[groundwork]] > ((oguri cap (christmas))) >> Pace"
+        res = self.client.post(self.change_url(), {**data, "style_ranking": ranking})
+        self.assertEqual(res.status_code, 302, res.context and res.context["errors"])
+        self.guide.refresh_from_db()
+        self.assertEqual(self.guide.style_ranking, ranking)
+
+    def test_the_list_still_changes_who_reads_a_guide_with_a_name_gone_stale(self):
+        PvpGuide.objects.filter(pk=self.guide.pk).update(style_ranking="((Nobody)) > Pace")
+        url_ = reverse("admin:calculatorapi_pvpguide_changelist")
+        data = {**form_data(self.client.get(url_)), "form-0-visibility": "public", "_save": "Save"}
+        data.pop("action", None)
+        res = self.client.post(url_, data)
+        self.assertEqual(res.status_code, 302)
+        self.guide.refresh_from_db()
+        self.assertEqual(self.guide.visibility, "public")
 
     def test_a_filled_guide_posts_past_django_s_default_field_limit_and_still_saves(self):
         # One Save posts every table of the guide. A filled guide runs past the
