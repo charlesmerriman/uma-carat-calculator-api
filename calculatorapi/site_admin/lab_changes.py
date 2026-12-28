@@ -18,7 +18,7 @@ removes. So a set is refused whole when any write in it is not a create or an
 update, names a table outside the Lab's snapshot (tier A, viewable: the test
 `lab.models_for` applies, so tier B is closed here whatever unlock the caller
 holds), removes an inline row, or when the set is over `CAP`. CLAUDE.md's
-sixth "into prod" exception says "nothing is removed"; this function is what
+"into prod" exception for the Lab says "nothing is removed"; this function is what
 makes that sentence true of the server and not only of the screen.
 
 THE DRY RUN WRITES NOTHING, AND NEVER SAVES AND ROLLS BACK. A rolled-back save

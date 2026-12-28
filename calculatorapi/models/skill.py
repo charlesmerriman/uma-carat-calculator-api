@@ -53,10 +53,11 @@ class SkillAvailability(models.TextChoices):
 
 def on_global_q(prefix=""):
     """
-    THE RULE, as a Q object, for every query that filters skills a player may
-    see, directly or through a relation (`prefix="skill__"`). The queryset's
-    on_global(), the guide's prefetch and the recommendation FK's
-    limit_choices_to all read it, so there is one rule, not copies of it.
+    What counts as in the game on global, as a Q object, directly or through a
+    relation (`prefix="skill__"`). Not what a page may show: that is shown_q()
+    below, the wider rule. This one is for the team builder's catalogue, a
+    skill's "other versions" and a guide as a reader without early access gets
+    it. The queryset's on_global() reads it, so there is one rule, not copies.
     Callable with no arguments, which is how limit_choices_to calls it.
 
     Today that is: on global; or announced for it, unless evolved. Announced
@@ -64,8 +65,7 @@ def on_global_q(prefix=""):
     (2026-10-16). An announced EVOLVED skill doesn't: global ships the names
     of every outfit's evolutions long before evolution itself, and a gold
     skill's "other versions" would list them as if they were in the game. They
-    wait for the site to label JP-only content (skills-plan-3.md, steps 4-5).
-    A JP-only skill is never shown, yet.
+    show through shown_q() instead, tagged as not on global.
     """
     return (
         models.Q(**{f"{prefix}availability": SkillAvailability.GLOBAL})
@@ -109,23 +109,20 @@ _COPY_IDS = {"game_id__gte": 900000, "game_id__lt": 1000000}
 
 class SkillQuerySet(models.QuerySet):
     """
-    "May a player be shown this skill?", asked of the database.
+    Two questions, asked of the database. `shown()`: may a page show this skill
+    at all (shown_q, nearly every skill)? `on_global()`: is it in the game on
+    global (on_global_q: released there, or announced and not evolved)?
+    `availability` says which of those it is.
 
-    THE RULE is `on_global_q()`: the skill is on global, or announced for it
-    and not evolved (the stored `availability`). The name is older than the
-    rule and reads "Global has published it", released or not; `availability`
-    says which.
-
-    Until 2026-10-23 the rule was derived from the text (an English
+    Until 2026-10-23 on_global() was derived from the text (an English
     description meant on global). It became a stored column when the JP
     snapshot came in: a JP-only skill can carry English text too (a
     translation, or a name an editor filled in early), so text no longer says
     where a skill is. The import is the writer, and Mark live on a game data
     version releases the skills that version defined (global_since_version).
 
-    Anything that shows skills to a player (the CM planner, a skill page) must
-    go through `on_global()`. A skill that is not there yet may sit in the
-    backend, but a player never sees it.
+    The Encyclopedia and the guide editor read `shown()`. Whatever a player
+    builds a team from reads `on_global()`.
     """
 
     def on_global(self):

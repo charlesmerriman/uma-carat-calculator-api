@@ -83,13 +83,10 @@ class StoryEvent(SourceNotes):
     own instants are used when Global has run the event; until then they come
     from the banner (predictions.story_event_dates has the rule per kind).
 
-    BECOMING THE ROW FOR EVERY IN-GAME EVENT (notes/carat-data-sheet-plan.md).
-    The columns from `payout_days` down, the links and notes (SourceNotes) and
-    LegendRaceEntry were added for that, in the plan's first PR. NOTHING READS
-    THEM YET: this table is still display only until the plan's income switch
-    (PR 4), and every row still shows on the Timeline as before until its
-    switch is read (PR 6). `carat_amount` stays the event's WHOLE carat total,
-    as the import, the Timeline and every existing row mean it.
+    THE ROW FOR EVERY IN-GAME EVENT (notes/carat-data-sheet-plan.md). The columns
+    from `payout_days` down say how and when it pays, and `show_on_timeline`
+    whether players see it there; both are live. `carat_amount` is the event's
+    WHOLE carat total, however many days it pays over.
     """
 
     # Plain text, with no `choices`: a kind is one of the four built in above

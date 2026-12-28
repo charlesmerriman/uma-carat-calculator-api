@@ -541,9 +541,8 @@ def serialize_guide(guide, request=None, *, comment_counts=True, changelog=()):
     post has one thread, the post's). `changelog` is the guide's
     pvp_guide_changelog.public_entries, and nothing else: this body is cached
     and shared. A player's guide has none."""
-    # The shelved skills work (pvp_guide_editing.sees_skills_preview): anyone
-    # but a guide editor gets the guide as before it, global skills only, so a
-    # JP-only skill an editor has added never reaches a player yet.
+    # JP-only skills on a guide are early access (pvp_guide_editing
+    # .sees_skills_preview): everyone else gets the guide with global's skills only.
     preview = pvp_guide_editing.sees_skills_preview(getattr(request, "user", None))
     skill_rows = sorted(
         (row for row in guide.skill_recommendations.all() if preview or row.skill.is_on_global),
