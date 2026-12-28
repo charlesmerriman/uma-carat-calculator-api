@@ -61,8 +61,7 @@ PATREON_ID_PREFIX = "demoplan-"
 
 # (display name, tier name or None, title, yearly spend in dollars, sweat,
 #  strategies, banners, notes?, income?, days since posting)
-# A label (a PlanSpending value) in place of the amount is a post from before
-# the amounts, whose author has not typed one since.
+# None in place of the amount is an author who didn't say.
 CAST = (
     ("CaratSaver", "Senior Class", "F2P road to the anniversary",
      0, "semi_comp", ["pace", "late"], 13, True, True, 8),
@@ -71,7 +70,7 @@ CAST = (
     ("SparkChaser", None, "One copy of everything for Champions Meeting",
      2400, "comp", ["end"], 21, True, False, 12),
     ("QuietPlanner", None, "Skip until the anniversary",
-     "f2p", "casual", [], 4, False, False, 2),
+     None, "casual", [], 4, False, False, 2),
     ("PaidCaratPal", "Junior Class", "Step-ups only, the paid carat plan",
      210, "semi_comp", ["late", "end"], 6, False, True, 3),
     ("FreshTrainer", None, "New player, first six months",
@@ -83,7 +82,7 @@ CAST = (
     ("TwoAQuarter", None, "Two umas a quarter and nothing else",
      600, "semi_comp", ["late"], 8, False, False, 6),
     ("PityPlanner", None, "Anniversary step-up plus one pity",
-     "dolphin", "comp", [], 5, False, False, 1),
+     None, "comp", [], 5, False, False, 1),
 )
 NOTES = (
     "Stop at one copy. She is only here for the next Champions Meeting.",
@@ -181,7 +180,7 @@ def seed(rng):  # pylint: disable=too-many-locals
         post, _ = plan_gallery.publish_plan(
             user, plan, caption=title, strategy=ABOUT if index % 3 == 0 else "", sweat=sweat,
             strategies=strategies, include_notes=notes, include_income=income, confirm_public_identity=True,
-            **({"spending": spend} if isinstance(spend, str) else {"yearly_spend": spend}),
+            yearly_spend=spend,
         )
         published = now - datetime.timedelta(days=age)
         GalleryPost.objects.filter(pk=post.pk).update(

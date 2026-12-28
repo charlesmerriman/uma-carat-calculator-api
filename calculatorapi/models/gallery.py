@@ -105,18 +105,6 @@ class GalleryPostKind(models.TextChoices):
 EVENT_KINDS = (GalleryPostKind.PVP_TEAM, GalleryPostKind.PVP_GUIDE)
 
 
-class PlanSpending(models.TextChoices):
-    """How much a plan's author spends, as they describe it (Henry's list,
-    2026-11-20). A label the author picks when posting, never read from their
-    purchases: a post never shows what an account holds or buys."""
-
-    F2P = "f2p", "F2P"
-    MINNOW = "minnow", "Minnow"
-    DOLPHIN = "dolphin", "Dolphin"
-    ORCA = "orca", "Orca"
-    WHALE = "whale", "Whale"
-
-
 class PlanSweat(models.TextChoices):
     """How hard the author plays, as they describe it (Henry's list)."""
 
@@ -343,12 +331,6 @@ class GalleryPost(models.Model):
     # What the Pull Plan Library's sidebar filters on. The author's own picks,
     # all optional; blank means "not said", and such a post shows only under
     # "Any" for that filter.
-    # `plan_spending` is no longer drawn: a yearly amount replaced it
-    # (notes/yearly-spend-plan.md). Kept for tabs from before the change, and so
-    # the change can be undone; dropped over the next two releases.
-    plan_spending = models.CharField(
-        max_length=12, choices=PlanSpending.choices, blank=True, default=""
-    )
     plan_sweat = models.CharField(
         max_length=12, choices=PlanSweat.choices, blank=True, default=""
     )
@@ -478,7 +460,6 @@ class GalleryPost(models.Model):
             models.CheckConstraint(
                 condition=Q(kind=GalleryPostKind.PLAN)
                 | Q(
-                    plan_spending="",
                     plan_sweat="",
                     plan_strategies="",
                     plan_sticker="",

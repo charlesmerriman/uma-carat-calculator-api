@@ -249,14 +249,12 @@ class PublishTests(PlanGalleryFixture):
             self.publish(self.member(), caption="visit https://spam.example")
         self.assertEqual(refused.exception.message, gallery_moderation.LINKS_REFUSED)
 
-    def test_the_three_picks(self):
+    def test_the_two_picks(self):
         user = self.member()
-        post = self.publish(user, spending="dolphin", sweat="no_life", strategies=["end", "front"])
-        self.assertEqual(
-            (post.plan_spending, post.plan_sweat, post.plan_strategies), ("dolphin", "no_life", "front,end")
-        )
-        for fields, field in (({"spending": "rich"}, "spending"), ({"sweat": "x"}, "sweat"),
-                              ({"strategies": ["runaway"]}, "strategies"), ({"strategies": "front"}, "strategies")):
+        post = self.publish(user, sweat="no_life", strategies=["end", "front"])
+        self.assertEqual((post.plan_sweat, post.plan_strategies), ("no_life", "front,end"))
+        for fields, field in (({"sweat": "x"}, "sweat"), ({"strategies": ["runaway"]}, "strategies"),
+                              ({"strategies": "front"}, "strategies")):
             with self.subTest(fields=fields):
                 with self.assertRaises(gallery.GalleryRefused) as refused:
                     self.publish(user, **fields)
@@ -378,7 +376,7 @@ class FeedTests(PlanGalleryFixture):
         user = self.member(display_name="CaratSaver")
         user.current_carat = 126500
         user.save()
-        self.publish(user, spending="f2p", include_income=True, include_notes=True)
+        self.publish(user, sweat="casual", include_income=True, include_notes=True)
         response = self.feed()
         self.assertEqual(set(response.data), {"count", "sort", "window", "limit", "has_more", "results", "filters"})
         row = response.data["results"][0]
@@ -387,7 +385,7 @@ class FeedTests(PlanGalleryFixture):
         self.assertEqual(row["plan"]["pull_count"], 600)
         self.assertTrue(row["plan"]["has_income"])
         self.assertEqual(len(row["plan"]["lead"]), 3)
-        self.assertEqual(row["spending"], "f2p")
+        self.assertEqual(row["sweat"], "casual")
         # The list's Copies column: a plan row carries the count.
         self.assertEqual(row["stats"]["copies"], 0)
         self.assertNotIn("rows", row)
@@ -443,30 +441,26 @@ class FeedTests(PlanGalleryFixture):
     def test_filters(self):
         early = make_scenario("Early", banner_timeline=make_timeline("E", global_start_date=days(-100)))
         late = make_scenario("Late", banner_timeline=make_timeline("L", global_start_date=days(30)))
-        short = self.publish(self.member(), caption="Short", spending="f2p", sweat="casual", strategies=["front"])
+        short = self.publish(self.member(), caption="Short", sweat="casual", strategies=["front"])
         user = self.member()
-        long_plan = self.publish(user, self.plan(user, banners=self.banners), caption="Long", spending="whale",
+        long_plan = self.publish(user, self.plan(user, banners=self.banners), caption="Long",
                                  strategies=["late", "end"])
         self.assertEqual((short.plan_range, long_plan.plan_range), (early, late))
 
         def captions(**params):
             return [row["caption"] for row in self.feed(sort="new", **params).data["results"]]
 
-        self.assertEqual(captions(spending="f2p"), ["Short"])
         self.assertEqual(captions(sweat="casual"), ["Short"])
         self.assertEqual(captions(sweat="comp"), [])
         self.assertEqual(captions(strategy="end,front"), ["Long", "Short"])
         self.assertEqual(captions(strategy="pace"), [])
         self.assertEqual(captions(range=early.id), ["Short"])
         self.assertEqual(captions(range=late.id), ["Long", "Short"])
-        self.assertEqual(captions(spending="whale", strategy="end", range=late.id), ["Long"])
+        self.assertEqual(captions(strategy="end", range=late.id), ["Long"])
         # An unknown value is no filter at all.
-        self.assertEqual(captions(spending="rich", strategy="runaway"), ["Long", "Short"])
+        self.assertEqual(captions(sweat="lots", strategy="runaway"), ["Long", "Short"])
         filters = self.feed().data["filters"]
         self.assertEqual([choice["label"] for choice in filters["ranges"]], ["Early", "Late"])
-        self.assertEqual(
-            filters["spending"][1], {"value": "minnow", "label": "Minnow", "meaning": "Daily Carat Pack only"}
-        )
         self.assertEqual([choice["value"] for choice in filters["strategies"]], ["front", "pace", "late", "end"])
 
 
@@ -476,7 +470,7 @@ class RememberedOrderTests(PlanGalleryFixture):
         self.publish(self.member())
         with mock.patch.object(plan_gallery, "_rank", wraps=plan_gallery._rank) as rank:  # pylint: disable=protected-access
             self.feed()
-            self.feed(spending="f2p")
+            self.feed(sweat="casual")
             self.assertEqual(rank.call_count, 1)
             self.publish(self.member())
             self.assertEqual(self.feed().data["count"], 2)

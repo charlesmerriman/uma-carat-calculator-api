@@ -23,7 +23,6 @@ from calculatorapi.models import (
     GalleryPostKind,
     GalleryReportReason,
     Plan,
-    PlanSpending,
     PlanSticker,
     PlanSweat,
     VoteValue,
@@ -39,7 +38,7 @@ from calculatorapi.views.gallery_share import SITE_NAME
 # author's balances (test_plan_post_resources.py) and their selectors and packs
 # (test_plan_post_purchases.py).
 PLAN_ROW_KEYS = (ROW_KEYS - {"umas", "win", "win_rates"}) | {
-    "plan", "spending", "yearly_spend", "sweat", "sticker", "strategies", "range", "untitled", "visibility",
+    "plan", "yearly_spend", "sweat", "sticker", "strategies", "range", "untitled", "visibility",
 }
 PLAN_FULL_KEYS = PLAN_ROW_KEYS | {
     "strategy", "hidden", "can_edit", "rows", "income", "resources", "purchases", "step_up_picks", "campaign_notes",
@@ -65,7 +64,6 @@ class PlanPostConstraintTests(RouteFixture):
         user = self.person()
         plan = Plan.objects.create(user=user, name="Main")
         for field, value in (
-            ("plan_spending", PlanSpending.F2P),
             ("plan_sweat", PlanSweat.COMP),
             ("plan_strategies", "front,end"),
             ("plan_sticker", PlanSticker.ADVICE),
@@ -89,7 +87,6 @@ class PlanPostConstraintTests(RouteFixture):
         user = self.person()
         post = make_plan_post(
             user,
-            plan_spending=PlanSpending.DOLPHIN,
             plan_sweat=PlanSweat.NO_LIFE,
             plan_strategies="pace,late",
             plan_sticker=PlanSticker.OSHI,
@@ -305,7 +302,6 @@ class PlanPostAdminTests(RouteFixture):
         user = self.person()
         self.post_row = make_plan_post(
             user,
-            plan_spending=PlanSpending.F2P,
             plan_range=make_scenario(),
             source_plan=Plan.objects.create(user=user, name="Main"),
         )

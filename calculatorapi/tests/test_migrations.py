@@ -498,3 +498,73 @@ class DropRetiredColumns2Tests(MigrationTestCase):
         self.migrate(self.migrate_from)
         for table, retired in self.RETIRED.items():
             self.assertLessEqual(retired, columns_of(table))
+
+
+class RetirePlanSpendingTests(MigrationTestCase):
+    """0228: the old spending label leaves the model, its column stays for the
+    version still running, and the rule that named it is rewritten without it."""
+
+    migrate_from = "0227_drop_retired_columns_2"
+    migrate_to = "0228_retire_plan_spending"
+    TABLE = f"{APP}_gallerypost"
+    RULE = "gallery_post_plan_matches_kind"
+
+    def setUp(self):
+        super().setUp()
+        self.old = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        self.author = self.old.get_model(APP, "CustomUser").objects.create(username="author").pk
+        self.event = self.old.get_model(APP, "ChampionsMeeting").objects.create(name="Cup", cm_number=1).pk
+
+    def _post(self, models, public_id, **fields):
+        return models.get_model(APP, "GalleryPost").objects.create(
+            public_id=public_id, author_id=self.author, **{"kind": "plan", **fields}
+        )
+
+    def _drop_column(self):
+        with connection.cursor() as cursor:
+            cursor.execute(f'ALTER TABLE "{self.TABLE}" DROP COLUMN "plan_spending"')
+
+    def test_both_versions_read_and_write_posts_afterwards(self):
+        self._post(self.old, "labelled", plan_spending="dolphin", plan_yearly_spend=120)
+
+        new = self.migrate(self.migrate_to)
+
+        old_posts, new_posts = (models.get_model(APP, "GalleryPost").objects for models in (self.old, new))
+        self.assertEqual(old_posts.get(public_id="labelled").plan_spending, "dolphin")
+        self.assertEqual(new_posts.get(public_id="labelled").plan_yearly_spend, 120)
+        # The version before: a new post, an update, and a filter by label.
+        self._post(self.old, "old-code", plan_spending="f2p")
+        post = old_posts.get(public_id="labelled")
+        post.plan_spending = "whale"
+        post.save()
+        self.assertEqual(old_posts.get(plan_spending="whale").pk, post.pk)
+        # This version saves the same post and leaves its label alone.
+        post = new_posts.get(public_id="labelled")
+        post.caption = "Edited"
+        post.save()
+        self.assertEqual(old_posts.get(public_id="labelled").plan_spending, "whale")
+        # Its new posts read as "not said" to the version before.
+        self._post(new, "new-code")
+        self.assertEqual(old_posts.get(public_id="new-code").plan_spending, "")
+
+    def test_the_rule_still_keeps_plan_columns_off_a_team_post(self):
+        new = self.migrate(self.migrate_to)
+        for models in (self.old, new):
+            for field, value in (("plan_sweat", "comp"), ("plan_strategies", "front"), ("plan_sticker", "advice"),
+                                 ("plan_yearly_spend", 0)):
+                with self.subTest(field=field):
+                    with self.assertRaisesMessage(IntegrityError, self.RULE), transaction.atomic():
+                        self._post(models, "team", kind="pvp_team", champions_meeting_id=self.event, **{field: value})
+        self._post(self.old, "old-team", kind="pvp_team", champions_meeting_id=self.event)
+
+    def test_dropping_the_column_next_leaves_the_rule(self):
+        """Step 2 on this database: Postgres drops a rule that names the column with it."""
+        new = self.migrate(self.migrate_to)
+        self._drop_column()
+        with self.assertRaisesMessage(IntegrityError, self.RULE), transaction.atomic():
+            self._post(new, "team", kind="pvp_team", champions_meeting_id=self.event, plan_sweat="comp")
+        # What a later table rebuild does on SQLite. Going back still works.
+        self.migrate(self.migrate_from)
+        self.assertIn("plan_spending", columns_of(self.TABLE))
+        with self.assertRaisesMessage(IntegrityError, self.RULE), transaction.atomic():
+            self._post(self.old, "team", kind="pvp_team", champions_meeting_id=self.event, plan_spending="f2p")
