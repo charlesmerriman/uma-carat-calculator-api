@@ -32,7 +32,7 @@ class SeedTests(CalculatorTestCase):
             [c.slug for c in categories],
             ["using-the-calculator", "the-numbers", "account-and-privacy", "about-the-site"],
         )
-        # 16 from the seed, and 0153's one question (Henry's PvP guide permission).
+        # 16 from the seed, and 0153's one question (the team's PvP guide permission).
         self.assertEqual(FaqItem.objects.count(), 17)
 
     def test_seed_body_matches_the_file(self):

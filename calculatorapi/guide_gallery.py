@@ -214,7 +214,7 @@ def mine(user, kind=None, event_id=None):
 
 
 def _starting_content(user, event, field, start):
-    """Where a guide starts: empty, the event's site guide (Henry, 2026-11-27:
+    """Where a guide starts: empty, the event's site guide (the team, 2026-11-27:
     "allow people to copy from my guides like I can"), or another of the
     writer's own guides for the same event.
 

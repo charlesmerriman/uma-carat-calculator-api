@@ -9,7 +9,7 @@ Every vote counts the same (the owner, 2026-10-30). Until then a supporter's
 upvote counted 2 to 4 and a post started on its author's weight; both went
 with downvotes. A post with no votes is on 0.
 
-Points can be negative. The page never SHOWS less than 0 (Henry, 2026-10-26:
+Points can be negative. The page never SHOWS less than 0 (the team, 2026-10-26:
 views/gallery.py floors the number), but the ranking uses the real points, so
 a downvoted post sinks below every post on 0. Nothing is hidden for its score.
 
@@ -66,7 +66,7 @@ The same day with words written, and a new post G:
     a full write-up is seen on its first day and still doesn't pass real votes.
 
 Age runs from `published_at`, when the post FIRST went up, and New orders by
-it too. A re-post keeps its votes (Henry, 2026-10-26), so aging it from the
+it too. A re-post keeps its votes (the team, 2026-10-26), so aging it from the
 re-post would hand a well-voted post a fresh start every time its team
 changed.
 

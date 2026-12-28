@@ -98,7 +98,7 @@ def shown_q(prefix=""):
     )
 
 
-# `[[Name (inherited)]]` names a unique's inherited copy (Henry, board "Two
+# `[[Name (inherited)]]` names a unique's inherited copy (the team, board "Two
 # types of popup window", 2026-11-20: "yes!"): the copy shares the unique's
 # name, so the bare name always meant the unique. Matched ignoring case.
 INHERITED_SUFFIX = " (inherited)"

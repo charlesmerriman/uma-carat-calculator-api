@@ -105,7 +105,7 @@ class SupportCard(models.Model):
         ),
     )
 
-    # Henry and a teammate, 2026-10-23 (owner's yes 2026-10-27): a stand-in for
+    # The team, 2026-10-23 (owner's yes 2026-10-27): a stand-in for
     # "your best SSR Speed card", for a team shared before the player knows
     # which card. Not a game card: its game_id is made up (31000 is SSR
     # Speed), so the import never touches it. The team builder treats it as

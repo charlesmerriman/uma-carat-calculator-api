@@ -27,7 +27,7 @@ A POST IS A FROZEN COPY
 -----------------------
 `team_snapshot` is copied from the player's team when they post, and editing
 the team afterwards never changes it. Posting again for the same event
-replaces the copy and KEEPS the votes (Henry, 2026-10-26; until then a team
+replaces the copy and KEEPS the votes (the team, 2026-10-26; until then a team
 change cleared them, so votes collected on one team couldn't vouch for
 another). What stops that being gamed now: the post says "Edited" whenever
 `content_updated_at` is later than `published_at`, its comments read "On an
@@ -106,7 +106,7 @@ EVENT_KINDS = (GalleryPostKind.PVP_TEAM, GalleryPostKind.PVP_GUIDE)
 
 
 class PlanSweat(models.TextChoices):
-    """How hard the author plays, as they describe it (Henry's list)."""
+    """How hard the author plays, as they describe it (the team's list)."""
 
     CASUAL = "casual", "Casual"
     SEMI_COMP = "semi_comp", "Semi-Comp"
@@ -115,7 +115,7 @@ class PlanSweat(models.TextChoices):
 
 
 class PlanSticker(models.TextChoices):
-    """What a plan post is FOR, as its author says (Henry's three, 2026-12-02;
+    """What a plan post is FOR, as its author says (the team's three, 2026-12-02;
     notes/plan-post-stickers-plan.md). One at most, and changeable on the post
     without re-posting, because "Advice Wanted" stops being true once the
     advice arrives (plan_gallery.set_sticker).
@@ -131,7 +131,7 @@ class PlanSticker(models.TextChoices):
 
 
 # The running styles a plan can be tagged with, in the order they are stored
-# and shown: the guide's own style keys, without runaway and everyone (Henry's
+# and shown: the guide's own style keys, without runaway and everyone (the team's
 # list), so "front" means the same on a plan as in a guide.
 PLAN_STRATEGIES = (PvpStyle.FRONT.value, PvpStyle.PACE.value, PvpStyle.LATE.value, PvpStyle.END.value)
 
@@ -156,7 +156,7 @@ class GalleryHiddenReason(models.TextChoices):
 
 
 class VoteValue(models.IntegerChoices):
-    """A vote on a post or a comment (Henry, 2026-10-26). An integer so a
+    """A vote on a post or a comment (the team, 2026-10-26). An integer so a
     score is a Sum; one row per person, so switching is an update."""
 
     UP = 1, "Up"
@@ -470,7 +470,7 @@ class GalleryPost(models.Model):
                 name="gallery_post_plan_matches_kind",
             ),
             # No one-post-per-plan rule since 2026-11-24 (the owner: "users
-            # will now be able to post more than one pull plan", after Henry
+            # will now be able to post more than one pull plan", after the team
             # hit it with a single plan). A plan may have several posts, each
             # a snapshot from when it was posted; PLAN_POST_CAP still limits
             # the person (plan_gallery.publish_plan). Migration 0145 dropped
@@ -665,7 +665,7 @@ class GalleryComment(models.Model):
 
 
 class GalleryCommentVote(models.Model):
-    """One account's thumbs-up or thumbs-down on one comment (Henry, board
+    """One account's thumbs-up or thumbs-down on one comment (the team, board
     2026-10-20 for the thumbs-up, 2026-10-26 for the thumbs-down).
 
     Never on your own comment (gallery.vote_comment). The score is public;

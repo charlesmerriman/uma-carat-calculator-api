@@ -40,9 +40,9 @@ recovery are the value ÷ 10,000 (m/s, m/s², stat points, share of max
 endurance). A duration and a cooldown are the game's base values: it scales
 both by the race's length ÷ 1,000 m.
 
-THE WORDING (the team's list and Henry, for the Encyclopedia, 2026-11-12):
+THE WORDING (the team, for the Encyclopedia, 2026-11-12):
 a flat stat reads "+40 Power", number first; NO UNIT is shown but seconds
-(Henry, 2026-10-23: "Velocity +0.35", never "+0.35 m/s"); and a duration,
+(the team, 2026-10-23: "Velocity +0.35", never "+0.35 m/s"); and a duration,
 like a cooldown that can repeat, is stated against the race's length, because
 the game scales both by length ÷ 1,000 m (a 30 s cooldown is 60 s on a
 2,000 m race, a 2.4 s effect lasts 4.8 s there). A teammate confirmed the

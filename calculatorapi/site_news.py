@@ -85,7 +85,7 @@ NEW_VIDEO = "new_video"
 
 # The first day a video can be news: the day this kind shipped
 # (notes/latest-video-plan.md, Design 6). Without it, everyone who last opened
-# the bell before Henry's latest upload would see that video as new the moment
+# the bell before the team's latest upload would see that video as new the moment
 # the release deployed. Anything published from here on is real news.
 VIDEO_NEWS_FROM = datetime(2026, 12, 14, tzinfo=UTC)
 

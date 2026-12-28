@@ -30,7 +30,7 @@ than a 404, so an old link still unfurls as the site.
 
 A COMMUNITY PLAN POST says what a shared plan's link says (views/plan_share.py):
 its totals and its first banners' catalogue names, and its picture shows its
-first five banners (plan_preview.py, Henry's ask). Never its title, its words,
+first five banners (plan_preview.py, the team's ask). Never its title, its words,
 its notes, its income or its author, for the same reason as above. It opens
 the post on /app/plans.
 
