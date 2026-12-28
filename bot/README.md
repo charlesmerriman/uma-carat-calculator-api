@@ -59,6 +59,26 @@ There is no pinned "Up next" any more (owner, 2026-10-21): the board's own pinne
 the hand-written Priority list, is the order, and a tag-sorted copy in `#calc-ops` only
 repeated it.
 
+### Closed posts come back while they are open work
+
+`bot/keep_open.py`, right after the hourly queue repair, on the team board and the public
+feedback forum: a post that is archived, not locked, and tagged neither Done nor Won't do is
+reopened. Nothing is posted and nobody is pinged. At most five per forum and run, latest closed
+first, and none once the server has 800 open threads.
+
+**To close a post for good, tag it Done or Won't do, or lock it.** One closed by hand without
+either comes back within an hour or two: the post itself doesn't say who closed it. That includes
+posts that aren't tasks ("How this board works") and posts from before the forum had tags.
+
+- A post closed in the last ten minutes waits for the next run, in case its tag is on the way,
+  and every post is read again right before it is reopened.
+- **Renaming Done or Won't do** stops the reopening in that forum, with a log warning, until
+  `bot/team.py` knows the new name. A post carrying a tag its forum has deleted is left alone.
+- Reopening takes *Send Messages in Threads* on an unlocked post, listing the closed ones *Read
+  Message History*. The production bot has both.
+- Discord closes these posts after about 30 days without a message, whatever their auto-archive
+  time (that one only decides how long a post stays in the channel list), so the bot leaves it alone.
+
 ## The hourly upkeep
 
 Always on: `POST bot/upkeep` every hour, because the site has no clock of its own. The site
