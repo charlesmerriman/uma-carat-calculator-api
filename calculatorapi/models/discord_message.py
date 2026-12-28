@@ -25,6 +25,10 @@ A row with a blank `message_id` is a claim in flight: the send is under way, or
 it crashed between claiming and posting. `discord_messages` deletes the claim
 when Discord refuses, so a failed send can be retried by the next run.
 
+`edit_failed` marks a message whose last edit never reached Discord. It matters
+for a moderation card: until the edit lands, the reported text and the names
+stay readable in Discord. `moderation_cards.retry_failed` looks for the mark.
+
 NOT REGISTERED IN THE ADMIN: there is nothing in it an editor would change, and
 a hand edit could only break the link between a key and its message.
 """
@@ -42,6 +46,9 @@ class DiscordMessage(models.Model):
     message_id = models.CharField(max_length=32, blank=True)
     sent_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # db_default because the version still running during the deploy that adds
+    # this inserts rows without naming it.
+    edit_failed = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         verbose_name = "Discord Message"

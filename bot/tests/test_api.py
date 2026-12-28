@@ -46,6 +46,10 @@ class SiteApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(seen["key"], "the-key")
         self.assertEqual(seen["json"], {"action": "keep", "moderator": "oguri_fan (1234567)"})
 
+    async def test_upkeep_is_a_post(self):
+        self.assertTrue((await self.api.upkeep()).ok)
+        self.assertEqual((self.seen[0]["method"], self.seen[0]["path"]), ("POST", "/api/bot/upkeep"))
+
     async def test_meant_answers_come_back(self):
         for status in (400, 404, 409):
             with self.subTest(status=status):

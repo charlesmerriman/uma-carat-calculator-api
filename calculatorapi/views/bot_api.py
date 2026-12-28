@@ -64,6 +64,7 @@ from calculatorapi import (
     moderation_cards,
     public_payload_cache,
     team_queue,
+    visits,
 )
 from calculatorapi.analytics.digest import digest
 from calculatorapi.models import (
@@ -567,6 +568,18 @@ def bot_database(request):  # pylint: disable=unused-argument
     (None until pg_stat_statements is installed). Aggregates and query shapes
     only (database_stats.py says why that holds no person's data)."""
     return Response({"overview": database_stats.overview(), "top_queries": database_stats.top_queries()})
+
+
+# ── The hourly upkeep ──────────────────────────────────────────────────────
+
+@bot_route(["POST"])
+def bot_upkeep(request):  # pylint: disable=unused-argument
+    """POST /bot/upkeep: the two privacy promises that need a clock, which the
+    site has none of. Deletes visitor hashes past their 90 days, and retries
+    moderation cards whose last edit never reached Discord. Safe to repeat.
+    Answers with counts only."""
+    pruned, _ = visits.prune_visitor_hashes()
+    return Response({"visitor_hashes_deleted": pruned, "cards_retried": moderation_cards.retry_failed()})
 
 
 # ── Announcements (announcements.py) ───────────────────────────────────────

@@ -419,8 +419,8 @@ services:
   #
   # prune_visitor_hashes sits last since 2026-10-09. The privacy policy promises
   # visitor hashes are deleted after 90 days, and before this nothing ran the
-  # command that deletes them. A deploy is this project's scheduler: one lands
-  # every few weeks at most, which keeps the promise true to within a release.
+  # command that deletes them. Since 2026-12-28 the bot worker also asks for it
+  # every hour (POST /bot/upkeep); this one covers a time the bot is off.
   # Idempotent and exits 0 with nothing to delete. Keep its default (90 days);
   # never pass --days below 45 (the command's docstring says why).
   #

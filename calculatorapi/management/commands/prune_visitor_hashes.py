@@ -21,17 +21,14 @@ Usage:
     python manage.py prune_visitor_hashes             # keeps the last 90 days
     python manage.py prune_visitor_hashes --days 120
 
-Safe to run on any schedule, including as a POST_DEPLOY job: it is idempotent
-and exits 0 when there is nothing to delete.
+Runs on every deploy. Between deploys the bot worker asks the site for the same
+thing every hour (POST /bot/upkeep), so the 90 days hold in a quiet month too.
+Idempotent, and exits 0 when there is nothing to delete.
 """
 
-from datetime import timedelta
-
 from django.core.management.base import BaseCommand
-from django.utils import timezone
 
-from calculatorapi.models import VisitorHash
-from calculatorapi.visits import VISITOR_HASH_RETENTION_DAYS
+from calculatorapi.visits import VISITOR_HASH_RETENTION_DAYS, prune_visitor_hashes
 
 
 class Command(BaseCommand):
@@ -57,26 +54,19 @@ class Command(BaseCommand):
         days = options["days"]
         dry_run = options["dry_run"]
 
-        cutoff = timezone.localdate() - timedelta(days=days)
-        stale = VisitorHash.objects.filter(date__lt=cutoff)
-        count = stale.count()
-
+        count, cutoff = prune_visitor_hashes(days, dry_run=dry_run)
         if not count:
             self.stdout.write(f"Nothing to prune (no hashes older than {cutoff}).")
-            return
-
-        if dry_run:
+        elif dry_run:
             self.stdout.write(
                 self.style.WARNING(
                     f"DRY RUN: would delete {count} hash(es) dated before {cutoff}."
                 )
             )
-            return
-
-        stale.delete()
-        self.stdout.write(
-            self.style.SUCCESS(
-                f"Deleted {count} hash(es) dated before {cutoff}. "
-                "Daily visit counts are unaffected."
+        else:
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"Deleted {count} hash(es) dated before {cutoff}. "
+                    "Daily visit counts are unaffected."
+                )
             )
-        )

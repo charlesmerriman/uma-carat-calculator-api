@@ -2507,6 +2507,10 @@ One row per message the site sent as the bot (`discord_messages.py`): a unique
   deletes the claim, so the next run retries. A row with a blank `message_id` is a
   claim in flight.
 - **Edits need the message id**, which only Discord's answer to the post carries.
+  `edit_failed` marks a message whose last edit never landed. For a moderation card that
+  means reported text and names still showing in Discord, so the bot worker asks every hour
+  (`POST /bot/upkeep`) for the marked cards to be rebuilt and sent again
+  (`moderation_cards.retry_failed`).
 
 Routing only: no message text and nothing about a person. PRIVATE in
 `content_snapshot` (a local copy would believe it had already posted), in

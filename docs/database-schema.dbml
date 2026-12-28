@@ -1987,6 +1987,7 @@ Table calculatorapi_discordmessage as DiscordMessage {
   message_id varchar(32) [not null]
   sent_at "timestamp with time zone" [not null, note: 'Django sets this timestamp on creation.']
   updated_at "timestamp with time zone" [not null, note: 'Django updates this timestamp on every save.']
+  edit_failed boolean [not null, default: false]
 
   Note: 'Django model: calculatorapi.DiscordMessage. Source: calculatorapi/models/discord_message.py.'
 }

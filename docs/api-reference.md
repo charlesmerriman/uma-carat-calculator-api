@@ -2881,6 +2881,10 @@ total_ms, mean_ms, rows}]}}` for the Monday post in `#calc-ops` (`database_stats
 Postgres. A query's text is its normalised SHAPE (every literal is `$1`, `$2`...), cut to 200
 characters: table and column names, never a value.
 
+**The hourly upkeep**: `POST bot/upkeep` deletes visitor hashes older than 90 days and sends
+again any moderation card whose last edit Discord never took (five a call). Safe to repeat.
+Answers `{visitor_hashes_deleted, cards_retried}`, counts only.
+
 **Announcements**: `GET bot/upcoming?days=14` (max 60) returns every banner and event
 moment due from 6 hours ago to `days` ahead (`announcements.py`), from the same
 `build_effective_date_maps` the Timeline uses: `{moments: [{key, kind, milestone, at,
