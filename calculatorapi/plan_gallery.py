@@ -181,9 +181,9 @@ PLAN_POST_CAP = 5
 PLAN_POST_TOTAL_CAP = 10
 # A note is shown beside a name once posted, so it goes through the gallery's
 # text filters. Its length matches what the Calculator lets you write
-# (views/user_planned_banner.NOTE_MAX_LENGTH), 1,000 since 2026-11-23 (was
-# 300, which players found too short), so a note you could save you can post.
-PLAN_NOTE_MAX_LENGTH = 1000
+# (views/user_planned_banner.NOTE_MAX_LENGTH), 2,000 since 2026-12-28 (300,
+# then 1,000, were too short), so a note you could save you can post.
+PLAN_NOTE_MAX_LENGTH = 2000
 # How many banners a feed row draws, and the link preview's picture.
 LEAD_ROWS = 4
 PREVIEW_ROWS = 5

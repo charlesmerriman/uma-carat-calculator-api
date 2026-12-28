@@ -535,6 +535,22 @@ class ReadingTests(WritingFixture):
         # A player's guide keeps no saves, so it has no changelog.
         self.assertEqual(guide["changelog"], [])
 
+    def test_a_guest_gets_the_whole_card_and_no_jp_only_skill(self):
+        """The site guide's two rules, on a player's: every fact of a skill's
+        card for everyone (owner, 2026-12-28), JP-only skills for early access."""
+        public_id = self.posted(meta_analysis="[[Lead the Pack]], later [[Rising Dragon]].")
+        guide = {
+            who: client.get(f"/gallery/posts/{public_id}").json()["guide"]
+            for who, client in (("guest", APIClient()), ("member", self.client_for(self.member())))
+        }
+        skills = {who: [row["skill"] for row in body["skill_recommendations"]] for who, body in guide.items()}
+        self.assertEqual([skill["name"] for skill in skills["guest"]], ["Lead the Pack"])
+        self.assertEqual([skill["name"] for skill in skills["member"]], ["Lead the Pack", "Rising Dragon"])
+        self.assertEqual(set(guide["guest"]["skill_mentions"]), {"lead the pack"})
+        self.assertEqual(skills["guest"][0], skills["member"][0])
+        for fact in ("game_id", "type", "cost", "total_cost", "readable", "sources"):
+            self.assertIn(fact, skills["guest"][0])
+
     def test_an_uma_that_left_the_catalogue_drops_out(self):
         public_id = self.posted()
         self.umas[1].delete()

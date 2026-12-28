@@ -175,7 +175,7 @@ class SnapshotTests(PlanGalleryFixture):
 
     def test_a_note_that_may_not_be_posted_names_its_banner(self):
         user = self.member()
-        for note, words in (("see https://example.com", "Links"), ("x" * 1001, "1,000 characters")):
+        for note, words in (("see https://example.com", "Links"), ("x" * 2001, "2,000 characters")):
             with self.subTest(words=words):
                 plan = self.plan(user, notes={1: note}, name=words)
                 with self.assertRaises(gallery.GalleryRefused) as refused:

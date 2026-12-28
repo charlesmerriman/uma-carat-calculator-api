@@ -654,7 +654,7 @@ someone holds or spends. **Do not add a field to `Plan` that describes the perso
 pays for each copy is derived on render from the viewer's own balances.
 
 `note` is the one row column that does NOT pass it: it is the owner's private free text
-(capped at 1,000 characters by the serializer, `NOTE_MAX_LENGTH`; 500 until 2026-11-23). It lives on the row
+(capped at 2,000 characters by the serializer, `NOTE_MAX_LENGTH`; 1,000 until 2026-12-28). It lives on the row
 because it is about the choice and should differ per plan, and `copy_plan()` keeps the
 portability rule true by blanking every note when the copy changes owner, exactly as it
 drops `income_profile`. The two overrides are the owner's own: a shared plan with
@@ -899,7 +899,7 @@ purchases. Step-up picks stay on the account: they change no rate.
 
 Migration `0191`. One row is what a player wrote about one `AnniversaryEvent` on the
 Selectors page: `user`, `income_profile` (null is the account's own), `anniversary_event`,
-`note` (1,000 characters, the banner note's `NOTE_MAX_LENGTH`, checked by the serializer).
+`note` (2,000 characters, the banner note's `NOTE_MAX_LENGTH`, checked by the serializer).
 A campaign has no row of the user's own to put a column on, hence a table.
 
 - **It follows the stats block exactly as purchases do**: `plans.purchase_scope()` decides
@@ -1261,7 +1261,7 @@ erDiagram
     (form and admin autocomplete), `clean()`, and the prefetch filter in
     `pvp_guides.guide_queryset`, so a skill that loses its name later stays stored but
     unshown. A reader without early access is sent only the skills on global
-    (`pvp_guide_editing.sees_skills_preview`).
+    (`pvp_guide_editing.sees_jp_only_skills`).
   - `PvpStyleNote`: one markdown block per style, unique `(guide, style)`.
   - `PvpDeck` → `PvpDeckSlot`: slot 1..6, `is_borrow`, `order` 0 = the card and 1+ =
     alternatives for the same slot, unique `(deck, slot, order)`; `support_card` is
@@ -1378,7 +1378,7 @@ What is compared and how it reads is `pvp_guide_changes.py`.
   `PATCH /pvp-guides/<id>/changelog/<entry_id>` (`pvp_guide_changelog.edit_entry`, `api-reference.md`). When a sitting is worked out again, a rewording is dropped if its
   line's facts changed, a deletion stays, and an edit whose line is gone goes.
 - **A deleted roll-up is stored on the lines under it**, never on its own `many:` key: a reader
-  without the skills preview may see too few of them for a roll-up, and would be shown the single
+  without early access may see too few of them for a roll-up, and would be shown the single
   lines. Its rewording does stay on the `many:` key, so such a reader gets the automatic single lines.
 - **It never costs a save**: `note` runs in its own savepoint and a failure is logged.
 - **Only `public_entries` goes out with a guide**, in the cached body. Held and internal entries
@@ -2673,7 +2673,7 @@ holds no copy). **`on_global_q()`** (`Skill.objects.on_global()` / `.not_on_glob
 `Skill.is_on_global`) is what counts as in the game on global: on global; or announced and not
 evolved. The team builder's catalogue, a skill's "other versions", the track greens and the
 course map read it, and so does a guide for a reader without early access
-(`pvp_guide_editing.sees_skills_preview`), who sees no other skills there. The admin filter
+(`pvp_guide_editing.sees_jp_only_skills`), who sees no other skills there. The admin filter
 titled "shown to players" is this second rule.
 
 **Announced skills count (2026-10-16).** The global client ships the official English
