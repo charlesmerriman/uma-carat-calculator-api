@@ -211,7 +211,6 @@ erDiagram
     UserPlannedBanner {
         int id PK
         int plan_id FK "the owner"
-        int user_id FK "transitional, never read"
         int banner_uma_id FK
         int banner_support_id FK
         int banner_step_up_id FK
@@ -368,7 +367,6 @@ erDiagram
     Plan }o--o| IncomeProfile : "income_profile"
     IncomeProfile }o--|| CustomUser : "user"
     UserPlannedBanner }o--|| Plan : "plan"
-    UserPlannedBanner }o--|| CustomUser : "user (transitional)"
     UserPlannedBanner }o--o| BannerUma : "banner_uma"
     UserPlannedBanner }o--o| BannerSupport : "banner_support"
     UserPlannedBanner }o--o| BannerStepUp : "banner_step_up"
@@ -813,17 +811,35 @@ whole save.
 | Release | Schema | Code |
 |---|---|---|
 | 1 (`0209`, `0210`) | rows with no plan join one; `plan` NOT NULL | finds and reads rows by `plan` only, still writes `user` |
-| 2 | `user_id` may be empty, its foreign key and index go | `user` leaves the model |
+| 2 (`0229`) | `user_id` may be empty, its foreign key and index go | `user` leaves the model |
 | 3 | `user_id` dropped | no change |
 
-What exists only for this is marked `TRANSITIONAL` in the code: the `save()` that fills `user`,
-and the two bulk copies in `plans.py`, which skip it.
+Release 2 is `0229`. Rows saved since then have an empty `user_id`; the version before still
+writes it, and fills an empty one when it saves the row. Nothing reads either.
 
 **`0210` does not use Django's own `AlterField` on Postgres.** That one drops the foreign key and
 puts it back, which locks the plans' table after the rows', while a save locks them the other way
 round (`plans.lock_plan` first). At production's size, with a few saves running, it killed saves
 in every try and the migration itself in some. Any change to a foreign key on this table needs the
-same care, release 2's included.
+same care.
+
+**`0229` drops a foreign key, so it has to lock two tables, and it gives way instead of waiting.** It
+asks for both locks for 200 ms at a time, up to 40 times. Postgres only kills somebody over a deadlock
+after a full second, so no save is ever the one killed. Measured on Postgres 17 at 525,000 rows with
+the version before it saving throughout:
+
+| | Django's own `AlterField` | `0229` |
+|---|---|---|
+| Runs where a save or the migration was killed | 6 of 10 | 0 of 29 |
+| Both tables locked for | not measured | under 1 ms |
+| Longest request while it ran | 1.25 s | 0.29 s |
+
+If a read holds one of the tables for longer than about 20 seconds, it gives up, changes nothing and
+fails the deploy. The next deploy tries again.
+
+An `AlterField` subclass that replaces `database_forwards` must replace `database_backwards` too:
+Django's calls `self.database_forwards`, so the reverse silently runs the forward path. The suite
+runs on SQLite and can't see it.
 
 ### `IncomeProfile` — a second stats block, for a plan that reads its own numbers
 

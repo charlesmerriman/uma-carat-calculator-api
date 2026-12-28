@@ -408,9 +408,6 @@ def copy_plan(source, *, owner, name, carry_notes=None):
             [
                 UserPlannedBanner(
                     plan=new_plan,
-                    # TRANSITIONAL: bulk_create skips the model's save(),
-                    # which would fill it. See models/user_planned_banner.py.
-                    user=owner,
                     banner_uma_id=row.banner_uma_id,
                     banner_support_id=row.banner_support_id,
                     banner_step_up_id=row.banner_step_up_id,
@@ -510,8 +507,6 @@ def plan_from_snapshot(snapshot, *, owner, name, known):
         UserPlannedBanner.objects.bulk_create([
             UserPlannedBanner(
                 plan=plan,
-                # TRANSITIONAL, as in copy_plan().
-                user=owner,
                 banner_uma_id=row.get("banner_uma"),
                 banner_support_id=row.get("banner_support"),
                 banner_step_up_id=row.get("banner_step_up"),

@@ -3061,12 +3061,11 @@ of another person's plan never carries their campaign notes, whatever they share
 
 ### `UserPlannedBanner` (response)
 
-On GET, `banner_uma`, `banner_support` and `banner_step_up` are expanded to nested objects (not IDs). On PATCH request bodies they must be integer IDs. `user` and `plan` are read-only.
+On GET, `banner_uma`, `banner_support` and `banner_step_up` are expanded to nested objects (not IDs). On PATCH request bodies they must be integer IDs. `plan` is read-only.
 
 ```json
 {
   "id": 1,
-  "user": 1,
   "plan": 12,
   "number_of_pulls": 20,
   "reserved_copies": 0,

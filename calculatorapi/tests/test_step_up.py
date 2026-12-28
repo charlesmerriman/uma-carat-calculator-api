@@ -156,7 +156,7 @@ class BannerStepUpTests(CalculatorTestCase):
         res = self.client.patch('/calculator-data', payload, format='json')
         self.assertEqual(res.status_code, 200)
 
-        saved = UserPlannedBanner.objects.get(user=self.user)
+        saved = UserPlannedBanner.objects.get(plan__user=self.user)
         self.assertEqual(saved.banner_step_up_id, step_up.id)
         self.assertIsNone(saved.banner_uma_id)
 
@@ -613,7 +613,7 @@ class UserStepUpSelectionTests(CalculatorTestCase):
 
         self.user.refresh_from_db()
         self.assertEqual(self.user.current_paid_carat, 5000)
-        self.assertEqual(UserPlannedBanner.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(UserPlannedBanner.objects.filter(plan__user=self.user).count(), 1)
         self.assertEqual(UserStepUpSelection.objects.filter(user=self.user).count(), 2)
 
         # And it reads back through the same endpoint.

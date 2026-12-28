@@ -1,6 +1,5 @@
 from django.db import models
 from django.core.exceptions import ValidationError
-from .custom_user import CustomUser
 from .plan import Plan
 from .banner_uma import BannerUma
 from .banner_support import BannerSupport
@@ -9,15 +8,10 @@ from .banner_step_up import BannerStepUp
 
 class UserPlannedBanner(models.Model):
     # A row is owned by its PLAN, and the plan by a user: `plan.user` is the
-    # owner, and the only one anything reads.
-    #
-    # TRANSITIONAL: `user` is still WRITTEN, by save() below and by the two
-    # bulk copies in plans.py, and never read. The version before this one
-    # finds a row by `user` and `plan` together, so after a rollback a row
-    # without its owner would have its next save refused. It stops being written
-    # one release later and the column goes one after that (docs/data-model.md,
-    # "Three releases: `UserPlannedBanner.user`").
-    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE)
+    # owner. The table still has a `user_id` column that nothing here reads or
+    # writes, because the version before this one does; it is dropped one
+    # release later (docs/data-model.md, "Three releases:
+    # `UserPlannedBanner.user`").
     plan = models.ForeignKey(Plan, on_delete=models.CASCADE, related_name="banners")
     banner_uma = models.ForeignKey(
         BannerUma,
@@ -193,14 +187,6 @@ class UserPlannedBanner(models.Model):
             raise ValidationError(
                 "Only one of banner_uma, banner_support or banner_step_up may be set."
             )
-
-    def save(self, *args, **kwargs):
-        # TRANSITIONAL, with `user` above: goes with the field. pylint can't see
-        # that a ForeignKey also makes `user_id`.
-        # pylint: disable=access-member-before-definition,attribute-defined-outside-init
-        if self.user_id is None:
-            self.user_id = self.plan.user_id
-        super().save(*args, **kwargs)
 
     def __str__(self):
         banner = self.banner_target

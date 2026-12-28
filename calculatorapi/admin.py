@@ -2198,9 +2198,8 @@ class UserPlannedBannerAdmin(ModelAdmin):
     list_select_related = ("plan__user", "banner_uma", "banner_support")
     search_fields = ("plan__user__username",)
     # A row's note is the owner's private text. Staff have no reason to read
-    # it, so it is kept off the change form as well as the list. `user` is
-    # TRANSITIONAL (models/user_planned_banner.py): the plan says whose it is.
-    exclude = ("note", "user")
+    # it, so it is kept off the change form as well as the list.
+    exclude = ("note",)
 
     @admin.display(description="User", ordering="plan__user")
     def owner(self, obj):

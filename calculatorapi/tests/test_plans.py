@@ -34,9 +34,9 @@ from calculatorapi.tests.factories import (
 
 
 def _row(plan, banner, pulls=10, reserved=0):
-    """A planned uma-banner row in `plan`, carrying the transitional `user` too."""
+    """A planned uma-banner row in `plan`."""
     return UserPlannedBanner.objects.create(
-        user=plan.user, plan=plan, banner_uma=banner,
+        plan=plan, banner_uma=banner,
         number_of_pulls=pulls, reserved_copies=reserved,
     )
 
@@ -151,7 +151,7 @@ class CopyPlanTests(CalculatorTestCase):
         self.support_banner = make_support_banner()
         _row(self.source, self.uma_banner, pulls=120, reserved=1)
         UserPlannedBanner.objects.create(
-            user=self.user, plan=self.source,
+            plan=self.source,
             banner_support=self.support_banner, number_of_pulls=60,
         )
 
@@ -240,9 +240,6 @@ class CopyPlanTests(CalculatorTestCase):
 
         self.assertEqual(copy.user_id, taker.id)
         self.assertEqual(copy.banners.count(), 2)
-        self.assertEqual(
-            set(copy.banners.values_list("user_id", flat=True)), {taker.id}
-        )
 
     def test_editing_the_copy_does_not_touch_the_source(self):
         copy = plans.copy_plan(self.source, owner=self.user, name="Copy")
@@ -393,7 +390,7 @@ class PlanRouteTests(CalculatorTestCase):
 
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data["active_plan_id"], main.id)
-        self.assertFalse(UserPlannedBanner.objects.filter(user=self.user).exists())
+        self.assertFalse(UserPlannedBanner.objects.filter(plan__user=self.user).exists())
 
     def test_the_last_plan_cannot_be_deleted(self):
         main = plans.get_active_plan(self.user)
@@ -615,13 +612,13 @@ class PlanScopedSaveTests(CalculatorTestCase):
         self.assertEqual(len(res.json()["user_planned_purchase_data"]), 1)
         self.assertEqual(UserPlannedPurchase.objects.filter(user=self.user).count(), 1)
 
-    def test_a_save_finds_its_rows_by_the_plan_alone(self):
-        """`user` on a row is written for the version before this one and never
-        read, so a wrong one can't cost a player their save."""
-        UserPlannedBanner.objects.filter(pk=self.row_a.pk).update(user=make_user(username="other"))
+    def test_a_row_that_still_names_its_owner_saves(self):
+        """A tab opened before `user` left the rows sends it back with every
+        save. It is ignored, whoever it names."""
+        other = make_user(username="other")
         rows = [
-            {"id": self.row_a.id, "banner_uma": self.banner.id, "number_of_pulls": 7},
-            {"banner_uma": self.other_banner.id, "number_of_pulls": 8},
+            {"id": self.row_a.id, "user": other.id, "banner_uma": self.banner.id, "number_of_pulls": 7},
+            {"user": other.id, "banner_uma": self.other_banner.id, "number_of_pulls": 8},
         ]
 
         res = self._patch({"plan_id": self.plan_a.id, "user_planned_banner_data": rows})
@@ -630,8 +627,7 @@ class PlanScopedSaveTests(CalculatorTestCase):
         self.assertEqual(
             sorted(self.plan_a.banners.values_list("number_of_pulls", flat=True)), [7, 8],
         )
-        # A new row still gets the owner the version before it looks for.
-        self.assertEqual(self.plan_a.banners.get(number_of_pulls=8).user_id, self.user.id)
+        self.assertFalse(UserPlannedBanner.objects.filter(plan__user=other).exists())
 
     def test_saving_rows_stamps_the_plan(self):
         before = Plan.objects.get(id=self.plan_b.id).updated_at
