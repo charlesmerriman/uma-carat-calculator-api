@@ -1,7 +1,10 @@
 """Stand-ins for discord.py's Interaction and for the site's API, so the
 handlers run with no Discord and no network. Each records what it was asked."""
 
+import datetime
 from types import SimpleNamespace
+
+import discord
 
 from bot.api import Answer, SiteUnavailable
 from bot.config import Config
@@ -176,10 +179,26 @@ class FakeThread:
         self.content = None
         self.edits = []
         self.sent = []
+        # Open unless a test closes it; closed long enough ago to be reopened.
+        self.archived = False
+        self.locked = False
+        self.archive_timestamp = datetime.datetime(2026, 10, 1, tzinfo=datetime.timezone.utc)
+        # Tag ids the forum no longer has: only discord.py's raw list shows them.
+        self.unknown_tags = []
+        # Every other setting an edit changed, in order.
+        self.changes = []
 
-    async def edit(self, **kwargs):
-        self.edits.append([t.name for t in kwargs["applied_tags"]])
-        self.applied_tags = list(kwargs["applied_tags"])
+    @property
+    def _applied_tags(self):
+        return [*(t.id for t in self.applied_tags), *self.unknown_tags]
+
+    async def edit(self, *, applied_tags=None, **kwargs):
+        if applied_tags is not None:
+            self.edits.append([t.name for t in applied_tags])
+            self.applied_tags = list(applied_tags)
+        self.changes.append(kwargs)
+        self.archived = kwargs.get("archived", self.archived)
+        return self
 
     async def send(self, content, **_kwargs):
         self.sent.append(content)
@@ -199,7 +218,6 @@ class FakeForum:
 
     async def create_thread(self, **kwargs):
         if self.fail:
-            import discord  # pylint: disable=import-outside-toplevel
             raise discord.HTTPException(SimpleNamespace(status=500, reason="boom"), "boom")
         thread = FakeThread(900000 + len(self.created), self.id, name=kwargs["name"])
         thread.content = kwargs["content"]
