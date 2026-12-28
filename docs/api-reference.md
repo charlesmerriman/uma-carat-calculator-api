@@ -1327,6 +1327,29 @@ left out; one with no `starts_at` was there from launch and is listed.
 - `featured` is GAME ids (`game_id` on an uma or a card). `banner_uma` / `banner_support` are the site's.
 - `pull_cost` and `daily_cost` are carats, 0 where there is none.
 
+### `GET /gacha-pools/<uma|support>/<banner id>`
+
+Everything one of our banners can give, by name and art, with its chance (`views/gacha_pool.py`,
+`calculatorapi/gacha_pools.py`). Public, `Cache-Control: public, max-age=3600`, up to about 110 KB raw and
+10 KB gzipped. The planner's pull simulator asks for it when its window opens; it is never part of
+`/calculator-data`. The id is the site's, the one in `banner_uma_data` / `banner_support_data`.
+
+```json
+{"pool": {"gacha": 30250, "odds": {"1": 0.775, "2": 0.18, "3": 0.045},
+          "cards": [{"id": 159, "game_id": 105602, "name": "Jungle Pocket", "rarity": 3, "rate": 0.0075,
+                     "image": "...", "portrait": "...", "portrait_layers": {"base": "...", "foreground": "..."}},
+                    {"id": 1, "game_id": 101501, "name": "T.M. Opera O", "rarity": 3, "rate": null, "...": "..."}]}}
+```
+
+- **`{"pool": null}` when the game's files have no pool for the banner**, an ordinary answer. An unknown
+  banner or kind is a 404.
+- `odds` is each rarity's chance on a pull. A featured card has its own `rate`; every other card of a rarity
+  shares what is left of it evenly.
+- `rarity` is the pool's, since an uma not on Global yet has none on our row. `id` is null for a card
+  the site has no row for; it still has its name.
+- A support card has `image`, `image_borderless` and `card_type` in place of the portraits.
+- On a "10 Select 2" banner the ten have no `rate`: only the player knows which two are picked.
+
 ### `GET /team-trials/rules`
 
 Team Trials' rule tables as the game's own files give them (`views/team_trials.py`). Public,

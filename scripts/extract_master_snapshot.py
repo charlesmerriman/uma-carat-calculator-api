@@ -79,6 +79,10 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   outside_gacha.json  JP only: the game ids of the umas and support cards that
                       are in no gacha at all, given by events and story
                       chapters (see extract_outside_gacha)
+  gacha_pools.json    every normal and "10 Select 2" banner's pool: each
+                      rarity's chance, the featured cards and what joined or
+                      left since the pool before (see extract_gacha_pools).
+                      Served by the API, with no import and no model
   hint_book_stock.json  the hint books no event pays: what the monthly shops
                       sell and a Training Pass and the weekly transfers
                       give, one entry per change of the amounts, and the
@@ -1717,6 +1721,61 @@ def extract_gachas(conn):
     return gachas
 
 
+# The banners whose pool the planner's simulator rolls: a normal one (3), and
+# JP's "10 Select 2" (12), whose pool holds slots for the ten and not the cards.
+POOL_TYPES = {3: False, 12: True}
+# A real card's id has five digits or more; below that is a select banner's slot.
+FIRST_CARD_ID = 10_000
+
+
+def extract_gacha_pools(conn):
+    """
+    The full pool of every banner of POOL_TYPES this client still holds one for
+    (calculatorapi/gacha_pools.py reads it, notes/pull-simulator-plan.md).
+
+    `odds` is each rarity's chance out of 1,000,000, R (★1) first. `featured` is
+    [card, its own odds]. Every other card of a rarity shares what is left of it
+    evenly: that is how the game's own numbers come out, to 1 in 1,000,000.
+
+    A new banner's pool is nearly the last one's, so each is written as what
+    joined (`add`, by rarity) and left (`drop`) since the pool of the same kind
+    before it, in id order. A select banner's slots (301 and 302 the picks, 201
+    to 208 the other eight) are left out, and its picks are nobody's yet, so
+    `featured` has only an SR or R there.
+    """
+    if not (has_table(conn, "gacha_data") and has_table(conn, "gacha_available")):
+        return []
+    pools = {}
+    for row in conn.execute("SELECT gacha_id, card_id, rarity, odds, is_pickup FROM gacha_available ORDER BY card_id"):
+        pools.setdefault(int(row["gacha_id"]), []).append(tuple(int(value) for value in tuple(row)[1:]))
+    banners, before = [], {1: {}, 2: {}}
+    for row in conn.execute("SELECT id, type, card_type, start_date FROM gacha_data ORDER BY id"):
+        rows = pools.get(int(row["id"]))
+        if int(row["type"]) not in POOL_TYPES or not rows:
+            continue
+        kind = int(row["card_type"])
+        odds = {1: 0, 2: 0, 3: 0}
+        for _card, rarity, chance, _pickup in rows:
+            odds[rarity] += chance
+        cards = {card: rarity for card, rarity, _chance, _pickup in rows if card >= FIRST_CARD_ID}
+        add = {}
+        for card, rarity in cards.items():
+            if card not in before[kind]:
+                add.setdefault(str(rarity), []).append(card)
+        banners.append({
+            "id": int(row["id"]),
+            "card_type": "support" if kind == 2 else "uma",
+            "select": POOL_TYPES[int(row["type"])],
+            "start": _iso(int(row["start_date"] or 0)),
+            "odds": list(odds.values()),
+            "featured": [[card, chance] for card, _rarity, chance, pickup in rows if pickup and card in cards],
+            "add": dict(sorted(add.items())),
+            "drop": sorted(set(before[kind]) - set(cards)),
+        })
+        before[kind] = cards
+    return banners
+
+
 # text_data categories that name Team Trials' rows. Each is keyed by the
 # row's own id: raw score 19 is "Nose", and text 141/19 is "Score obtained for
 # winning by a nose".
@@ -1993,7 +2052,11 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
         # Both clients: each support gacha's SR and R rate-ups, for the
         # import's rate-up half (global's are the gachas it has run, JP's the
         # rest).
-        region_only["support_gachas.json"] = extract_support_gachas(conn)
+        region_only.update({
+            "support_gachas.json": extract_support_gachas(conn),
+            # Both clients: every banner's full pool, for the pull simulator.
+            "gacha_pools.json": extract_gacha_pools(conn),
+        })
         # Both clients: the hint books no event pays.
         region_only["hint_book_stock.json"] = extract_hint_book_stock(conn, region)
         # Both clients: the campaign table, for the mission logos (PR 10).
@@ -2033,6 +2096,7 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
             counts["story_events"] = len(region_only["story_events.json"])
         counts["free_card_events"] = len(region_only["free_card_events.json"])
         counts["support_gachas"] = len(region_only["support_gachas.json"])
+        counts["gacha_pools"] = len(region_only["gacha_pools.json"])
         counts["hint_book_stock"] = len(region_only["hint_book_stock.json"])
         if "campaigns.json" in region_only:
             counts["campaigns"] = len(region_only["campaigns.json"])
