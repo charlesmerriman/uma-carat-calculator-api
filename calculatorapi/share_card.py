@@ -304,7 +304,9 @@ def draw_uma(image, uma, left, top, size):
 
     Half a layered pair, or a pair that can't be read, falls back to the
     portrait: the two layers only line up together. An uma with no readable
-    picture, or None, is the silhouette in the frame.
+    picture, or None, is the silhouette in the frame, and so is one whose
+    picture is fully see-through (the stand-in uma, until she has art): an
+    empty frame reads as an empty slot.
     """
     base = foreground = None
     if uma is not None and uma.portrait_layers:
@@ -312,6 +314,8 @@ def draw_uma(image, uma, left, top, size):
         foreground = read_picture(uma.image_layer_foreground) if base else None
     if foreground is None:
         base = read_picture(uma.portrait) if uma is not None else None
+        if base is not None and base.convert("RGBA").getchannel("A").getextrema()[1] == 0:
+            base = None
     if base is None:
         square = _silhouette(size)
     else:

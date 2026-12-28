@@ -2767,8 +2767,24 @@ ticked by `0121`'s fill step. The catalogue sends `placeholder`; the team builde
 as always out, skips the uma-clash rules for it, and a deck may hold it twice (the
 `unique_pvp_deck_card` constraint went in `0121`; `pvp_teams.check_deck` checks repeats).
 Placeholders teach no skills and stay out of any ranking or team analytics. Guides don't use
-them: a guide's "Any Wit" slot already says that. An NPC uma placeholder is still to come
-(no row or art yet).
+them: a guide's "Any Wit" slot already says that.
+
+**`Uma.is_placeholder`** (a team ask) is the same for an uma: a stand-in ("NPC uma")
+for a team slot when any filler will do. The row is made by hand (`content-editing.md`, "The
+stand-in uma"), with no game id, so she has no character, aptitudes or skills, and shows once
+she has a picture. She departs from the cards in one way, on purpose:
+
+- **She is not in the lists of umas.** `Uma.pickable()` and so `trainees()` leave her out, and
+  the catalogue sends her under its own key, `placeholder_umas` (`Uma.placeholders()`). Some
+  twenty places read `umas` (favourites, the Collection, the Encyclopedia, mentions, guides);
+  only the team builder asks for her. `Uma.kind` is `placeholder`, so whatever refuses a casual
+  outfit or an NPC (parents, Team Trials) refuses her too.
+- **Teams and the runs copied from them may hold her twice**, so `unique_pvp_team_uma` and
+  `unique_pvp_run_uma` are gone and `pvp_teams.check_lineup(placeholders=True)` checks repeats.
+  Code that keys a team by uma must allow for it. She has no parents, no veteran, and nobody
+  "lost to" her.
+- **Nothing counts her**: Rankings drop her and her deck (the umas beside her still count), and a
+  gallery post shows no Finals win or win rate of hers.
 
 ### `GameDataVersion`: which game data version is live
 

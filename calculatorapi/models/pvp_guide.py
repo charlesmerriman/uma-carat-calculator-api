@@ -471,13 +471,14 @@ class PvpUmaRecommendation(SkillMentionsMixin, models.Model):
         PvpGuide, on_delete=models.CASCADE, related_name="uma_recommendations"
     )
     style = _style_field(allow_everyone=False)
-    # Never the "(All)" placeholder, which stands for every uma: the picker
-    # and the form both read this (the same rule as Uma.pickable's second half).
+    # Never the "(All)" placeholder, which stands for every uma, nor a team's
+    # stand-in, who is nobody to recommend: the picker and the form both read
+    # this (Uma.pickable's rules but for the picture).
     uma = models.ForeignKey(
         Uma,
         on_delete=models.CASCADE,
         related_name="pvp_recommendations",
-        limit_choices_to=~models.Q(name__iexact=Uma.ALL_PLACEHOLDER_NAME),
+        limit_choices_to=~models.Q(name__iexact=Uma.ALL_PLACEHOLDER_NAME) & models.Q(is_placeholder=False),
     )
     stars = models.PositiveSmallIntegerField(
         default=3,

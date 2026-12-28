@@ -50,6 +50,8 @@ def check_families(user, families):
       * one veteran is never both parents;
       * each is an outfit on the site that can be trained (a trainee: no casual
         outfit, no NPC);
+      * a stand-in (Uma.is_placeholder) has no parents: she is nobody's outfit,
+        and a team may hold her twice, which everything keyed by uma relies on;
       * a grandparent stands under a parent;
       * no uma is her own parent, and no two parents are one character
         (_check_pair, for the uma and again for each of her parents);
@@ -62,6 +64,8 @@ def check_families(user, families):
     rows = [parent for _, parents in families for parent in parents]
     if not rows:
         return {}
+    if any(uma.is_placeholder and parents for uma, parents in families):
+        raise ParentRefused("A placeholder uma has no parents.")
     for _, parents in families:
         linked = [
             parent["trained_uma"] for parent in parents

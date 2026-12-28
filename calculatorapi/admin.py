@@ -841,8 +841,9 @@ PURPOSE_FILTER = ("purpose", admin.EmptyFieldListFilter)
 
 class UmaKindFilter(admin.SimpleListFilter):
     """Trainee, casual outfit or NPC, from the game id (models/uma.py
-    `uma_kind`). Only trainees reach the PvP pickers; the other two are
-    pictures for favourites."""
+    `uma_kind`), or a ticked placeholder. Only trainees reach the PvP pickers;
+    casual outfits and NPCs are pictures for favourites, and a placeholder
+    stands in on a team."""
 
     title = "kind"
     parameter_name = "kind"
@@ -851,6 +852,10 @@ class UmaKindFilter(admin.SimpleListFilter):
         return UmaKind.choices
 
     def queryset(self, request, queryset):
+        if self.value() == UmaKind.PLACEHOLDER:
+            return queryset.filter(is_placeholder=True)
+        if self.value() in UmaKind.values:
+            queryset = queryset.filter(is_placeholder=False)
         ranges = {
             UmaKind.TRAINEE: Q(game_id__isnull=True) | Q(game_id__gte=TRAINEE_IDS[0], game_id__lt=TRAINEE_IDS[1]),
             UmaKind.CASUAL: Q(game_id__gte=CASUAL_IDS[0], game_id__lt=CASUAL_IDS[1]),
@@ -880,7 +885,7 @@ class UmaAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
             "name", "game_id", "image", "image_preview",
             "image_borderless", "borderless_preview",
             "image_layer_base", "image_layer_foreground", "layered_preview",
-            "trained_icon",
+            "trained_icon", "is_placeholder",
             "admin_comments",
         )}),
         PURPOSE_FIELDSET,

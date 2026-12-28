@@ -273,14 +273,13 @@ Table calculatorapi_pvpteammember as PvpTeamMember {
   id bigint [pk, increment, not null]
   team_id bigint [not null, note: 'Django on_delete: CASCADE.']
   position smallint [not null, check: `"position" >= 0`, note: 'Application validator: MinValueValidator(0). Application validator: MaxValueValidator(2).']
-  uma_id bigint [not null, note: 'Django on_delete: CASCADE. Two outfits of one character may not share a team (checked by pvp_teams.py).']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE. No uma twice on a team except a stand-in, and no two outfits of one character (pvp_teams.check_lineup).']
   style varchar(10) [not null, note: 'Django choices: runaway (Runaway); front (Front); pace (Pace); late (Late); end (End); everyone (Everyone).']
   is_debuffer boolean [not null, note: 'Django default: False.']
   trained_uma_id bigint [null, note: 'Django on_delete: SET_NULL. The linked veteran, never a copy.']
 
   indexes {
     (team_id, position) [unique, name: 'unique_pvp_team_position']
-    (team_id, uma_id) [unique, name: 'unique_pvp_team_uma']
     team_id
     uma_id
     trained_uma_id
@@ -383,7 +382,6 @@ Table calculatorapi_pvprunrunner as PvpRunRunner {
 
   indexes {
     (run_id, position) [unique, name: 'unique_pvp_run_position']
-    (run_id, uma_id) [unique, name: 'unique_pvp_run_uma']
     run_id
     uma_id
     trained_uma_id
@@ -929,6 +927,7 @@ Table calculatorapi_uma as Uma {
   image_layer_foreground varchar(100) [null, note: 'Stored file path, not binary data. What sticks out past the frame, drawn over it: the 392x420 export from the same set as the base. Shown only when both are set.']
   trained_icon varchar(100) [null, note: 'Stored file path, not binary data. The game\'s round portrait in its horseshoe frame, for Team Trials. Optional.']
   admin_comments text [null, note: 'Notes for editors.']
+  is_placeholder boolean [not null, default: false, note: 'Django default: False. A stand-in for any filler uma. Always pickable in My team, more than once on a team, and shown nowhere else. Leave its game id blank.']
   purpose varchar(100) [not null, note: 'Django default: "". Shown publicly when a player hovers this uma\'s art on the Timeline, e.g. "Great pace parent." Leave blank to show nothing. Notes for other editors go in Admin comments instead.']
   is_time_limited boolean [not null, note: 'Django default: False. Only obtainable during a limited window, so selector tickets and step-ups can never take them. Hides this uma from every selector picker and stops a selector funding a banner it is featured on.']
   title varchar(100) [not null, note: 'Django default: "". The outfit\'s title from the game, e.g. "[Special Dreamer]".']

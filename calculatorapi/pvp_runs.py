@@ -134,7 +134,7 @@ def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-ma
     _check_races(races, is_final, positions)
     _check_places(races, positions, kind)
     lost_to = _lost_to_umas(races)
-    umas = pvp_teams.check_lineup([runner["uma"] for runner in runners])
+    umas = pvp_teams.check_lineup([runner["uma"] for runner in runners], placeholders=True)
     veterans = trained_umas.check_links(user, runners)
     cm_only = [key for key in ("finals_group", *_KEPT_ANSWERS) if data.get(key)]
     if not is_final and (cm_only or data.get("placement") is not None):
@@ -321,9 +321,10 @@ def _check_places(races, positions, kind):
 
 
 def _lost_to_umas(races):
-    """{uma id: Uma} for every Won by a PUT names, in one query. An unknown id is refused."""
+    """{uma id: Uma} for every Won by a PUT names, in one query. An unknown id is
+    refused, and so is a stand-in: nobody lost to her."""
     wanted = {race["lost_to"] for race in races if race.get("lost_to")}
-    found = {uma.id: uma for uma in Uma.objects.filter(id__in=wanted)}
+    found = {uma.id: uma for uma in Uma.objects.filter(id__in=wanted, is_placeholder=False)}
     if len(found) != len(wanted):
         raise RunRefused("That uma isn't in the catalogue.")
     return found

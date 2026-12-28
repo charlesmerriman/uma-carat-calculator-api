@@ -264,12 +264,12 @@ def errors(data):  # pylint: disable=too-many-locals
         add("scenario", NOT_IN_CATALOGUE)
 
     # The admin's rule (PvpUmaRecommendation.uma's limit_choices_to): any
-    # uma but the "(All)" placeholder. Not Uma.pickable(), which also wants a
+    # uma but the "(All)" placeholder and a team's stand-in. Not Uma.pickable(), which also wants a
     # picture: a guide loaded before an uma's art arrived must still save.
     uma_ids = {row["uma"] for row in data["uma_recommendations"]}
     known_umas = dict(
         Uma.objects.exclude(name__iexact=Uma.ALL_PLACEHOLDER_NAME)
-        .filter(id__in=uma_ids).values_list("id", "name")
+        .filter(id__in=uma_ids, is_placeholder=False).values_list("id", "name")
     )
     seen = set()
     for i, row in enumerate(data["uma_recommendations"]):

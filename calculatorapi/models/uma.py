@@ -84,11 +84,14 @@ class UmaKind(models.TextChoices):
     TRAINEE = "trainee", "Trainee"
     CASUAL = "casual", "Casual outfit"
     NPC = "npc", "NPC"
+    # The one kind no game id says: a ticked `Uma.is_placeholder`.
+    PLACEHOLDER = "placeholder", "Placeholder"
 
 
 def uma_kind(game_id):
-    """The UmaKind of a game id. No id (a hand-made row such as a placeholder)
-    counts as a trainee: it was made to be picked, and nothing else has none."""
+    """The UmaKind of a game id. No id (a hand-made row) counts as a trainee:
+    an outfit entered before its number is known. The stand-in uma has none
+    either, and `Uma.kind` reads her tick before asking here."""
     if game_id is None or TRAINEE_IDS[0] <= game_id < TRAINEE_IDS[1]:
         return UmaKind.TRAINEE
     if CASUAL_IDS[0] <= game_id < CASUAL_IDS[1]:
@@ -179,6 +182,23 @@ class Uma(models.Model):
         help_text="The game's round portrait in its horseshoe frame, for Team Trials. Optional.",
     )
     admin_comments = models.TextField(blank=True, null=True, help_text="Notes for editors.")
+
+    # The uma twin of SupportCard.is_placeholder (0121): a stand-in for "any
+    # filler uma", for a team slot. Not an uma of the game's: no game id, so no
+    # character, aptitudes or skills. Unlike a stand-in card she is out of
+    # `pickable()`, and so of every list of umas on the site; the two places
+    # that want her ask for `placeholders()`. The PvP teams and the runs copied
+    # from them take her, more than once if need be (pvp_teams.check_lineup).
+    # The database default is for the version still running during the deploy.
+    is_placeholder = models.BooleanField(
+        default=False,
+        db_default=False,
+        verbose_name="placeholder",
+        help_text=(
+            "A stand-in for any filler uma. Always pickable in My team, more than "
+            "once on a team, and shown nowhere else. Leave its game id blank."
+        ),
+    )
 
     # PUBLIC, and rendered -- unlike admin_comments above, which nothing on the
     # site displays. Shown as an overlay when a player hovers or focuses the uma's
@@ -343,12 +363,13 @@ class Uma(models.Model):
     def pickable(cls):
         """The umas anyone may be OFFERED as a favourite (an oshi).
 
-        Two rules, in ONE place so GET /umas (the picker's catalogue) and
+        Three rules, in ONE place so GET /umas (the picker's catalogue) and
         PATCH /account (the write) cannot disagree about who is on offer:
 
           * With a picture. A pick has to render, and a tile that draws blank
             is a worse experience than a 400.
           * Not the "(All)" placeholder, which stands for every uma and none.
+          * Not a stand-in for a team slot (`is_placeholder`), who is nobody.
 
         Costume variants ("Special Week (Summer)") ARE in this set; whether a
         given person may ADD one is a supporter perk decided per request
@@ -363,7 +384,14 @@ class Uma(models.Model):
             cls.objects.exclude(image="")
             .exclude(image__isnull=True)
             .exclude(name__iexact=cls.ALL_PLACEHOLDER_NAME)
+            .filter(is_placeholder=False)
         )
+
+    @classmethod
+    def placeholders(cls):
+        """The stand-ins a PvP team slot may hold (`is_placeholder`), once they
+        have a picture, the rule the stand-in cards follow."""
+        return cls.objects.filter(is_placeholder=True).exclude(image="").exclude(image__isnull=True)
 
     @classmethod
     def trainees(cls):
@@ -378,8 +406,8 @@ class Uma(models.Model):
 
     @property
     def kind(self):
-        """Trainee, casual outfit or NPC (UmaKind), from the game id."""
-        return uma_kind(self.game_id)
+        """Trainee, casual outfit or NPC (UmaKind), from the game id, or a ticked stand-in."""
+        return UmaKind.PLACEHOLDER if self.is_placeholder else uma_kind(self.game_id)
 
     @property
     def is_costume_variant(self):

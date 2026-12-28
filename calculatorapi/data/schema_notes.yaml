@@ -286,7 +286,7 @@ columns:
     is_focus: The team drawer's pin; at most one per user (one_focus_pvp_team_per_user, partial unique).
     notes: '[{text, color}], max 10 notes of 1000 chars, serializer-checked. Private.'
   PvpTeamMember:
-    uma_id: Two outfits of one character may not share a team (checked by pvp_teams.py).
+    uma_id: No uma twice on a team except a stand-in, and no two outfits of one character (pvp_teams.check_lineup).
     trained_uma_id: The linked veteran, never a copy.
   PvpTeamCard:
     slot: Slot 6 is the borrowed card.
