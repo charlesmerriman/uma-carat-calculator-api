@@ -3,18 +3,18 @@
 -r requirements.txt
 astroid==3.3.11
 autopep8==2.3.2
-dill==0.4.0
+dill==0.4.1
 isort==6.1.0
 # Unpacks the game CDN's files (scripts/cdn_masterdata.py). Dev and CI only:
 # the CDN is read on a developer's machine or a GitHub runner, never by the app.
 lz4==4.4.5
 mccabe==0.7.0
-platformdirs==4.5.1
-pycodestyle==2.14.0
+platformdirs==4.16.0
+pycodestyle==2.15.0
 pylint==3.3.9
-pylint-django==2.6.1
+pylint-django==2.8.0
 pylint-plugin-utils==0.9.0
-tomlkit==0.13.3
+tomlkit==0.15.3
 # Lets a test process started by `manage.py test --parallel` hand a failure's
 # traceback back to the parent whole; without it a parallel failure prints a
 # hint instead of the traceback.
