@@ -1,0 +1,29 @@
+# One pull request a month with every small update to the pinned packages, for
+# the API and for the bot worker (bot/).
+#
+# MINOR AND PATCH ONLY. A major version is a change to plan by hand, and
+# `cryptography` has to stay below 43 for steamio (requirements.txt says why), which
+# leaving majors out also takes care of. steamio itself is pinned to a commit by
+# address, so Dependabot leaves it alone.
+#
+# CI DOES NOT RUN ON PULL REQUESTS HERE (ci.yml): run the full suite on the branch
+# before merging one of these.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: ["/", "/bot"]
+    schedule:
+      interval: monthly
+    # A release that breaks something, or was tampered with, is usually pulled
+    # within a week.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      python:
+        patterns: ["*"]
