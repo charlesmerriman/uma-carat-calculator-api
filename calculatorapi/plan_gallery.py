@@ -36,6 +36,7 @@ Only when the author ticked "Include my selectors and packs"
 
     "purchases":     [{product, quantity, target_uma, target_support}]
     "step_up_picks": [{banner_step_up, uma, support, slot, is_target}]
+                     and `later_pick` on a card picked for a later climb
     "campaign_notes": [{anniversary_event, note}]   notes ticked as well
 
 Catalogue ids, the rows' choices and the author's words, nothing else: names
@@ -243,7 +244,7 @@ POSTED_BALANCE_FIELDS = (
 # The keys of one posted purchase and one posted step-up pick. Whitelists: a
 # column added to either model reaches no post until it is named here.
 POSTED_PURCHASE_FIELDS = ("product", "quantity", "target_uma", "target_support")
-POSTED_PICK_FIELDS = ("banner_step_up", "uma", "support", "slot", "is_target")
+POSTED_PICK_FIELDS = ("banner_step_up", "uma", "support", "slot", "is_target", "later_pick")
 
 # What readers see of the plan itself. An update that changes one of these
 # moves the "Edited" mark (publish_plan).
@@ -304,6 +305,16 @@ def _check_notes(notes):
             raise gallery.GalleryRefused(f"Check the note on {name}. {refusal}", field="notes") from refusal
 
 
+def _posted_pick(row):
+    """One step-up pick as a post holds it. `later_pick` only where there is
+    one: posts from before the column have no such key, and a null in its place
+    would mark every one of them "Edited" on an update that changed nothing."""
+    pick = {field: row[field] for field in POSTED_PICK_FIELDS}
+    if pick["later_pick"] is None:
+        del pick["later_pick"]
+    return pick
+
+
 def posted_purchases(plan, emap, *, include_notes):
     """The snapshot keys "Include my selectors and packs" adds (the module
     docstring has their shapes), or {} when nothing is planned.
@@ -343,7 +354,7 @@ def posted_purchases(plan, emap, *, include_notes):
             {field: row[field] for field in POSTED_PURCHASE_FIELDS} for row in purchases if row["event"] in shown
         ],
         "step_up_picks": [
-            {field: row[field] for field in POSTED_PICK_FIELDS} for row in picks if row["event"] in shown
+            _posted_pick(row) for row in picks if row["event"] in shown
         ],
     }
     if include_notes:

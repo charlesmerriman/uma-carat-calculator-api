@@ -129,6 +129,14 @@ class WhatIsFrozenTests(PurchasePostFixture):
              "is_target": False},
         ])
 
+    def test_a_card_picked_for_a_later_climb_says_which(self):
+        self.pick()
+        UserStepUpSelection.objects.filter(slot=2).update(later_pick=2)
+        post = self.share()
+        for rows in (post.plan_snapshot["step_up_picks"], self.opened(post)["step_up_picks"]):
+            self.assertNotIn("later_pick", rows[0])
+            self.assertEqual((rows[1]["support"], rows[1]["later_pick"]), (self.cards[1].id, 2))
+
     def test_a_step_up_nobody_touched_posts_no_default_ten(self):
         self.assertEqual(self.share().plan_snapshot["step_up_picks"], [])
 

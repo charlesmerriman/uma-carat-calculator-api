@@ -224,6 +224,7 @@ Table calculatorapi_userstepupselection as UserStepUpSelection {
   support_id bigint [null, note: 'Django on_delete: CASCADE.']
   slot integer [not null, check: `"slot" >= 0`, note: 'Which of the 10 selection slots, 1-based.']
   is_target boolean [not null, note: 'Django default: False. The step 5 pick -- the copy the player chooses outright.']
+  later_pick smallint [null, check: `"later_pick" >= 0`, note: 'The later climb whose step 5 takes this card. Blank means that climb repeats the pick before it.']
 
   indexes {
     (user_id, banner_step_up_id, slot) [unique, name: 'unique_step_up_selection_slot']
@@ -235,9 +236,10 @@ Table calculatorapi_userstepupselection as UserStepUpSelection {
 
   checks {
     `(("support_id" IS NULL AND "uma_id" IS NOT NULL) OR ("support_id" IS NOT NULL AND "uma_id" IS NULL))` [name: 'exactly_one_selection_card']
+    `("later_pick" IS NULL OR "later_pick" IN (2, 3))` [name: 'step_up_later_pick_is_a_climb']
   }
 
-  Note: 'Django model: calculatorapi.UserStepUpSelection. Source: calculatorapi/models/user_step_up_selection.py. One filled slot per user and step-up. Slots 1..10 and matching card_type are validated in application code. Selections survive deleting a planned banner. An empty slot has no row. Partial unique index one_step_up_target_per_banner: UNIQUE (user_id, banner_step_up_id) WHERE "is_target".'
+  Note: 'Django model: calculatorapi.UserStepUpSelection. Source: calculatorapi/models/user_step_up_selection.py. One filled slot per user and step-up. Slots 1..10 and matching card_type are validated in application code. Selections survive deleting a planned banner. An empty slot has no row. Partial unique index one_step_up_target_per_banner: UNIQUE (user_id, banner_step_up_id) WHERE "is_target". Partial unique index one_step_up_pick_per_later_climb: UNIQUE (user_id, banner_step_up_id, later_pick) WHERE "later_pick" IS NOT NULL.'
 }
 
 Table authtoken_token as Token {

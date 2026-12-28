@@ -487,6 +487,9 @@ and `user_step_up_selection_data`:
 > `unique_step_up_selection_slot`. Id-less rows make the reconcile a
 > delete-all-then-create, which cannot collide. A selection's content is its identity, so
 > there is nothing to preserve across the replace.
+>
+> Send `later_pick` on every row, `null` included. A row without the key (a tab loaded
+> before the column existed) keeps what is stored for that card.
 
 **`user_campaign_note_data` is matched by campaign, not by row id.** Send the whole list as
 `{ "anniversary_event", "note" }` rows:
@@ -579,7 +582,8 @@ note; send `""` to clear it.
 card id on a support row), `null` when unset. `primary_card` names the card the odds are
 about (null: the client picks the banner's first card of its highest rarity);
 `second_card` turns on two-card odds for that card (null: off). Not checked against the
-banner's featured cards; the client ignores an id the banner doesn't feature. Omitting
+banner's featured cards; the client ignores an id the banner doesn't feature. On a step-up row `primary_card` is one
+of the player's step 5 picks (null, or an id that isn't one: the first climb's). Omitting
 either on a row with an `id` keeps the stored value; send `null` to clear it.
 
 `primary_target` is how many copies the two-card odds take `primary_card` to before any
@@ -2449,7 +2453,7 @@ they didn't tick that box or held nothing: `current_carat`, `current_paid_carat`
 `sr_shards`, `sr_crystals`), and the three keys of the author's selectors and packs, each null
 when the post has none: `purchases` (`[{product, quantity, target_uma, target_support}]`),
 `step_up_picks` (`[{banner_step_up, uma, support, slot, is_target}]`, `is_target` the guaranteed
-one) and `campaign_notes` (`[{anniversary_event, note}]`). They are ids into `/calculator-data`'s
+one of the first climb, and `later_pick` beside it only on a card picked for a later climb) and `campaign_notes` (`[{anniversary_event, note}]`). They are ids into `/calculator-data`'s
 `anniversary_event_data` and `banner_step_up_data`; one that left the catalogue is dropped, and a
 selector whose card left has both targets null. `has_notes` counts campaign notes. `lead` is the first four banners still ahead, else the first four.
 Reading a plan post is open to everyone since the opening release (2026-11-30; early access
@@ -3282,14 +3286,19 @@ so it needs no plan to exist and survives one being deleted.
 `is_target` marks the step 5 pick, the copy the player chooses outright rather than being
 handed at random. At most one per (user, banner).
 
+`later_pick` is `null`, `2` or `3`: the later climb whose step 5 takes this card, on a
+step-up sold more than once (`banner_count`). A climb nobody picked for repeats the one
+before it. At most one row per (user, banner, climb). A climb past `banner_count` is stored
+and served back, and the client ignores it.
+
 Exactly one of `uma` / `support` is set, and it must match the step-up's `card_type`. An
 empty slot is an **absent row**, never a row with no card.
 
 **No rate reads this.** The step-up target rate is 3% ÷ 10 and holds whichever ten are
-chosen, so a partial or empty selection changes no carat or odds figure. The one thing the
-client takes from it is the `is_target` card's release date, when the row reserves a copy:
-a reserved copy on a step-up is a copy of that card, and its date decides which selector
-tickets can pay.
+chosen, so a partial or empty selection changes no carat or odds figure. The
+client takes two things from it: which card each climb's certain copy is of, and the
+`is_target` card's release date when the row reserves a copy (a reserved copy on a step-up
+is a copy of that card, and its date decides which selector tickets can pay).
 
 ```json
 {
@@ -3299,12 +3308,13 @@ tickets can pay.
   "uma": 41,
   "support": null,
   "slot": 5,
-  "is_target": true
+  "is_target": true,
+  "later_pick": null
 }
 ```
 
 Validation returns `400` for: a card whose type does not match the pool, a `slot` outside
-1–10, a row naming neither card or both, a card no selector can take (a time-limited or
+1–10, a `later_pick` other than 2, 3 or `null`, a row naming neither card or both, a card no selector can take (a time-limited or
 non-★3 uma, an SR or R support card), and a card released on JP after the campaign's
 `jp_cutoff_date`. The last two **grandfather pairs the user already had stored**, so an
 editor narrowing a cutoff cannot 400 a plan its owner never touched.

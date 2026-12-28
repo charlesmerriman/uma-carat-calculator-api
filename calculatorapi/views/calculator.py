@@ -125,6 +125,37 @@ def _stored_selection_pairs(user):
     return pairs
 
 
+def _body_rows(data, key, user):
+    """The body's rows for one collection. A step-up pick that leaves
+    `later_pick` out carries what is stored for its card.
+
+    Only a tab loaded before that column existed leaves it out, and its first
+    save after ANY edit resends every pick (the web's performSave). The rows
+    are recreated from the body (replace_user_rows), so without this, changing
+    a carat balance in that tab would wipe the later picks made in another.
+    A body from a current tab names the key on every row and costs no query.
+    """
+    rows = data.get(key)
+    if key != "user_step_up_selection_data" or not rows or all("later_pick" in row for row in rows):
+        return rows
+    stored = {
+        (str(step_up_id), str(uma_id), str(support_id)): later_pick
+        for step_up_id, uma_id, support_id, later_pick in UserStepUpSelection.objects
+        .filter(user=user, later_pick__isnull=False)
+        .values_list("banner_step_up_id", "uma_id", "support_id", "later_pick")
+    }
+    # Popped, so two rows naming one card can't both claim its climb.
+    return [
+        row if "later_pick" in row else {
+            **row,
+            "later_pick": stored.pop(
+                tuple(str(row.get(key)) for key in ("banner_step_up", "uma", "support")), None
+            ),
+        }
+        for row in rows
+    ]
+
+
 def _save_contexts(data, user):
     """{collection key: serializer context} for the collections that take one,
     each None when the body leaves that collection out.
@@ -825,7 +856,7 @@ class CalculatorViewSet(ViewSet):
         for key, model, serializer_class, missing_message, context, scope \
                 in collections:
             error = replace_user_rows(
-                request.data.get(key),
+                _body_rows(request.data, key, user),
                 model=model,
                 serializer_class=serializer_class,
                 scope=scope,

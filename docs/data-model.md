@@ -638,7 +638,7 @@ An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the acti
 | The income toggles | same row as the balances | income side |
 | `UserPlannedPurchase` | the same stats block as the balances (`income_profile`, nullable) | money the person spends; it feeds income, so it follows the income it feeds |
 | `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
-| `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its pick only dates a step-up row's reserved copies) |
+| `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its step 5 picks say which card each climb's certain copy is of, and the first one dates a step-up row's reserved copies) |
 
 So the same plan projected for two people gives two different answers, which is the point.
 Worked example: Alice (80,000 carats, top ranks) and Bob (12,000 carats, middling ranks)
@@ -966,13 +966,32 @@ Hanging it off `UserPlannedBanner` would have forced a writable nested serialize
 because a newly staged planner row has no id until the same request creates it — the
 client could not have referenced it.
 
-Three constraints:
+Five constraints:
 
 | Constraint | What it says |
 |---|---|
 | `exactly_one_selection_card` | one of `uma` / `support`. **Exactly** one, unlike `UserPlannedPurchase.at_most_one_selector_target` — an empty slot is an absent row, so a row with no card means nothing |
 | `unique_step_up_selection_slot` | one card per `(user, banner_step_up, slot)` |
-| `one_step_up_target_per_banner` | partial unique index on `is_target=True` — at most one step 5 pick per banner |
+| `one_step_up_target_per_banner` | partial unique index on `is_target=True` — at most one first-climb step 5 pick per banner |
+| `step_up_later_pick_is_a_climb` | `later_pick` is null, 2 or 3 |
+| `one_step_up_pick_per_later_climb` | partial unique index — one card per `(user, banner_step_up, later_pick)` |
+
+**A step-up sold more than once has a step 5 pick per climb** (`0231`). A campaign sells the
+same ladder up to three times (`banner_count`). `is_target` is the first climb's pick and
+`later_pick` (2 or 3) a later climb's. A climb with no pick of its own repeats the one
+before it, so one column holds every case of three:
+
+| Climbs 1, 2, 3 | Stored |
+|---|---|
+| A, A, A | A is the target |
+| A, B, B | A is the target, B has 2 |
+| A, A, B | A is the target, B has 3 |
+| A, B, A | A is the target and has 3, B has 2 |
+| A, B, C | A is the target, B has 2, C has 3 |
+
+A `later_pick` past `banner_count` is stored and served, never refused, and the web ignores
+it: an editor correcting a count must not `400` a whole plan. Only the admin form
+(`clean()`) objects. The ten cards themselves are one set for every climb.
 
 The card FKs **CASCADE**, not `SET_NULL`. A nulled FK would leave a row the first
 constraint forbids, and nothing is lost: the UI renders slots 1–10 and derives the empty
@@ -988,7 +1007,7 @@ cannot work here because selections are replaced wholesale with **id-less** rows
 every row is a create. `_stored_selection_pairs` snapshots the prior set before the
 reconcile instead.
 
-The projection reads one thing from it: the step 5 pick is the card a row's reserved copies
+The projection reads one thing from it: the first climb's step 5 pick is the card a row's reserved copies
 are of, so its JP date decides which selectors can pay for them (`stepUpReservedCards` in
 `useBannerResources.ts`). See `frontend/docs/resource-projection-logic.md`.
 
