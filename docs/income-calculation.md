@@ -96,10 +96,19 @@ from that instant. Constants: `misc_earnings_monthly` and `misc_earnings_delay_d
 
 ## Hint books (their own panel, never income)
 
-The four hint books are counted only by the planner's Hint Books panel, from three places: the events
-(`hint_books` on an income ledger row, paid whole at the event's start), the monthly Friend Point shop
-and the Training Pass. The last two share the clocks of the shop's tickets and the pass's carats below
-(`shopMonths`, `trainingPassMonths`), and each payout pays the `HintBookStock` step in force that day.
+The four hint books are counted only by the planner's Hint Books panel: the events' (`hint_books` on an
+income ledger row, paid whole at the event's start) and everything in `HintBookStock`.
+
+| Source | When it pays | Counted for |
+|---|---|---|
+| Friend Point Exchange | the shop's monthly reset (`shopMonths`, the tickets' clock) | `monthly_shop_books`, on by default |
+| Rainbow, Gold and Silver Cleat Exchange, Club Point Exchange | the same reset | one switch each, off by default: their currency buys other things |
+| Training Pass | when a pass ends (`trainingPassMonths`) | everyone, the bought part with `training_pass` |
+| Transfer requests | the day they arrive, then every Monday | everyone |
+| One-offs (limited transfers, the Monies shop, Uma Outings, Daily Races' first clears) | once, on their day | everyone; the Club Point shop's first lot with its switch |
+
+Each payout pays the step in force that day. How many times a week a transfer request can be filled is
+UNCONFIRMED: `hint_book_import.TRANSFER_TIMES` holds it, once.
 They never enter the tiles, the forecast or a banner row. → `data-model.md` ("`HintBookStock`")
 
 ---

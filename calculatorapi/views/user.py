@@ -49,6 +49,7 @@ class GameStatsSerializer(serializers.ModelSerializer):
             "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_career", "reroll_pack",
             "sr_shards", "sr_crystals", "ssr_shards", "ssr_crystals",
             "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
+            "rainbow_cleat_books", "gold_cleat_books", "silver_cleat_books", "club_point_books",
             "club_rank", "team_trials_rank", "champions_meeting_rank", "league_of_heroes_rank",
             "skipped_race_events",
         ]

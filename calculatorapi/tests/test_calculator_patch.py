@@ -107,17 +107,20 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         self.assertFalse(self.user.full_price_paid_pulls)
 
     def test_patch_stats_keeps_the_hint_books_held(self):
-        # What the Hint Books panel saves: four counts and its switch, which
-        # starts ON. A block sent without them (the web before they existed)
-        # changes none of them.
+        # What the Hint Books panel saves: four counts and a switch per
+        # shop, of which only the Friend Point one starts ON. A block sent
+        # without them (the web before they existed) changes none of them.
         books = {
             'hint_books': 40, 'hint_textbooks': 20, 'rare_hint_books': 35, 'rare_hint_textbooks': 10,
             'monthly_shop_books': False,
+            'rainbow_cleat_books': True, 'gold_cleat_books': True, 'silver_cleat_books': True, 'club_point_books': True,
         }
         stats = self.client.get('/calculator-data').json()['user_stats_data']
         self.assertEqual({key: stats[key] for key in books}, {
             'hint_books': 0, 'hint_textbooks': 0, 'rare_hint_books': 0, 'rare_hint_textbooks': 0,
             'monthly_shop_books': True,
+            'rainbow_cleat_books': False, 'gold_cleat_books': False, 'silver_cleat_books': False,
+            'club_point_books': False,
         })
         for block in ({**stats, **books}, {'current_carat': 1}):
             res = self.client.patch('/calculator-data', {'user_stats_data': block}, format='json')

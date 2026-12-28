@@ -1699,17 +1699,24 @@ row, and both links are `SET_NULL`.
 - An editor can add a banner by hand before a release's game file knows it; the import takes it over
   by its id. On a row that exists only the two links can be edited.
 
-### `HintBookStock`: the hint books that come every month
+### `HintBookStock`: the hint books no event pays
 
-`models/hint_book_stock.py`, CONTENT. What the monthly Friend Point shop sells (`shop`), what a
-finished Training Pass gives everyone (`pass_free`) and what buying it adds (`pass_paid`), in the four
-hint books. A table because the amounts change on a date: one row per STEP, in force until the same
-source's next one. Eight rows: three for the shop, two and three for the pass.
+`models/hint_book_stock.py`, CONTENT. In the four hint books, two shapes of row. A table
+because the amounts change on a date.
+
+- A **step**, in force until the same source's next one: what a monthly shop sells (`shop` is the Friend
+  Point one, `shop_rainbow`, `shop_gold`, `shop_silver`, `shop_club`), what a finished Training Pass gives
+  everyone (`pass_free`) and what buying it adds (`pass_paid`), and a week's transfer requests
+  (`transfers`).
+- A **one-off**, given once on its date, with the game's id in `game_id` (0 on a step):
+  `shop_club_once` (that shop's first lot), `transfer_event`, `monies_shop`, `outing`, `daily_race`.
+
+Rules:
 
 - **Filled by `import_game_data`** (`hint_book_import.py`) from `hint_book_stock.json` in both
   snapshot folders, and a MIRROR of them: rows are created, dated and removed. The admin page is
   read-only. A file that isn't there says nothing: its dates stay and nothing is removed.
-- **A step is its source and its four amounts** (unique), which is how Global's file finds JP's row:
+- **A row is its source, `game_id` and four amounts** (unique), which is how Global's file finds JP's row:
   `jp_start_at` from one, `global_start_at` from the other. The game going back to old amounts can't
   be held; the import reports it and keeps the first date.
 - **Dates** (`hint_book_stock.stock_payload`, sent as `hint_book_stock_data`): Global's own, else
@@ -1717,6 +1724,10 @@ source's next one. Eight rows: three for the shop, two and three for the pass.
   predicted step JP had before one Global confirmed is left out. The paid pass's first step goes out
   with `start: null` while it is only predicted: a payout can't precede `training_pass_start_date`,
   so a second estimate of the same launch would only disagree with it.
+- **An Uma Outing is a `StoryEvent` too** (kind `special`, the campaign's id), where its carats are. The
+  payload dates its books by that event, and drops them once the event carries books itself.
+- **Transfers are stored as a week's total.** The file has what each request gives once and its
+  `limited_type`; `hint_book_import.TRANSFER_TIMES` says how often that is. Unconfirmed: 1 for both types.
 - What one uma takes is four constants, `hint_books_per_uma` and its siblings (60 / 30 / 48 / 24).
 
 ### `PullRecord`: what a player pulled on a banner

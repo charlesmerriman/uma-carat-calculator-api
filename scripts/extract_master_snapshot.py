@@ -79,9 +79,10 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   outside_gacha.json  JP only: the game ids of the umas and support cards that
                       are in no gacha at all, given by events and story
                       chapters (see extract_outside_gacha)
-  hint_book_stock.json  the hint books the monthly Friend Point shop sells and
-                      a Training Pass gives, one entry per change of the
-                      amounts (see extract_hint_book_stock)
+  hint_book_stock.json  the hint books no event pays: what the monthly shops
+                      sell and a Training Pass and the weekly transfers
+                      give, one entry per change of the amounts, and the
+                      one-offs (see extract_hint_book_stock)
   characters.json     each character's two UI colours (see extract_characters).
                       Writing it also rewrites the API's merged copy,
                       calculatorapi/data/character_colours.json
@@ -872,10 +873,21 @@ def has_table(conn, name):
 HINT_BOOKS = tuple(STORY_EVENT_REWARDS[key] for key in (
     "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks",
 ))
-# The Friend Point shop, and the limit type its monthly rows carry (1 and 2
-# are once-ever and per-event limits on other rows).
-FRIEND_POINT_SHOP = 2000
+# The shops that restock every month (item_exchange_top ids): Friend Points,
+# the three Cleats and Club Points. A monthly row carries limit type 4; type 1
+# is once ever.
+MONTHLY_SHOPS = {
+    "shop": 2000, "shop_rainbow": 7000, "shop_gold": 7001, "shop_silver": 7002, "shop_club": 8000,
+}
 SHOP_MONTHLY_LIMIT = 4
+SHOP_ONCE_LIMIT = 1
+# Shops whose once-ever rows are nobody else's. The Test Coin (11xxx) and
+# anniversary (12xxx) shops are events on the site and pay their books there.
+# The Club Point shop opened with one lot before its first monthly restock, and
+# 1000 to 1999 are the limited Monies shops.
+ONCE_SHOPS = {"shop_club_once": (8000, 8000), "monies_shop": (1000, 1999)}
+# `odds` of a transfer reward that is always given.
+CERTAIN = 1000000
 
 
 def _hint_book_amounts(rows):
@@ -898,15 +910,15 @@ def _steps(source, dated):
     return steps
 
 
-def _shop_steps(conn):
-    """The monthly Friend Point shop: what it sells in a month, from each day that changes it."""
+def _shop_steps(conn, source, shop):
+    """One monthly shop: what it sells in a month, from each day that changes it."""
     rows = [
         (_unix(row["start_date"]), _unix(row["end_date"]),
          (row["change_item_category"], row["change_item_id"],
           row["change_item_num"] * row["change_item_limit_num"]))
         for row in conn.execute(
             "SELECT * FROM item_exchange WHERE item_exchange_top_id = ? AND change_item_limit_type = ?",
-            (FRIEND_POINT_SHOP, SHOP_MONTHLY_LIMIT),
+            (shop, SHOP_MONTHLY_LIMIT),
         )
         if (row["change_item_category"], row["change_item_id"]) in HINT_BOOKS
     ]
@@ -914,7 +926,7 @@ def _shop_steps(conn):
     # the amounts are read a second after an end, never at it.
     second = datetime.timedelta(seconds=1)
     changes = {start for start, _, _ in rows} | {end + second for _, end, _ in rows}
-    return _steps("shop", [
+    return _steps(source, [
         (at, _hint_book_amounts(item for start, end, item in rows if start <= at <= end))
         for at in sorted(changes) if at < NO_END
     ])
@@ -954,20 +966,160 @@ def _pass_steps(conn, region):
     ]
 
 
+def _once(source, dated):
+    """One-off entries, [(game id, start, amounts)] in date order. `id` tells
+    two apart: the Uma Outings all pay the same four amounts."""
+    return [
+        {"source": source, "id": game_id, "start": start.isoformat(), "amounts": amounts}
+        for game_id, start, amounts in sorted(dated, key=lambda entry: (entry[1], entry[0]))
+        if any(amounts)
+    ]
+
+
+def _once_shops(conn):
+    """What the ONCE_SHOPS sell once ever, one entry per shop: its first day and all of it."""
+    entries = []
+    for source, (first, last) in ONCE_SHOPS.items():
+        shops = {}
+        for row in conn.execute(
+            "SELECT * FROM item_exchange WHERE item_exchange_top_id BETWEEN ? AND ? AND change_item_limit_type = ?",
+            (first, last, SHOP_ONCE_LIMIT),
+        ):
+            if (row["change_item_category"], row["change_item_id"]) in HINT_BOOKS:
+                shops.setdefault(row["item_exchange_top_id"], []).append(row)
+        entries += _once(source, [
+            (shop, _unix(min(row["start_date"] for row in rows)), _hint_book_amounts(
+                (row["change_item_category"], row["change_item_id"],
+                 row["change_item_num"] * row["change_item_limit_num"]) for row in rows))
+            for shop, rows in shops.items()
+        ])
+    return entries
+
+
+def _transfer_steps(conn):
+    """
+    The weekly transfer requests (`transfer_rotation_*`, JP from 2023-08-24): a
+    new rotation of three every Monday. `amounts` is each request filled ONCE.
+
+    HOW OFTEN a request can be filled is its `limited_type`, which the files
+    never explain, so it is written beside the amounts (`limited_types`, one per
+    book) and the import decides (hint_book_import.TRANSFER_TIMES). The pointer
+    there is: in the transfer EVENTS a rank 3, 2 and 1 request carry 1, 3 and 5
+    in every one that has all three, which reads as a count.
+
+    Every rotation has paid the same so far. Should one differ, the smallest
+    figure of each book is written: never more than any week gives.
+    """
+    rotations = {}
+    for row in conn.execute("""
+        SELECT s.start_date, r.id AS rotation, d.limited_type, w.item_category, w.item_id, w.item_num
+        FROM transfer_rotation_schedule s
+        JOIN transfer_rotation_data r ON r.schedule_id = s.id
+        JOIN transfer_rotation_detail d ON d.rotation_id = r.id
+        LEFT JOIN transfer_rotation_reward w ON w.rotation_id = d.id AND w.odds = ?
+    """, (CERTAIN,)):
+        rotations.setdefault(row["start_date"], {}).setdefault(row["rotation"], []).append(row)
+    dated, limits = [], {}
+    for start, weeks in sorted(rotations.items()):
+        weekly = [
+            _hint_book_amounts((row["item_category"], row["item_id"], row["item_num"]) for row in rows)
+            for rows in weeks.values()
+        ]
+        dated.append((_unix(start), [min(amounts) for amounts in zip(*weekly)]))
+        types = {(row["item_category"], row["item_id"]): row["limited_type"] for rows in weeks.values() for row in rows}
+        limits[_unix(start).isoformat()] = [types.get(book, 0) for book in HINT_BOOKS]
+    return [{**step, "limited_types": limits[step["start"]]} for step in _steps("transfers", dated)]
+
+
+def _transfer_events(conn):
+    """The transfer events that give books: every request that does, filled once."""
+    events = {}
+    for row in conn.execute("""
+        SELECT e.transfer_event_id AS id, e.start_date, w.item_category, w.item_id, w.item_num
+        FROM transfer_event_data e
+        JOIN transfer_event_detail d ON d.transfer_event_id = e.transfer_event_id
+        JOIN transfer_event_reward w ON w.transfer_detail_id = d.transfer_detail_id AND w.odds = ?
+    """, (CERTAIN,)):
+        events.setdefault((row["id"], row["start_date"]), []).append(
+            (row["item_category"], row["item_id"], row["item_num"]))
+    return _once("transfer_event", [
+        (key[0], _unix(key[1]), _hint_book_amounts(items)) for key, items in events.items()])
+
+
+def _outings(conn):
+    """
+    The Uma Outings (`campaign_walking_*`), by campaign id. Where a trainee can
+    be taken decides the reward sets a campaign has, and each set is given
+    `limit_num` times in one campaign.
+    """
+    sets = {}
+    for row in conn.execute("SELECT * FROM campaign_walking_reward_set"):
+        sets.setdefault(row["reward_set_id"], []).append(
+            (row["item_category"], row["item_id"], row["item_num"] * row["limit_num"]))
+    outings = {}
+    for row in conn.execute("""
+        SELECT DISTINCT w.campaign_id, c.start_time, l.reward_set_id
+        FROM campaign_walking_data w
+        JOIN campaign_data c ON c.campaign_id = w.campaign_id
+        JOIN campaign_walking_chara p ON p.campaign_id = w.campaign_id
+        JOIN campaign_walking_location l ON l.id IN (p.location_1, p.location_2, p.location_3)
+    """):
+        outings.setdefault((row["campaign_id"], row["start_time"]), []).extend(sets.get(row["reward_set_id"], ()))
+    return _once("outing", [
+        (key[0], _unix(key[1]), _hint_book_amounts(items)) for key, items in outings.items()])
+
+
+def _daily_races(conn):
+    """The Daily Races' first clears, by race group: every difficulty beaten once. What
+    a race drops after that is chance, so it isn't here."""
+    groups = {}
+    for row in conn.execute("SELECT * FROM daily_race"):
+        starts, items = groups.setdefault(row["group_id"], ([], []))
+        won = [
+            (row[f"first_clear_item_category_{slot}"], row[f"first_clear_item_id_{slot}"],
+             row[f"first_clear_item_num_{slot}"])
+            for slot in (1, 2, 3) if f"first_clear_item_id_{slot}" in row.keys()
+        ]
+        if any((category, item) in HINT_BOOKS for category, item, _ in won):
+            starts.append(row["start_date"])
+            items += won
+    return _once("daily_race", [
+        (group, _unix(min(starts)), _hint_book_amounts(items)) for group, (starts, items) in groups.items() if starts
+    ])
+
+
 def extract_hint_book_stock(conn, region):
     """
-    The hint books that come every month whatever runs: the Friend Point
-    shop's and a Training Pass's (notes/hint-books-plan.md, PR 2). Both change
-    on a date, so there is one entry per change: `source` (`shop`, `pass_free`,
-    `pass_paid`), `start` and `amounts` in HINT_BOOKS' order. The import puts
-    both clients' entries in HintBookStock (calculatorapi/hint_book_import.py),
-    Global's as the date it happened and JP's as the one to predict from.
-    Checked by hand on 2026-12-26: 8 on JP, and Global's shop as it began.
+    The hint books no event on the site pays (notes/hint-books-plan.md, PR 2 and
+    "The missing sources"), in HINT_BOOKS' order. Two shapes:
+
+      a STEP     what a source gives each time, from `start` until its next
+                 entry: the five monthly shops, a Training Pass's two halves
+                 (`pass_free`, `pass_paid`), the weekly `transfers`. Written
+                 once per CHANGE.
+      a ONE-OFF  given once, at `start`, with the game's `id`: the Club Point
+                 shop's first lot, the limited Monies shop, the transfer events,
+                 the Uma Outings, the Daily Races' first clears.
+
+    The import puts both clients' entries in HintBookStock
+    (calculatorapi/hint_book_import.py), Global's as the date it happened and
+    JP's as the one to predict from. A client without a table (Global gets them
+    later than JP) has none of its entries.
     """
-    steps = _shop_steps(conn) if has_table(conn, "item_exchange") else []
+    entries = []
+    if has_table(conn, "item_exchange"):
+        for source, shop in MONTHLY_SHOPS.items():
+            entries += _shop_steps(conn, source, shop)
+        entries += _once_shops(conn)
     if has_table(conn, "training_report_pass"):
-        steps += _pass_steps(conn, region)
-    return steps
+        entries += _pass_steps(conn, region)
+    for table, read in (
+        ("transfer_rotation_schedule", _transfer_steps), ("transfer_event_data", _transfer_events),
+        ("campaign_walking_data", _outings), ("daily_race", _daily_races),
+    ):
+        if has_table(conn, table):
+            entries += read(conn)
+    return entries
 
 
 def extract_race_links(conn):
@@ -1842,7 +1994,7 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
         # import's rate-up half (global's are the gachas it has run, JP's the
         # rest).
         region_only["support_gachas.json"] = extract_support_gachas(conn)
-        # Both clients: the hint books the shop and the Training Pass give.
+        # Both clients: the hint books no event pays.
         region_only["hint_book_stock.json"] = extract_hint_book_stock(conn, region)
         # Both clients: the campaign table, for the mission logos (PR 10).
         if has_table(conn, "campaign_data"):

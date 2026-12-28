@@ -69,6 +69,10 @@ Table calculatorapi_customuser as CustomUser {
   rare_hint_books integer [not null, default: 0, note: 'Database and Django default: 0. Rare Books of Hints held.']
   rare_hint_textbooks integer [not null, default: 0, note: 'Database and Django default: 0. Rare Textbooks of Hints held.']
   monthly_shop_books boolean [not null, default: true, note: 'Database and Django default: True. Count the monthly shop\'s hint books.']
+  rainbow_cleat_books boolean [not null, default: false, note: 'Database and Django default: False. Count the Rainbow Cleat Exchange\'s hint books.']
+  gold_cleat_books boolean [not null, default: false, note: 'Database and Django default: False. Count the Gold Cleat Exchange\'s hint books.']
+  silver_cleat_books boolean [not null, default: false, note: 'Database and Django default: False. Count the Silver Cleat Exchange\'s hint books.']
+  club_point_books boolean [not null, default: false, note: 'Database and Django default: False. Count the Club Point Exchange\'s hint books.']
   balances_at "timestamp with time zone" [null, note: 'The moment the balances are from. NULL means now.']
   skipped_race_events jsonb [not null, note: 'Django default: {}. {"champions_meeting": [ids], "league_of_heroes": [ids]}: race events the player is not taking part in. No FK; shape checked by GameStatsSerializer.']
   display_name varchar(32) [not null, note: 'Django default: "". The name the person chose. Unique ignoring case among non-blank names (table note). Public beside their gallery posts and comments, and in the supporter list. Blanked by purge_user_pii.']
@@ -307,6 +311,10 @@ Table calculatorapi_incomeprofile as IncomeProfile {
   rare_hint_books integer [not null, default: 0, note: 'Database and Django default: 0. Rare Books of Hints held.']
   rare_hint_textbooks integer [not null, default: 0, note: 'Database and Django default: 0. Rare Textbooks of Hints held.']
   monthly_shop_books boolean [not null, default: true, note: 'Database and Django default: True. Count the monthly shop\'s hint books.']
+  rainbow_cleat_books boolean [not null, default: false, note: 'Database and Django default: False. Count the Rainbow Cleat Exchange\'s hint books.']
+  gold_cleat_books boolean [not null, default: false, note: 'Database and Django default: False. Count the Gold Cleat Exchange\'s hint books.']
+  silver_cleat_books boolean [not null, default: false, note: 'Database and Django default: False. Count the Silver Cleat Exchange\'s hint books.']
+  club_point_books boolean [not null, default: false, note: 'Database and Django default: False. Count the Club Point Exchange\'s hint books.']
   balances_at "timestamp with time zone" [null, note: 'The moment the balances are from. NULL means now.']
   skipped_race_events jsonb [not null, note: 'Django default: {}.']
   user_id bigint [not null, note: 'Django on_delete: CASCADE.']
@@ -529,7 +537,8 @@ Table calculatorapi_gamegacha as GameGacha {
 
 Table calculatorapi_hintbookstock as HintBookStock {
   id bigint [pk, increment, not null]
-  source varchar(16) [not null, note: 'Django choices: shop (Friend Point shop, a month); pass_free (Training Pass, free part); pass_paid (Training Pass, added by buying it).']
+  source varchar(16) [not null, note: 'Django choices: shop (Friend Point shop, a month); pass_free (Training Pass, free part); pass_paid (Training Pass, added by buying it); shop_rainbow, shop_gold, shop_silver, shop_club (the other monthly shops); transfers (transfer requests, a week); shop_club_once, transfer_event, monies_shop, outing, daily_race (given once).']
+  game_id integer [not null, default: 0, check: `"game_id" >= 0`, note: 'Database and Django default: 0. The game\'s id of a row given once.']
   hint_book_amount integer [not null, check: `"hint_book_amount" >= 0`]
   hint_textbook_amount integer [not null, check: `"hint_textbook_amount" >= 0`]
   rare_hint_book_amount integer [not null, check: `"rare_hint_book_amount" >= 0`]
@@ -538,7 +547,7 @@ Table calculatorapi_hintbookstock as HintBookStock {
   global_start_at "timestamp with time zone" [null, note: 'NULL until Global\'s own game files date it; the site predicts it from jp_start_at.']
 
   indexes {
-    (source, hint_book_amount, hint_textbook_amount, rare_hint_book_amount, rare_hint_textbook_amount) [unique, name: 'hint_book_stock_unique_step']
+    (source, game_id, hint_book_amount, hint_textbook_amount, rare_hint_book_amount, rare_hint_textbook_amount) [unique, name: 'hint_book_stock_unique_step']
   }
 
   Note: 'Django model: calculatorapi.HintBookStock. Source: calculatorapi/models/hint_book_stock.py.'

@@ -23,7 +23,7 @@ from .banner_uma import BannerUma
 from .banner_support import BannerSupport
 from .banner_step_up import BannerStepUp
 from .game_gacha import GachaCardType, GachaKind, GameGacha
-from .hint_book_stock import HintBookSource, HintBookStock
+from .hint_book_stock import HintBookSource, HintBookStock, ONE_OFF_SOURCES
 from .umas_on_uma_banner import UmasOnUmaBanner
 from .supports_on_support_banner import SupportsOnSupportBanner, TimelineDisplay
 from .event_kind import (
