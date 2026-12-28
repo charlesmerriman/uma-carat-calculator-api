@@ -212,8 +212,8 @@ class CalculationConstants(models.Model):
         help_text=(
             "Monthly approximation of gifts and Team Trials extras (no careers), "
             "dripped daily as monthly/30. Toggled per user. "
-            "The live value is 2700 (90 a day), set here in the admin; this "
-            "field default is only what a fresh database starts from. For "
+            "The live value is the one set here in the admin; the field "
+            "default is only what a fresh database starts from. For "
             "reference the source sheet's own figure (Timeline!AW1) is 3000."
         ),
     )

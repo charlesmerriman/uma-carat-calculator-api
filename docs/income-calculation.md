@@ -7,7 +7,7 @@
 > `frontend/src/constants/gameConstants.ts` are only the fallback for when the API
 > doesn't send them (`DEFAULT_CONSTANTS`). The model's field defaults are the
 > current calibration, except `misc_earnings_monthly`: it defaults to 1,800 and is
-> set to 2,700 in the admin. The per-rank and per-event amounts (rank
+> set to 2,400 in the admin. The per-rank and per-event amounts (rank
 > tables, event rewards, campaign products) remain ordinary rows as
 > described below.
 
@@ -70,7 +70,7 @@ removing banners never changes the total. Constants: `daily_carat_pack_per_day`,
 
 ## Misc Earnings Approximation (daily drip after a 30-day ramp-in, toggle — on by default)
 
-A flat **`misc_earnings_monthly / 30` carats per day, rounded down** (90 with the live value of 2,700),
+A flat **`misc_earnings_monthly / 30` carats per day, rounded down** (80 with the live value of 2,400),
 approximating miscellaneous earnings the projection doesn't
 model individually: gifts and Team Trials extras. None of it is careers, which have their own setting
 below (the team, 2026-12-27). It began as the source sheet's "Misc Earnings" figure.
@@ -120,10 +120,7 @@ that can **lower** a projection. Gated behind `careers_enabled` (on `GameStats`,
 the player's own `careers_per_day`, `races_per_career` and `rerolls_per_day` (all 0 at first), and
 the `reroll_pack` switch.
 
-**In early access**, so it counts only for an account whose `GET /account` says `early_access`
-(`benefits.early_access`). The website decides (`CAREERS_EARLY_ACCESS_ONLY` in its
-`hooks/useCareersAccess.ts`), because the projection is the website's. The settings are the
-account's and are kept, served and saved either way, so they are there again when access returns.
+Open to everyone, guests included (early access from 2026-12-27 to the release after v3.2).
 
 One day, with the default constants:
 
