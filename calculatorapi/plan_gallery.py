@@ -147,7 +147,6 @@ from calculatorapi.models import (
     GalleryPost,
     GalleryPostKind,
     GalleryPostVisibility,
-    PlanSpending,
     PlanSticker,
     PlanSweat,
     Scenario,
@@ -205,19 +204,9 @@ SPEND_MAX = 100_000
 # without a web release.
 SPEND_STOPS = (0, 25, 50, 100, 200, 350, 500, 1_000, 2_000, 3_500, 5_000, 10_000)
 
-# "The request didn't name this", for the two fields where None can't say it:
-# a null yearly amount means "take it off", and an old page may send a null label.
+# "The request didn't name this", for the yearly amount: None can't say it,
+# because a null amount means "take it off".
 KEEP = object()
-
-# What each spending level means, shown when someone hovers it (Henry's own
-# words, 2026-11-20). A label the author picks, never read from purchases.
-SPENDING_MEANINGS = {
-    PlanSpending.F2P: "No purchases",
-    PlanSpending.MINNOW: "Daily Carat Pack only",
-    PlanSpending.DOLPHIN: "Selector packs only",
-    PlanSpending.ORCA: "Discounted packs only",
-    PlanSpending.WHALE: "Limitless",
-}
 
 # The stats a post may show when its author ticks "Include my income": what
 # the Calculator's Average Monthly Income tiles read, so the page can show the
@@ -532,7 +521,7 @@ def _written_words(strategy, snapshot, published_at, *, own_id=None):
     )
 
 
-def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_spend=KEEP, sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
+def publish_plan(user, plan, *, caption="", strategy="", yearly_spend=KEEP, sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
                  include_notes=False, include_income=False, include_purchases=False, include_resources=False,
                  confirm_public_identity=False, as_new=False, visibility=None, sticker=None):
     """Post `plan` at a level, or update its post. Returns (post, created).
@@ -563,9 +552,7 @@ def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_s
     must not strip one its author set on the post.
 
     `yearly_spend` left out (KEEP) keeps an updated post's amount for the same
-    reason; None or "" takes it off. `spending`, the label it replaced, is kept
-    the same way: today's page never sends one, and must not blank it while the
-    change can still be undone.
+    reason; None or "" takes it off.
     """
     if not can_use(user):
         raise gallery.GalleryRefused(REFUSED_TEXT, status=403)
@@ -580,17 +567,13 @@ def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_s
     strategy = gallery.clean_text(strategy, field="strategy", label="description", limit=GALLERY_STRATEGY_MAX_LENGTH)
     sweat = _clean_choice(sweat, PlanSweat.values, field="sweat", message="Pick a sweat level from the list.")
     strategies = clean_strategies(strategies)
-    # The three a request may leave out: only what it names is written, so an
+    # The two a request may leave out: only what it names is written, so an
     # update keeps the rest and a new post gets the column's default.
     named = {}
     if sticker is not None:
         named["plan_sticker"] = clean_sticker(sticker)
     if yearly_spend is not KEEP:
         named["plan_yearly_spend"] = clean_spend(yearly_spend)
-    if spending is not KEEP:
-        named["plan_spending"] = _clean_choice(
-            spending, PlanSpending.values, field="spending", message="Pick a spending level from the list."
-        )
     snapshot, plan_range = snapshot_from_plan(
         plan,
         include_notes=include_notes is True,
@@ -741,7 +724,7 @@ def set_spend(user, post, yearly_spend):
 
 # What set_words changes: the parts of a post its author wrote or picked that
 # no other PATCH key covers.
-WORD_KEYS = ("caption", "strategy", "spending", "sweat", "strategies")
+WORD_KEYS = ("caption", "strategy", "sweat", "strategies")
 
 
 def set_words(user, post, words, *, visibility=None):
@@ -773,10 +756,6 @@ def set_words(user, post, words, *, visibility=None):
     if "strategy" in words:
         fields["strategy"] = gallery.clean_text(
             words["strategy"], field="strategy", label="description", limit=GALLERY_STRATEGY_MAX_LENGTH
-        )
-    if "spending" in words:
-        fields["plan_spending"] = _clean_choice(
-            words["spending"], PlanSpending.values, field="spending", message="Pick a spending level from the list."
         )
     if "sweat" in words:
         fields["plan_sweat"] = _clean_choice(
@@ -977,15 +956,14 @@ def _rank(sort, window, now):
     # survives a change to this list.
     entries = list(
         posts.values_list(
-            "id", "plan_spending", "plan_sweat", "plan_strategies", "plan_range_id", "plan_sticker",
-            "plan_yearly_spend",
+            "id", "plan_sweat", "plan_strategies", "plan_range_id", "plan_sticker", "plan_yearly_spend",
         )
     )
     if sort == SORT_TOP:
         points = _top_points(posts, TOP_WINDOWS[window], now)
         # Python's sort keeps equal ones in the order they came.
         entries.sort(key=lambda entry: points.get(entry[0], 0), reverse=True)
-    reached = {entry[4] for entry in entries if entry[4] is not None}
+    reached = {entry[3] for entry in entries if entry[3] is not None}
     # Release order, by the launch banner's JP date: the same order the
     # site's predicted dates give, without building the date maps per minute.
     ranges = list(
@@ -1016,9 +994,9 @@ def _in_spend_range(amount, spend_min, spend_max):
     return (spend_min is None or amount >= spend_min) and (spend_max is None or amount <= spend_max)
 
 
-def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sticker="",  # pylint: disable=too-many-arguments,too-many-locals
+def filtered(bundle, *, range_id=None, strategies=(), sweat="", sticker="",  # pylint: disable=too-many-arguments,too-many-locals
              spend_min=None, spend_max=None):
-    """The entries that match. Spending, sweat and sticker: that value. Strategies: ANY
+    """The entries that match. Sweat and sticker: that value. Strategies: ANY
     of the ticked styles. Range: plans that run up to that scenario or an
     earlier one. Yearly spend: _in_spend_range. An unset filter matches everything; a post that left a field
     blank matches only when that filter is unset. In memory, never a query."""
@@ -1027,12 +1005,10 @@ def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sti
     wanted = set(strategies)
     matches = []
     for entry in bundle["entries"]:
-        _, entry_spending, entry_sweat, entry_strategies, entry_range, entry_sticker, entry_yearly = entry
+        _, entry_sweat, entry_strategies, entry_range, entry_sticker, entry_yearly = entry
         if not _in_spend_range(entry_yearly, spend_min, spend_max):
             continue
         if sticker and entry_sticker != sticker:
-            continue
-        if spending and entry_spending != spending:
             continue
         if sweat and entry_sweat != sweat:
             continue
@@ -1048,14 +1024,15 @@ def filter_choices(bundle):
     """Every choice the sidebar offers, with its label: the page never
     hard-codes one. Range offers only the scenarios some visible plan reaches, and
     the yearly spend slider has no stops until some visible plan has an amount
-    (a slider over none would only empty the list). `spending` is there for tabs
-    from before the amounts."""
+    (a slider over none would only empty the list)."""
     return {
-        "spending": [
-            {"value": value, "label": label, "meaning": SPENDING_MEANINGS[value]}
-            for value, label in PlanSpending.choices
-        ],
-        "spend_stops": list(SPEND_STOPS) if any(entry[6] is not None for entry in bundle["entries"]) else [],
+        # The labels the amounts replaced are gone. A tab opened before v3.1
+        # (2026-12-27) still loops over this list with no guard, in the sidebar
+        # and in the post dialog, and would crash without it. Empty, those two
+        # offer only "Any". It goes with the plan_spending column, a release
+        # after 0228.
+        "spending": [],
+        "spend_stops": list(SPEND_STOPS) if any(entry[5] is not None for entry in bundle["entries"]) else [],
         "sweat": [{"value": value, "label": label} for value, label in PlanSweat.choices],
         "stickers": [{"value": value, "label": label} for value, label in PlanSticker.choices],
         "strategies": [{"value": style, "label": PvpStyle(style).label} for style in PLAN_STRATEGIES],

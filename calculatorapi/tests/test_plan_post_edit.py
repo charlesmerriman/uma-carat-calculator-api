@@ -33,14 +33,12 @@ class EditWordsTests(PlanGalleryFixture):  # pylint: disable=too-many-ancestors
             pk=self.posted.pk
         )
         response = self.patch(
-            {"caption": "New title", "strategy": "New words", "spending": "whale", "sweat": "comp",
-             "strategies": ["end", "front"]}
+            {"caption": "New title", "strategy": "New words", "sweat": "comp", "strategies": ["end", "front"]}
         )
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(
             {key: response.data[key] for key in plan_gallery.WORD_KEYS},
-            {"caption": "New title", "strategy": "New words", "spending": "whale", "sweat": "comp",
-             "strategies": ["front", "end"]},
+            {"caption": "New title", "strategy": "New words", "sweat": "comp", "strategies": ["front", "end"]},
         )
         self.assertEqual(response.data["rows"][0]["note"], "Stop at **one**")
         self.assertEqual(GalleryPost.objects.values(*before).get(pk=self.posted.pk), before)
@@ -74,7 +72,6 @@ class EditWordsTests(PlanGalleryFixture):  # pylint: disable=too-many-ancestors
             ({"caption": ""}, "caption"),
             ({"caption": "a wretch"}, "caption"),
             ({"strategy": "see https://example.com"}, "strategy"),
-            ({"spending": "lots"}, "spending"),
             ({"sweat": "lots"}, "sweat"),
             ({"strategies": ["sideways"]}, "strategies"),
         ):

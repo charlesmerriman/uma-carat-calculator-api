@@ -330,8 +330,6 @@ def _plan_fields(post, full, known):
         # The amount its author typed, in whole US dollars. 0 is an answer; null
         # is "didn't say".
         "yearly_spend": post.plan_yearly_spend,
-        # The label it replaced, for tabs from before it.
-        "spending": post.plan_spending or None,
         "sweat": post.plan_sweat or None,
         # What the post is for (models.PlanSticker), its author's pick.
         "sticker": post.plan_sticker or None,

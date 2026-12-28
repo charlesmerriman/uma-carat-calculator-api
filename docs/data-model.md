@@ -410,8 +410,11 @@ live before a release must work on the database after it**, and a column leaves 
 
 | Release | Code | Database |
 |---|---|---|
-| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`) |
+| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`, `0228`) |
 | Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`, `0227`) |
+
+A check constraint that names the column goes in the first step (`0204`), or is rewritten without
+it (`0228`): on Postgres, dropping a column drops every constraint that names it, silently.
 
 A column the live version uses to **find** rows takes one release more, before both: the code
 that finds them another way, still writing the old column.
@@ -1872,15 +1875,15 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   the sidebar's filter values: `plan_yearly_spend` (`0214`, whole US dollars from 0 to
   `plan_gallery.SPEND_MAX`, the number the author typed and never one worked out from their account;
   null is "didn't say" and 0 is an answer; changed on the post like the sticker, moving no date;
-  `notes/yearly-spend-plan.md`), `plan_sweat` (`PlanSweat`, blank for "not said"), `plan_spending`
-  (`PlanSpending`, the label the amount replaced: no longer drawn, kept for older tabs until it is
-  dropped, and never turned into an amount), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
+  `notes/yearly-spend-plan.md`), `plan_sweat` (`PlanSweat`, blank for "not said"), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
   `plan_guide` "Guide", `oshi` "Oshi Player", blank for none; what the post is FOR, one at
   most, which its author may change on the post without re-posting and which moves no date,
   `notes/plan-post-stickers-plan.md`), `plan_strategies` (`PLAN_STRATEGIES` keys joined by commas, a
   scalar so it can sit in the check constraint), `plan_range` (the `Scenario` the plan runs
   up to, worked out at posting, SET_NULL) and `source_plan` (SET_NULL, never serialized;
-  a plan may have several posts since `0145`, 2026-11-24). `caption` is a plan's title and `strategy`
+  a plan may have several posts since `0145`, 2026-11-24). `plan_spending`, the F2P to Whale label
+  the amount replaced, left the model in `0228` and was never turned into an amount; its column stays,
+  with a database default of "", until the release after that one drops it. `caption` is a plan's title and `strategy`
   its "About this plan". **`visibility`** (`0159`, `GalleryPostVisibility`): `public`
   (listed, the default and the only level a team or guide post may have, by the
   `gallery_post_levels_are_plans` check), `link` (anyone with the address, listed nowhere) or

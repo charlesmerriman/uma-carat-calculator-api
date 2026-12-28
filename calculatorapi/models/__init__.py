@@ -174,7 +174,6 @@ from .gallery import (
     GalleryReportResolution,
     GallerySave,
     GalleryVote,
-    PlanSpending,
     PlanSweat,
     PlanSticker,
     PLAN_STRATEGIES,

@@ -6,7 +6,6 @@ GET  /plan-gallery                         the feed, ranked and filtered
      ?sort=top|new&window=day|week|month|all
      &range=<scenario id>&strategy=front,pace&spend_min=<dollars>&spend_max=<dollars>
      &sweat=<value>&sticker=<value>&limit=N
-     (&spending=<label> still filters, for tabs from before the amounts)
 POST /plan-gallery/posts/<public_id>/copy  take a copy: a new plan, or (a guest)
                                            the rows for the device
 
@@ -39,7 +38,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 
 from calculatorapi import gallery, gallery_ranking, plan_gallery, plans
-from calculatorapi.models import PLAN_CAP, PLAN_STRATEGIES, GalleryPost, Plan, PlanSpending, PlanSticker, PlanSweat
+from calculatorapi.models import PLAN_CAP, PLAN_STRATEGIES, GalleryPost, Plan, PlanSticker, PlanSweat
 from calculatorapi.views.gallery import (
     NOT_FOUND,
     GalleryCopyThrottle,
@@ -81,8 +80,6 @@ def plan_publish(request, plan_id):
             # Whole US dollars, null or "" for none; left out (an older
             # client) keeps an updated post's amount.
             yearly_spend=body.get("yearly_spend", plan_gallery.KEEP),
-            # The label the amount replaced. Only an older client sends one.
-            spending=body.get("spending", plan_gallery.KEEP),
             sweat=body.get("sweat", ""),
             strategies=body.get("strategies"),
             include_notes=body.get("include_notes", False),
@@ -122,14 +119,13 @@ def plan_gallery_feed(request):
     limit = min(max(limit, 1), GALLERY_LIMIT_MAX) if limit is not None else GALLERY_PAGE_SIZE
     # An unknown value for a filter is no filter at all, as an unknown sort is.
     strategies = [style for style in params.get("strategy", "").split(",") if style in PLAN_STRATEGIES]
-    spending = params.get("spending") if params.get("spending") in PlanSpending.values else ""
     sweat = params.get("sweat") if params.get("sweat") in PlanSweat.values else ""
     sticker = params.get("sticker") if params.get("sticker") in PlanSticker.values else ""
 
     bundle = plan_gallery.ranked(sort, window)
     matches = plan_gallery.filtered(
-        bundle, range_id=_int_param(request, "range"), strategies=strategies, spending=spending, sweat=sweat,
-        sticker=sticker, spend_min=_int_param(request, "spend_min"), spend_max=_int_param(request, "spend_max"),
+        bundle, range_id=_int_param(request, "range"), strategies=strategies, sweat=sweat, sticker=sticker,
+        spend_min=_int_param(request, "spend_min"), spend_max=_int_param(request, "spend_max"),
     )
     ids = [entry[0] for entry in matches[:limit]]
     # Fetched through the read filter: the remembered order decides order
