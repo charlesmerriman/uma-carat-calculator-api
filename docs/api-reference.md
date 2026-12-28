@@ -114,7 +114,9 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "oshi_slots": 3,
   "oshi_uma_ids": [42, 57],
   "oshi_variants": true,
-  "limits": { "note_length": 2000 },
+  "limits": { "note_length": 2000, "pvp_note_length": 2000, "comment_length": 1000, "plans": 10,
+              "library_plans": 8, "posted_plans": 16, "saved_posts": 500 },
+  "highest_limits": { "note_length": 2000, "plans": 60, "…": "the same keys" },
   "ad_free": true,
   "early_access": true,
   "content_creator": false,
@@ -127,7 +129,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
     { "provider": "google", "linked_at": "2026-07-02" },
     { "provider": "patreon", "linked_at": "2026-09-08" }
   ],
-  "supporter": { "is_supporter": true, "tier": "Junior Class", "benefits": ["ad_free", "longer_notes", "oshi"] }
+  "supporter": { "is_supporter": true, "tier": "Junior Class", "benefits": ["ad_free", "longer_comments", "longer_notes", "more_plans", "more_saved_posts", "oshi"] }
 }
 ```
 
@@ -163,9 +165,14 @@ meaning anything instead of rendering a signed-in shell around nothing.
   may be *added*: `true` for a supporter on any paid tier, a content creator and staff. The
   picker locks those tiles on `false`; the rule itself is in the `PATCH` check.
 - **`limits`** are the limits a pledge raises, already resolved (`benefits.LIMITS`):
-  `note_length` is the characters a note in the planner holds, 1,000, or 2,000 for a supporter
-  on any paid tier, a content creator and staff. A guest has the free number. A client reads
-  the number and does no arithmetic, and treats a missing key as the free limit.
+  `note_length` (characters in a planner note), `pvp_note_length` (in a note on a PvP team or a
+  veteran), `comment_length`, `plans`, `library_plans`, `posted_plans` (posted at any level) and
+  `saved_posts`. The numbers per tier are in `data-model.md` ("The raised limits"); a content
+  creator and staff have the highest. A guest has the free numbers. A client reads the number and
+  does no arithmetic, and treats a missing key as the free limit. **`highest_limits`** is the most
+  anyone gets of each, so a client knows when there is no more to get.
+- **A limit only ever refuses what is new or longer.** After a pledge ends, everything over the
+  free numbers stays listed, open and editable; a long text can be kept or shortened.
 - **`ad_free`** is whether the ad script should show this account no ads:
   `true` for a supporter on any paid tier (the `ad_free` benefit key), a content
   creator and staff (`benefits.ad_free_for`). The client adds the `ad-free-member` body
@@ -674,7 +681,17 @@ to it with a `PATCH` once it has flushed any pending save for the plan it is lea
 is required, at most 40 characters, and has runs of whitespace collapsed.
 
 **Response `201`** `PlanWithRows` · **`400`** on a blank name, or at the cap
-(`{"error": "You can keep up to 5 plans."}`)
+(`limits.plans`, checked on creation only):
+
+```json
+{ "error": "You have 5 of 5 plans. Supporters can keep up to 60.",
+  "plans_full": { "count": 5, "limit": 5, "highest": 60 } }
+```
+
+`count` can be more than `limit` after a pledge ended. The second sentence is left out at the
+highest number. Every route that makes a plan answers this way: `POST /plans`, the copy of a
+shared plan and the copy of a posted one. `plans_full` is how a client tells this `400` from
+the others.
 
 ### `GET /plans/<id>`
 
@@ -2043,9 +2060,15 @@ one position or two cards in one slot, the same uma twice (a stand-in from
 `placeholder_umas` may repeat, and takes no `parents`), **two outfits of one character**,
 a casual outfit or an NPC, the same card twice in one deck (borrow slot included; a
 placeholder card may repeat), an unknown uma or card, more than 10
-notes, a note over 1000 characters or an unknown colour (`yellow` / `pink` / `blue` /
-`green`), and creating a sixth team for one event (`PVP_TEAM_CAP_PER_EVENT`; a save to an
+notes, a note over `limits.pvp_note_length` ("Keep notes to 1,000 characters.") or an unknown
+colour (`yellow` / `pink` / `blue` / `green`), and creating a sixth team for one event (`PVP_TEAM_CAP_PER_EVENT`; a save to an
 existing team is never refused for it). A refused `PUT` leaves the team as it was.
+
+**Long notes after a pledge ended** (`note_limits.py`, "A PvP TEAM'S NOTES"): a note over the
+limit is kept while it is no longer than one the team holds, whatever order the notes are sent
+in. A team with a note over 1,000 characters also carries a **`note_pass`**, signed for its owner.
+Send the team's latest one back with a `PUT` (Undo can then bring back a note already erased) and
+with the `POST` of a duplicate. Without it, only what the team holds counts.
 
 ### `/pvp-runs`
 
@@ -2176,8 +2199,8 @@ A veteran:
   "skills": [{"skill": 310, "level": 2}], "created_at": "ISO8601", "updated_at": "ISO8601" }
 ```
 
-`note` is the SITE's note on her, the player's own text, up to 1,000 characters (typed in Team
-Trials or the Collection; notes/team-trials-plan-3.md, T13), never the game's `memo`. An import
+`note` is the SITE's note on her, the player's own text, up to `limits.pvp_note_length` characters
+or the stored note's length when that is longer (`400` past it; typed in Team Trials or the Collection; notes/team-trials-plan-3.md, T13), never the game's `memo`. An import
 never writes it: an import item's `note` is ignored, and a re-import keeps it like the label.
 `running_style` is the strategy she was trained on, the game's 1..4 (Front Runner, Pace Chaser,
 Late Surger, End Closer), `null` for a hand entry. `is_locked` is the game's lock on her,
@@ -2502,11 +2525,11 @@ for a plan post.
 | `POST /gallery/posts/<public_id>/view` | anyone | always `204`; counted once per viewer per day |
 | `POST /gallery/posts/<public_id>/copy` | anyone | a team post: `{kind, event, members}` (here `kind` is the event's, `cm` or `loh`); the client adds the team through its own path. A guide post counts a "Use this deck" and answers `204`; `404` for a plan post |
 | `GET /gallery/my-posts` | signed in | a plain list of the caller's posts in full, every kind and level, last edited first, hidden ones too (`"hidden": true`) |
-| `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past 200 is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Throttled at `gallery_save` (120/hour) |
-| `GET /gallery/saved?limit=N` | signed in | `{results: [post in full], has_more}`, newest save first, every kind, link-only plans included; a post now private, hidden or by a blocked author is left out with no count of what was left out. `limit` 20 by default, at most 200 |
+| `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past `limits.saved_posts` is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Throttled at `gallery_save` (120/hour) |
+| `GET /gallery/saved?limit=N` | signed in | `{results: [post in full], has_more}`, newest save first, every kind, link-only plans included; a post now private, hidden or by a blocked author is left out with no count of what was left out. `limit` 20 by default, at most 500 |
 | `GET /gallery/upvoted?limit=N` | signed in | the same shape, the posts you upvoted, newest vote first, from your newest 200 upvotes. Taking one off is `DELETE .../vote` |
 | `GET /gallery/posts/<public_id>/comments?page=N` | anyone | `{count, page, has_more, results: [comment]}`, 50 top comments per page |
-| `POST /gallery/posts/<public_id>/comments` `{body, parent?}` | signed in, display name | `201` the comment |
+| `POST /gallery/posts/<public_id>/comments` `{body, parent?}` | signed in, display name | `201` the comment; `400` past `limits.comment_length` characters. An edit may also be as long as the comment is already |
 | `PATCH` / `DELETE /gallery/comments/<id>` `{body}` | its author | the comment / `204` |
 | `PUT` / `DELETE /gallery/comments/<id>/vote` | signed in | the same body and answer as a post's vote; `403` on your own comment, `404` on one you can't see |
 | `GET /pvp-guides/<kind>/<event_id>/comments?section=<style>&page=N` | anyone who can read the guide | a guide section's thread, the same shape as a post's; no `section` = the whole guide |

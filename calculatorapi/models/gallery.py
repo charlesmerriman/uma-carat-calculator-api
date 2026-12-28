@@ -90,8 +90,9 @@ GALLERY_CAPTION_MAX_LENGTH = 140
 # team is built the way it is, or whatever its author wants to say. Never in
 # the feed's rows. About 350 words.
 GALLERY_STRATEGY_MAX_LENGTH = 2000
-# Feedback on a team, not an essay. Also the most a spammer gets per comment.
-GALLERY_COMMENT_MAX_LENGTH = 500
+# Feedback on a team, not an essay. The most any comment holds; how long one THIS
+# person may write is benefits.LIMITS' COMMENT_LENGTH (gallery._clean_comment).
+GALLERY_COMMENT_MAX_LENGTH = 1000
 GALLERY_REPORT_NOTE_MAX_LENGTH = 200
 
 
@@ -472,7 +473,7 @@ class GalleryPost(models.Model):
             # No one-post-per-plan rule since 2026-11-24 (the owner: "users
             # will now be able to post more than one pull plan", after the team
             # hit it with a single plan). A plan may have several posts, each
-            # a snapshot from when it was posted; PLAN_POST_CAP still limits
+            # a snapshot from when it was posted; plan_gallery._check_level still limits
             # the person (plan_gallery.publish_plan). Migration 0145 dropped
             # the old `one_gallery_post_per_source_plan` constraint.
         ]

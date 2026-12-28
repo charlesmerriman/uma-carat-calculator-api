@@ -5,11 +5,8 @@ from .custom_user import CustomUser
 from .income_profile import IncomeProfile
 from ..public_ids import generate_public_id
 
-# The most plans one account can hold. A flat number for everyone (decided
-# 2026-09-17), not a supporter ladder. Enforced only when a plan is CREATED
-# (see calculatorapi/plans.py): it never rejects a save to a plan that already
-# exists and never deletes one, so lowering it later strands nobody's data.
-PLAN_CAP = 5
+# How many plans one account can hold is benefits.LIMITS' PLANS: 5, and more with
+# a pledge (since 2026-12-28; a flat 5 for everyone until then).
 
 # What the backfill migration names everyone's existing plan, and what
 # plans.get_active_plan() names the first plan of an account that has none.

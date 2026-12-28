@@ -49,8 +49,8 @@ from .uma import Uma
 PVP_PARENT_POSITIONS = (1, 2, 11, 12, 21, 22)
 
 # The most teams one account may hold for ONE event. Checked on creation only,
-# like PLAN_CAP: it never refuses a save to a team that exists, so lowering it
-# later strands nobody's work.
+# never on a save to a team that exists, so lowering it later strands nobody's
+# work. The same for everyone, supporters included.
 PVP_TEAM_CAP_PER_EVENT = 5
 
 # A team is three umas; a deck is five owned cards plus one borrowed.
@@ -63,7 +63,9 @@ PVP_BORROW_SLOT = 6
 # table would add a model, a migration and a reconcile for no query anyone
 # runs. views/pvp_team.py NoteSerializer is the validator.
 PVP_NOTE_CAP = 10
-PVP_NOTE_MAX_LENGTH = 1000
+# The most any note holds. How long one THIS person may write is benefits.LIMITS'
+# PVP_NOTE_LENGTH, applied by note_limits.check_team_notes.
+PVP_NOTE_MAX_LENGTH = 2000
 
 
 class PvpNoteColor(models.TextChoices):

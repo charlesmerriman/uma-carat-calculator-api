@@ -626,7 +626,8 @@ column with `extra_reroll_carats` and `career_max_rerolls`. A tab from before `0
 
 ### `Plan` — a named list of planned banners, and nothing else
 
-An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the active one.
+An account holds up to `benefits.PLANS` plans (5, up to 60 with a pledge: "The raised limits" below)
+and the calculator opens on the active one.
 `UserPlannedBanner.plan` is what a row belongs to; the row's owner is `plan.user`.
 
 **A plan holds choices. The account holds facts.** That line decides what goes where:
@@ -1422,8 +1423,8 @@ shape on the device (frontend `services/guestPvpTeamStore.ts`).
   `league_of_heroes` pair as `PvpGuide` under `exactly_one_pvp_team_event`, a private
   `name` (blank: the client numbers it), `is_focus` (the R2b drawer's pin, at most one per
   account by the partial `one_focus_pvp_team_per_user`, the `Plan.is_active` idiom) and
-  `notes`, a JSON list of `{text, color}` (at most 10, 1000 characters, four colours;
-  validated by `views/pvp_team.py` `NoteSerializer`). A JSON column rather than a table
+  `notes`, a JSON list of `{text, color}` (at most 10, 1,000 characters or 2,000 for supporters,
+  four colours; validated by `views/pvp_team.py` `NoteSerializer` and `pvp_teams._check_notes`). A JSON column rather than a table
   because notes are only ever read and written whole, with the team.
 - **`PvpTeamMember`**: `position` 0..2, `uma`, `style` (a `PvpStyle`, never `everyone`),
   `is_debuffer` (`0174`, default false: the team's debuffer, a flag beside the style and
@@ -1447,7 +1448,7 @@ shape on the device (frontend `services/guestPvpTeamStore.ts`).
 - **Two outfits of one character** (`game_id // 100`) may not share a team. That rule spans
   rows, so `pvp_teams.py` checks it on every save, not only on posting: a draft can be
   incomplete but never unpostable.
-- **`PVP_TEAM_CAP_PER_EVENT` = 5**, checked on creation only, like `PLAN_CAP`.
+- **`PVP_TEAM_CAP_PER_EVENT` = 5**, for everyone, checked on creation only, like the number of plans.
 - Every team id goes through `pvp_teams.get_owned_team()`; somebody else's is a 404.
 - `DELETE /account` cascades; `purge_user_pii` leaves teams alone, the names and notes
   typed on them included.
@@ -1537,7 +1538,7 @@ for CM Runs").
   account among the rows not flagged `missing_from_import`, `one_trained_uma_per_import_key`, `0189`),
   `imported_at`, `missing_from_import`, `game_data` (the whole raw game object, NULL for a
   hand entry, deferred by every list), `memo` (the player's own game note, shown only to
-  them), `note` (`0187`, up to 1,000 characters: the SITE's note, typed in Team Trials or the
+  them), `note` (`0187`, up to 1,000 characters, 2,000 for supporters since `0234`: the SITE's note, typed in Team Trials or the
   Collection, never written by an import, so a re-import keeps it like the label;
   `db_default=""`), `is_borrowed` (another player's veteran, a rental) and `trained_at` (the game's
   `create_time`, UTC; NULL for a hand entry). Ordered by `Coalesce(trained_at, created_at)`
@@ -1942,8 +1943,8 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   (notes/pull-plan-database-plan-3.md). `gallery.visible_posts()` is the LIST filter (public
   only), `gallery.readable_posts()` what a holder of the address may read, and
   `gallery.get_post()` hides a private post from all but its author like a missing id. The
-  rules are `plan_gallery.py`: posting (`publish_plan`, at most `PLAN_POST_CAP` = 5 plan
-  posts per person in the Library and `PLAN_POST_TOTAL_CAP` = 10 at every level),
+  rules are `plan_gallery.py`: posting (`publish_plan`, at most `benefits.LIBRARY_PLANS` plan
+  posts per person in the Library and `benefits.POSTED_PLANS` at every level),
   `set_visibility` (joining the Library restarts `published_at` once: `listed_at`, filled for the posts before it by `0160`), the income whitelist (`POSTED_INCOME_FIELDS`,
   what the Average Monthly Income tiles read, never a balance), the balance whitelist
   (`POSTED_BALANCE_FIELDS`, posted only with its own box ticked), the range (`range_for`: the
@@ -1974,8 +1975,8 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
 - **`GallerySave`** (`0176`, `notes/saved-posts-plan.md`): `(post, user)` unique, `created_at`;
   CASCADE both ways. Any kind of post, a link-only plan included. **Private to the saver**:
   never counted or listed for anyone else, no admin page or inline, in `PRIVATE_MODELS` and
-  `_IRRELEVANT_MODELS`, deleted by `gallery.erase_users`. At most `gallery.SAVED_POST_CAP`
-  (200) per account, checked on a new save. The saver's list reads `gallery.readable_posts()`,
+  `_IRRELEVANT_MODELS`, deleted by `gallery.erase_users`. At most `benefits.SAVED_POSTS`
+  (200, 500 with a pledge) per account, checked on a new save. The saver's list reads `gallery.readable_posts()`,
   so a post that turned private, was hidden or whose author is blocked drops out silently
   and its row stays, bringing it back once it is readable again.
 - **`GalleryVote`**: `(post, user)` unique, `value` +1 or -1 (`VoteValue`, a check
@@ -1984,7 +1985,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   and the author's head start). A post whose score reaches -10 tells `#calc-mod-queue` once
   (`gallery.DOWNVOTE_ALERT_SCORE`, key `downvoted:post:<id>`), with the link and the split only.
 - **`GalleryComment`**: one level of replies (`parent`; a reply to a reply attaches to its top
-  comment), `body` (500), `edited_at`, the hidden trio, and `is_deleted`: a comment deleted
+  comment), `body` (500 characters, 1,000 for supporters since `0234`), `edited_at`, the hidden trio, and `is_deleted`: a comment deleted
   while it has replies keeps its place as "[deleted]" with no text and no author.
   `author` is SET_NULL for the same reason. **Two kinds of parent** (`0107`, owner
   2026-10-22, `guide-comments-plan.md` option A): a post OR a PvP `guide`, never both
@@ -3214,6 +3215,26 @@ API sync over the CSV upload.
 **Backfill needs no data migration.** The first API sync after deploy matches
 existing rows by name and writes the id in (`ids_filled` in the summary); from
 then on that patron is matched the reliable way.
+
+#### The raised limits
+
+`benefits.LIMITS`, by tier order. A creator and staff have the Champion column; a tier added below
+Junior gets Junior's numbers.
+
+| Limit | Free | Junior (3) | Classic (2) | Senior (1) | Champion (0) |
+|---|---|---|---|---|---|
+| `plans` | 5 | 10 | 15 | 30 | 60 |
+| `library_plans` | 5 | 8 | 10 | 15 | 20 |
+| `posted_plans` (at any level) | 10 | 16 | 20 | 30 | 40 |
+| `saved_posts` | 200 | 500 | 500 | 500 | 500 |
+| `comment_length` | 500 | 1,000 | 1,000 | 1,000 | 1,000 |
+| `note_length` (planner) | 1,000 | 2,000 | 2,000 | 2,000 | 2,000 |
+| `pvp_note_length` (a PvP team's, a veteran's) | 1,000 | 2,000 | 2,000 | 2,000 | 2,000 |
+
+**A lapse never deletes, hides, cuts or refuses what is there.** The person's own number is asked only
+when something is added or lengthened (`benefits.full_at`, `benefits.too_long`, `note_limits.py`);
+whatever reads a list, accepts a body that resends stored text or sizes a column uses
+`benefits.highest_limit()`. Team Trials' own notes stay at 1,000 for everyone.
 
 ### `email` — admin-only, and why it is the exception
 

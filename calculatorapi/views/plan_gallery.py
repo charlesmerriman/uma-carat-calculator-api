@@ -38,7 +38,7 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 
 from calculatorapi import gallery, gallery_ranking, note_limits, plan_gallery, plans
-from calculatorapi.models import PLAN_CAP, PLAN_STRATEGIES, GalleryPost, Plan, PlanSticker, PlanSweat
+from calculatorapi.models import PLAN_STRATEGIES, GalleryPost, Plan, PlanSticker, PlanSweat
 from calculatorapi.views.gallery import (
     NOT_FOUND,
     GalleryCopyThrottle,
@@ -188,7 +188,7 @@ def _account_copy(request, post, known):
         plan = plans.plan_from_snapshot(
             post.plan_snapshot, owner=request.user, name=serializer.validated_data["name"], known=known
         )
-    except plans.PlanCapReached:
-        return Response({"error": f"You can keep up to {PLAN_CAP} plans."}, status=status.HTTP_400_BAD_REQUEST)
+    except plans.PlanCapReached as full:
+        return Response(full.answer(), status=status.HTTP_400_BAD_REQUEST)
     gallery.count_post_copy(request, post)
     return Response(plan_with_rows(plan), status=status.HTTP_201_CREATED)
