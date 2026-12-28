@@ -10957,6 +10957,56 @@
   ]
  },
  {
+  "id": 110901,
+  "name": "高雅たれ、不撓たれ",
+  "description": "レース中盤に先団で詰め寄られると\\n速度が少し上がる、中距離レースなら\\nその後最終盤で詰め寄られると\\n少しの間少し前に出る",
+  "rarity": 5,
+  "group_id": 11090,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 5,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "phase==1&order_rate<=40&overtake_target_time>=2",
+  "precondition_2": "",
+  "condition_2": "is_activate_other_skill_detail==1&distance_type==3&phase==3&overtake_target_time>=2",
+  "activate_lot": 0,
+  "effects": [
+   {
+    "duration": 50000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 2500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   },
+   {
+    "duration": 40000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 2500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
   "id": 110911,
   "name": "ジュ・テーム☆バカンス！",
   "description": "レース後半の第3コーナーで中団だと\\n速度が少し上がる\\n2000mのレースでそこが上り坂なら\\n速度を上げ続ける",
@@ -11824,6 +11874,56 @@
     "abilities": [
      {
       "type": 27,
+      "value": 4500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 111171,
+  "name": "舞いて踊りて天翔けの夢",
+  "description": "最終コーナー前の第3コーナーのどこか\\nで中団以降だと短い間少し前に出る\\n2000m以上のレースならその後最終コ\\nーナーのどこかで短い間すごく前に出る",
+  "rarity": 5,
+  "group_id": 11117,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 5,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "corner_random==3&order_rate>=40",
+  "precondition_2": "",
+  "condition_2": "is_activate_other_skill_detail==1&course_distance>=2000&is_finalcorner_random==1",
+  "activate_lot": 0,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 2500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   },
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
       "value": 4500,
       "value_usage": 1,
       "value_level_usage": 1,
@@ -45669,6 +45769,210 @@
   ]
  },
  {
+  "id": 204841,
+  "name": "新風の旗印",
+  "description": "レース中盤のどこかで前方だと\\nしばらくの間速度が少し上がる\\n＜中距離＞",
+  "rarity": 2,
+  "group_id": 20484,
+  "group_rate": 2,
+  "icon_id": 0,
+  "skill_category": 2,
+  "cost": 160,
+  "precondition_1": "",
+  "condition_1": "distance_type==3&phase_random==1&order_rate<=50",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 40000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 2500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 204842,
+  "name": "先触れ",
+  "description": "レース中盤のどこかで前方だと\\nしばらくの間速度がちょっと上がる\\n＜中距離＞",
+  "rarity": 1,
+  "group_id": 20484,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 2,
+  "cost": 160,
+  "precondition_1": "",
+  "condition_1": "distance_type==3&phase_random==1&order_rate<=50",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 40000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 204852,
+  "name": "芝直線◎",
+  "description": "いずれかの直線のどこかで\\n速度が少し上がる＜芝＞",
+  "rarity": 1,
+  "group_id": 20485,
+  "group_rate": 2,
+  "icon_id": 0,
+  "skill_category": 4,
+  "cost": 110,
+  "precondition_1": "",
+  "condition_1": "ground_type==1&straight_random==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 2500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 204853,
+  "name": "芝直線○",
+  "description": "いずれかの直線のどこかで\\n速度がわずかに上がる＜芝＞",
+  "rarity": 1,
+  "group_id": 20485,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 4,
+  "cost": 100,
+  "precondition_1": "",
+  "condition_1": "ground_type==1&straight_random==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 1500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 204862,
+  "name": "芝コーナー◎",
+  "description": "いずれかのコーナーのどこかで\\n速度が少し上がる＜芝＞",
+  "rarity": 1,
+  "group_id": 20486,
+  "group_rate": 2,
+  "icon_id": 0,
+  "skill_category": 4,
+  "cost": 110,
+  "precondition_1": "",
+  "condition_1": "ground_type==1&all_corner_random==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 2500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 204863,
+  "name": "芝コーナー○",
+  "description": "いずれかのコーナーのどこかで\\n速度がわずかに上がる＜芝＞",
+  "rarity": 1,
+  "group_id": 20486,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 4,
+  "cost": 100,
+  "precondition_1": "",
+  "condition_1": "ground_type==1&all_corner_random==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 1500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
   "id": 204892,
   "name": "直情",
   "description": "レース中盤のどこかで速度が\\nわずかに上がる、出遅れていない場合\\n速度が少し上がる＜作戦・逃げ＞",
@@ -45702,6 +46006,74 @@
    },
    {
     "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 1500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 204901,
+  "name": "万事快調",
+  "description": "レース終盤が迫ったどこかで\\n中団以降だと速度が上がる",
+  "rarity": 2,
+  "group_id": 20490,
+  "group_rate": 2,
+  "icon_id": 0,
+  "skill_category": 2,
+  "cost": 180,
+  "precondition_1": "",
+  "condition_1": "phase_laterhalf_random==1&order_rate>=40",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 24000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 204902,
+  "name": "手ごたえ上々",
+  "description": "レース終盤が迫ったどこかで\\n中団以降だと速度がわずかに上がる",
+  "rarity": 1,
+  "group_id": 20490,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 2,
+  "cost": 180,
+  "precondition_1": "",
+  "condition_1": "phase_laterhalf_random==1&order_rate>=40",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 24000,
     "duration_usage": 1,
     "cooldown": 5000000,
     "abilities": [
@@ -45946,6 +46318,74 @@
      {
       "type": 31,
       "value": 2000,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 204951,
+  "name": "沸き立つ感情",
+  "description": "レース後半のどこかで前に出る\\n＜作戦・追込＞",
+  "rarity": 2,
+  "group_id": 20495,
+  "group_rate": 2,
+  "icon_id": 0,
+  "skill_category": 4,
+  "cost": 180,
+  "precondition_1": "",
+  "condition_1": "running_style==4&distance_rate_after_random==50",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 204952,
+  "name": "想いのままに",
+  "description": "レース後半のどこかでわずかに前に出る\\n＜作戦・追込＞",
+  "rarity": 1,
+  "group_id": 20495,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 4,
+  "cost": 180,
+  "precondition_1": "",
+  "condition_1": "running_style==4&distance_rate_after_random==50",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 1500,
       "value_usage": 1,
       "value_level_usage": 1,
       "additional_activate_type": 0,
@@ -59878,6 +60318,56 @@
   ]
  },
  {
+  "id": 910901,
+  "name": "高雅たれ、不撓たれ",
+  "description": "レース中盤に先団で詰め寄られると\\n速度がちょっと上がる、中距離レース\\nならその後最終盤で詰め寄られると\\n少しの間ちょっと前に出る",
+  "rarity": 1,
+  "group_id": 91090,
+  "group_rate": 2,
+  "icon_id": 0,
+  "skill_category": 5,
+  "cost": 200,
+  "precondition_1": "",
+  "condition_1": "phase==1&order_rate<=40&overtake_target_time>=2",
+  "precondition_2": "",
+  "condition_2": "is_activate_other_skill_detail==1&distance_type==3&phase==3&overtake_target_time>=2",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   },
+   {
+    "duration": 24000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
   "id": 910911,
   "name": "ジュ・テーム☆バカンス！",
   "description": "レース後半の第3コーナーで中団だと\\n速度がちょっと上がる\\n2000mのレースでそこが上り坂なら\\nわずかに上げ続ける",
@@ -60584,6 +61074,40 @@
      {
       "type": 27,
       "value": 2500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 911171,
+  "name": "舞いて踊りて天翔けの夢",
+  "description": "最終コーナー前の第3コーナーのどこか\\nで中団以降だと短い間ちょっと前に出る",
+  "rarity": 1,
+  "group_id": 91117,
+  "group_rate": 2,
+  "icon_id": 0,
+  "skill_category": 5,
+  "cost": 200,
+  "precondition_1": "",
+  "condition_1": "corner_random==3&order_rate>=40",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 18000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 500,
       "value_usage": 1,
       "value_level_usage": 1,
       "additional_activate_type": 0,
@@ -83130,6 +83654,65 @@
   ]
  },
  {
+  "id": 108401221,
+  "name": "我が神話に陶酔せよ",
+  "description": "東京の2400mのレースならスピードと\\nパワーが上がる、その後最終コーナー\\n前の第3コーナーのどこかで後方だと\\n少し前に出る＜作戦・追込＞",
+  "rarity": 6,
+  "group_id": 10840122,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 0,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "track_id==10006&course_distance==2400&running_style==4",
+  "precondition_2": "",
+  "condition_2": "is_activate_other_skill_detail==1&corner_random==3&order_rate>=50",
+  "activate_lot": 0,
+  "effects": [
+   {
+    "duration": -1,
+    "duration_usage": 1,
+    "cooldown": 0,
+    "abilities": [
+     {
+      "type": 1,
+      "value": 600000,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     },
+     {
+      "type": 3,
+      "value": 600000,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   },
+   {
+    "duration": 24000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 2500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
   "id": 108402111,
   "name": "アレスの進撃",
   "description": "レース中盤が迫ったどこかで\\n速度がわずかに下がる\\nその後レース終盤始めのどこかで後方\\nだと加速力が上がる＜マイル＞",
@@ -84194,6 +84777,74 @@
      {
       "type": 31,
       "value": 4000,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 109002111,
+  "name": "雲上の杜若",
+  "description": "レース後半に追い抜くか近寄られると\\nしばらくの間速度が上がる\\n＜逃げ/先行＞",
+  "rarity": 6,
+  "group_id": 10900211,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 4,
+  "cost": null,
+  "precondition_1": "running_style==1@running_style==2",
+  "condition_1": "distance_rate>=50&change_order_onetime<0@distance_rate>=50&overtake_target_time>=1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 40000,
+    "duration_usage": 1,
+    "cooldown": 300000,
+    "abilities": [
+     {
+      "type": 27,
+      "value": 3500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 109002211,
+  "name": "焔蝶乱舞",
+  "description": "レース終盤始めのどこかで\\nしばらくの間前に出る\\n＜マイル/中距離＞",
+  "rarity": 6,
+  "group_id": 10900221,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 3,
+  "cost": null,
+  "precondition_1": "distance_type==2@distance_type==3",
+  "condition_1": "phase_firsthalf_random==2",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 40000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 3500,
       "value_usage": 1,
       "value_level_usage": 1,
       "additional_activate_type": 0,
@@ -88635,6 +89286,74 @@
      {
       "type": 22,
       "value": 1500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 111702111,
+  "name": "不滅の熾火",
+  "description": "2000m以上のレースなら\\nラストスパートの最中にすごく前に出る\\n＜追込・芝＞",
+  "rarity": 6,
+  "group_id": 11170211,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 3,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "running_style==4&course_distance>=2000&is_lastspurt==1&ground_type==1",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 4500,
+      "value_usage": 1,
+      "value_level_usage": 1,
+      "additional_activate_type": 0,
+      "target_type": 1,
+      "target_value": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 111702211,
+  "name": "燎原に舞う白鳥",
+  "description": "レース後半のどこかですごく前に出る\\n＜作戦・追込＞",
+  "rarity": 6,
+  "group_id": 11170221,
+  "group_rate": 1,
+  "icon_id": 0,
+  "skill_category": 4,
+  "cost": null,
+  "precondition_1": "",
+  "condition_1": "running_style==4&distance_rate_after_random==50",
+  "precondition_2": "",
+  "condition_2": "",
+  "activate_lot": 1,
+  "effects": [
+   {
+    "duration": 30000,
+    "duration_usage": 1,
+    "cooldown": 5000000,
+    "abilities": [
+     {
+      "type": 22,
+      "value": 4500,
       "value_usage": 1,
       "value_level_usage": 1,
       "additional_activate_type": 0,

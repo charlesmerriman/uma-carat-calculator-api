@@ -299,6 +299,12 @@
    "season": 3,
    "weather": 2,
    "ground": 1
+  },
+  "51": {
+   "course": 10606,
+   "season": 4,
+   "weather": 1,
+   "ground": 1
   }
  },
  "heroes": {
