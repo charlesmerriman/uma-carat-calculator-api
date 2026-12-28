@@ -33,6 +33,9 @@ items through the delete hooks, a reporter's name by rebuilding the card
 without it. Never on a card: an email, a provider, a linked account, a user id.
 The privacy policy's "Reports" bullet describes this; change both together.
 
+An edit Discord refused (it was down, or slow) leaves the old text there, so the
+bot worker asks for `retry_failed` every hour until the edit lands.
+
 User text is shown inside a code block and names are markdown-escaped, so a
 caption can't render as a link or a heading in the moderators' channel.
 """
@@ -46,13 +49,16 @@ from django.urls import reverse
 from calculatorapi import discord_messages
 from calculatorapi import community_guide_document
 from calculatorapi.models import (
-    GalleryComment, GalleryHiddenReason, GalleryPost, GalleryPostKind, GalleryReportResolution,
+    DiscordMessage, GalleryComment, GalleryHiddenReason, GalleryPost, GalleryPostKind, GalleryReportResolution,
 )
 
 CONTENT_LIMIT = 1000
 FIELD_LIMIT = 1024
 OPEN_COLOUR = 0xE5484D
 DONE_COLOUR = 0x6B7280
+# Cards retried in one call. Each can take Discord's whole timeout, and the call
+# holds one of the server's four threads.
+RETRY_LIMIT = 5
 
 
 def card_key(kind, item_id):
@@ -297,6 +303,27 @@ def mark_deleted(kind, item_id):
             embed={"title": f"{kind.capitalize()} reported, then deleted", "color": DONE_COLOUR},
             components=[],
         )
+
+
+def retry_failed():
+    """Send again the card edits that never reached Discord. Returns how many
+    were tried. Each card is rebuilt from the item as it is now, so nothing
+    about the failed edit has to be remembered."""
+    # In random order, so a few cards that can never be edited don't stay at the
+    # front and keep the rest waiting.
+    keys = DiscordMessage.objects.filter(
+        edit_failed=True, key__startswith="card:",
+    ).order_by("?").values_list("key", flat=True)[:RETRY_LIMIT]
+    tried = 0
+    for key in list(keys):
+        _, kind, item_id = key.split(":")
+        item = (GalleryPost if kind == "post" else GalleryComment).objects.filter(pk=item_id).first()
+        if item is None:
+            mark_deleted(kind, item_id)
+        else:
+            refresh(item)
+        tried += 1
+    return tried
 
 
 # Module-level receivers: Signal.connect() holds only a WEAK reference, so a

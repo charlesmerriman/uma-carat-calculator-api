@@ -309,6 +309,20 @@ def record_visit(request):
         return False
 
 
+def prune_visitor_hashes(days=VISITOR_HASH_RETENTION_DAYS, *, dry_run=False):
+    """Delete the visitor hashes older than `days`. Returns (how many, cutoff).
+
+    The privacy policy promises the 90 days, so the bot worker asks for this
+    every hour (POST /bot/upkeep) and every deploy runs the command. The daily
+    and monthly counters are never touched.
+    """
+    cutoff = timezone.localdate() - timedelta(days=days)
+    stale = VisitorHash.objects.filter(date__lt=cutoff)
+    if dry_run:
+        return stale.count(), cutoff
+    return stale.delete()[0], cutoff
+
+
 def build_visit_report(days=30, months=12):
     """Daily rows for the last `days`, plus a monthly rollup of `months`.
 

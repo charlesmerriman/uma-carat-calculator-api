@@ -59,6 +59,12 @@ There is no pinned "Up next" any more (owner, 2026-10-21): the board's own pinne
 the hand-written Priority list, is the order, and a tag-sorted copy in `#calc-ops` only
 repeated it.
 
+## The hourly upkeep
+
+Always on: `POST bot/upkeep` every hour, because the site has no clock of its own. The site
+deletes visitor hashes past their 90 days and tries again the moderation cards whose last edit
+Discord never took. Nothing is posted.
+
 ## Ops (Step 7)
 
 `bot/ops.py`, `bot/health.py`, `bot/digitalocean.py`, on while `DISCORD_OPS_CHANNEL_ID` is set:

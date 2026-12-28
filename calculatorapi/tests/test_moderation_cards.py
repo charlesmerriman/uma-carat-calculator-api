@@ -191,6 +191,52 @@ class ModerationCardTests(GalleryFixture):  # pylint: disable=too-many-public-me
         self.assertEqual(self.post_row.reports.count(), 1)
         self.assertFalse(DiscordMessage.objects.exists())
 
+    # ── An edit Discord never took ──
+
+    def while_down(self, fn, *args):
+        """Run `fn` while Discord is down."""
+        with mock.patch("requests.request", side_effect=requests.ConnectionError), \
+                self.assertLogs("calculatorapi.discord_messages", "WARNING"):
+            with self.captureOnCommitCallbacks(execute=True):
+                fn(*args)
+
+    def test_a_deletion_discord_missed_is_retried(self):
+        self.act(self.report)
+        self.while_down(gallery.take_down, self.post_row)
+        method, card = self.sent(self.act(moderation_cards.retry_failed))
+        self.assertEqual(method, "PATCH")
+        self.assertEqual(card, {"title": "Post reported, then deleted", "color": moderation_cards.DONE_COLOUR})
+        # Landed, so the next hour has nothing to do.
+        self.act(moderation_cards.retry_failed).assert_not_called()
+
+    def test_a_deleted_comment_that_keeps_its_row_is_retried(self):
+        comment = gallery.add_comment(self.person(), self.post_row, "rude words here")
+        gallery.add_comment(self.person(), self.post_row, "a reply", parent_id=comment.pk)
+        self.act(self.report, comment=comment)
+        self.while_down(gallery.delete_comment, comment)
+        _, card = self.sent(self.act(moderation_cards.retry_failed))
+        self.assertEqual(card["title"], "Comment reported, then deleted")
+
+    def test_a_decision_and_an_erased_reporter_are_retried(self):
+        reporter = self.person(display_name="MooncakeMile")
+        self.act(self.report, reporter)
+        self.while_down(gallery.erase_users, [reporter])
+        _, card = self.sent(self.act(moderation_cards.retry_failed))
+        self.assertIn("an account that was deleted", json.dumps(card))
+        self.while_down(gallery_moderation.keep, self.post_row, self.moderator)
+        _, card = self.sent(self.act(moderation_cards.retry_failed))
+        self.assertIn("kept by Zac", card["title"])
+        self.assertEqual(set(card), {"title", "color"})
+
+    def test_a_retry_that_fails_stays_marked_and_other_messages_are_left_alone(self):
+        self.act(self.report)
+        self.while_down(gallery.take_down, self.post_row)
+        self.while_down(moderation_cards.retry_failed)
+        self.assertTrue(DiscordMessage.objects.get().edit_failed)
+        DiscordMessage.objects.all().delete()
+        DiscordMessage.objects.create(key="changelog:1", channel_id="1", message_id="2", edit_failed=True)
+        self.act(moderation_cards.retry_failed).assert_not_called()
+
     # ── Buttons (only while the bot API is on) ──
 
     @staticmethod

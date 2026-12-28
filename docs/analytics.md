@@ -43,7 +43,7 @@ python manage.py createsuperuser
   logs the address, browser and typed username, for staff only to see.) Traffic counting hashes IP + user agent with
   a salt that includes the calendar **month**, keeps the hash only to
   deduplicate within that month, and discards it after 90 days
-  (`prune_visitor_hashes`, which runs on every deploy).
+  (the bot worker's hourly `POST /bot/upkeep`, and `prune_visitor_hashes` on every deploy).
 - **A visitor can be recognised for one month, and no longer.** That span is the
   price of a real monthly-active number — counting someone once per month means
   recognising them across it — and the hash changes completely at every month
@@ -507,8 +507,8 @@ it; the CSV and the JSON carry numbers only.
   otherwise switch the `/calculator-data` cache off).
 - `DailyVisit` and `MonthlyVisit` are the permanent records; `VisitorHash` is
   disposable deduplication scratch, dropped after 90 days by
-  `manage.py prune_visitor_hashes`, which runs on every deploy (the
-  `run_command` in `.do/app.yaml`; a live-spec change, see that file). None are registered in the admin, on purpose — they are
+  the bot worker's hourly `POST /bot/upkeep` and by `manage.py prune_visitor_hashes` on
+  every deploy (the `run_command` in `.do/app.yaml`; a live-spec change, see that file). None are registered in the admin, on purpose — they are
   reporting output, and a hand-edited counter is worse than no counter.
 - **Monthly uniques cannot be derived from `DailyVisit` after the fact**, which
   is why `MonthlyVisit` exists as its own counter rather than a `TruncMonth`

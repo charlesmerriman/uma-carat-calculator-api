@@ -17,7 +17,7 @@ import discord
 from discord import app_commands
 from discord.ext import tasks
 
-from bot.api import SiteApi
+from bot.api import SiteApi, SiteUnavailable
 from bot import health, lookups
 from bot.announce import Announcer
 from bot.board import Board
@@ -71,6 +71,7 @@ class SiteBot(discord.Client):
         if self._loops_started:
             return
         self._loops_started = True
+        self.hourly_upkeep.start()
         if self.board is not None:
             self.hourly_reconcile.start()
             self.monday_summary.start()
@@ -144,6 +145,18 @@ class SiteBot(discord.Client):
             await self.ops.deploys()
         except discord.HTTPException:
             logger.warning("Deploy news failed", exc_info=True)
+
+    @tasks.loop(hours=1)
+    async def hourly_upkeep(self):
+        """Ask the site to do its housekeeping (POST /bot/upkeep): the site has
+        no clock of its own. A miss needs nothing: the next hour asks again.
+        Any answer but a 2xx is logged, or a missing route would go unnoticed."""
+        try:
+            answer = await self.api.upkeep()
+        except SiteUnavailable:
+            return
+        if not answer.ok:
+            logger.warning("The site refused the hourly upkeep (status %s)", answer.status)
 
     @tasks.loop(hours=1)
     async def hourly_reconcile(self):
