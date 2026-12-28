@@ -32,6 +32,28 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: careers-for-everyone
+  date: 2026-12-28
+  title: "Careers for everyone, and more room for supporters"
+  version: "v3.3"
+  changes:
+    - added: "Careers is open to everyone. Say how many you run a day and the planner counts the carats you spend on TP and win from races."
+    - added: "The carat forecast has two new views. Shards shows your SSR and SR crystals over time and what each banner's copies take. Hint Books shows how many of each book you'll have."
+    - added: "Climbing a step-up more than once? Choose a different guaranteed card each time, with odds for each."
+    - added: "Notes find evolved skills too when you type [[."
+    - added: "My team has an NPC uma for a slot any filler can take. Turn on Placeholder when you pick an uma."
+    - added: "The newest JP umas, support cards and skills are in."
+    - changed: "Patreon supporters get more room: 10 to 60 saved plans and 8 to 20 posted ones depending on the tier, 500 saved posts, comments of 1,000 characters and notes of 2,000. Nothing gets smaller for anyone else."
+    - changed: "Hover or tap a skill in a PvP guide or a note and you get the full card: its cost, when it fires, what it does and where to get it. No sign-in needed."
+    - changed: "A banner counted to its start now counts only the free pulls you'll have by then."
+    - changed: "Miscellaneous Earnings now gives 80 carats a day instead of 90."
+    - changed: "Team Trials has a black background on the Dark theme, and so does the lineup picture you share from it."
+    - fixed: "Banners with two or more pictures show their name on phones."
+    - fixed: "An old sign-in tab no longer says your sign-in failed when you're still signed in."
+    - fixed: "The Uncap Crystals panel counts League of Heroes shards on the day they arrive, the same as your banner rows."
+    - fixed: "The course map in a guide follows the Runaway tab."
+    - fixed: "The bell's unread count is easy to read on the dark themes."
+
 - key: veteran-filters-and-simulator
   date: 2026-12-28
   title: "Find the right veteran"
