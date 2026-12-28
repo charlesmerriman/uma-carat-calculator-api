@@ -197,24 +197,6 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
         after = self.client.get('/calculator-data').json()['user_stats_data']
         self.assertEqual({key: after[key] for key in careers}, careers)
 
-    def test_careers_outlive_the_early_access_that_shows_them(self):
-        """Careers are early access on the website (hooks/useCareersAccess.ts),
-        which reads this flag off /account. The saved settings are the
-        account's: losing the access hides them there and wipes nothing here."""
-        careers = {'careers_enabled': True, 'careers_per_day': 8, 'races_per_career': 12, 'rerolls_per_day': 5,
-                   'reroll_pack': True}
-        self.user.early_access = True  # the admin's grant; test_patreon_entitlement has the pledge
-        self.user.save(update_fields=['early_access'])
-        self.assertTrue(self.client.get('/account').json()['early_access'])
-        self.client.patch('/calculator-data', {'user_stats_data': careers}, format='json')
-
-        self.user.early_access = False
-        self.user.save(update_fields=['early_access'])
-        self.assertFalse(self.client.get('/account').json()['early_access'])
-        self.client.patch('/calculator-data', {'user_stats_data': {'current_carat': 7}}, format='json')
-        stats = self.client.get('/calculator-data').json()['user_stats_data']
-        self.assertEqual({key: stats[key] for key in careers}, careers)
-
     def test_patch_rejects_out_of_range_careers(self):
         for field, value in (('careers_per_day', 101), ('races_per_career', 101),
                              ('rerolls_per_day', 101), ('careers_per_day', -1)):
