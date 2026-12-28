@@ -1219,5 +1219,26 @@
   "cards": [
    30327
   ]
+ },
+ {
+  "id": 1059,
+  "name": "限界突破∞ ニューイヤーへ辿り着け",
+  "start": "2026-12-28T03:00:00+00:00",
+  "end": "2027-01-12T02:59:59+00:00",
+  "claim_end": "2027-01-15T02:59:59+00:00",
+  "rewards": {
+   "carats": 2460,
+   "uma_tickets": 2,
+   "support_tickets": 2,
+   "ssr_shards": 3,
+   "sr_shards": 0,
+   "hint_books": 22,
+   "hint_textbooks": 13,
+   "rare_hint_books": 16,
+   "rare_hint_textbooks": 7
+  },
+  "cards": [
+   30331
+  ]
  }
 ]

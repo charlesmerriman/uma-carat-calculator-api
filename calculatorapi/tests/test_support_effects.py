@@ -257,7 +257,7 @@ def slot(kind, value, params=()):
 
 
 class UniqueTypeTests(SimpleTestCase):
-    """Types 102 to 122 and the effect types 33 and 41 (notes/unique-effects-plan.md): each reads
+    """Types 102 to 123 and the effect types 33 and 41 (notes/unique-effects-plan.md): each reads
     as the plan's table says, from a teammate's list and answers on 2026-11-16, and the card list's
     sort counts each at its most. Card ids are the game's."""
 
@@ -305,6 +305,7 @@ class UniqueTypeTests(SimpleTestCase):
          "Every support gains 1 more Friendship Gauge from training, 2 when training with this card", {}),
         (30257, slot(122, 19, [60, 0, 0, 0]),
          "Specialty Priority 60 on the next turn for supports that train with this card", {}),
+        (30330, slot(123, 1, [1, 34, 8, 0]), "Max Energy +8 at the start with a Speed card in the deck", {}),
         (30298, slot(101, 80, [5, 1, 33, 1]), "Power Bonus 1 and Hint Levels Lv 1 (Friendship Gauge 80+)",
          {5: 1, 17: 1}),
         (30161, slot(101, 100, [30, 1, 41, 1]),
@@ -339,6 +340,7 @@ class UniqueTypeTests(SimpleTestCase):
     def test_a_slot_naming_an_unknown_effect_or_skill_kind_is_not_read(self):
         self.assertIsNone(support_effects.unique_effect(slot(113, 99, [60, 0, 0, 0])))
         self.assertIsNone(support_effects.unique_effect(slot(116, 9, [3, 1, 3, 0])))
+        self.assertIsNone(support_effects.unique_effect(slot(123, 2, [1, 34, 8, 0])))
         self.assertEqual(support_effects.unique_parts(slot(116, 9, [3, 1, 3, 0]))["conditional"], True)
 
     def test_every_unique_in_both_snapshots_now_reads(self):

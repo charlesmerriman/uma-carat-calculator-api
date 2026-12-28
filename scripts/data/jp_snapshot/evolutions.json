@@ -14369,6 +14369,30 @@
    ]
   },
   {
+   "skill_id": 108401221,
+   "card_id": 108401,
+   "rank": 5,
+   "start_date": 1798426800,
+   "conditions": [
+    {
+     "id": 10840108,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "GⅠを4勝以上する"
+    },
+    {
+     "id": 10840109,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "能力を引き出すスキルを2個以上所持する"
+    }
+   ]
+  },
+  {
    "skill_id": 108402111,
    "card_id": 108402,
    "rank": 3,
@@ -15125,6 +15149,70 @@
      "timing_type": 1,
      "count_type": 1,
      "text": "基礎能力[パワー]が800以上になる"
+    }
+   ]
+  },
+  {
+   "skill_id": 109002111,
+   "card_id": 109002,
+   "rank": 3,
+   "start_date": 1798426800,
+   "conditions": [
+    {
+     "id": 10900201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "GⅠを4勝以上する"
+    },
+    {
+     "id": 10900202,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[賢さ]が800以上になる"
+    },
+    {
+     "id": 10900203,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[根性]が600以上になる"
+    }
+   ]
+  },
+  {
+   "skill_id": 109002211,
+   "card_id": 109002,
+   "rank": 5,
+   "start_date": 1798426800,
+   "conditions": [
+    {
+     "id": 10900204,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[パワー]が800以上になる"
+    },
+    {
+     "id": 10900205,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜マイル＞のスキルを2個以上所持する"
+    },
+    {
+     "id": 10900206,
+     "num": 2,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜中距離＞のスキルを2個以上所持する"
     }
    ]
   },
@@ -18181,6 +18269,54 @@
      "timing_type": 1,
      "count_type": 1,
      "text": "基礎能力[スピード]が800以上になる"
+    }
+   ]
+  },
+  {
+   "skill_id": 111702111,
+   "card_id": 111702,
+   "rank": 3,
+   "start_date": 1798426800,
+   "conditions": [
+    {
+     "id": 11170201,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 2,
+     "count_type": 1,
+     "text": "作戦「追込」でGⅠを2勝以上する"
+    },
+    {
+     "id": 11170202,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[パワー]が800以上になる"
+    }
+   ]
+  },
+  {
+   "skill_id": 111702211,
+   "card_id": 111702,
+   "rank": 5,
+   "start_date": 1798426800,
+   "conditions": [
+    {
+     "id": 11170203,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[根性]が600以上になる"
+    },
+    {
+     "id": 11170204,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜追込＞のスキルを2個以上所持する"
     }
    ]
   },

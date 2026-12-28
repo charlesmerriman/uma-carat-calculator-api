@@ -240,6 +240,21 @@ class ExtractorTests(CalculatorTestCase):
              ("shop_club", [16, 0, 0, 0]), ("shop_club_once", [16, 0, 0, 0]), ("monies_shop", [0, 0, 32, 0])],
         )
 
+    def test_a_monthly_lot_reissued_later_was_monthly_all_along(self):
+        # JP 10021530: the old monthly rows became once-ever ones beside the new.
+        self.conn.execute("""CREATE TABLE item_exchange (item_exchange_top_id, change_item_limit_type,
+            change_item_limit_num, change_item_category, change_item_id, change_item_num, start_date, end_date)""")
+        self.conn.executemany("INSERT INTO item_exchange VALUES (8000, ?, 16, 11, 160, 1, ?, ?)", [
+            (1, 1000, 1999),        # the first lot
+            (1, 2000, 9000),        # monthly until the game turned it into this
+            (4, 8000, 2524618799),
+        ])
+        entries = extractor.extract_hint_book_stock(self.conn, "jp")
+        self.assertEqual([(entry["source"], entry["start"], entry["amounts"]) for entry in entries], [
+            ("shop_club", "1970-01-01T00:33:20+00:00", [16, 0, 0, 0]),
+            ("shop_club_once", "1970-01-01T00:16:40+00:00", [16, 0, 0, 0]),
+        ])
+
     def one_offs(self):
         return [(entry["id"], entry["amounts"]) for entry in extractor.extract_hint_book_stock(self.conn, "jp")]
 

@@ -23780,6 +23780,116 @@
   "start_date": 1747018800
  },
  {
+  "id": 109002,
+  "chara_id": 1090,
+  "chara_name": "ヴィルシーナ",
+  "name": "[青藍なるアネモネ]ヴィルシーナ",
+  "title": "[青藍なるアネモネ]",
+  "default_rarity": 3,
+  "running_style": "front",
+  "growth": {
+   "speed": 0,
+   "stamina": 0,
+   "power": 14,
+   "guts": 8,
+   "wit": 8
+  },
+  "race_dress_id": 109010,
+  "stars": [
+   {
+    "star": 3,
+    "unique_skill_id": 110901,
+    "stats": {
+     "speed": 99,
+     "stamina": 86,
+     "power": 78,
+     "guts": 94,
+     "wit": 93
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 4,
+     "mile": 7,
+     "medium": 7,
+     "long": 1,
+     "front": 7,
+     "pace": 7,
+     "late": 3,
+     "end": 1
+    }
+   },
+   {
+    "star": 4,
+    "unique_skill_id": 110901,
+    "stats": {
+     "speed": 110,
+     "stamina": 95,
+     "power": 87,
+     "guts": 104,
+     "wit": 104
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 4,
+     "mile": 7,
+     "medium": 7,
+     "long": 1,
+     "front": 7,
+     "pace": 7,
+     "late": 3,
+     "end": 1
+    }
+   },
+   {
+    "star": 5,
+    "unique_skill_id": 110901,
+    "stats": {
+     "speed": 121,
+     "stamina": 105,
+     "power": 95,
+     "guts": 114,
+     "wit": 115
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 4,
+     "mile": 7,
+     "medium": 7,
+     "long": 1,
+     "front": 7,
+     "pace": 7,
+     "late": 3,
+     "end": 1
+    }
+   }
+  ],
+  "start_date": 1798426800
+ },
+ {
   "id": 109101,
   "chara_id": 1091,
   "chara_name": "ヴィブロス",
@@ -28538,6 +28648,116 @@
    }
   ],
   "start_date": 1733799600
+ },
+ {
+  "id": 111702,
+  "chara_id": 1117,
+  "chara_name": "ウインバリアシオン",
+  "name": "[レゾルート・スワン]ウインバリアシオン",
+  "title": "[レゾルート・スワン]",
+  "default_rarity": 3,
+  "running_style": "end",
+  "growth": {
+   "speed": 0,
+   "stamina": 8,
+   "power": 14,
+   "guts": 8,
+   "wit": 0
+  },
+  "race_dress_id": 111710,
+  "stars": [
+   {
+    "star": 3,
+    "unique_skill_id": 111171,
+    "stats": {
+     "speed": 97,
+     "stamina": 81,
+     "power": 92,
+     "guts": 94,
+     "wit": 86
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 1,
+     "mile": 3,
+     "medium": 7,
+     "long": 7,
+     "front": 1,
+     "pace": 3,
+     "late": 7,
+     "end": 7
+    }
+   },
+   {
+    "star": 4,
+    "unique_skill_id": 111171,
+    "stats": {
+     "speed": 107,
+     "stamina": 90,
+     "power": 102,
+     "guts": 105,
+     "wit": 96
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 1,
+     "mile": 3,
+     "medium": 7,
+     "long": 7,
+     "front": 1,
+     "pace": 3,
+     "late": 7,
+     "end": 7
+    }
+   },
+   {
+    "star": 5,
+    "unique_skill_id": 111171,
+    "stats": {
+     "speed": 118,
+     "stamina": 99,
+     "power": 112,
+     "guts": 115,
+     "wit": 106
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 1,
+     "mile": 3,
+     "medium": 7,
+     "long": 7,
+     "front": 1,
+     "pace": 3,
+     "late": 7,
+     "end": 7
+    }
+   }
+  ],
+  "start_date": 1798426800
  },
  {
   "id": 111801,
