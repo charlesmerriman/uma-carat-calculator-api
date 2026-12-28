@@ -37,7 +37,7 @@ from rest_framework import permissions, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from calculatorapi import gallery, gallery_ranking, plan_gallery, plans
+from calculatorapi import gallery, gallery_ranking, note_limits, plan_gallery, plans
 from calculatorapi.models import PLAN_CAP, PLAN_STRATEGIES, GalleryPost, Plan, PlanSticker, PlanSweat
 from calculatorapi.views.gallery import (
     NOT_FOUND,
@@ -173,6 +173,7 @@ def plan_post_copy(request, public_id):
         "user_planned_banner_data": rows,
         "user_stats_data": None,
         "user_planned_purchase_data": None,
+        **note_limits.pass_for(rows),
     })
 
 

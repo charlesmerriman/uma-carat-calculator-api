@@ -31,7 +31,6 @@ from calculatorapi.tests.factories import (
     make_uma_banner,
     make_user,
 )
-from calculatorapi.views.user_planned_banner import NOTE_MAX_LENGTH
 
 KEY = "user_campaign_note_data"
 
@@ -107,15 +106,6 @@ class SaveTests(CampaignNoteCase):
         self.assertEqual(self._stored(), {self.second.id: "two"})
         self._save([])
         self.assertEqual(self._stored(), {})
-
-    def test_the_length_limit(self):
-        self.assertEqual(self._save([self._row(self.first, "x" * NOTE_MAX_LENGTH)]).status_code, 200)
-        res = self._save([
-            self._row(self.second, "fine"), self._row(self.first, "x" * (NOTE_MAX_LENGTH + 1)),
-        ])
-        self.assertEqual(res.status_code, 400)
-        self.assertEqual(set(res.data), {"note"})
-        self.assertEqual(self._stored(), {self.first.id: "x" * NOTE_MAX_LENGTH})
 
     def test_a_bad_body_is_refused_and_nothing_in_the_save_is_kept(self):
         self._save([self._row(self.first, "keep me")])

@@ -133,7 +133,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from calculatorapi import gallery, gallery_moderation, gallery_ranking, moderation_cards, plans, post_text
+from calculatorapi import benefits, gallery, gallery_moderation, gallery_ranking, moderation_cards, plans, post_text
 from calculatorapi.models import (
     GALLERY_CAPTION_MAX_LENGTH,
     GALLERY_STRATEGY_MAX_LENGTH,
@@ -181,10 +181,11 @@ PLAN_POST_CAP = 5
 # don't pile up without limit either.
 PLAN_POST_TOTAL_CAP = 10
 # A note is shown beside a name once posted, so it goes through the gallery's
-# text filters. Its length matches what the Calculator lets you write
-# (views/user_planned_banner.NOTE_MAX_LENGTH), 2,000 since 2026-12-28 (300,
-# then 1,000, were too short), so a note you could save you can post.
-PLAN_NOTE_MAX_LENGTH = 2000
+# text filters. Its length is the most any stored note holds, NOT the author's
+# own limit: what is posted is always a note their plan already has, so
+# note_limits.py has judged it, and asking again here would stop somebody whose
+# pledge ended from updating their own post.
+PLAN_NOTE_MAX_LENGTH = benefits.highest_limit(benefits.NOTE_LENGTH)
 # How many banners a feed row draws, and the link preview's picture.
 LEAD_ROWS = 4
 PREVIEW_ROWS = 5

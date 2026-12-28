@@ -81,6 +81,10 @@ OSHI = "oshi"
 # learns a tier order from it, only a picture or null.
 SUPPORTER_LIST_PICTURE = "supporter_list_picture"
 
+# A longer limit on the notes in the planner (LIMITS below says how long). The
+# key is only how the Account page names it; the length itself is a number.
+LONGER_NOTES = "longer_notes"
+
 # feature key -> the tier order a supporter must be at or above, or
 # ANY_PAID_TIER. Nothing but the keys defined above belongs here; an unknown key
 # raises rather than returning False, so a typo in a gate is a loud failure at
@@ -88,6 +92,7 @@ SUPPORTER_LIST_PICTURE = "supporter_list_picture"
 BENEFITS = {
     AD_FREE: ANY_PAID_TIER,
     OSHI: ANY_PAID_TIER,
+    LONGER_NOTES: ANY_PAID_TIER,
     # 0, not 1: the one thing Champion Class has over Senior Class. Every
     # ladder below tops out at 1, so order 0 gets Senior's perks and this.
     SUPPORTER_LIST_PICTURE: 0,
@@ -404,6 +409,45 @@ def _ladder_value(supporter, ladder, default):
         if _meets(supporter, threshold):
             return value
     return default
+
+
+# ── Limits ───────────────────────────────────────────────────────────────────
+# Limits everyone has and a pledge raises, by name: what an account without one
+# gets, then a ladder read like OSHI_SLOT_LADDER. Its first rung is the most
+# anyone gets, and what a creator or staff gets. GET /account sends them all
+# resolved, as `limits`, so the client only ever sees numbers.
+#
+# NOTE_LENGTH: the characters a note on a planned banner or a campaign holds,
+# and so a note on a posted plan. note_limits.py applies it, and never to a note
+# that is already stored: a lapse keeps every note whole.
+NOTE_LENGTH = "note_length"
+LIMITS = {
+    NOTE_LENGTH: (1000, ((ANY_PAID_TIER, 2000),)),
+}
+
+
+def free_limit(name):
+    """The limit `name` for a guest, and for an account with no pledge."""
+    return LIMITS[name][0]
+
+
+def highest_limit(name):
+    """The most anyone gets of `name`."""
+    return LIMITS[name][1][0][1]
+
+
+def limits_for(supporter, *, complimentary=False):
+    """{name: number} for an already-resolved supporter row (or None).
+    `complimentary` (is_complimentary above) gets the most of everything."""
+    return {
+        name: highest_limit(name) if complimentary else _ladder_value(supporter, ladder, free)
+        for name, (free, ladder) in LIMITS.items()
+    }
+
+
+def limit(user, name):
+    """The limit `name` for a signed-in `user` right now."""
+    return limits_for(entitled_supporter(user), complimentary=is_complimentary(user))[name]
 
 
 # ── Gallery looks ────────────────────────────────────────────────────────────

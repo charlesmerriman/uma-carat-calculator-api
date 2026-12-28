@@ -10,7 +10,7 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils.cache import patch_vary_headers
-from calculatorapi import career_periods, plans, public_payload_cache
+from calculatorapi import career_periods, note_limits, plans, public_payload_cache
 from calculatorapi.eligibility import build_first_jp_date_maps
 from calculatorapi.hint_book_stock import stock_payload
 from calculatorapi.ledger import (
@@ -156,6 +156,20 @@ def _body_rows(data, key, user):
         }
         for row in rows
     ]
+
+
+def _save_stats(data, plan):
+    """Write the body's stats, if any, to the PLAN's target: the account row, or
+    the plan's own income profile. The body already names the plan beside the
+    stats, so the two can never disagree about which block is being written.
+    Returns an error Response or None."""
+    if not data:
+        return None
+    serializer = stats_serializer(plans.stats_target(plan), data=data, partial=True)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    serializer.save()
+    return None
 
 
 def _save_contexts(data, user):
@@ -794,16 +808,20 @@ class CalculatorViewSet(ViewSet):
         # rolled back but the accepted half would persist -- which is exactly
         # the state this transaction exists to prevent.
         with transaction.atomic():
-            error = self._apply_updates(request)
+            notes = note_limits.NoteCheck(request.user, request.data.get("note_pass"))
+            error = self._apply_updates(request, notes)
             if error is not None:
                 transaction.set_rollback(True)
                 return error
 
-        return Response({"message": "Data updated successfully"}, status=status.HTTP_200_OK)
+        return Response(
+            {"message": "Data updated successfully", **notes.answer()}, status=status.HTTP_200_OK
+        )
 
     @staticmethod
-    def _apply_updates(request):
+    def _apply_updates(request, notes):
         """Apply every section of the PATCH body. Returns an error Response or None.
+        `notes` (note_limits.NoteCheck) collects the notes it had to refuse.
 
         Order matters only in that stats are cheapest to validate; all three
         sections stand or fall together via the caller's transaction.
@@ -834,17 +852,9 @@ class CalculatorViewSet(ViewSet):
             return Response({"error": "Plan not found"},
                             status=status.HTTP_404_NOT_FOUND)
 
-        # Stats save to the PLAN's target: the account row, or the plan's own
-        # income profile. The body already names the plan beside the stats, so
-        # the two can never disagree about which block is being written.
-        user_stats_data = request.data.get("user_stats_data")
-        if user_stats_data:
-            serializer = stats_serializer(
-                plans.stats_target(plan), data=user_stats_data, partial=True
-            )
-            if not serializer.is_valid():
-                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-            serializer.save()
+        error = _save_stats(request.data.get("user_stats_data"), plan)
+        if error is not None:
+            return error
 
         # Built BEFORE any collection is written: see _save_contexts.
         contexts = _save_contexts(request.data, user)
@@ -866,8 +876,11 @@ class CalculatorViewSet(ViewSet):
         )
         for key, model, serializer_class, missing_message, context, scope \
                 in collections:
+            rows = _body_rows(request.data, key, user)
+            if key == "user_planned_banner_data":
+                rows = notes.check_rows(rows, plan)
             error = replace_user_rows(
-                _body_rows(request.data, key, user),
+                rows,
                 model=model,
                 serializer_class=serializer_class,
                 scope=scope,
@@ -879,8 +892,9 @@ class CalculatorViewSet(ViewSet):
 
         # The campaign notes follow the purchases' stats block. Apart from the
         # loop because they are matched by campaign, not by row id.
+        scope = plans.purchase_scope(plan)
         error = replace_campaign_notes(
-            request.data.get("user_campaign_note_data"), scope=plans.purchase_scope(plan)
+            notes.check_campaign_notes(request.data.get("user_campaign_note_data"), scope), scope=scope
         )
         if error is not None:
             return error

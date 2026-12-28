@@ -166,8 +166,8 @@ class SnapshotTests(PlanGalleryFixture):
         self.assertNotEqual(post.plan_snapshot["income"]["daily_carat"], user.daily_carat)
 
     def test_a_note_as_long_as_the_calculator_allows_can_be_posted(self):
-        """The posting limit is the Calculator's: a note you could save, you
-        can post (both 1,000 since 2026-11-23)."""
+        """A note a plan holds can be posted, whoever's limit it was written
+        under (note_limits.py)."""
         self.assertEqual(plan_gallery.PLAN_NOTE_MAX_LENGTH, NOTE_MAX_LENGTH)
         user = self.member()
         post = self.publish(user, self.plan(user, notes={0: "x" * NOTE_MAX_LENGTH}), include_notes=True)
