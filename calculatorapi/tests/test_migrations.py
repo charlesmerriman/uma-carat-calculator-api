@@ -464,3 +464,37 @@ class RerollsPerDayTests(MigrationTestCase):
         for table, names in retired.items():
             self.assertLessEqual(names, columns_of(table))
         self.assertNotIn("rerolls_per_day", columns_of(self.USERS))
+
+
+class DropRetiredColumns2Tests(MigrationTestCase):
+    """0227: the columns 0204 and 0225 retired go, and the live version's rows stay."""
+
+    migrate_from = "0226_misc_earnings_help"
+    migrate_to = "0227_drop_retired_columns_2"
+    RETIRED = {
+        f"{APP}_pvpguide": {"tools_public"},
+        f"{APP}_customuser": {"rerolls_per_career"},
+        f"{APP}_incomeprofile": {"rerolls_per_career"},
+        f"{APP}_calculationconstants": {"extra_reroll_carats", "career_max_rerolls"},
+    }
+
+    def test_the_columns_go_and_the_version_before_still_writes(self):
+        for table, retired in self.RETIRED.items():
+            self.assertLessEqual(retired, columns_of(table))
+        # The live version's models: they left the columns behind at 0204 and 0225.
+        live = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        before = live.get_model(APP, "CustomUser").objects.create(username="before", rerolls_per_day=8)
+
+        self.migrate(self.migrate_to)
+
+        for table, retired in self.RETIRED.items():
+            self.assertFalse(retired & columns_of(table))
+        self.assertEqual(live.get_model(APP, "CustomUser").objects.get(pk=before.pk).rerolls_per_day, 8)
+        live.get_model(APP, "IncomeProfile").objects.create(user=before)
+        live.get_model(APP, "CalculationConstants").objects.create(pk=1)
+
+    def test_it_reverses(self):
+        self.migrate(self.migrate_to)
+        self.migrate(self.migrate_from)
+        for table, retired in self.RETIRED.items():
+            self.assertLessEqual(retired, columns_of(table))
