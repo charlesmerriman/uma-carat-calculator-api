@@ -177,6 +177,11 @@ def strip_owner(game_data):
 # Where `factor_extend_array` puts the veteran herself. Her lineage goes by its
 # own `position_id` (10 and 20 her parents, 11, 12, 21 and 22 theirs).
 HERSELF = 1
+HER_PARENTS = (10, 20)
+
+# The parts of a veteran's game object that say who holds which spark: hers, her
+# lineage's, and what the Agnes Tachyon event raised.
+_SPARK_KEYS = ("factor_info_array", "succession_chara_array", "factor_extend_array")
 
 
 def _whole(value):
@@ -259,6 +264,9 @@ def spark_ids(game_data):
 def name_sparks(ids):
     """{id: {name, kind, stars}} for these spark ids. ONE query, none when
     there are no ids. An id the Spark table doesn't know is left out."""
+    # The ids came from players' files: one past the column's range would be a
+    # database error, not a spark nobody knows.
+    ids = {spark_id for spark_id in ids if 0 < spark_id < 2**31}
     if not ids:
         return {}
     return {
@@ -282,6 +290,59 @@ def spark_names(game_data, named=None):
         named = name_sparks(ids)
     # Sorted so the answer reads the same whichever path named the sparks.
     return {str(spark_id): named[spark_id] for spark_id in sorted(ids) if spark_id in named}
+
+
+def _parent_rows(game):
+    """Her two parents' rows out of `succession_chara_array`, in HER_PARENTS'
+    order, None for one the file doesn't have."""
+    lineage = game.get("succession_chara_array")
+    found = {}
+    for row in lineage if isinstance(lineage, list) else []:
+        if isinstance(row, dict) and _whole(row.get("position_id")):
+            found.setdefault(row["position_id"], row)
+    return [found.get(place) for place in HER_PARENTS]
+
+
+def sparks_held(user):
+    """Who holds which spark, for every veteran of `user`'s at once: what a filter
+    on sparks needs (notes/veteran-pickers-plan.md).
+
+        {"sparks": {"1103": {"name": "Dirt", "kind": "aptitude", "stars": 3}},
+         "veterans": {"7": [[1103], [1103], []]}}
+
+    Each veteran is three lists of ids: hers, then the parent's at position 10,
+    then the one's at 20 (HER_PARENTS), each spark as it is NOW (sparks_of). Her
+    grandparents are left out: nothing of theirs reaches whoever she is a parent of.
+    A veteran with no game object isn't in it, which is how the page tells "not
+    known" from "none". An id the Spark table doesn't know is in neither part.
+
+    Two queries however many veterans. Only _SPARK_KEYS leave the database, never
+    the whole 7 KB object, and the rows stream: parsed they are several times
+    their size, and only the ids are kept.
+    """
+    rows = (
+        _held_by(user)
+        .filter(game_data__isnull=False)
+        # The answer is keyed by id, so the model's own ordering would be a sort for nothing.
+        .order_by()
+        .values_list("id", *(KeyTransform(key, "game_data") for key in _SPARK_KEYS))
+    )
+    held = {}
+    for veteran_id, *parts in rows.iterator(chunk_size=500):
+        game = dict(zip(_SPARK_KEYS, parts))
+        upgrades = spark_upgrades(game)
+        held[veteran_id] = [
+            sparks_of(row, upgrades.get(place))
+            for place, row in zip((HERSELF, *HER_PARENTS), (game, *_parent_rows(game)))
+        ]
+    named = name_sparks({spark_id for lists in held.values() for ids in lists for spark_id in ids})
+    return {
+        "sparks": {str(spark_id): named[spark_id] for spark_id in sorted(named)},
+        "veterans": {
+            str(veteran_id): [[spark_id for spark_id in ids if spark_id in named] for ids in lists]
+            for veteran_id, lists in held.items()
+        },
+    }
 
 
 def get_owned(user, veteran_id):

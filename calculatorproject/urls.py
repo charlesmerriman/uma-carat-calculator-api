@@ -117,6 +117,7 @@ from calculatorapi.views.pvp_run import (
 from calculatorapi.views.partner_lookup import partner_lookup_detail, partner_lookup_list
 from calculatorapi.views.trained_uma import (
     trained_uma_detail, trained_uma_details, trained_uma_import, trained_uma_list, trained_uma_lookup,
+    trained_uma_sparks,
 )
 from calculatorapi.views.pull_record import pull_record_detail, pull_record_import, pull_record_list
 from calculatorapi.views.roster import roster_clear, roster_detail, roster_import
@@ -410,6 +411,8 @@ urlpatterns = [
     # Many veterans in one request (?ids=1,2,3). A word, so it can never be
     # taken for the <int> id below.
     path("trained-umas/details", trained_uma_details, name="trained-uma-details"),
+    # Who holds which spark, for every veteran at once: the pickers' spark filters.
+    path("trained-umas/sparks", trained_uma_sparks, name="trained-uma-sparks"),
     path("trained-umas/<int:veteran_id>", trained_uma_detail, name="trained-uma-detail"),
     # A Partner ID lookup: asked for, then polled. Early access. A <str>, never
     # <int>: a Partner ID can start with 0. → views/partner_lookup.py

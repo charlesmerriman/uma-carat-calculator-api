@@ -245,7 +245,7 @@ _IRRELEVANT_MODELS = frozenset({
     "customuser",
     "socialaccount",
     # Their own endpoints; absent from /calculator-data entirely.
-    # A spark is named only on a veteran's own GET (/trained-umas/<id>, /trained-umas/details).
+    # A spark is named only on its owner's veterans (/trained-umas/<id>, /trained-umas/details, /trained-umas/sparks).
     "spark",
     # The game's own banner list: its own route (/game-gachas).
     "gamegacha",
