@@ -8,10 +8,12 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+from django.test import override_settings
+
 from calculatorapi import gacha_pools
 from calculatorapi.models import SupportCard, Uma
 
-from .base import CalculatorTestCase
+from .base import PLAIN_TEST_STORAGES, CalculatorTestCase
 from .factories import make_support_banner, make_timeline, make_uma_banner
 from .test_snapshot_scripts import extractor
 
@@ -70,6 +72,8 @@ class GachaPoolExtractTests(CalculatorTestCase):
         self.assertEqual(extractor.extract_gacha_pools(sqlite3.connect(":memory:")), [])
 
 
+# CI has no bucket, and an image's URL needs a storage.
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
 class GachaPoolCase(CalculatorTestCase):
     """The reader over made-up files."""
 
