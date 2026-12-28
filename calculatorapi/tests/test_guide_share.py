@@ -10,8 +10,6 @@ address either.
 
 import datetime
 import re
-import shutil
-import tempfile
 from unittest import mock
 
 from django.core.cache import caches
@@ -20,10 +18,8 @@ from django.utils import timezone
 
 from calculatorapi import guide_preview, share_card
 from calculatorapi.models import PvpGuide, PvpStatConfig, PvpUmaRecommendation, Uma
-from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase
+from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase, ScratchMediaMixin
 from calculatorapi.tests.factories import make_champions_meeting, make_league_of_heroes
-
-MEDIA = tempfile.mkdtemp(prefix="guide-share-tests-")
 
 
 def meta(html, attribute, name):
@@ -36,13 +32,8 @@ def days(count):
     return timezone.now() + datetime.timedelta(days=count)
 
 
-@override_settings(STORAGES=PLAIN_TEST_STORAGES, MEDIA_ROOT=MEDIA, FRONTEND_URL="https://site.example")
-class GuideSharePageTests(CalculatorTestCase):
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA, ignore_errors=True)
-        super().tearDownClass()
+@override_settings(STORAGES=PLAIN_TEST_STORAGES, FRONTEND_URL="https://site.example")
+class GuideSharePageTests(ScratchMediaMixin, CalculatorTestCase):
 
     def setUp(self):
         # A Public guide's event.

@@ -532,15 +532,6 @@ def count_copy(source):
     Plan.objects.filter(pk=source.pk).update(copy_count=F("copy_count") + 1)
 
 
-def reset_public_id(plan):
-    """Give `plan` a new share id. The old link stops working for good, and
-    nothing else changes: sharing stays on or off as it was, and the count is
-    kept, since the copies already taken still happened."""
-    plan.public_id = generate_unique_public_id()
-    plan.save(update_fields=["public_id", "updated_at"])
-    return plan
-
-
 def delete_plan(plan):
     """Delete `plan` and its rows. Returns the owner's active plan afterwards.
 

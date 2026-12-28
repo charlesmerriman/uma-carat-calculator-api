@@ -73,14 +73,13 @@ def team_shares(counted):
 
 
 def gallery_shares(payload):
-    """The PvP page's Rankings tab: the posts' lists as shares, the public
+    """One event's gallery posts: their lists as shares, the public
     counts kept (module docstring)."""
     return {
         "generated_at": payload["generated_at"],
         "posts": payload["posts"],
         "decks": payload["decks"],
         **team_shares({**payload, "teams": payload["posts"]}),
-        "copied": payload["copied"],
         "previous": payload["previous"],
     }
 

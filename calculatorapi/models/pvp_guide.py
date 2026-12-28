@@ -159,18 +159,27 @@ class SkillMentionsMixin:  # pylint: disable=too-few-public-methods
 
     MENTION_FIELDS = ()
 
-    def clean(self):
+    def clean_fields(self, exclude=None):
+        # Here and not in clean(), which isn't told what the form leaves out: a
+        # name gone stale in a guide's text was a 500 on the admin list, whose
+        # form holds the visibility alone.
         errors = {}
+        try:
+            super().clean_fields(exclude=exclude)
+        except ValidationError as error:
+            errors = error.update_error_dict(errors)
         for field in self.MENTION_FIELDS:
+            if exclude and field in exclude:
+                continue
             text = getattr(self, field, "")
             unknown = unknown_skill_mentions(find_skill_mentions(text))
             umas = unknown_uma_mentions(find_uma_mentions(text))
             messages = ([mention_error(unknown)] if unknown else []) + ([uma_mention_error(umas)] if umas else [])
             if messages:
-                errors[field] = " ".join(messages)
+                errors.setdefault(field, []).append(ValidationError(" ".join(messages)))
         if errors:
             raise ValidationError(errors)
-        super().clean()
+
 
 MARKDOWN_HELP = (
     "Markdown. A blank line starts a new paragraph, **bold**, *italic*, "
@@ -299,7 +308,7 @@ def _order_field():
 class PvpGuide(SkillMentionsMixin, models.Model):
     """One event's guide. Its children hold every section."""
 
-    MENTION_FIELDS = ("short_description", "meta_analysis")
+    MENTION_FIELDS = ("style_ranking", "short_description", "meta_analysis")
 
     # PROTECT on both: a guide is weeks of an editor's work, so the admin
     # refuses to delete an event that still has one rather than taking the

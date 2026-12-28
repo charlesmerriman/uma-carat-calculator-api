@@ -265,27 +265,13 @@ class GalleryRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-inst
         self.assertEqual((body["posts"], body["decks"]), (3, 8))
         self.assertEqual(next(row for row in body["umas"] if row["uma"] == self.rice.id)["share"], 0.67)
 
-    def test_most_copied_posts_in_copy_order_never_a_hidden_one(self):
-        posts = list(GalleryPost.objects.order_by("id"))
-        GalleryPost.objects.filter(id=posts[0].id).update(copy_count=3, caption="Pace core")
-        GalleryPost.objects.filter(id=posts[1].id).update(copy_count=7)
-        # The blocked author's post is the most copied, and still never listed.
-        GalleryPost.objects.filter(id=posts[2].id).update(copy_count=99)
-        copied = self.client.get(self.url).json()["copied"]
-        self.assertEqual([post["public_id"] for post in copied], [posts[1].public_id, posts[0].public_id])
-        self.assertEqual(copied[1], {
-            "public_id": posts[0].public_id, "caption": "Pace core", "copies": 3,
-            "umas": [self.oguri.id, self.maru.id, self.haru.id],
-        })
-
     def test_cut_for_anyone_without_early_access_and_a_real_event(self):
         plain, _ = auth_client(make_user("plain"))
         for client in (APIClient(), plain):
             body = client.get(self.url).json()
             self.assertTrue(body["limited"])
-            # No gallery list is drawn on the Rankings page; the copied posts never go out.
+            # No gallery list is drawn on the Rankings page.
             self.assertEqual((body["cards"], body["trios"]), ([], []))
-            self.assertNotIn("copied", body)
         self.assertNotIn("limited", self.client.get(self.url).json())
         self.assertEqual(self.client.get("/rankings/gallery/cm/9999").status_code, 404)
         self.assertEqual(self.client.get(f"/rankings/gallery/xx/{self.cm.id}").status_code, 404)
