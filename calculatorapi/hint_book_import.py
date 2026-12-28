@@ -21,12 +21,11 @@ from calculatorapi.models import HintBookSource, HintBookStock
 from calculatorapi.models.story_event import HINT_BOOK_FIELDS
 
 # How many times a week a transfer request can be filled, by the game's
-# `limited_type`. UNCONFIRMED: the files never say what the type means. 2 may
-# well mean twice, which would make a week 2 / 2 / 1 / 1 instead of 1 / 1 / 1 / 1
-# (notes/hint-books-plan.md, "How often a transfer request can be filled").
-# Changing the number here is all it takes: the next deploy's import rewrites
-# the row, with no new game files and no migration.
-TRANSFER_TIMES = {1: 1, 2: 1}
+# `limited_type`. The files never say what the type means: a player confirmed
+# on 2026-12-27 that 2 is twice a week, so a week gives 2 / 2 / 1 / 1. A type
+# not listed counts once. A change here needs no new game files and no
+# migration: the next deploy's import rewrites the row.
+TRANSFER_TIMES = {1: 1, 2: 2}
 
 
 def _amounts(entry):
