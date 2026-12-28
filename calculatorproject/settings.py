@@ -174,7 +174,7 @@ UNFOLD = {
                         "link": reverse_lazy("admin:calculatorapi_bannersupport_changelist"),
                     },
                     {
-                        "title": _("Step-up banners"),
+                        "title": _("Paid banners"),
                         "icon": "stairs",
                         "link": reverse_lazy("admin:calculatorapi_bannerstepup_changelist"),
                     },

@@ -455,19 +455,25 @@ edited like the other pages below.
 **The grind guidance** ("Daily Legend Races reward 1 Star Piece...") is part of
 the page's text, so change any number in it right there.
 
-## Anniversary campaigns, step-up banners and scenarios
+## Anniversary campaigns, paid banners and scenarios
 
 All in the sidebar: **Anniversary campaigns** and **Scenarios** under **Events &
-competitions**, **Step-up banners** under **Banners**.
+competitions**, **Paid banners** under **Banners**.
 
 - **Anniversary campaigns**: the paid packs and selectors a campaign sells. Add its banners
   under **campaign banner parts** (Part 1, 2, 3...) and what it sells under **campaign
   products**. **JP cutoff date** limits which cards its selectors can pick: only ones out on
   JP by that day.
-- **Step-up banners**: one per card type (★3 Uma or SSR Support). Pick the campaign, and the
+- **Paid banners**, kind **Select Step-Up**: one per card type (★3 Uma or SSR Support). Pick the campaign, and the
   banner timeline it runs alongside, normally Part 2. That timeline has to be one of the
   campaign's own parts, so add the parts first. **Banner count** is how many of them the
   campaign sells.
+- **Paid banners**, kind **Guaranteed scout**: the paid scouts with a guaranteed ★3 or SSR. Make
+  one per card type for the whole batch: ten distance scouts are one banner with a **banner
+  count** of 10 and their names in **Groups**, separated by commas. The campaign is optional.
+  Without one, any banner timeline can date it.
+- Untick **Shown on the site** to hide a paid banner of either kind. People who already planned it
+  keep their row.
 - **Scenarios**: a name, an image and the banner it launched with, which gives it its date.
   A scenario never ends, so there is no end date.
 

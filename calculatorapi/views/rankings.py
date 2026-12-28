@@ -80,8 +80,8 @@ from calculatorapi.analytics.people import engaged_subset, non_staff_users
 from calculatorapi.analytics.team_trials import tally as team_trials_tally
 from calculatorapi.analytics.team_trials_sitewide import match_tally, training_tally
 from calculatorapi.models import (
-    PUBLISHED_VISIBILITIES, PVP_DECK_SIZE, PVP_TEAM_SIZE, BannerTimeline, PvpDeckSlot, PvpGuide, PvpRunRace,
-    PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember, PvpUmaRecommendation, Scenario, SupportCard,
+    PUBLISHED_VISIBILITIES, PVP_DECK_SIZE, PVP_TEAM_SIZE, BannerStepUp, BannerTimeline, PvpDeckSlot, PvpGuide,
+    PvpRunRace, PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember, PvpUmaRecommendation, Scenario, SupportCard,
     UserPlannedPurchase,
 )
 from calculatorapi.predictions import build_effective_date_maps
@@ -352,7 +352,7 @@ def pull_plans_payload():
     One row per banner anyone plans: `type` ("uma" / "support" / "step_up"),
     its id, name and banner window (start, end, predicted, status), and
     `planners`, `total`, `average`, `median`. A step-up row's figures are
-    STEPS (`unit`), never pulls (rules file step-up.md), so the client never
+    STEPS, and a scout's are scouts (`unit`), never pulls (rules file step-up.md), so the client never
     adds them to a pull figure. Staff are left out and only active plans
     count (analytics.banners.active_rows); a row with an impossible pull
     count still counts as a planner but not in the figures (`SANE_MAX_*`).
@@ -368,7 +368,10 @@ def pull_plans_payload():
     timeline_dates = build_effective_date_maps()[BannerTimeline]
     timelines = banner_timelines()
     popularity, demand = BannerTally(), DemandTally(timeline_dates, timelines, months=PULL_PLAN_DEMAND_MONTHS)
-    figures = PlanFigures(live_banner_keys(timeline_dates, timelines))
+    # A banner an editor hid stays off the site, whoever planned it before:
+    # here from "also planning", and below from the list itself.
+    hidden = {("step_up", pk) for pk in BannerStepUp.objects.filter(is_shown=False).values_list("pk", flat=True)}
+    figures = PlanFigures(live_banner_keys(timeline_dates, timelines) - hidden)
     planners = fold(popularity, demand, figures)
 
     def window(row):
@@ -384,13 +387,14 @@ def pull_plans_payload():
         for row in banner_popularity(fk_name, timeline_dates, popularity)
     ] + [
         {
-            "type": "step_up", "unit": "steps", "id": row["id"], "name": row["name"], **window(row),
+            "type": "step_up", "unit": "scouts" if row["is_scout"] else "steps",
+            "id": row["id"], "name": row["name"], **window(row),
             "planners": row["planners"], "total": row["total_steps"],
             "average": row["avg_steps"], "median": row["median_steps"],
         }
         for row in step_up_popularity(timeline_dates)
         # Picked cards but planned no steps: nothing to rank.
-        if row["planners"] > 0
+        if row["planners"] > 0 and ("step_up", row["id"]) not in hidden
     ]
     names = {(row["type"], row["id"]): row["name"] for row in banners}
     by_key = figures.result(names)

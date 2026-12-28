@@ -407,6 +407,7 @@ in that module).
   "banner_uma_data":             [ BannerUma ],
   "banner_support_data":         [ BannerSupport ],
   "banner_step_up_data":         [ BannerStepUp ],
+  "banner_step_up_hidden_data":  [ BannerStepUp ],
   "user_plans":                  [ Plan ],
   "active_plan_id":              12,
   "user_planned_banner_data":    [ UserPlannedBanner ],
@@ -434,6 +435,10 @@ in that module).
 `user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. So does `user_campaign_note_data`. Step-up selections are the account's whichever plan is open.
 
 `user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `legend_race_event_data`, `story_event_data`, `optional_story_event_data`, `banner_step_up_data`, `banner_timeline_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
+
+`banner_step_up_hidden_data` is the paid banners an editor switched off (`is_shown`), apart
+from the ones to choose from. Nothing offers them. They are there so a guest's row, a shared
+plan or a posted one, which hold ids, can still name a banner hidden after it was planned.
 
 `character_nicknames` maps a character id to the names players call her by. Search matches
 them; nothing displays them.
@@ -738,8 +743,9 @@ choices, with `note` only under `share_notes`, and never `pulls_already_made` or
 `free_pulls_left`. The client
 resolves names and art from the `/calculator-data` catalogue it already holds. Nothing else
 leaves the account here: no stats, no plan id, no plan name, nothing about the owner. `share_stats` / `share_notes` say what a copy would bring besides the rows.
-`pull_count` sums the ordinary rows' pulls and `step_count` the step-up rows' steps (that
-column counts steps on a step-up row); neither is ever converted into the other. Both leave out
+`pull_count` sums the ordinary rows' pulls, `step_count` the step-up rows' steps and
+`scout_count` the scout rows' scouts (that column counts what the banner sells); none is ever
+converted into another. All leave out
 rows with `excluded_from_projection` on; `row_count` counts every row.
 
 ### `GET /plan/<public_id>` (not under `/api`)
@@ -1832,8 +1838,8 @@ the largest share under the filters), and `demand` whole.
   "demand": [{"month": "2026-11", "share": 0.4}, {"month": "Later", "share": 0.1}] }
 ```
 
-`type` is `uma`, `support` or `step_up`; a step-up's figures are **steps** (`unit`), never
-pulls. A banner's `share` is of everyone with any banner in their active plan, each once
+`type` is `uma`, `support` or `step_up`; a step-up's figures are **steps** and a guaranteed
+scout's are **scouts** (`unit`), never pulls. A paid banner an editor hid is not sent. A banner's `share` is of everyone with any banner in their active plan, each once
 (that total is never sent, nor a banner's total pulls: over its median it would give its
 planners away). Staff are left out and only active plans count; an implausible pull count
 still counts its planner but not the figures. Pulls count the ones already made
@@ -3415,11 +3421,13 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
 ```json
 {
   "id": 1,
+  "kind": "step_up | scout",
   "banner_timeline": { ... },
-  "anniversary_event": 12,
+  "anniversary_event": "12 | null",
   "name": "5th Anniversary ★3 Select Step-Up",
   "card_type": "uma | support",
   "banner_count": 2,
+  "groups": "",
   "max_steps": 10,
   "jp_cutoff_date": "ISO8601 date | null",
   "image": "url | null",
@@ -3431,14 +3439,21 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
 `banner_timeline` is nested exactly as it is on `BannerUma` / `BannerSupport`, which is
 what lets the client resolve all three kinds of planner row through one code path.
 
+`kind` is what the banner sells: a five-step ladder with ten picks, or guaranteed scouts at
+one flat price each (`calculation_constants.paid_scout_cost`). `groups` is a scout batch's
+own words for what each one gives cards from; it is empty on a step-up.
+
 Two fields are derived server-side rather than left to the client:
 
-* `max_steps` — `banner_count * 5`. A step-up runs five steps per banner, and sending the
-  product keeps the count and the rule that interprets it together.
+* `max_steps` — `banner_count * 5`, or `banner_count` on a scout. A step-up runs five steps
+  per banner, and sending the product keeps the count and the rule that interprets it together.
 * `jp_cutoff_date` — the **campaign's** cutoff, folded in the same way
   `AnniversaryEventProduct` folds it. A step-up's candidates are back-catalogue cards
   released on JP on or before this date. `null` means unrestricted. Read it from here
   rather than joining `anniversary_event_data`.
+
+`anniversary_event` and `jp_cutoff_date` are both `null`, never missing, on a scout sold
+with no campaign.
 
 `anniversary_event` is the campaign's **FK id only** — the campaign itself arrives in
 full under `anniversary_event_data`, and nesting it here would repeat the whole product
@@ -3867,13 +3882,13 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
 which picks its look on the Timeline. It is not the uma / support "banner type". Values and
 rule: `data-model.md`, "`BannerTimeline.banner_category`".
 
-**`banner_step_ups`.** Select Step-Ups running in this window, as a summary — the full
+**`banner_step_ups`.** Paid banners (step-ups and scouts, told apart by `kind`) running in this window, as a summary — the full
 records are sent under `banner_step_up_data`. Reusing `BannerStepUpSerializer` here would
 nest `banner_timeline`, which is the very row this hangs off, sending each timeline back
 inside itself.
 
-Because a step-up's FK points at the campaign **Part** it runs in, this list is non-empty
-on exactly one timeline row per campaign, with no extra filtering. The frontend sums it
+A hidden one (`is_shown` off) is left out. Because a step-up's FK points at the campaign
+**Part** it runs in, its step-ups are on exactly one timeline row per campaign. The frontend sums it
 per pool into a chip such as "2 ★3 + 3 SSR Step-Up".
 
 **`anniversary_event`.** The campaign this banner is a Part of, or `null`. A flat summary

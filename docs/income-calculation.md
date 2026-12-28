@@ -569,8 +569,12 @@ Constants live on `CalculationConstants` (editable in admin, served on every req
 | `step_up_pulls_per_step` | 10 | Each step is a 10-pull |
 | `step_up_target_rate` | 0.003 | The ~3% pool rate split across the player's 10 picks |
 | `step_up_max_rounds` | 7 | Not read by the engine today |
+| `paid_scout_cost` | 1500 | One guaranteed scout, the same price every time |
 
 The ceiling is a step-up's own `banner_count * 5`.
+
+A **guaranteed scout** (`BannerStepUp.kind = scout`) is bought the same way, from paid carats
+only, with no ladder: `cost(n) = n * paid_scout_cost`, and the ceiling is `banner_count`.
 
 ### Rate-up rates (odds only, no carats)
 

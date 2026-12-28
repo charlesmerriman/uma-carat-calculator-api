@@ -359,9 +359,10 @@ Being *engaged* is the one place a spare plan still counts: planning a banner
 in any plan is using the calculator, so that person is in the engaged
 denominator even if the banner tables never show them.
 
-### Step-up banners
+### Paid banners
 
-One row per step-up anyone plans or picked cards for. **Step-up plans are in
+One row per step-up or guaranteed scout anyone plans or picked cards for (Kind says which; a
+scout counts as one step, and its Campaign is empty when it is sold alone). **Step-up plans are in
 steps, never pulls**: one step is one 10-pull bought with paid carats, at most
 five per banner, so these rows have Total steps and Avg steps and never feed a
 pull total. **Chose their cards** counts everyone who picked their own ten,

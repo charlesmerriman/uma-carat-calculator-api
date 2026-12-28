@@ -63,10 +63,11 @@ def _post_row(post, known):
         "score": vote_fields(post.ups, post.downs, None, None)["score"],
     }
     if post.is_plan:
-        row_count, pulls, steps = plan_gallery.summary(plan_gallery.rows_for_display(post.plan_snapshot, known))
+        rows = plan_gallery.rows_for_display(post.plan_snapshot, known)
+        row_count, pulls, steps, scouts = plan_gallery.summary(rows, known)
         # "totals", not "plan": the card's tests forbid a "plan" key, which is
         # what a plan's id is called everywhere else.
-        row["totals"] = {"row_count": row_count, "pull_count": pulls, "step_count": steps}
+        row["totals"] = {"row_count": row_count, "pull_count": pulls, "step_count": steps, "scout_count": scouts}
     else:
         row["event"] = {
             "kind": post.event_kind,

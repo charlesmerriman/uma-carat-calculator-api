@@ -309,12 +309,13 @@ def _plan_fields(post, full, known):
     for the range: every gallery test forbids a "name" key."""
     snapshot = post.plan_snapshot or {}
     rows = plan_gallery.rows_for_display(snapshot, known["plan"])
-    row_count, pulls, steps = plan_gallery.summary(rows)
+    row_count, pulls, steps, scouts = plan_gallery.summary(rows, known["plan"])
     fields = {
         "plan": {
             "row_count": row_count,
             "pull_count": pulls,
             "step_count": steps,
+            "scout_count": scouts,
             "lead": plan_gallery.lead_rows(snapshot, known["plan"]),
             "has_notes": any(row.get("note") for row in rows) or "campaign_notes" in snapshot,
             "has_income": "income" in snapshot,

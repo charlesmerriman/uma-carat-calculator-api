@@ -254,7 +254,10 @@ class PlanPostRouteTests(RouteFixture):  # pylint: disable=too-many-public-metho
         rows = {row["public_id"]: row for row in response.data["posts"]}
         self.assertEqual(set(rows), {team_post.public_id, self.post_row.public_id})
         self.assertEqual(rows[self.post_row.public_id]["kind"], "plan")
-        self.assertEqual(rows[self.post_row.public_id]["totals"], {"row_count": 0, "pull_count": 0, "step_count": 0})
+        self.assertEqual(
+            rows[self.post_row.public_id]["totals"],
+            {"row_count": 0, "pull_count": 0, "step_count": 0, "scout_count": 0},
+        )
         self.assertIn("event", rows[team_post.public_id])
 
     def test_erasing_the_author_takes_it_away(self):

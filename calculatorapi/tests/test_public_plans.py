@@ -40,7 +40,7 @@ from calculatorapi.views.plan_public import SharedPlannedBannerSerializer
 PUBLIC_ID = r"^[A-Za-z0-9]{8}$"
 SUMMARY_KEYS = {
     "public_id", "updated_at", "copy_count", "share_stats", "share_notes",
-    "row_count", "pull_count", "step_count", "rows",
+    "row_count", "pull_count", "step_count", "scout_count", "rows",
 }
 
 

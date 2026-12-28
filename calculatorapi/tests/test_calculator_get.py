@@ -46,7 +46,7 @@ from calculatorapi.tests.factories import (
 _EXPECTED_GET_KEYS = {
     'club_rank_data', 'team_trials_rank_data', 'champions_meeting_rank_data',
     'league_of_heroes_rank_data', 'banner_uma_data', 'banner_support_data',
-    'banner_step_up_data',
+    'banner_step_up_data', 'banner_step_up_hidden_data',
     'user_planned_banner_data', 'champions_meeting_data', 'league_of_heroes_event_data',
     'user_stats_data', 'banner_timeline_data',
     'anniversary_event_data', 'scenario_data', 'daily_legend_race_data',

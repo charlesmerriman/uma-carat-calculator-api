@@ -471,8 +471,8 @@ def _banner_tables(report):
             collapse=_ENDED,
         ),
         _section(
-            "step_up_popularity", "Step-up banners",
-            [Column("Step-up", "name"), Column("Campaign", "campaign"),
+            "step_up_popularity", "Paid banners",
+            [Column("Banner", "name"), Column("Kind", "kind"), Column("Campaign", "campaign"),
              Column("Card type", "card_type"), *_DATED,
              Column("Planners", "planners", "int"),
              Column("Chose their cards", "picked", "int"),
@@ -482,12 +482,13 @@ def _banner_tables(report):
             report["step_up_popularity"],
             help_text=(
                 "Step-up plans count ladder STEPS, never pulls: one step is one "
-                "10-pull, paid carats only, at most five per banner. “Chose "
+                "10-pull, paid carats only, at most five per banner. A scout is "
+                "one step. “Chose "
                 "their cards” is everyone who picked their own ten, planning to "
                 "climb or not; an untouched step-up uses the default ten and "
                 "is not counted."
             ),
-            empty="No upcoming or running step-ups are planned.",
+            empty="No upcoming or running paid banners are planned.",
             collapse=_ENDED,
         ),
         _section(
@@ -497,13 +498,13 @@ def _banner_tables(report):
              Column("Planners", "planners", "int"),
              Column("Total pulls", "total_pulls", "int"),
              Column("Ignored values", "excluded", "ignored"),
-             Column("Step-up planners", "step_up_planners", "int")],
+             Column("Paid banner planners", "step_up_planners", "int")],
             report["demand_calendar"],
             help_text=(
                 "Planned Uma and Support banners grouped by the month they end, "
                 "which is when the carats leave a saving plan. Someone with two "
                 "banners in a month counts once in Planners and twice in Total "
-                "pulls. Step-ups are counted apart because their plans are in "
+                "pulls. Paid banners are counted apart because their plans are in "
                 "steps. Ended banners are left out; “Later” holds everything "
                 "past the next six months and anything still undated."
             ),
