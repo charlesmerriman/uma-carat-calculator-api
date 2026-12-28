@@ -49,6 +49,7 @@ from calculatorapi.views.site_admin import (
     site_admin_game_gachas,
     site_admin_game_race,
     site_admin_schema,
+    site_admin_unlock,
 )
 from calculatorapi.views.plan_routes import plan_detail, plan_list
 from calculatorapi.views.plan_public import public_plan_copy, public_plan_summary
@@ -295,8 +296,10 @@ urlpatterns = [
     ),
     # Admin mode: staff editing the site from the site, through the Django
     # admin's own forms. Staff only, and 404 to everyone else and while
-    # SITE_ADMIN_ENABLED is off. The fixed names come before <resource>.
+    # SITE_ADMIN_ENABLED is off. The fixed names come before <resource>. Every
+    # route but `unlock` needs the authenticator code first.
     # → views/site_admin.py, calculatorapi/site_admin/
+    path("site-admin/unlock", site_admin_unlock, name="site-admin-unlock"),
     path("site-admin/schema", site_admin_schema, name="site-admin-schema"),
     path("site-admin/batch", site_admin_batch, name="site-admin-batch"),
     path("site-admin/images", site_admin_images, name="site-admin-images"),

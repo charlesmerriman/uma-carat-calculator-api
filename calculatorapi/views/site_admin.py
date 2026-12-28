@@ -3,6 +3,7 @@ Admin mode's API: staff reading and writing the site's content from the site
 (notes/admin-mode-plan.md, Design 4). The work is in calculatorapi/site_admin/;
 these views only gate, parse and answer.
 
+POST   /site-admin/unlock                        {code} the authenticator code, for {unlock, expires_at}
 GET    /site-admin/schema                        what this account can open
 GET    /site-admin/<resource>                    the list (q, o, p, filters)
 GET    /site-admin/<resource>/new                the add form
@@ -38,8 +39,10 @@ POST   /site-admin/lab/publish                   {writes, note?} the set as one 
 All IsAuthenticated, then the gate: Admin mode switched on and an active
 staff account (site_admin.access). Anyone else, and any resource the caller
 may not open, gets the same 404 as a path that does not exist, so nobody
-learns which tables or ids are there. Tier A resources only until the
-authenticator unlock (release 3).
+learns which tables or ids are there. Then the authenticator code: every
+route but the one that takes it answers `403 {code: "code_required"}` without
+proof of one in X-Admin-Unlock, reads included (site_admin/unlock.py). Tier A
+resources only: the people and settings tables (tier B) are still closed.
 """
 
 from functools import wraps
@@ -57,7 +60,7 @@ from calculatorapi import announcements, discord_messages
 from calculatorapi.models import AdminChange, BannerTimeline
 from calculatorapi.site_admin import (
     access, attention, bulk, engine, game_files, images, impact, lab, lab_changes, lab_replay, lab_scripts, lists,
-    pickers, registry, search, tiers, undo,
+    pickers, registry, search, tiers, undo, unlock,
 )
 
 NOT_FOUND = {"error": "Not found."}
@@ -93,9 +96,10 @@ class SiteAdminActionThrottle(_WritesOnlyThrottle):
     scope = "site_admin_action"
 
 
-def _gate(view):
+def _staff_gate(view):
     """Admin mode on, and an active staff account; else the 404 every other
-    refusal looks like. Engine refusals come back as their own answers."""
+    refusal looks like. Engine refusals come back as their own answers. Used
+    alone only by the route that takes the code: every other is `_gate`d."""
 
     @wraps(view)
     def wrapped(request, *args, **kwargs):
@@ -107,6 +111,33 @@ def _gate(view):
             return Response(exc.payload, status=exc.status)
 
     return wrapped
+
+
+def _gate(view):
+    """`_staff_gate`, then the authenticator code (site_admin/unlock.py).
+    Refused before the view runs, so the same request can be sent again after
+    the code with nothing done twice."""
+
+    @_staff_gate
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not unlock.is_open(request):
+            return Response(unlock.CODE_REQUIRED, status=status.HTTP_403_FORBIDDEN)
+        return view(request, *args, **kwargs)
+
+    return wrapped
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+@_staff_gate
+def site_admin_unlock(request):
+    """The authenticator code for this browser. No throttle of its own: the
+    authenticator's wait doubles after each wrong code, per account, and is
+    stored (site_admin/unlock.py)."""
+    code = request.data.get("code") if isinstance(request.data, dict) else None
+    answer_status, body = unlock.issue(request, code)
+    return Response(body, status=answer_status, headers={"Cache-Control": "no-store"})
 
 
 # ── What this account can open ───────────────────────────────────────────────

@@ -43,7 +43,6 @@ from base64 import b32encode
 import qrcode
 import qrcode.image.svg
 from django import forms
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin import ModelAdmin as DjangoModelAdmin
 from django.contrib.auth import REDIRECT_FIELD_NAME, get_user_model
@@ -65,6 +64,7 @@ from unfold.forms import AuthenticationForm as UnfoldAuthenticationForm
 from unfold.sites import UnfoldAdminSite
 from unfold.widgets import BASE_INPUT_CLASSES
 
+from .second_factor import authenticator_for, looks_like_app_code, normalised_code, otp_required
 from .site_admin.django_admin import with_change_trail
 
 # Session keys. ENROL_KEY is written by the login view for an account that
@@ -86,18 +86,6 @@ BACKUP_DEVICE_NAME = "Backup codes"
 # to be told which one vouched for the user, and the setup page vouches
 # through a password check that already happened.
 PASSWORD_BACKEND = "django.contrib.auth.backends.ModelBackend"
-
-
-def otp_required():
-    """Whether the admin asks for a second factor right now. Read at call
-    time, not import time, so override_settings works in tests and a flip in
-    the dashboard takes effect on the next restart with no code change."""
-    return settings.ADMIN_REQUIRE_OTP
-
-
-def authenticator_for(user):
-    """The user's confirmed authenticator-app device, or None."""
-    return TOTPDevice.objects.devices_for_user(user, confirmed=True).first()
 
 
 def backup_device_for(user):
@@ -136,15 +124,6 @@ def _code_widget(placeholder):
     })
 
 
-def _normalised_code(raw):
-    """What people type: "123 456", or a backup code in capitals."""
-    return (raw or "").replace(" ", "").strip().lower()
-
-
-def _looks_like_app_code(code):
-    return code.isdigit() and len(code) == 6
-
-
 class AdminLoginForm(OTPAuthenticationFormMixin, UnfoldAuthenticationForm):  # pylint: disable=too-many-ancestors
     """Username, password and one code field.
 
@@ -181,7 +160,7 @@ class AdminLoginForm(OTPAuthenticationFormMixin, UnfoldAuthenticationForm):  # p
         self.needs_enrolment = False
 
     def clean_otp_token(self):
-        return _normalised_code(self.cleaned_data.get("otp_token"))
+        return normalised_code(self.cleaned_data.get("otp_token"))
 
     def clean(self):
         # The password first: AdminAuthenticationForm raises for a wrong one,
@@ -201,7 +180,7 @@ class AdminLoginForm(OTPAuthenticationFormMixin, UnfoldAuthenticationForm):  # p
 
     def _chosen_device(self, user):
         code = self.cleaned_data.get("otp_token") or ""
-        if _looks_like_app_code(code):
+        if looks_like_app_code(code):
             return authenticator_for(user)
         # A backup code, or something that is neither: the authenticator then
         # refuses it, which reads better than "select a device".
@@ -216,7 +195,7 @@ class SetupCodeForm(forms.Form):
     )
 
     def clean_code(self):
-        return _normalised_code(self.cleaned_data["code"])
+        return normalised_code(self.cleaned_data["code"])
 
 
 class AdminLoginView(LoginView):

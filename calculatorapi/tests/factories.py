@@ -6,6 +6,7 @@
 import datetime
 
 from django.utils import timezone
+from django_otp.plugins.otp_totp.models import TOTPDevice
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
@@ -20,6 +21,7 @@ from calculatorapi.models import (
     AnniversaryEvent, AnniversaryEventBanner, AnniversaryEventProduct,
     UserPlannedBanner,
 )
+from calculatorapi.site_admin import unlock
 
 
 # A global release date already past, for a test row that should read "on
@@ -203,10 +205,18 @@ def make_anniversary_event(name='Test Anniversary', event_type='anniversary',
 
 
 def auth_client(user):
-    """Return an APIClient already authenticated as `user`."""
+    """Return an APIClient already authenticated as `user`. A staff account
+    has an authenticator and has typed its code, as an editor in Admin mode
+    has, so the Admin mode tests get past the code the way VerifiedClient gets
+    past the Django admin's. The code itself is tested in
+    test_site_admin_unlock.py, with clients that have not."""
     token, _ = Token.objects.get_or_create(user=user)
     client = APIClient()
-    client.credentials(HTTP_AUTHORIZATION=f'Token {token.key}')
+    headers = {"HTTP_AUTHORIZATION": f"Token {token.key}"}
+    if user.is_staff:
+        device, _ = TOTPDevice.objects.get_or_create(user=user, name="test-app", defaults={"confirmed": True})
+        headers["HTTP_X_ADMIN_UNLOCK"] = unlock.proof_for(token, device)
+    client.credentials(**headers)
     return client, token
 
 

@@ -486,11 +486,11 @@ all content, and adds a fourth:
 2. **Every write leaves a row with its author**: `AdminChange` (data-model.md), written
    inside the write's transaction. The Django admin writes the same rows, so History is
    one list.
-3. **Content tables only, on the token alone**: tier A in `site_admin/tiers.py` (every
+3. **Never on the token alone**: every route but `POST /site-admin/unlock` needs proof that
+   the account typed its authenticator code in that browser in the last 14 days, reads
+   included (below). And content tables only: tier A in `site_admin/tiers.py` (every
    content table but the calculation constants). Accounts, supporters, players' plans,
-   moderation and the constants (tier B) open only after an authenticator code typed on
-   the site (release 3: a secret held by that one device, because one sign-in token
-   serves every device). That unlock isn't built, so today tier B never opens on the site.
+   moderation and the constants (tier B) never open on the site today, code or not.
    The admin's own security (staff flags, groups, permissions,
    passwords, authenticators, the lockout log: tier C) never opens on the site.
 4. **The change trail copies nothing personal**: a row about a record that is not
@@ -499,6 +499,17 @@ all content, and adds a fourth:
 
 `SITE_ADMIN_ENABLED=False` turns it all off (every route 404, `site_admin.on` false on
 `GET /account`) without touching the Django admin.
+
+**The proof** (`site_admin/unlock.py`) is a string signed by the server and held by the
+browser, sent as `X-Admin-Unlock`. Nothing is stored on the server. It names the account and
+the authenticator, and is signed with the sign-in token mixed in, so it ends by itself after
+14 days, at a sign-out on any device, or when the authenticator is deleted, and another
+account's sign-in cannot use it. The sign-in token alone is not enough because one token
+serves every device and comes from Google, Discord or Patreon: whoever takes over one of
+those accounts would otherwise edit the site. It does not stop a script running inside the
+site's own page, which can read both, so staff browsers still load no ad script. Setting up
+an authenticator stays in the Django admin, behind a password. `ADMIN_REQUIRE_OTP=False`
+drops the code on a local server only.
 
 ### A player's own guide is that player's data, not content (community guides)
 
