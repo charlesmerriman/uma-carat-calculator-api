@@ -57,7 +57,7 @@ own. A card with Specialty Priority 35 and a unique 40 behaves like
 know. The API names which of the two a unique multiplies (`multiplies`);
 the page stopped saying so in a line on 2026-11-13 (a teammate found it noise).
 
-WHAT A UNIQUE EFFECT MEANS. Its conditional types (101 to 122) each have a
+WHAT A UNIQUE EFFECT MEANS. Its conditional types (101 to 123) each have a
 reader, in the section "What the unique effects mean" below, with where each
 meaning came from (notes/unique-effects-plan.md).
 """
@@ -433,13 +433,25 @@ def read_next_turn(value, params):
         value, f"{pct(value, params[0])} on the next turn for supports that train with this card"), scope="deck")]
 
 
+def read_deck_type(value, params):
+    """123: with a card of one type in the deck, +params[2] of effect params[1].
+    One card so far, 30330 (JP 10021530): 1, [1, 34, 8]. The game: with a Speed
+    support in the deck, the starting max Energy goes up. Its two 1s are the
+    type and how many, but not which is which, and 34 has no name in the files,
+    so only that card's exact numbers are read."""
+    if (value, *params[:2]) != (1, 1, 34):
+        return None
+    return [part(None, params[2], f"Max Energy +{params[2]} at the start with a Speed card in the deck",
+                 name="Max Energy", fmt="number")]
+
+
 READERS = {
     101: read_gauge, 102: read_off_type, 103: read_card_types, 104: read_fans,
     105: read_deck_initial_stats, 106: read_stacks, 107: read_low_energy, 108: read_max_energy,
     109: read_deck_gauge, 110: read_cards_training, 111: read_facility_level, 112: read_no_failure,
     113: read_on_friendship, 114: read_high_energy, 115: read_deck_effect, 116: read_skills,
     117: read_all_facilities, 118: read_two_trainings, 119: read_deck_priority, 120: read_deck_stat_bonus,
-    121: read_deck_gauge_gain, 122: read_next_turn,
+    121: read_deck_gauge_gain, 122: read_next_turn, 123: read_deck_type,
 }
 
 # The types whose reader names an effect by the slot's `value` or `params`,

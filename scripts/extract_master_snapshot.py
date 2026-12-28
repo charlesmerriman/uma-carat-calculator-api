@@ -914,17 +914,42 @@ def _steps(source, dated):
     return steps
 
 
+def _reissued(conn, shop):
+    """
+    {row id: the day it was reissued} for the once-ever rows of a monthly shop
+    that used to be its monthly ones.
+
+    JP 10021530 (2026-12-28) gave the Club Point shop new monthly rows from
+    2027-01-01 and turned the old ones, monthly since 2024-10-01, into once-ever
+    rows that run on beside them to April. Read as written, the shop would have
+    had no monthly books before 2027. So a once-ever row still on sale when the
+    same lot starts again as a monthly one was monthly until that day. The
+    shop's real first lot ended the second its monthly rows began, so it isn't one.
+    """
+    rows = conn.execute("""
+        SELECT old.rowid AS id, MIN(new.start_date) AS reissued
+        FROM item_exchange old JOIN item_exchange new
+          ON new.item_exchange_top_id = old.item_exchange_top_id
+         AND new.change_item_category = old.change_item_category AND new.change_item_id = old.change_item_id
+         AND new.change_item_num = old.change_item_num AND new.change_item_limit_num = old.change_item_limit_num
+        WHERE old.item_exchange_top_id = ? AND old.change_item_limit_type = ? AND new.change_item_limit_type = ?
+          AND old.start_date < new.start_date AND new.start_date <= old.end_date
+        GROUP BY old.rowid""", (shop, SHOP_ONCE_LIMIT, SHOP_MONTHLY_LIMIT))
+    return {row["id"]: row["reissued"] for row in rows}
+
+
 def _shop_steps(conn, source, shop):
     """One monthly shop: what it sells in a month, from each day that changes it."""
+    reissued = _reissued(conn, shop)
     rows = [
-        (_unix(row["start_date"]), _unix(row["end_date"]),
+        (_unix(row["start_date"]), _unix(reissued.get(row["row"], row["end_date"] + 1) - 1),
          (row["change_item_category"], row["change_item_id"],
           row["change_item_num"] * row["change_item_limit_num"]))
         for row in conn.execute(
-            "SELECT * FROM item_exchange WHERE item_exchange_top_id = ? AND change_item_limit_type = ?",
-            (shop, SHOP_MONTHLY_LIMIT),
+            "SELECT rowid AS row, * FROM item_exchange WHERE item_exchange_top_id = ?", (shop,),
         )
-        if (row["change_item_category"], row["change_item_id"]) in HINT_BOOKS
+        if (row["change_item_limit_type"] == SHOP_MONTHLY_LIMIT or row["row"] in reissued)
+        and (row["change_item_category"], row["change_item_id"]) in HINT_BOOKS
     ]
     # A step's rows stop at 11:59:59 and the next one's begin at 12:00:00, so
     # the amounts are read a second after an end, never at it.
@@ -986,9 +1011,12 @@ def _once_shops(conn):
     for source, (first, last) in ONCE_SHOPS.items():
         shops = {}
         for row in conn.execute(
-            "SELECT * FROM item_exchange WHERE item_exchange_top_id BETWEEN ? AND ? AND change_item_limit_type = ?",
+            "SELECT rowid AS row, * FROM item_exchange WHERE item_exchange_top_id BETWEEN ? AND ? "
+            "AND change_item_limit_type = ?",
             (first, last, SHOP_ONCE_LIMIT),
         ):
+            if row["row"] in _reissued(conn, row["item_exchange_top_id"]):
+                continue
             if (row["change_item_category"], row["change_item_id"]) in HINT_BOOKS:
                 shops.setdefault(row["item_exchange_top_id"], []).append(row)
         entries += _once(source, [
