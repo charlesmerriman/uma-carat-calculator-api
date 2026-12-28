@@ -3015,7 +3015,7 @@ post, and a copy of someone else's shared plan always carries `null`.
 `hint_books` and its three siblings are the hint books held. `monthly_shop_books` (the Friend Point
 Exchange, on by default), `rainbow_cleat_books`, `gold_cleat_books`, `silver_cleat_books` and
 `club_point_books` (off by default) say which monthly shops the player clears of hint books. The
-planner's Hint Books panel is all that reads them, and they are never on a community post.
+planner's Hint Books panel and the forecast's Hint Books view are all that read them, and they are never on a community post.
 
 `uma_selector_ticket` / `support_selector_ticket` are **not** gacha tickets. A gacha
 ticket is worth one pull and is spent by the pull strategy; a selector takes a specific

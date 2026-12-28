@@ -96,8 +96,8 @@ from that instant. Constants: `misc_earnings_monthly` and `misc_earnings_delay_d
 
 ## Hint books (their own panel, never income)
 
-The four hint books are counted only by the planner's Hint Books panel: the events' (`hint_books` on an
-income ledger row, paid whole at the event's start) and everything in `HintBookStock`.
+The four hint books are counted only by the planner's Hint Books panel and the forecast's Hint Books
+view: the events' (`hint_books` on an income ledger row, paid whole at the event's start) and everything in `HintBookStock`.
 
 | Source | When it pays | Counted for |
 |---|---|---|
@@ -471,7 +471,7 @@ An event counts when its `in_income` tick is on and it has a resolved start
   (`carat_amount - first_day_carats`), and every ticket and shard
   (`uma_ticket_amount`, `support_ticket_amount`, `ssr_shard_amount`, `sr_shard_amount`). So does
   every hint book (`hint_book_amount` and its three siblings), which only the planner's Hint Books
-  panel reads.
+  panel and the forecast's Hint Books view read.
 - **Days 2 to `payout_days`:** one share each, at the start's time of day on each following
   day (`later_days_at = start_time`), or at each 15:00 UTC daily reset after the start
   (`reset`, the way login gifts pay).
