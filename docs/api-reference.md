@@ -2240,7 +2240,7 @@ opens, not with the list.
 - **A veteran with no game data** (typed by hand, or imported before it was kept) is left out:
   her sparks aren't known. Borrowed and looked-up veterans are in it.
 - **At most three queries however many veterans**: the token, the veterans, and their sparks
-  named once. Only the three parts of `game_data` that hold sparks are read.
+  named once. Only the three parts of `game_data` that hold sparks are sent by the database.
 
 ### `/partner-lookups`
 
