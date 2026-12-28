@@ -32,6 +32,23 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: veteran-filters-and-simulator
+  date: 2026-12-28
+  title: "Find the right veteran"
+  version: "v3.2"
+  changes:
+    - added: "Scrolling past two hundred veterans to find one parent? You can sort and filter them now."
+    - added: "Sort by date, rating or name. Filter by surface, distance, style, favorite icon and sparks, with how many stars and whether they're on her or her parents. Ask for 9★ Dirt, or 3★ Medium on the uma herself. It works wherever you pick a parent, a Team Trials runner or the veteran behind a run."
+    - added: "Sakura Chiyono O and Mejiro Ardan's ballroom outfits are in, along with the three new support cards and their skills."
+    - changed: "Your Collection's veterans sort and filter the same way."
+    - changed: "The pull simulator shows every card you pull, by name and picture, at the banner's real rates. SSRs and 3★ umas glow."
+    - changed: "Hint Books were counting too few. Weekly transfers, Uma Outings and a few one-time rewards are in now, and you tick which monthly shops you clear, the Cleat and Club Point ones included."
+    - changed: "Careers asks how many rerolls you do in a day. Still early access."
+    - fixed: "Sparks you upgraded in the Agnes Tachyon event show their new stars, on your umas and on their parents."
+    - fixed: "Recording a pull no longer offers cards that only come from events or the story."
+    - fixed: "Zooming in on the carat forecast could leave a banner's box stuck on screen."
+    - fixed: "No more dark line inside the frame of small support cards."
+
 - key: pull-history-hint-books-and-compare
   date: 2026-12-27
   title: "Your pull history, hint books and comparing support cards"
