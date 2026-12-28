@@ -379,7 +379,7 @@ wrote, and `poster_block`. **How much they spend in a year** (`yearly_spend`, 20
 typed one: typing it is the choice, so it has no box. It is their own number, never worked out from the
 account, on the row and the open post only, and never on the profile card, the link preview, a moderation
 card or a copy. Four more things show **only when the author ticks them, every
-time they post**: their row notes (through the gallery's text filters, 1,000 characters each),
+time they post**: their row notes (through the gallery's text filters, 2,000 characters each),
 their **income** (`POSTED_INCOME_FIELDS`: ranks and income settings, which the page turns
 into "average a month"), **what they hold** (`POSTED_BALANCE_FIELDS`, the owner, 2026-12-23:
 free and paid carats, tickets, shards and crystals, as they stood when posted),

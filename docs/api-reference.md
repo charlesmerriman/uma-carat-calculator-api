@@ -492,7 +492,7 @@ and `user_step_up_selection_data`:
 `{ "anniversary_event", "note" }` rows:
 - Key absent (or `null`) → the notes are left alone, which is how an older client saves
 - A campaign left out, or sent with a blank `note` → its note is deleted; `[]` deletes all
-- A `note` is trimmed and at most 1,000 characters (longer is a `400`)
+- A `note` is trimmed and at most 2,000 characters (longer is a `400`)
 - The same campaign twice, or a note on a campaign that does not exist, is a `400`
 - An `id` on a row is ignored
 
@@ -571,7 +571,7 @@ Rank fields accept the integer primary key of the corresponding rank row. Exactl
 SSR crystal rather than by pulling. Only the count is stored — which resource pays is
 derived client-side per render from the projected balances and JP eligibility.
 
-`note` is an optional free-text reminder on the row, at most 1,000 characters (longer is a
+`note` is an optional free-text reminder on the row, at most 2,000 characters (longer is a
 400), trimmed, `""` when unset. Omitting it on a row that carries an `id` keeps the stored
 note; send `""` to clear it.
 
