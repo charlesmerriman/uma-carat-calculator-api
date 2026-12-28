@@ -45,7 +45,13 @@ class UserStepUpSelectionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = UserStepUpSelection
-        fields = ("id", "user", "banner_step_up", "uma", "support", "slot", "is_target")
+        # `later_pick` past the step-up's `banner_count` is accepted on purpose:
+        # an editor correcting a count must not 400 a whole plan. The client
+        # ignores it (UserStepUpSelection's docstring).
+        fields = (
+            "id", "user", "banner_step_up", "uma", "support", "slot", "is_target",
+            "later_pick",
+        )
         read_only_fields = ("user",)
 
     def validate_slot(self, value):

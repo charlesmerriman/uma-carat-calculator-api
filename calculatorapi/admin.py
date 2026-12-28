@@ -2246,8 +2246,8 @@ class UserStepUpSelectionAdmin(ModelAdmin):
     """Read-mostly: users own these, and the app writes them through
     /calculator-data. Here so support can see what someone actually picked."""
 
-    list_display = ("user", "banner_step_up", "slot", "selected_card", "is_target")
-    list_filter = ("is_target", "banner_step_up__card_type", "banner_step_up")
+    list_display = ("user", "banner_step_up", "slot", "selected_card", "is_target", "later_pick")
+    list_filter = ("is_target", "later_pick", "banner_step_up__card_type", "banner_step_up")
     list_select_related = ("user", "banner_step_up", "uma", "support")
     search_fields = ("user__username", "uma__name", "support__name")
 
