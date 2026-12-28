@@ -15,12 +15,11 @@ from django.conf import settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from calculatorapi import plans
+from calculatorapi import benefits, plans
 from calculatorapi.models import (
     AnniversaryEventProduct,
     DEFAULT_PLAN_NAME,
     IncomeProfile,
-    PLAN_CAP,
     Plan,
     UserPlannedBanner,
     UserPlannedPurchase,
@@ -554,13 +553,13 @@ class AccountCopyTests(CalculatorTestCase):
     def test_the_cap_refuses_the_copy_and_it_is_not_counted(self):
         _share(self.plan)
         plans.get_active_plan(self.copier)
-        for i in range(PLAN_CAP - 1):
+        for i in range(benefits.free_limit(benefits.PLANS) - 1):
             plans.create_plan(self.copier, f"Plan {i}")
 
         res = self._copy()
 
         self.assertEqual(res.status_code, 400)
-        self.assertIn(str(PLAN_CAP), res.data["error"])
+        self.assertEqual(res.data["error"], "You have 5 of 5 plans. Supporters can keep up to 60.")
         self.plan.refresh_from_db()
         self.assertEqual(self.plan.copy_count, 0)
 

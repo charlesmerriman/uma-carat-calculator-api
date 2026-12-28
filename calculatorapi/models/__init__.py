@@ -6,7 +6,7 @@ from .team_trials_rank import TeamTrialsRank
 from .custom_user import CustomUser
 from .game_stats import GameStats
 from .income_profile import IncomeProfile
-from .plan import Plan, PLAN_CAP, DEFAULT_PLAN_NAME
+from .plan import Plan, DEFAULT_PLAN_NAME
 from .user_planned_banner import UserPlannedBanner
 from .support_card import SupportCard, SupportCardRarity, SupportCardType
 from .uma import Uma, UmaKind, Rarity, RunningStyle, Aptitude
@@ -101,6 +101,7 @@ from .trained_uma import (
     TRAINED_UMA_SKILL_CAP,
     TRAINED_UMA_MEMO_MAX_LENGTH,
     PLAYER_NOTE_MAX_LENGTH,
+    VETERAN_NOTE_MAX_LENGTH,
     TRAINED_UMA_GAME_DATA_MAX_BYTES,
     APTITUDE_KEYS,
     STAT_FIELDS,

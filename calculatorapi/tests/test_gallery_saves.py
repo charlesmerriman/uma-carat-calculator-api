@@ -14,7 +14,7 @@ from unittest import mock
 
 from rest_framework.test import APIClient
 
-from calculatorapi import gallery
+from calculatorapi import benefits, gallery
 from calculatorapi.models import (
     GalleryHiddenReason,
     GalleryPost,
@@ -75,7 +75,7 @@ class SaveRouteTests(SaveFixture):
 
     def test_the_cap(self):
         post = self.post(self.person())
-        with mock.patch.object(gallery, "SAVED_POST_CAP", 1):
+        with mock.patch.dict(benefits.LIMITS, {benefits.SAVED_POSTS: (1, ((0, 500),))}):
             self.assertEqual(self.save(post).status_code, 200)
             # Saving the same post again is not a new save.
             self.assertEqual(self.save(post).status_code, 200)

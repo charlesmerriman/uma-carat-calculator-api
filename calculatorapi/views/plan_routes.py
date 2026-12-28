@@ -44,7 +44,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from calculatorapi import plans
-from calculatorapi.models import PLAN_CAP, Plan
+from calculatorapi.models import Plan
 from calculatorapi.views.calculator import (
     serialize_planned_banners,
     serialize_planned_purchases,
@@ -113,11 +113,8 @@ def plan_list(request):
         plan = plans.create_plan(
             request.user, serializer.validated_data["name"], copy_from=copy_from
         )
-    except plans.PlanCapReached:
-        return Response(
-            {"error": f"You can keep up to {PLAN_CAP} plans."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    except plans.PlanCapReached as full:
+        return Response(full.answer(), status=status.HTTP_400_BAD_REQUEST)
 
     # Created INACTIVE. The client switches to it with a PATCH if it wants to,
     # after it has flushed any pending save for the plan it is leaving.

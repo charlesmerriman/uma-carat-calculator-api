@@ -87,12 +87,12 @@ from rest_framework.response import Response
 
 from calculatorapi import benefits, game_account, trained_umas
 from calculatorapi.models import (
-    PLAYER_NOTE_MAX_LENGTH,
     STAT_FIELDS,
     TRAINED_UMA_GAME_DATA_MAX_BYTES,
     TRAINED_UMA_LABEL_MAX_LENGTH,
     TRAINED_UMA_SKILL_CAP,
     TRAINED_UMA_STAT_MAX,
+    VETERAN_NOTE_MAX_LENGTH,
     TrainedUma,
 )
 from calculatorapi.views.gallery import GalleryThrottle
@@ -188,7 +188,9 @@ def _stat_field(**extra):
 
 def _note_field(**extra):
     # trim_whitespace off: a note's line breaks and spacing are the player's.
-    return serializers.CharField(max_length=PLAYER_NOTE_MAX_LENGTH, allow_blank=True, trim_whitespace=False, **extra)
+    # The length is the most any note holds, so a stored one always passes; how
+    # long this person may write is trained_umas._check_note.
+    return serializers.CharField(max_length=VETERAN_NOTE_MAX_LENGTH, allow_blank=True, trim_whitespace=False, **extra)
 
 
 class _VeteranInput(serializers.Serializer):  # pylint: disable=abstract-method

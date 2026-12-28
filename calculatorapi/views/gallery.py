@@ -86,6 +86,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
+    benefits,
     comment_flair,
     gallery, gallery_access, gallery_parents, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
     public_identity,
@@ -175,7 +176,7 @@ class GalleryViewThrottle(GalleryThrottle):
 
 class GallerySaveThrottle(GalleryThrottle):
     """Saving and un-saving, at the vote's rate: clicking around a feed is
-    honest use, a script filling the table is capped (by SAVED_POST_CAP too)."""
+    honest use, a script filling the table is capped (by benefits.SAVED_POSTS too)."""
 
     scope = "gallery_save"
 
@@ -659,7 +660,9 @@ def _own_list(request, posts):
         limit = int(request.query_params.get("limit", SAVED_PAGE_SIZE))
     except ValueError:
         limit = SAVED_PAGE_SIZE
-    limit = min(max(limit, 1), gallery.SAVED_POST_CAP)
+    # The most anyone keeps, not the caller's own number: a pledge that ended
+    # leaves saves past it, and they stay on the list.
+    limit = min(max(limit, 1), benefits.highest_limit(benefits.SAVED_POSTS))
     opened = [post for post in posts if gallery_access.can_open(post, request.user)]
     shown = [post.pk for post in opened[:limit]]
     annotated = gallery_ranking.with_points(GalleryPost.objects.filter(pk__in=shown)).select_related(

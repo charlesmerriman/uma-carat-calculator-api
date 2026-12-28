@@ -58,7 +58,6 @@ from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import note_limits, plans
 from calculatorapi.models import (
-    PLAN_CAP,
     BannerTimeline,
     Plan,
     UserPlannedBanner,
@@ -257,11 +256,8 @@ def _account_copy(request, source):
         plan = plans.copy_shared_plan(
             source, owner=request.user, name=serializer.validated_data["name"]
         )
-    except plans.PlanCapReached:
-        return Response(
-            {"error": f"You can keep up to {PLAN_CAP} plans."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    except plans.PlanCapReached as full:
+        return Response(full.answer(), status=status.HTTP_400_BAD_REQUEST)
     return Response(plan_with_rows(plan), status=status.HTTP_201_CREATED)
 
 

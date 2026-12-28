@@ -13,12 +13,12 @@ What a plan is, and what it must never hold: models/plan.py.
 from django.db import IntegrityError, transaction
 from django.db.models import F
 
+from calculatorapi import benefits
 from calculatorapi.models import (
     CustomUser,
     DEFAULT_PLAN_NAME,
     GameStats,
     IncomeProfile,
-    PLAN_CAP,
     Plan,
     UserPlannedBanner,
     UserPlannedPurchase,
@@ -28,7 +28,28 @@ from calculatorapi.public_ids import generate_public_id
 
 
 class PlanCapReached(Exception):
-    """The account already holds PLAN_CAP plans, so another cannot be created."""
+    """The account already holds all the plans it may (benefits.PLANS), or more
+    since a pledge ended, so another cannot be created."""
+
+    def __init__(self, count, limit):
+        self.count = count
+        self.limit = limit
+        self.highest = benefits.highest_limit(benefits.PLANS)
+        # The words the site shows. A tab from before `plans_full` shows them as
+        # they are, so they say it all by themselves.
+        text = f"You have {count} of {limit} plans."
+        if limit < self.highest:
+            text += f" Supporters can keep up to {self.highest}."
+        super().__init__(text)
+
+    def answer(self):
+        """The body of the 400 each route that makes a plan sends. `plans_full`
+        is how the client knows which refusal this is: it adds the link, and a
+        plan waiting on a guest's device is kept to be offered again."""
+        return {
+            "error": str(self),
+            "plans_full": {"count": self.count, "limit": self.limit, "highest": self.highest},
+        }
 
 
 def generate_unique_public_id():
@@ -325,9 +346,9 @@ def create_plan(user, name, *, copy_from=None):
 
     Raises PlanCapReached at the cap. The cap is checked HERE and only here,
     on creation. It never blocks a save to an existing plan and never deletes
-    one, so an account over the cap (were the cap ever lowered) keeps working
-    and simply cannot add more -- the same "never reject a save the person
-    could make before" rule the oshi slots follow.
+    one, so an account over the cap (its pledge ended) keeps working and simply
+    cannot add more -- the same "never reject a save the person could make
+    before" rule the oshi slots follow.
 
     The new plan is not made active. Whether to switch to it is the caller's
     decision, and for a copy taken from someone else it usually is not.
@@ -347,7 +368,7 @@ def create_plan(user, name, *, copy_from=None):
 
 
 def _refuse_at_cap(user):
-    """Raise PlanCapReached if `user` already holds PLAN_CAP plans. Must run
+    """Raise PlanCapReached if `user` already holds all they may. Must run
     INSIDE the caller's transaction, before its create.
 
     Locks the account row for the count-then-create, or two simultaneous
@@ -356,8 +377,10 @@ def _refuse_at_cap(user):
     create_plan() and copy_shared_plan(), the two ways an account gains a plan.
     """
     CustomUser.objects.select_for_update().get(pk=user.pk)
-    if Plan.objects.filter(user=user).count() >= PLAN_CAP:
-        raise PlanCapReached()
+    count = Plan.objects.filter(user=user).count()
+    limit = benefits.full_at(user, benefits.PLANS, count)
+    if limit is not None:
+        raise PlanCapReached(count, limit)
 
 
 def copy_plan(source, *, owner, name, carry_notes=None):

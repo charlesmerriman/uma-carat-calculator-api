@@ -12,11 +12,10 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from calculatorapi import plans
+from calculatorapi import benefits, plans
 from calculatorapi.models import (
     DEFAULT_PLAN_NAME,
     IncomeProfile,
-    PLAN_CAP,
     Plan,
     Uma,
     UserPlannedBanner,
@@ -39,6 +38,9 @@ def _row(plan, banner, pulls=10, reserved=0):
         plan=plan, banner_uma=banner,
         number_of_pulls=pulls, reserved_copies=reserved,
     )
+
+# What an account without a benefit may keep.
+FREE_PLANS = benefits.free_limit(benefits.PLANS)
 
 
 class ActivePlanTests(CalculatorTestCase):
@@ -317,14 +319,14 @@ class PlanRouteTests(CalculatorTestCase):
 
     def test_the_cap_refuses_one_more(self):
         plans.get_active_plan(self.user)
-        for index in range(PLAN_CAP - 1):
+        for index in range(FREE_PLANS - 1):
             res = self.client.post("/plans", {"name": f"Plan {index}"}, format="json")
             self.assertEqual(res.status_code, 201)
 
         res = self.client.post("/plans", {"name": "One too many"}, format="json")
 
         self.assertEqual(res.status_code, 400)
-        self.assertEqual(Plan.objects.filter(user=self.user).count(), PLAN_CAP)
+        self.assertEqual(Plan.objects.filter(user=self.user).count(), FREE_PLANS)
 
     def test_detail_returns_that_plans_rows_only(self):
         main = plans.get_active_plan(self.user)

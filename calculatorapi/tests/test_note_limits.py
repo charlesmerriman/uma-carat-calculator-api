@@ -62,18 +62,18 @@ class NoteLimitCase(CalculatorTestCase):
 class WhoGetsWhatTests(NoteLimitCase):
 
     def sent(self, client=None):
-        return (client or self.client).get("/account").json()["limits"]
+        return (client or self.client).get("/account").json()["limits"]["note_length"]
 
     def test_the_two_lengths(self):
         self.assertEqual((FREE, MOST), (1000, 2000))
 
     def test_any_paid_tier_gets_the_most_and_a_lapse_ends_it(self):
-        self.assertEqual(self.sent(), {"note_length": FREE})
+        self.assertEqual(self.sent(), FREE)
         self.pledge()
-        self.assertEqual(self.sent(), {"note_length": MOST})
+        self.assertEqual(self.sent(), MOST)
         self.assertIn(benefits.LONGER_NOTES, self.client.get("/account").json()["supporter"]["benefits"])
         self.pledge(active=False)
-        self.assertEqual(self.sent(), {"note_length": FREE})
+        self.assertEqual(self.sent(), FREE)
 
     def test_staff_and_creators_get_the_most_and_early_access_does_not(self):
         staff = make_user("staffer", is_staff=True)
@@ -85,7 +85,7 @@ class WhoGetsWhatTests(NoteLimitCase):
         tester.save()
         for user, length in ((staff, MOST), (creator, MOST), (tester, FREE)):
             with self.subTest(user=user.username):
-                self.assertEqual(self.sent(auth_client(user)[0]), {"note_length": length})
+                self.assertEqual(self.sent(auth_client(user)[0]), length)
                 self.assertEqual(benefits.limit(user, benefits.NOTE_LENGTH), length)
 
 

@@ -171,15 +171,6 @@ from calculatorapi.views.plan_public import SharedPlannedBannerSerializer, rows_
 
 REFUSED_TEXT = "The Pull Plan Library is open to supporters first."
 
-# Plan posts one person may have IN THE LIBRARY at once: the plan cap's
-# number. A team post is limited to one per event; a plan has no event, so
-# without a count one person could fill the feed.
-PLAN_POST_CAP = 5
-# Plan posts one person may have at all, every level counted (the owner,
-# 2026-12-01, notes/pull-plan-database-plan-3.md): drafts and link-only posts
-# are listed nowhere, but they are still rows and still reportable, so they
-# don't pile up without limit either.
-PLAN_POST_TOTAL_CAP = 10
 # A note is shown beside a name once posted, so it goes through the gallery's
 # text filters. Its length is the most any stored note holds, NOT the author's
 # own limit: what is posted is always a note their plan already has, so
@@ -472,7 +463,12 @@ def _check_level(user, *, visibility, caption, confirm_public_identity, post=Non
       more people, which is the choice itself. A draft needs no box at all.
     - Only the Library needs a title (the owner, 2026-12-01). A link-only or
       private post without one is read as "Pull plan, N banners" (title_of).
-    - At most PLAN_POST_CAP in the Library and PLAN_POST_TOTAL_CAP in all.
+    - At most benefits.LIBRARY_PLANS in the Library: a team post is limited to
+      one per event, but a plan has no event, so without a count one person
+      could fill the feed. And at most benefits.POSTED_PLANS in all (the owner,
+      2026-12-01): drafts and link-only posts are listed nowhere, but they are
+      still rows and still reportable. Both are asked of a post that is new or
+      joining the Library, so a pledge ending takes nothing down.
     """
     shows_name_now = post is not None and post.visibility != GalleryPostVisibility.PRIVATE
     needs_agree = visibility != GalleryPostVisibility.PRIVATE and (reposting or not shows_name_now)
@@ -481,17 +477,22 @@ def _check_level(user, *, visibility, caption, confirm_public_identity, post=Non
     if visibility == GalleryPostVisibility.PUBLIC and not caption:
         raise gallery.GalleryRefused("Give your plan a title to post it in the Library.", field="caption")
     mine = GalleryPost.objects.filter(author=user, kind=GalleryPostKind.PLAN)
-    if post is None and mine.count() >= PLAN_POST_TOTAL_CAP:
-        raise gallery.GalleryRefused(
-            f"You can have up to {PLAN_POST_TOTAL_CAP} plans posted or shared. Take one down to add another."
-        )
+    if post is None:
+        limit = benefits.full_at(user, benefits.POSTED_PLANS, mine.count())
+        if limit is not None:
+            raise gallery.GalleryRefused(
+                f"You can have up to {limit} plans posted or shared. Take one down to add another."
+            )
     joining_library = visibility == GalleryPostVisibility.PUBLIC and (
         post is None or post.visibility != GalleryPostVisibility.PUBLIC
     )
-    if joining_library and mine.filter(visibility=GalleryPostVisibility.PUBLIC).count() >= PLAN_POST_CAP:
-        raise gallery.GalleryRefused(
-            f"You can have up to {PLAN_POST_CAP} plans in the Library. Take one down or share it by link instead."
-        )
+    if joining_library:
+        listed = mine.filter(visibility=GalleryPostVisibility.PUBLIC).count()
+        limit = benefits.full_at(user, benefits.LIBRARY_PLANS, listed)
+        if limit is not None:
+            raise gallery.GalleryRefused(
+                f"You can have up to {limit} plans in the Library. Take one down or share it by link instead."
+            )
 
 
 def _level_fields(post, visibility, now):

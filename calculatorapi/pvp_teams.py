@@ -12,8 +12,7 @@ views/pvp_team.py.
 from django.db import transaction
 from django.utils import timezone
 
-from calculatorapi import parents as parent_rules
-from calculatorapi import trained_umas
+from calculatorapi import note_limits, parents as parent_rules, trained_umas
 
 from calculatorapi.models import (
     ChampionsMeeting,
@@ -82,14 +81,16 @@ def resolve_event(kind, event_id):
         raise TeamRefused("That event isn't on the site any more.") from exc
 
 
-def create_team(user, *, kind, event_id, name="", members=(), notes=()):  # pylint: disable=too-many-arguments
+def create_team(user, *, kind, event_id, name="", members=(), notes=(), note_pass=None):  # pylint: disable=too-many-arguments
     """A new team for one event. Raises TeamRefused at the per-event cap, and
     any of REFUSALS when `members` break a rule.
 
-    The cap is checked HERE and only here, on creation, like PLAN_CAP: a save
-    to a team that already exists is never refused for it.
+    The cap is checked HERE and only here, on creation, as a plan's is: a save
+    to a team that already exists is never refused for it. `note_pass` is the
+    pass of the team this one is a duplicate of (note_limits.py).
     """
     event = resolve_event(kind, event_id)
+    _check_notes(user, notes, note_limits.held_lengths(user.pk, [], note_pass))
     with transaction.atomic():
         # Locks the account row for the count-then-create, so two quick
         # "New team" clicks cannot both read 4 and both make a fifth.
@@ -104,7 +105,15 @@ def create_team(user, *, kind, event_id, name="", members=(), notes=()):  # pyli
     return team
 
 
-def replace_team(team, *, members, notes=None):
+def _check_notes(user, notes, held):
+    """Raise TeamRefused for a note longer than `user` may write, unless the
+    team already `held` one as long (note_limits.py)."""
+    limit = note_limits.team_notes_over(user, notes, held)
+    if limit is not None:
+        raise TeamRefused(f"Keep notes to {limit:,} characters.")
+
+
+def replace_team(team, *, members, notes=None, note_pass=None):
     """Replace `team`'s members and cards, and its notes when given.
 
     Delete-all-then-create in one transaction, with no nested ids on the wire:
@@ -118,6 +127,8 @@ def replace_team(team, *, members, notes=None):
     (_kept_parents), since a tab opened before the field autosaves whole teams
     and knows nothing about them. `[]` clears them.
     """
+    if notes is not None:
+        _check_notes(team.user, notes, note_limits.held_lengths(team.user_id, team.notes, note_pass))
     with transaction.atomic():
         kept = _kept_parents(team, members)  # before the delete takes them
         team.members.all().delete()  # CASCADE takes the cards and the parents

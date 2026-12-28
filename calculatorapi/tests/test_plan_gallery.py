@@ -17,10 +17,9 @@ from django.core.management import call_command
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from calculatorapi import gallery, gallery_moderation, moderation_cards, plan_gallery, plans
+from calculatorapi import benefits, gallery, gallery_moderation, moderation_cards, plan_gallery, plans
 from calculatorapi.models import (
     BlockedTerm,
-    PLAN_CAP,
     GalleryPost,
     GalleryPostVisibility,
     GalleryVote,
@@ -56,6 +55,10 @@ NEVER_POSTED = {
     "rainbow_cleat_books", "gold_cleat_books", "silver_cleat_books", "club_point_books",
     "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_day", "reroll_pack",
 }
+# How many posts an account without a benefit may have, in the Library and in all.
+IN_LIBRARY = benefits.free_limit(benefits.LIBRARY_PLANS)
+IN_ALL = benefits.free_limit(benefits.POSTED_PLANS)
+
 ROW_FIELDS = set(SharedPlannedBannerSerializer.Meta.fields)
 
 
@@ -262,7 +265,7 @@ class PublishTests(PlanGalleryFixture):
 
     def test_five_posts_at_once(self):
         user = self.member()
-        for _ in range(plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_LIBRARY):
             make_plan_post(user)
         with self.assertRaises(gallery.GalleryRefused) as refused:
             self.publish(user)
@@ -310,7 +313,7 @@ class PublishTests(PlanGalleryFixture):
     def test_as_new_still_counts_against_the_cap(self):
         user = self.member()
         plan = self.plan(user)
-        for _ in range(plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_LIBRARY):
             self.publish(user, plan, as_new=True)
         with self.assertRaises(gallery.GalleryRefused) as refused:
             self.publish(user, plan, as_new=True)
@@ -547,11 +550,11 @@ class CopyTests(PlanGalleryFixture):
 
     def test_the_plan_cap(self):
         copier = self.member()
-        for index in range(PLAN_CAP):
+        for index in range(benefits.free_limit(benefits.PLANS)):
             Plan.objects.create(user=copier, name=f"P{index}")
         response = self.client_for(copier).post(self.url, {"name": "One more"}, format="json")
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data, {"error": "You can keep up to 5 plans."})
+        self.assertEqual(response.data["error"], "You have 5 of 5 plans. Supporters can keep up to 60.")
 
     def test_anyone_may_copy_and_a_get_makes_nothing(self):
         """Open to everyone since the opening release (2026-11-30): a guest
@@ -750,12 +753,12 @@ class PlanLevelTests(PlanGalleryFixture):  # pylint: disable=too-many-public-met
     def test_five_in_the_library_ten_in_all(self):
         user = self.member()
         plan = self.plan(user)
-        for _ in range(plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_LIBRARY):
             self.publish(user, plan, as_new=True)
         with self.assertRaises(gallery.GalleryRefused):
             self.publish(user, plan, as_new=True)
         # Full in the Library, not in all: links and drafts still go.
-        for _ in range(plan_gallery.PLAN_POST_TOTAL_CAP - plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_ALL - IN_LIBRARY):
             self.publish(user, plan, as_new=True, visibility="link")
         with self.assertRaises(gallery.GalleryRefused) as refused:
             self.publish(user, plan, as_new=True, visibility="private")
@@ -763,7 +766,7 @@ class PlanLevelTests(PlanGalleryFixture):  # pylint: disable=too-many-public-met
 
     def test_a_link_cant_join_a_full_library(self):
         user = self.member()
-        for _ in range(plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_LIBRARY):
             make_plan_post(user)
         _, link = self.level_post("link", user=user)
         with self.assertRaises(gallery.GalleryRefused):
