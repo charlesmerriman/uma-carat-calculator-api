@@ -165,6 +165,17 @@ class ModerationCardTests(GalleryFixture):  # pylint: disable=too-many-public-me
         self.assertNotIn(reporter.username, text)
         self.assertIn("an account that was deleted", text)
 
+    def test_a_reporter_leaving_never_reopens_a_deleted_comments_card(self):
+        comment = gallery.add_comment(self.person(), self.post_row, "rude words here")
+        gallery.add_comment(self.person(), self.post_row, "a reply", parent_id=comment.pk)
+        stays, leaves = self.person(display_name="MooncakeMile"), self.person()
+        self.act(self.report, stays, comment=comment)
+        self.act(self.report, leaves, comment=comment)
+        self.act(gallery.delete_comment, comment)
+        _, card = self.sent(self.act(gallery.erase_users, [leaves]))
+        self.assertEqual(card["title"], "Comment reported, then deleted")
+        self.assertNotIn("MooncakeMile", json.dumps(card))
+
     def test_user_text_cannot_format_or_close_the_block(self):
         comment = gallery.add_comment(self.person(), self.post_row, "``` **loud** ```")
         _, card = self.sent(self.act(self.report, comment=comment))
