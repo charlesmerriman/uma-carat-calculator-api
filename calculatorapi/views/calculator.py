@@ -86,8 +86,9 @@ def _planned_banner_kind_rank(planned_banner):
     without a matching rank here the sheet appears to reshuffle itself the next
     time the user reloads.
 
-    The order is Uma -> Support -> Step-Up Uma -> Step-Up Support. The step-up
-    split reads `BannerStepUp.card_type`, which is why this cannot be expressed
+    The order is Uma -> Support -> Step-Up Uma -> Step-Up Support -> Scout Uma
+    -> Scout Support. The step-up split reads `BannerStepUp.card_type` and
+    `kind`, which is why this cannot be expressed
     as `Meta.ordering` or an `order_by`: the discriminator lives one FK away on
     whichever of the three targets is set, and the primary key is a resolved
     date map that is computed in Python anyway.
@@ -100,10 +101,11 @@ def _planned_banner_kind_rank(planned_banner):
     if planned_banner.banner_support_id is not None:
         return 1
     if planned_banner.banner_step_up_id is not None:
-        return 2 if planned_banner.banner_step_up.card_type == "uma" else 3
+        first = 4 if planned_banner.banner_step_up.is_scout else 2
+        return first if planned_banner.banner_step_up.card_type == "uma" else first + 1
     # Unreachable while exactly_one_banner_target holds, but a row with no
     # target sorts last rather than raising.
-    return 4
+    return 6
 
 
 def _stored_selection_pairs(user):
@@ -675,7 +677,7 @@ class CalculatorViewSet(ViewSet):
                 "anniversary_links__anniversary_event",
                 # Same reason: the step-up chip would otherwise be one lookup
                 # per timeline row.
-                "step_up_banners",
+                Prefetch("step_up_banners", queryset=BannerStepUp.objects.filter(is_shown=True)),
             ),
             key=lambda t: effective_sort_key(emap.get(t.id)),
         )
@@ -707,8 +709,17 @@ class CalculatorViewSet(ViewSet):
                 banner_support_data, many=True,
                 context={"effective_dates": emap, **card_context}
             ).data,
+            # What players can choose from, and apart from it the ones an editor
+            # hid. A signed-in row carries its own banner, but a guest's row, a
+            # shared plan and a posted one are ids the client looks up, so a
+            # hidden banner still has to be findable. Its own key, so a list of
+            # choices can't show one by forgetting to filter.
             "banner_step_up_data": BannerStepUpSerializer(
-                banner_step_up_data, many=True,
+                [banner for banner in banner_step_up_data if banner.is_shown], many=True,
+                context={"effective_dates": emap}
+            ).data,
+            "banner_step_up_hidden_data": BannerStepUpSerializer(
+                [banner for banner in banner_step_up_data if not banner.is_shown], many=True,
                 context={"effective_dates": emap}
             ).data,
             # The guest values. A signed-in request overwrites all of them from

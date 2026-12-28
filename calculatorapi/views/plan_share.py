@@ -80,9 +80,9 @@ def _default_context(public_id):
     }
 
 
-def _title(rows, pulls, steps):
+def _title(rows, pulls, steps, scouts):
     """'Shared pull plan: 230 pulls on 4 banners'."""
-    return f"Shared pull plan: {plan_preview.plan_counts(rows, pulls, steps)}" if rows else "Shared pull plan"
+    return f"Shared pull plan: {plan_preview.plan_counts(rows, pulls, steps, scouts)}" if rows else "Shared pull plan"
 
 
 def _banner_names(rows):
@@ -116,11 +116,11 @@ def _art(rows):
     return None
 
 
-def card(rows, pulls, steps):
+def card(rows, pulls, steps, scouts):
     """What the plan's picture says (plan_preview.py): the tags' facts, never
     the notes."""
     return plan_preview.Card(
-        headline=plan_preview.plan_counts(rows, pulls, steps) if rows else "No banners in it yet",
+        headline=plan_preview.plan_counts(rows, pulls, steps, scouts) if rows else "No banners in it yet",
         names=plan_preview.banner_names(rows),
         art=_art(rows),
     )
@@ -129,7 +129,7 @@ def card(rows, pulls, steps):
 def share_context(plan):
     """The tags for one shared plan (see the module docstring for the rule)."""
     rows = rows_in_order(plan)
-    pulls, steps = plan_totals(rows)
+    pulls, steps, scouts = plan_totals(rows)
     context = _default_context(plan.public_id)
 
     parts = [_banner_names(rows)] if rows else ["No banners in it yet."]
@@ -138,11 +138,11 @@ def share_context(plan):
         parts.append(f"Notes: {notes}")
     else:
         parts.append("Copy it to see how it works out with your own carats.")
-    title = _title(rows, pulls, steps)
+    title = _title(rows, pulls, steps, scouts)
     context.update(
         title=title,
         description=" ".join(part for part in parts if part),
-        image_url=_site(f"/plan/{plan.public_id}/preview.jpg?v={card(rows, pulls, steps).version}"),
+        image_url=_site(f"/plan/{plan.public_id}/preview.jpg?v={card(rows, pulls, steps, scouts).version}"),
         image_type="image/jpeg",
         image_width=WIDTH,
         image_height=HEIGHT,
@@ -175,8 +175,8 @@ def share_preview(request, public_id):
     except Plan.DoesNotExist:
         return HttpResponse("Not found", status=404, content_type="text/plain")
     rows = rows_in_order(plan)
-    pulls, steps = plan_totals(rows)
-    current = card(rows, pulls, steps)
+    pulls, steps, scouts = plan_totals(rows)
+    current = card(rows, pulls, steps, scouts)
     asked = request.GET.get("v")
     if asked and asked != current.version:
         # A picture from before the plan changed. Send the crawler to the

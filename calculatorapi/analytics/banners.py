@@ -297,7 +297,8 @@ class BannerTally:  # pylint: disable=too-few-public-methods
 
 
 def step_up_popularity(timeline_dates):
-    """One row per step-up banner anyone plans or has picked cards for.
+    """One row per paid banner anyone plans or has picked cards for: the
+    step-ups and the scouts, whose steps are the scouts themselves (`is_scout`).
 
     STEPS, NEVER PULLS. On a step-up row `number_of_pulls` holds the number of
     ladder STEPS (.claude/rules/step-up.md), so these figures are steps, are
@@ -346,7 +347,10 @@ def step_up_popularity(timeline_dates):
         rows.append({
             "id": step_up.id,
             "name": step_up.name,
-            "campaign": step_up.anniversary_event.name,
+            "kind": step_up.get_kind_display(),
+            "is_scout": step_up.is_scout,
+            # A scout can be sold with no campaign.
+            "campaign": step_up.anniversary_event.name if step_up.anniversary_event else "",
             "card_type": step_up.get_card_type_display(),
             **_dated(step_up.banner_timeline_id, timeline_dates, now),
             "planners": plan.get("planners", 0),

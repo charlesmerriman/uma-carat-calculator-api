@@ -220,7 +220,8 @@ erDiagram
     BannerStepUp {
         int id PK
         int banner_timeline_id FK
-        int anniversary_event_id FK
+        int anniversary_event_id FK "null on a scout sold alone"
+        string kind "step_up | scout"
         string name
         string card_type "uma | support"
         int banner_count
@@ -371,7 +372,7 @@ erDiagram
     UserPlannedBanner }o--o| BannerSupport : "banner_support"
     UserPlannedBanner }o--o| BannerStepUp : "banner_step_up"
     BannerStepUp }o--|| BannerTimeline : "banner_timeline"
-    BannerStepUp }o--|| AnniversaryEvent : "anniversary_event"
+    BannerStepUp }o--o| AnniversaryEvent : "anniversary_event"
 
     StoryEvent }o--o| BannerTimeline : "banner_timeline"
     StoryEventCard }o--|| StoryEvent : "story_event"
@@ -932,7 +933,20 @@ has to be expressible in SQL and enumerating the legal combinations is what Djan
 This is the discriminated union that the frontend mirrors — narrowed with
 `plannedBannerTarget()`, never by checking which FK happens to be set.
 
-### `BannerStepUp` — a campaign's Select Step-Up ladder
+### `BannerStepUp` — the paid banners: Select Step-Ups and guaranteed scouts
+
+`kind` says which. A **scout** is one 10-pull with a guaranteed ★3 or SSR for a flat
+`CalculationConstants.paid_scout_cost`, each sold once: one row per batch and pool, with
+`banner_count` scouts and their distances or teams in `groups`. It shares the step-up's dates,
+pool and paid-only rule, which is why it shares the table, and has none of the rest: no ladder,
+no odds, no picks (`UserStepUpSelection` refuses it), and no campaign when it is sold alone.
+`max_steps` is `banner_count` there. `step_up_needs_a_campaign` keeps `anniversary_event`
+required on a step-up, where it supplies the picks' cutoff.
+
+`is_shown` off takes a banner of either kind out of everything a player can choose from
+(`banner_step_up_data`, the Timeline, Rankings). Planned rows keep working: a signed-in row
+nests its own banner, and ids are looked up in `banner_step_up_hidden_data`. PATCH accepts a
+hidden banner for the same reason. The rest of this section is a step-up.
 
 A Select Step-Up is not a banner you pull on; it is a five-step cost ladder bought with
 paid carats, where the fifth step of each round hands over a card the player chooses from

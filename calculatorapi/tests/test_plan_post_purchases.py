@@ -29,7 +29,8 @@ PURCHASE_KEYS = {"product", "quantity", "target_uma", "target_support"}
 PICK_KEYS = {"banner_step_up", "uma", "support", "slot", "is_target"}
 NOTE_KEYS = {"anniversary_event", "note"}
 PLAN_BLOCK_KEYS = {
-    "row_count", "pull_count", "step_count", "lead", "has_notes", "has_income", "has_purchases", "has_resources",
+    "row_count", "pull_count", "step_count", "scout_count", "lead", "has_notes", "has_income", "has_purchases",
+    "has_resources",
 }
 
 

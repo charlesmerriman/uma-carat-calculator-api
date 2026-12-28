@@ -136,7 +136,8 @@ from django.core.cache import cache
 # v3 (2026-10-27): the value became a CachedPayload (guest gzip + signed-in head).
 # v4 (2026-12-02): `events_data` and the throughout fields left the payload.
 # v5 (2026-12-27): `hint_book_stock_data` joined it.
-CACHE_KEY = "calculator_data:public:v5"
+# v6 (2026-12-28): `banner_step_up_hidden_data` and a paid banner's `kind` and `groups`.
+CACHE_KEY = "calculator_data:public:v6"
 
 # Level 6 is gzip's default. Level 9 saves another 3KB for twice the time,
 # level 1 costs 30KB more for less than half; neither moves the needle when
