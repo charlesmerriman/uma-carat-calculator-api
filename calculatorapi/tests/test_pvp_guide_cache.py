@@ -1,6 +1,6 @@
 """The cache in front of GET /pvp-guides/<kind>/<id> (pvp_guide_cache.py):
 what is kept, what drops it, and the three things that are never kept (who may
-read, the skills preview's split, the comment counts)."""
+read, who gets the JP-only skills, the comment counts)."""
 
 from unittest.mock import patch
 
@@ -122,7 +122,7 @@ class GuideCacheTests(CalculatorTestCase):
         PvpGuide.objects.filter(pk=self.guide.pk).update(visibility="private")
         self.assertEqual(self.client.get(self.path).status_code, 404)
 
-    def test_the_skills_preview_body_is_never_sent_to_anyone_else(self):
+    def test_the_body_with_jp_only_skills_is_never_sent_to_anyone_else(self):
         """A JP-only skill reaches early access only. Each order: the guest
         must not get the tester's cached body, nor the tester the guest's."""
         jp_only = make_skill("Not Out Yet", 900001, availability="jp")

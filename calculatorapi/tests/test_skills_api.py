@@ -38,7 +38,7 @@ def editor_client():
 def early_access_readers():
     """{label: user} for the five kinds of reader the early-access rule tells
     apart: the Encyclopedia was gated by it until 2026-11-18, and a guide's
-    skills preview still is. None is the guest."""
+    JP-only skills still are. None is the guest."""
     tier = PatreonTier.objects.create(name="Junior Class", order=10)
     supporter = make_user("supporter")
     PatreonSupporter.objects.create(display_name="Patron", patreon_user_id="7", tier=tier,
@@ -86,8 +86,9 @@ def shared_queries_seen(queries):
 
 
 class SkillsGateTests(CalculatorTestCase):
-    """The Skills page is open to everyone (owner, 2026-11-18). A guide's
-    skills preview is not: "Not the guides", the same day."""
+    """The Skills page is open to everyone (owner, 2026-11-18), and so is the
+    whole skill card on a guide (owner, 2026-12-28). A guide's JP-only skills
+    are not: early access only."""
 
     def test_everyone_reads_the_list_and_a_page(self):
         make(201351, name="Gourmand")
@@ -113,6 +114,41 @@ class SkillsGateTests(CalculatorTestCase):
             body = client_for(readers[label]).get(url("cm", cm.id)).json()
             self.assertEqual(len(body["skill_recommendations"]), 2, label)
             self.assertEqual(set(body["skill_mentions"]), {"fan skill", "gourmand"}, label)
+
+    def test_a_guide_sends_every_reader_the_whole_skill_card(self):
+        """The card's facts are the same for a guest as for early access, and
+        say nothing the skill's own public page doesn't."""
+        make(201350, name="Hungry", group_id=20135, cost=160)
+        gourmand = make(201351, name="Gourmand", group_id=20135, rarity=2, tier=2, cost=180,
+                        effects=SPEED, activate_lot=1)
+        # An evolution only out in Japan: never one of the card's other versions.
+        make(201359, name="", translated_name="Feast", rarity=6, group_id=201359,
+             availability="jp", evolves_from=gourmand)
+        week = Uma.objects.create(name="Special Week", game_id=100101, global_release_at=RELEASED_ON_GLOBAL)
+        UmaSkill.objects.create(uma=week, skill=gourmand, source="awakening", level=3)
+        card = SupportCard.objects.create(name="Kitasan Black", game_id=30028)
+        SupportCardSkill.objects.create(support_card=card, skill=gourmand, source="hint")
+        cm = make_champions_meeting()
+        guide = PvpGuide.objects.create(champions_meeting=cm, visibility="public", short_description="[[Gourmand]]")
+        PvpSkillRecommendation.objects.create(guide=guide, style="front", category="speed", skill=gourmand)
+
+        sent = {}
+        for label, user in early_access_readers().items():
+            body = client_for(user).get(url("cm", cm.id)).json()
+            sent[label] = body["skill_recommendations"][0]["skill"]
+            self.assertEqual(body["skill_mentions"]["gourmand"], sent[label], label)
+        for label, skill in sent.items():
+            self.assertEqual(skill, sent["staff"], label)
+
+        guest = sent["guest"]
+        self.assertEqual((guest["game_id"], guest["cost"], guest["total_cost"]), (201351, 180, 340))
+        self.assertEqual(guest["readable"]["slots"][0]["when"]["all"][0]["text"], "At a random moment mid-race")
+        self.assertEqual([row["name"] for row in guest["sources"]["umas"]], ["Special Week"])
+        self.assertEqual([row["name"] for row in guest["sources"]["cards"]], ["Kitasan Black"])
+        self.assertEqual([row["name"] for row in guest["versions"]], ["Hungry"])
+        page = APIClient().get("/skills/201351").json()
+        for fact in ("type", "cost", "total_cost", "readable", "description", "uses_translation", "availability"):
+            self.assertEqual(guest[fact], page[fact], fact)
 
 
 class SkillListTests(CalculatorTestCase):
