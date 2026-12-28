@@ -188,7 +188,7 @@ class AnalyticsStepUpTests(CalculatorTestCase):
             picker, banner_step_up=cls.step_up, number_of_pulls=SANE_MAX_STEPS + 1)
         spare = Plan.objects.create(user=climber, name='Spare', is_active=False)
         UserPlannedBanner.objects.create(
-            user=climber, plan=spare, banner_step_up=cls.step_up, number_of_pulls=3)
+            plan=spare, banner_step_up=cls.step_up, number_of_pulls=3)
         make_planned_row(
             staff, banner_step_up=cls.step_up, number_of_pulls=5)
         card = SupportCard.objects.create(name='An SSR', game_id=30001)
@@ -409,10 +409,10 @@ class AnalyticsFeatureAdoptionTests(CalculatorTestCase):
         spare = Plan.objects.create(user=user, name='Spare', is_active=False)
         uma = make_uma_banner(make_timeline())
         UserPlannedBanner.objects.create(
-            user=user, plan=active, banner_uma=uma, number_of_pulls=5, note='save up')
+            plan=active, banner_uma=uma, number_of_pulls=5, note='save up')
         # Only the spare plan uses two-card odds: it must not count.
         UserPlannedBanner.objects.create(
-            user=user, plan=spare, banner_uma=uma, number_of_pulls=5, second_card=1)
+            plan=spare, banner_uma=uma, number_of_pulls=5, second_card=1)
         rows = {row['feature']: row['users']
                 for row in build_analytics_report()['feature_adoption']}
         self.assertEqual(rows['More than one plan'], 1)

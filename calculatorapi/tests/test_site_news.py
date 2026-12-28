@@ -181,7 +181,7 @@ class EndingSoonTests(SiteNewsFixture):
 
     def plan_row(self, timeline, **fields):
         return UserPlannedBanner.objects.create(
-            user=self.user, plan=self.plan, number_of_pulls=50, reserved_copies=0,
+            plan=self.plan, number_of_pulls=50, reserved_copies=0,
             banner_uma=make_uma_banner(timeline=timeline), **fields,
         )
 
@@ -204,7 +204,7 @@ class EndingSoonTests(SiteNewsFixture):
     def test_only_the_active_plan_counts_and_none_is_created(self):
         other = Plan.objects.create(user=self.user, name="Other", is_active=False)
         UserPlannedBanner.objects.create(
-            user=self.user, plan=other, number_of_pulls=50, reserved_copies=0,
+            plan=other, number_of_pulls=50, reserved_copies=0,
             banner_uma=make_uma_banner(timeline=self.banner),
         )
         self.assertEqual(self.news("banner_ending"), [])

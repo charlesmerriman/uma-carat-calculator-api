@@ -2,7 +2,7 @@
 // Generated 2026-09-10 from the Django model definitions, without database access; hand-updated since.
 // Last checked against every model 2026-12-21, at migration 0187.
 // Covers the application models, their automatic join tables and the framework tables.
-// It describes the models, not the physical production tables, where calculatorapi_gallerypost still holds plan_spending (retired in 0228).
+// It describes the models, not the physical production tables, where calculatorapi_gallerypost still holds plan_spending (retired in 0228) and calculatorapi_userplannedbanner still holds user_id (retired in 0229).
 // Physical PostgreSQL table/column names; aliases are the Django model names.
 // PostgreSQL types are used; local development may use SQLite.
 // Django defaults, choices, validators and on_delete behavior are application rules,
@@ -114,7 +114,6 @@ Table calculatorapi_socialaccount as SocialAccount {
 
 Table calculatorapi_userplannedbanner as UserPlannedBanner {
   id bigint [pk, increment, not null]
-  user_id bigint [not null, note: 'Transitional: written, never read. The plan says whose the row is. Django on_delete: CASCADE.']
   plan_id bigint [not null, note: 'The plan that owns the row. Django on_delete: CASCADE.']
   banner_uma_id bigint [null, note: 'Django on_delete: CASCADE.']
   banner_support_id bigint [null, note: 'Django on_delete: CASCADE.']
@@ -2426,7 +2425,6 @@ Ref: CustomUser.champions_meeting_rank_id > ChampionsMeetingRank.id
 Ref: CustomUser.team_trials_rank_id > TeamTrialsRank.id
 Ref: CustomUser.league_of_heroes_rank_id > LeagueOfHeroesRank.id
 Ref: SocialAccount.user_id > CustomUser.id
-Ref: UserPlannedBanner.user_id > CustomUser.id
 Ref: UserPlannedBanner.banner_uma_id > BannerUma.id
 Ref: UserPlannedBanner.banner_support_id > BannerSupport.id
 Ref: UserPlannedBanner.banner_step_up_id > BannerStepUp.id

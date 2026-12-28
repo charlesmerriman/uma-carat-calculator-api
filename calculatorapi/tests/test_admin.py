@@ -91,7 +91,7 @@ class AdminSmokeTests(CalculatorTestCase):
         user = make_user(username='planner')
         plan = Plan.objects.create(user=user, name='Main plan', is_active=True)
         UserPlannedBanner.objects.create(
-            user=user, plan=plan, banner_uma=make_uma_banner(), number_of_pulls=10)
+            plan=plan, banner_uma=make_uma_banner(), number_of_pulls=10)
         for name in ('plan', 'userplannedbanner'):
             with self.subTest(model=name):
                 res = self.client.get(reverse(f'admin:calculatorapi_{name}_changelist'))
@@ -107,7 +107,7 @@ class AdminSmokeTests(CalculatorTestCase):
             'reserved_copies': 0, 'pulls_already_made': 0,
         })
         self.assertEqual(res.status_code, 302, res.content.decode()[:2000])
-        self.assertEqual(plan.banners.get().user_id, user.pk)
+        self.assertEqual(plan.banners.get().banner_uma, banner)
 
         page = reverse('admin:calculatorapi_userplannedbanner_changelist')
         for query, found in (('planner', 1), ('somebody', 0)):
@@ -122,7 +122,7 @@ class AdminSmokeTests(CalculatorTestCase):
         for plan_name, active in (('Main plan', True), ('What if', False)):
             plan = Plan.objects.create(user=user, name=plan_name, is_active=active)
             UserPlannedBanner.objects.create(
-                user=user, plan=plan, banner_uma=banner, number_of_pulls=10)
+                plan=plan, banner_uma=banner, number_of_pulls=10)
 
         res = self.client.get(reverse('admin:calculatorapi_banneruma_changelist'))
 
@@ -137,7 +137,7 @@ class AdminSmokeTests(CalculatorTestCase):
         Plan.objects.create(user=user, name='Main plan', is_active=True)
         spare = Plan.objects.create(user=user, name='What if', is_active=False)
         UserPlannedBanner.objects.create(
-            user=user, plan=spare, banner_uma=banner, number_of_pulls=10)
+            plan=spare, banner_uma=banner, number_of_pulls=10)
 
         res = self.client.get(reverse('admin:calculatorapi_banneruma_changelist'))
 

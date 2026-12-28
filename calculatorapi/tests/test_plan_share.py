@@ -60,7 +60,7 @@ class PlanSharePageTests(CalculatorTestCase):
         if not target:
             target = {"banner_uma": banner or make_uma_banner()}
         return UserPlannedBanner.objects.create(
-            user=self.owner, plan=self.plan, number_of_pulls=pulls,
+            plan=self.plan, number_of_pulls=pulls,
             reserved_copies=0, note=note, **target,
         )
 
@@ -220,7 +220,7 @@ class PlanSharePictureTests(CalculatorTestCase):
         self.plan.share_notes = True
         self.plan.save()
         UserPlannedBanner.objects.create(
-            user=self.owner, plan=self.plan, number_of_pulls=150, reserved_copies=0,
+            plan=self.plan, number_of_pulls=150, reserved_copies=0,
             note="secret note", banner_uma=make_uma_banner(name="T.M. Opera"),
         )
 
@@ -293,7 +293,7 @@ class PlanSharePictureTests(CalculatorTestCase):
         timeline.save()
         UserPlannedBanner.objects.filter(plan=self.plan).delete()
         UserPlannedBanner.objects.create(
-            user=self.owner, plan=self.plan, number_of_pulls=10, reserved_copies=0,
+            plan=self.plan, number_of_pulls=10, reserved_copies=0,
             banner_uma=make_uma_banner(timeline=timeline, name="Pictured banner"),
         )
         picture = Image.open(io.BytesIO(self.picture().content)).convert("RGB")
@@ -308,7 +308,7 @@ class PlanSharePictureTests(CalculatorTestCase):
         timeline.save()
         UserPlannedBanner.objects.filter(plan=self.plan).delete()
         UserPlannedBanner.objects.create(
-            user=self.owner, plan=self.plan, number_of_pulls=10, reserved_copies=0,
+            plan=self.plan, number_of_pulls=10, reserved_copies=0,
             banner_uma=make_uma_banner(timeline=timeline, name="Broken banner"),
         )
         response = self.picture()

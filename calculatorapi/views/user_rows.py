@@ -36,7 +36,7 @@ def _writable_columns(serializer_class, context):
     comparable, opaque = {}, set()
     for key, field in serializer_class(context=context or {}).fields.items():
         if field.read_only:
-            # `id`, and whatever the scope writes (`user`, `plan`): the
+            # `id`, and whatever the scope writes (`plan`, say): the
             # serializer ignores these keys in a body, so they compare as equal.
             continue
         column = by_name.get(field.source)

@@ -292,6 +292,85 @@ class PlanlessRowsTests(MigrationTestCase):
                 insert(plan_id)
 
 
+class RetirePlannedRowOwnerTests(MigrationTestCase):
+    """0229: `user` leaves the rows' model while the version still running writes it.
+
+    SQLite, like every test, so this covers what the columns and rows end up as.
+    The Postgres half (locks, running against live saves) was measured by hand:
+    docs/data-model.md, "Three releases".
+    """
+
+    migrate_from = "0228_retire_plan_spending"
+    migrate_to = "0229_retire_planned_row_owner"
+    TABLE = f"{APP}_userplannedbanner"
+
+    def setUp(self):
+        super().setUp()
+        self.live = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        self.user = self.live.get_model(APP, "CustomUser").objects.create(username="planner")
+        self.plan = self.live.get_model(APP, "Plan").objects.create(user=self.user, name="Main plan", is_active=True)
+        timeline = self.live.get_model(APP, "BannerTimeline").objects.create(name="Timeline")
+        self.banner = self.live.get_model(APP, "BannerUma").objects.create(banner_timeline=timeline, name="Banner")
+        self.old_row(1)
+
+    def old_row(self, pulls):
+        """A row saved by the live version, which names its owner."""
+        return self.live.get_model(APP, "UserPlannedBanner").objects.create(
+            user=self.user, plan=self.plan, banner_uma=self.banner, number_of_pulls=pulls)
+
+    def new_row(self, apps, pulls):
+        return apps.get_model(APP, "UserPlannedBanner").objects.create(
+            plan_id=self.plan.pk, banner_uma_id=self.banner.pk, number_of_pulls=pulls)
+
+    def owners(self):
+        with connection.cursor() as cursor:
+            cursor.execute(f"SELECT number_of_pulls, user_id FROM {self.TABLE} ORDER BY number_of_pulls")
+            return dict(cursor.fetchall())
+
+    def links_on_owner(self):
+        with connection.cursor() as cursor:
+            found = connection.introspection.get_constraints(cursor, self.TABLE).values()
+        return [link for link in found if link["columns"] == ["user_id"]]
+
+    def test_both_versions_write_rows_and_read_each_others(self):
+        apps = self.migrate(self.migrate_to)
+        self.assertEqual(self.links_on_owner(), [])
+        self.old_row(2)
+        self.new_row(apps, 3)
+
+        self.assertEqual(self.owners(), {1: self.user.pk, 2: self.user.pk, 3: None})
+        for models in (self.live, apps):
+            rows = models.get_model(APP, "UserPlannedBanner").objects.filter(plan__user_id=self.user.pk)
+            self.assertEqual(sorted(row.number_of_pulls for row in rows), [1, 2, 3])
+
+    def test_a_leftover_owner_does_not_hold_an_account(self):
+        """The new models don't know the column, so nothing clears it when an account goes."""
+        apps = self.migrate(self.migrate_to)
+        other = apps.get_model(APP, "CustomUser").objects.create(username="gone")
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {self.TABLE} SET user_id = %s", [other.pk])
+        other.delete()
+        connection.check_constraints()
+        self.assertEqual(apps.get_model(APP, "UserPlannedBanner").objects.count(), 1)
+
+    def test_going_back_fills_the_owners_in(self):
+        self.new_row(self.migrate(self.migrate_to), 2)
+        self.migrate(self.migrate_from)
+        self.assertEqual(self.owners(), {1: self.user.pk, 2: self.user.pk})
+        self.assertTrue(any(link["foreign_key"] for link in self.links_on_owner()))
+        self.assertTrue(any(link["index"] for link in self.links_on_owner()))
+        with self.assertRaises(IntegrityError), transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {self.TABLE} SET user_id = NULL")
+
+    def test_it_reverses_after_a_later_table_rebuild_lost_the_column(self):
+        """What SQLite does the next time this table gains a field."""
+        self.migrate(self.migrate_to)
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {self.TABLE} DROP COLUMN user_id")
+        self.migrate(self.migrate_from)
+        self.assertEqual(self.owners(), {1: self.user.pk})
+
+
 class StoryEventHintBooksTests(MigrationTestCase):
     """0211 and 0212: the hint books an event keeps under the sheet's names reach
     their columns, and the figures the game's files correct are corrected."""

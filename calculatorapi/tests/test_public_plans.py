@@ -45,9 +45,9 @@ SUMMARY_KEYS = {
 
 
 def _row(plan, pulls=10, *, banner=None, note=""):
-    """A planned uma-banner row in `plan`, carrying the transitional `user` too."""
+    """A planned uma-banner row in `plan`."""
     return UserPlannedBanner.objects.create(
-        user=plan.user, plan=plan, banner_uma=banner or make_uma_banner(),
+        plan=plan, banner_uma=banner or make_uma_banner(),
         number_of_pulls=pulls, reserved_copies=1, note=note,
     )
 
@@ -167,7 +167,7 @@ class SummaryRouteTests(CalculatorTestCase):
         support_banner = make_support_banner()
         _row(self.plan, pulls=42, banner=uma_banner, note="my secret")
         UserPlannedBanner.objects.create(
-            user=self.sharer, plan=self.plan, banner_support=support_banner,
+            plan=self.plan, banner_support=support_banner,
             number_of_pulls=7, reserved_copies=0,
         )
         _share(self.plan, share_stats=True, share_notes=True)
@@ -220,7 +220,7 @@ class SummaryRouteTests(CalculatorTestCase):
         """number_of_pulls carries STEPS on a step-up row; the totals keep them apart."""
         _row(self.plan, pulls=30)
         UserPlannedBanner.objects.create(
-            user=self.sharer, plan=self.plan, banner_step_up=make_step_up_banner(),
+            plan=self.plan, banner_step_up=make_step_up_banner(),
             number_of_pulls=4, reserved_copies=0,
         )
         _share(self.plan)
@@ -492,7 +492,7 @@ class AccountCopyTests(CalculatorTestCase):
         )
         [row] = res.data["user_planned_banner_data"]
         self.assertEqual(row["number_of_pulls"], 42)
-        self.assertEqual(row["user"], self.copier.id)
+        self.assertEqual(row["plan"], copy.id)
 
     def test_the_source_is_counted_and_never_changed(self):
         _share(self.plan)

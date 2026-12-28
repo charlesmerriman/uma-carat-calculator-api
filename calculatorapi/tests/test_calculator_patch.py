@@ -393,8 +393,8 @@ class CalculatorPatchTests(CalculatorTestCase):  # pylint: disable=too-many-publ
             format='json',
         )
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(UserPlannedBanner.objects.filter(user=self.user).count(), 1)
-        self.assertEqual(UserPlannedBanner.objects.get(user=self.user).number_of_pulls, 5)
+        self.assertEqual(UserPlannedBanner.objects.filter(plan__user=self.user).count(), 1)
+        self.assertEqual(UserPlannedBanner.objects.get(plan__user=self.user).number_of_pulls, 5)
 
     # banner update ────────────────────────────────────────────────────────────
 
@@ -814,9 +814,9 @@ class ReservedCopiesTests(CalculatorTestCase):
             format='json',
         )
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(UserPlannedBanner.objects.get(user=self.user).reserved_copies, 0)
+        self.assertEqual(UserPlannedBanner.objects.get(plan__user=self.user).reserved_copies, 0)
 
-        planned = UserPlannedBanner.objects.get(user=self.user)
+        planned = UserPlannedBanner.objects.get(plan__user=self.user)
         res = self.client.patch(
             '/calculator-data',
             {'user_planned_banner_data': [
@@ -851,7 +851,7 @@ class PlannedBannerNoteTests(CalculatorTestCase):
     def test_defaults_to_blank_and_round_trips(self):
         res = self._patch({'banner_uma': self.banner.id, 'number_of_pulls': 100})
         self.assertEqual(res.status_code, 200)
-        planned = UserPlannedBanner.objects.get(user=self.user)
+        planned = UserPlannedBanner.objects.get(plan__user=self.user)
         self.assertEqual(planned.note, '')
 
         res = self._patch({
@@ -872,7 +872,7 @@ class PlannedBannerNoteTests(CalculatorTestCase):
     def test_a_body_without_note_keeps_the_stored_one(self):
         """A cached pre-notes bundle must not wipe notes when it saves."""
         planned = UserPlannedBanner.objects.create(
-            user=self.user, plan=plans.get_active_plan(self.user),
+            plan=plans.get_active_plan(self.user),
             banner_uma=self.banner, number_of_pulls=100, note='keep me',
         )
         res = self._patch({
@@ -885,7 +885,7 @@ class PlannedBannerNoteTests(CalculatorTestCase):
 
     def test_a_note_can_be_cleared(self):
         planned = UserPlannedBanner.objects.create(
-            user=self.user, plan=plans.get_active_plan(self.user),
+            plan=plans.get_active_plan(self.user),
             banner_uma=self.banner, number_of_pulls=100, note='old',
         )
         res = self._patch({
@@ -902,7 +902,7 @@ class PlannedBannerNoteTests(CalculatorTestCase):
             'note': 'x' * (NOTE_MAX_LENGTH + 1),
         })
         self.assertEqual(res.status_code, 400)
-        self.assertFalse(UserPlannedBanner.objects.filter(user=self.user).exists())
+        self.assertFalse(UserPlannedBanner.objects.filter(plan__user=self.user).exists())
 
         res = self._patch({
             'banner_uma': self.banner.id, 'number_of_pulls': 100,
@@ -929,7 +929,7 @@ class PlannedBannerOddsCardTests(CalculatorTestCase):
     def test_default_to_null_and_round_trip(self):
         res = self._patch({'banner_uma': self.banner.id, 'number_of_pulls': 400})
         self.assertEqual(res.status_code, 200)
-        planned = UserPlannedBanner.objects.get(user=self.user)
+        planned = UserPlannedBanner.objects.get(plan__user=self.user)
         self.assertIsNone(planned.primary_card)
         self.assertIsNone(planned.second_card)
 
@@ -945,7 +945,7 @@ class PlannedBannerOddsCardTests(CalculatorTestCase):
     def test_a_body_without_them_keeps_the_stored_ones(self):
         """A cached bundle from before two-card odds must not switch them off."""
         planned = UserPlannedBanner.objects.create(
-            user=self.user, plan=plans.get_active_plan(self.user),
+            plan=plans.get_active_plan(self.user),
             banner_uma=self.banner, number_of_pulls=100, primary_card=7, second_card=9,
         )
         res = self._patch({
@@ -957,7 +957,7 @@ class PlannedBannerOddsCardTests(CalculatorTestCase):
 
     def test_turning_the_second_card_off_is_a_null(self):
         planned = UserPlannedBanner.objects.create(
-            user=self.user, plan=plans.get_active_plan(self.user),
+            plan=plans.get_active_plan(self.user),
             banner_uma=self.banner, number_of_pulls=100, second_card=9,
         )
         res = self._patch({
@@ -982,7 +982,7 @@ class PlannedBannerOddsCardTests(CalculatorTestCase):
     def test_primary_target_defaults_to_null_and_round_trips(self):
         res = self._patch({'banner_uma': self.banner.id, 'number_of_pulls': 400})
         self.assertEqual(res.status_code, 200)
-        planned = UserPlannedBanner.objects.get(user=self.user)
+        planned = UserPlannedBanner.objects.get(plan__user=self.user)
         self.assertIsNone(planned.primary_target)
 
         res = self._patch({
@@ -995,7 +995,7 @@ class PlannedBannerOddsCardTests(CalculatorTestCase):
 
     def test_primary_target_null_restores_the_default(self):
         planned = UserPlannedBanner.objects.create(
-            user=self.user, plan=plans.get_active_plan(self.user),
+            plan=plans.get_active_plan(self.user),
             banner_uma=self.banner, number_of_pulls=100, primary_target=5,
         )
         res = self._patch({
@@ -1013,7 +1013,7 @@ class PlannedBannerOddsCardTests(CalculatorTestCase):
                 'banner_uma': self.banner.id, 'number_of_pulls': 100, 'primary_target': bad,
             })
             self.assertEqual(res.status_code, 400, bad)
-        self.assertFalse(UserPlannedBanner.objects.filter(user=self.user).exists())
+        self.assertFalse(UserPlannedBanner.objects.filter(plan__user=self.user).exists())
 
 
 class PlannedBannerRowOptionsTests(CalculatorTestCase):
@@ -1051,7 +1051,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
             'free_pulls_left': 0, 'daily_pulls_to_use': 0, 'count_to': 'free_pulls',
         })
         self.assertEqual(res.status_code, 200)
-        planned = UserPlannedBanner.objects.get(user=self.user)
+        planned = UserPlannedBanner.objects.get(plan__user=self.user)
         # 0 is a real answer ("no tickets here"), distinct from NULL (automatic).
         self.assertEqual(planned.tickets_to_use, 0)
         self.assertEqual(planned.paid_carat_use, 'none')
@@ -1072,7 +1072,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
     def test_count_to_alone_is_a_change_and_null_clears_it(self):
         """The skip for unchanged rows must see this field too."""
         self._patch({'banner_uma': self.banner.id, 'number_of_pulls': 50})
-        planned = UserPlannedBanner.objects.get(user=self.user)
+        planned = UserPlannedBanner.objects.get(plan__user=self.user)
         for value in ('start', 'free_pulls', None):
             with self.subTest(value=value):
                 res = self._patch({
@@ -1086,7 +1086,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
     def test_a_body_without_them_keeps_what_is_stored(self):
         """A cached bundle from before the options must not wipe them."""
         planned = UserPlannedBanner.objects.create(
-            user=self.user, plan=plans.get_active_plan(self.user),
+            plan=plans.get_active_plan(self.user),
             banner_uma=self.banner, number_of_pulls=50,
             tickets_to_use=4, paid_carat_use='all', pulls_already_made=10,
             excluded_from_projection=True, free_pulls_left=50, daily_pulls_to_use=18,
@@ -1122,7 +1122,7 @@ class PlannedBannerRowOptionsTests(CalculatorTestCase):
                 res = self._patch(
                     {'banner_uma': self.banner.id, 'number_of_pulls': 50, **extra})
                 self.assertEqual(res.status_code, 400)
-        self.assertFalse(UserPlannedBanner.objects.filter(user=self.user).exists())
+        self.assertFalse(UserPlannedBanner.objects.filter(plan__user=self.user).exists())
 
 
 class UnchangedRowsTests(CalculatorTestCase):
@@ -1142,7 +1142,7 @@ class UnchangedRowsTests(CalculatorTestCase):
     def _add_rows(self, count, plan=None):
         return [
             UserPlannedBanner.objects.create(
-                user=self.user, plan=plan or self.plan,
+                plan=plan or self.plan,
                 banner_uma=self.banner, number_of_pulls=10 + i,
             )
             for i in range(count)
@@ -1153,7 +1153,7 @@ class UnchangedRowsTests(CalculatorTestCase):
         """A row the way the client's toBannerPayload sends it: the GET's
         fields (read-only ones included), with ids for the three targets."""
         return {
-            'id': row.id, 'user': row.user_id, 'plan': row.plan_id,
+            'id': row.id, 'plan': row.plan_id,
             'banner_uma': row.banner_uma_id, 'banner_support': None,
             'banner_step_up': None, 'number_of_pulls': row.number_of_pulls,
             'reserved_copies': row.reserved_copies, 'note': row.note,

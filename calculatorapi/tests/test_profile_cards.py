@@ -123,7 +123,7 @@ class ProfileCardTests(CalculatorTestCase):  # pylint: disable=too-many-public-m
         self.author.save(update_fields=["show_shared_plans_on_card"])
         shared = Plan.objects.create(user=self.author, name="Secret plan name", is_shared=True)
         UserPlannedBanner.objects.create(
-            user=self.author, plan=shared, banner_uma=make_uma_banner(), number_of_pulls=200, reserved_copies=0,
+            plan=shared, banner_uma=make_uma_banner(), number_of_pulls=200, reserved_copies=0,
         )
         response = self.card()
         self.assertEqual(response.json()["plans"], [])

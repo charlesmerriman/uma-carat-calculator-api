@@ -89,7 +89,7 @@ class PlanGalleryFixture(RouteFixture):
         plan = plans.get_active_plan(user) if name == "Main" else Plan.objects.create(user=user, name=name)
         for index, banner in enumerate(banners if banners is not None else self.banners[:3]):
             UserPlannedBanner.objects.create(
-                plan=plan, user=user, banner_uma=banner, number_of_pulls=200, note=(notes or {}).get(index, "")
+                plan=plan, banner_uma=banner, number_of_pulls=200, note=(notes or {}).get(index, "")
             )
         return plan
 
@@ -278,7 +278,7 @@ class PublishTests(PlanGalleryFixture):
         self.assertEqual((again.pk, again.public_id), (post.pk, post.public_id))
         self.assertEqual(again.content_updated_at, first_edit)
         self.assertEqual(again.votes.count(), 1)
-        UserPlannedBanner.objects.create(plan=plan, user=user, banner_uma=self.banners[4], number_of_pulls=133)
+        UserPlannedBanner.objects.create(plan=plan, banner_uma=self.banners[4], number_of_pulls=133)
         changed = self.publish(user, plan)
         self.assertGreater(changed.content_updated_at, first_edit)
         self.assertEqual(GalleryPost.objects.filter(author=user).count(), 1)

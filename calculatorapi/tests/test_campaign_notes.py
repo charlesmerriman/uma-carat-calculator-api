@@ -224,7 +224,7 @@ class PrivacyTests(CampaignNoteCase):
         super().setUp()
         self._save([self._row(self.first, self.SECRET)])
         UserPlannedBanner.objects.create(
-            user=self.user, plan=self.plan, banner_uma=make_uma_banner(), number_of_pulls=10,
+            plan=self.plan, banner_uma=make_uma_banner(), number_of_pulls=10,
             note="row note",
         )
         product = AnniversaryEventProduct.objects.create(

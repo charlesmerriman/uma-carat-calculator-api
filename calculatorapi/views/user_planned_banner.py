@@ -79,7 +79,6 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
         model = UserPlannedBanner
         fields = (
             "id",
-            "user",
             "plan",
             "number_of_pulls",
             "reserved_copies",
@@ -104,11 +103,11 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
             "banner_support",
             "banner_step_up",
         )
-        # Neither is writable from a row body. Which plan a row lands in comes
+        # Not writable from a row body. Which plan a row lands in comes
         # from the PATCH's top-level plan_id, resolved through
         # plans.get_owned_plan() -- a writable `plan` here would let a row name
         # somebody else's plan and skip that check entirely.
-        read_only_fields = ("user", "plan")
+        read_only_fields = ("plan",)
 
     @cached_property
     def _nested_serializers(self):
