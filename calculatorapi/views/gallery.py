@@ -547,7 +547,7 @@ def gallery_post_detail(request, public_id):
     payload = post_payload(post, request.user)
     if post.is_guide:
         # The guide itself, in the reader's own shape, drawn for this reader
-        # (JP-only skills and skill text follow sees_skills_preview).
+        # (JP-only skills follow sees_jp_only_skills).
         payload["guide"] = guide_gallery.render_post(post, request)
     return Response(payload)
 

@@ -867,8 +867,9 @@ order everyone, runaway, front, pace, late, end; then stat rows and decks by the
 and skills are embedded small objects, since the client's banner data only knows cards that
 were on a banner. `skill_recommendations` and `skill_mentions` hold any skill with a name
 (`Skill.objects.shown()`), JP-only ones included, for a reader with early access
-(`pvp_guide_editing.sees_skills_preview`); anyone else gets only the skills on global
-(`Skill.objects.on_global()`), a Public guide included. `unique_of` names
+(`pvp_guide_editing.sees_jp_only_skills`); anyone else gets only the skills on global
+(`Skill.objects.on_global()`), a Public guide included. A skill that is sent carries the
+same fields for every reader: the site draws its whole card for everyone. `unique_of` names
 the outfit whose unique the skill is, or `null`; `is_inherited` is true on a unique's
 inherited copy (a white, game id 9 then five digits), which the site frames in the unique's
 purple; the other way round, each recommended uma's
@@ -960,7 +961,7 @@ as letters on the tile.
 `changelog` is what changed in the guide, one entry per sitting of edits, newest first, the
 last 40 (`pvp_guide_changelog.py`, `data-model.md` "The guide's changelog"). `lines` are plain
 sentences with `[[Skill]]` and `((Uma))` mentions, never empty; `changed_at` is the sitting's last
-save. A line about a skill only out in Japan is left out for a reader without the skills preview,
+save. A line about a skill only out in Japan is left out for a reader without early access,
 and an entry with no line left isn't sent. Entries made while the guide was Private or under
 construction are never here, for staff either. `[]` for a guide with none and for a player's
 community guide.

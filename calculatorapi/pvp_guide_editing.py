@@ -38,20 +38,21 @@ class GuideRefused(Exception):
     """A write the rules refuse. The message is shown to the editor as is."""
 
 
-def sees_skills_preview(user):
+def sees_jp_only_skills(user):
     """
-    Whether `user` sees the skills work ON A GUIDE: JP-only skills, and the
-    readable text and sources the guide's skill hover card draws.
+    Whether `user` is sent the skills only out in Japan ON A GUIDE: its
+    recommendations, its [[mentions]] and the changelog lines about them.
 
     The site's early-access rule, the one Rankings uses: any paid tier,
-    staff, or an account ticked "early access". Everyone else gets guides
-    exactly as before the work (global skills only).
+    staff, or an account ticked "early access". Everyone else gets the guide
+    with the skills on global alone (Skill.is_on_global).
 
-    GUIDES ONLY since 2026-11-18. The Encyclopedia (GET /skills, the uma,
-    card and skill pages) sat behind this too from 2026-11-12 and is now open
-    to everyone; asked whether the guides open with it, the owner said "Not
-    the guides" (notes/encyclopedia-open-plan.md). Opening them later is this
-    one function: return True.
+    THIS SAYS NOTHING ABOUT THE SKILL CARD. The facts it draws (type, cost,
+    when it fires, what it does, where to get it) go to every reader with
+    every skill they are sent. The website kept those to early access on a
+    guide until 2026-12-28, when the owner opened the whole card to everyone;
+    the JP-only skills were not part of that and stay as they were. GET
+    /skills and the Encyclopedia never ask this: they are public.
     """
     return benefits.early_access(user)
 
