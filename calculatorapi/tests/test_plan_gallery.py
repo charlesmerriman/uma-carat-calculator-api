@@ -54,7 +54,7 @@ NEVER_POSTED = {
     "uma_selector_ticket", "support_selector_ticket", "balances_at",
     "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
     "rainbow_cleat_books", "gold_cleat_books", "silver_cleat_books", "club_point_books",
-    "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_career", "reroll_pack",
+    "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_day", "reroll_pack",
 }
 ROW_FIELDS = set(SharedPlannedBannerSerializer.Meta.fields)
 

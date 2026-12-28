@@ -21,11 +21,13 @@ HOW ONE IS DATED, in this order:
      schedule offsets, exactly like an event with dates of its own.
 
 THE CHANGES THAT NEVER END are here too (`LASTING_CHANGES`): the game started
-allowing three rerolls instead of one, started selling the Reroll Pack, and
-gave the Daily Carat Pack a permanent step more on race carats. Each has a day
-in Japan and no campaign row. Global gets them on a day of its own, dated by
-rules 2 and 3, and they are served as periods whose `end` is null. One the
-calendar can't date is left out, which reads as "not yet".
+selling the Reroll Pack, and gave the Daily Carat Pack a permanent step more on
+race carats. Each has a day in Japan and no campaign row. Global gets them on a
+day of its own, dated by rules 2 and 3, and they are served as periods whose
+`end` is null. One the calendar can't date is left out, which reads as "not yet".
+(The game allows three rerolls a career from the Reroll Pack's day, not one.
+That isn't here: without the pack the other two cost carats and nobody buys
+them, and with it they are free.)
 
 A period moves nothing. It takes part in the offset pass as an event does, as
 a target only, so no banner's date depends on it.
@@ -55,21 +57,19 @@ REWARDS = "rewards"  # value: a percentage of the usual race carats, 200 or 300
 KINDS = {1: REWARDS, 4: TP}
 
 # The kinds of a change that never ends (LASTING_CHANGES).
-MAX_REROLLS = "max_rerolls"                # value: the most rerolls in one career
 REROLL_PACK = "reroll_pack"                # value: what a reroll costs its owner, 0
 DAILY_PACK_REWARDS = "daily_pack_rewards"  # value: percentage points on top of a race's usual or doubled carats
 
 # (kind, value, the moment it started in Japan). Those moments are history and
 # never change; nobody types a Global date.
 #
-# Both rerolls came with the 3.5th Anniversary, part 2 (the team, 2026-12-27):
+# The Reroll Pack came with the 3.5th Anniversary, part 2 (the team, 2026-12-27):
 # the day of the game's campaign 676, that part's celebration missions, which a
 # test holds this to. The pack's step is the first row of Japan's own
 # `subscription_effect` table, and the team's date for it is the same. (That
 # row ends in February 2026, the second another takes over with the same value.)
 _ANNIVERSARY_3_5_PART_2 = datetime(2024, 8, 24, 3, tzinfo=timezone.utc)
 LASTING_CHANGES = (
-    (MAX_REROLLS, 3, _ANNIVERSARY_3_5_PART_2),
     (REROLL_PACK, 0, _ANNIVERSARY_3_5_PART_2),
     (DAILY_PACK_REWARDS, 100, datetime(2024, 12, 19, 3, tzinfo=timezone.utc)),
 )

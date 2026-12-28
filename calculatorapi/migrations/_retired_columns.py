@@ -18,6 +18,29 @@ def _columns_in(schema_editor, table):
         return {column.name for column in connection.introspection.get_table_description(cursor, table)}
 
 
+def _add_missing(schema_editor, table, columns):
+    quote = schema_editor.quote_name
+    present = _columns_in(schema_editor, table)
+    for name, definition in columns.items():
+        if name not in present:
+            schema_editor.execute(f"ALTER TABLE {quote(table)} ADD COLUMN {quote(name)} {definition}")
+
+
+def put_back_columns(table, columns):
+    """The last operation of a migration that retires `columns` (step 1), for a
+    busy table: nothing going forward, and going back it adds the ones missing.
+
+    SQLite again: once the model has forgotten a column, the next field added to
+    that table loses it. Reversing the retiring migration then fails, because
+    Django expects the column it never dropped. The migration tests step back
+    past every newer migration, so they would all fail with it.
+    """
+    return migrations.RunPython(
+        migrations.RunPython.noop,
+        lambda _apps, schema_editor: _add_missing(schema_editor, table, columns),
+    )
+
+
 def drop_columns(table, columns):
     """An operation that drops `columns` from `table`.
 
@@ -45,10 +68,6 @@ def drop_columns(table, columns):
                 schema_editor.execute(f"ALTER TABLE {quote(table)} DROP COLUMN {quote(name)}")
 
     def backwards(_apps, schema_editor):
-        quote = schema_editor.quote_name
-        present = _columns_in(schema_editor, table)
-        for name, definition in columns.items():
-            if name not in present:
-                schema_editor.execute(f"ALTER TABLE {quote(table)} ADD COLUMN {quote(name)} {definition}")
+        _add_missing(schema_editor, table, columns)
 
     return migrations.RunPython(forwards, backwards)

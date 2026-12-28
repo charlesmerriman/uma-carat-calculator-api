@@ -46,7 +46,7 @@ class GameStatsSerializer(serializers.ModelSerializer):
             "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
             "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
             "include_purchases_in_projection", "webstore_bonus",
-            "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_career", "reroll_pack",
+            "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_day", "reroll_pack",
             "sr_shards", "sr_crystals", "ssr_shards", "ssr_crystals",
             "hint_books", "hint_textbooks", "rare_hint_books", "rare_hint_textbooks", "monthly_shop_books",
             "rainbow_cleat_books", "gold_cleat_books", "silver_cleat_books", "club_point_books",

@@ -1890,7 +1890,7 @@ CALCULATOR_STATS_FIELDS = (
     "spend_tickets_on_banners", "discounted_paid_pulls", "full_price_paid_pulls",
     "daily_pulls_other_uma_banners", "daily_pulls_other_support_banners",
     "include_purchases_in_projection", "webstore_bonus",
-    "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_career", "reroll_pack",
+    "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_day", "reroll_pack",
     "balances_at",
     "current_carat", "current_paid_carat",
     "uma_ticket", "support_ticket",
@@ -2309,14 +2309,12 @@ class CalculationConstantsAdmin(ModelAdmin):
             "description": (
                 "The carats a player's daily careers spend on TP refills and win in races. The "
                 "half-TP and double-reward periods are not typed anywhere: they come from the "
-                "game's own files. Nor are the days the game starts allowing 3 rerolls, sells the "
-                "Reroll Pack and gives the Daily Carat Pack its extra step of race carats."
+                "game's own files. Nor are the days the game starts selling the Reroll Pack and gives "
+                "the Daily Carat Pack its extra step of race carats."
             ),
             "fields": (
                 "career_tp",
                 "reroll_tp",
-                "extra_reroll_carats",
-                "career_max_rerolls",
                 "tp_per_refill",
                 "refill_carats",
                 "career_free_tp_per_day",
