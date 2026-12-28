@@ -66,9 +66,11 @@ def replace_campaign_notes(rows, *, scope):
     serializer = UserCampaignNoteSerializer(data=rows, many=True)
     if not serializer.is_valid():
         errors = serializer.errors
-        # One dict per row; answer with the first bad row's, the shape the
-        # other collections' errors have.
-        return _refused(errors if isinstance(errors, dict) else next(filter(None, errors)))
+        # Bad rows are keyed by their index; answer with the first one's, the
+        # shape the other collections' errors have. A body that isn't a list has
+        # `non_field_errors` instead, and goes out as it is.
+        first = next(iter(errors))
+        return _refused(errors[first] if isinstance(first, int) else errors)
 
     wanted = {}
     for row in serializer.validated_data:
