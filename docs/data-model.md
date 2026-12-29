@@ -945,8 +945,7 @@ Migration `0235`. One row is an uma a player marked on the Legend Races page: `u
   name her by the same `Uma` row. An editor can also move her between batches that have no date yet.
 - **The account's**, like the step-up picks: no plan, copy, share link or post carries them.
 - **An id with no uma is dropped by a save, not refused** (`views/user_legend_race_mark.py`): the same body holds the
-  player's stats and banners. `merge_duplicate_umas` moves a mark with its uma; it finds the row through
-  `related_name`, so never make that `"+"`.
+  player's stats and banners. `merge_duplicate_umas` moves a mark with its uma.
 - In `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
 
 ### `UserPlannedBanner` — exactly-one check constraint
