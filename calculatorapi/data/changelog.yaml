@@ -38,9 +38,11 @@
   version: "v3.4"
   changes:
     - added: "Simulate your whole plan. One button runs every banner you planned, once, and tells you how lucky that run was. There's a picture to share, for better or worse."
+    - added: "Simulated pulls play out like the real thing now. Cards turn over, SSRs keep you waiting, and the one you came for gets her moment. In a hurry? Turn on Simple."
     - added: "Simulate works on step-ups and paid scouts too. Find it in the row's options."
     - added: "Mark umas on the Legend Races page. Tap one and she's listed at the top and flagged on the Timeline. Her name still opens her card."
     - added: "Paid Group Select and New Year scouts can be planned, with how many guaranteed cards they give."
+    - changed: "Paid banners have one button. Press New Paid Banner, choose uma or support, and narrow the list to step-ups or paid scouts if you like."
     - changed: "Hint books list the rare ones first, in the forecast and in the estimator."
     - changed: "In the forecast, SSR crystals are a purple line and SR crystals a gold one."
     - changed: "Selectors says when a pack's carats have already come out and no longer count."
