@@ -134,16 +134,31 @@ def get_post(public_id, viewer=None):
 
 
 def app_path(post):
-    """The site path that opens `post` in the app: the Pull Plan Library for a
-    plan, the event's Community guides for a guide, the event's Gallery for a
-    team. Where /post/<id> sends a person, and where the bell's rows link."""
+    """The site path that opens `post` in the app: a plan's own page, the
+    event's Community guides for a guide, the event's Gallery for a team.
+    Where /post/<id> sends a person."""
     if post.is_plan:
-        return f"/app/plans?{urlencode({'post': post.public_id})}"
+        return f"/app/plans/{post.public_id}"
     if post.is_guide:
         params = {"event": f"{post.event_kind}-{post.event.pk}", "guides": "community", "guide": post.public_id}
         return f"/app/pvp?{urlencode(params)}"
     params = {"event": f"{post.event_kind}-{post.event.pk}", "view": "gallery", "post": post.public_id}
     return f"/app/pvp?{urlencode(params)}"
+
+
+def app_path_for_any_build(post):
+    """`app_path` as every version of the website can open it.
+
+    A plan has had a page of its own only since 2026-12-29. A website from
+    before that answers "Page not found" there, and one can still be running:
+    the two repos don't go live in the same second, and a tab opened before a
+    release keeps the old site until it reloads. The address the plan had then
+    works in both, because the site moves it on to the plan's page. It is what
+    the bell's rows link, and what /post/<id> falls back to. Every one of these
+    carries a query string, which the bell adds a comment to."""
+    if post.is_plan:
+        return f"/app/plans?{urlencode({'post': post.public_id})}"
+    return app_path(post)
 
 
 def generate_unique_post_id():

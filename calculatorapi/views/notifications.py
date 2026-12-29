@@ -116,9 +116,10 @@ def _link(comment):
     comment above it. The id is one the thread's own route already sends, and
     the page ignores one it can't find, so an older page still opens the post.
     Only the bell adds it: the share redirect, the moderation cards and the bot
-    read the same two paths and mean the whole thread. Both always carry a
-    query string, hence the "&"."""
-    path = gallery.app_path(comment.post) if comment.post_id is not None else comment.link_path()
+    mean the whole thread. Both paths always carry a query string, hence the
+    "&"; a plan's is the address any version of the website opens, since a
+    tab from before a release still reads this list."""
+    path = gallery.app_path_for_any_build(comment.post) if comment.post_id is not None else comment.link_path()
     return f"{path}&comment={comment.pk}"
 
 
