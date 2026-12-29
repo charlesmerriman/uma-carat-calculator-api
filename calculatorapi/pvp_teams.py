@@ -113,6 +113,40 @@ def _check_notes(user, notes, held):
         raise TeamRefused(f"Keep notes to {limit:,} characters.")
 
 
+def lock_account(user_id):
+    """Hold the player's account row until the transaction ends, so their team
+    and ticket writes run one after the other.
+
+    A save here deletes every member (or runner) and creates them again. Two at
+    once (a browser sent the same team save twice, 2026-12-29) each delete what
+    they can see and then both create spot 1, which the unique constraint
+    refuses: a 500. The ACCOUNT row and not the team's or the ticket's, because
+    each writes the other's rows too (sync_followers; pvp_runs._follow_or_unlink):
+    with one lock of its own each, a team save and a ticket save could wait on
+    each other for ever. create_team takes the same row.
+
+    Must run inside transaction.atomic(), before the first read the write
+    depends on. SQLite has no row locks, but it serialises writes anyway.
+    """
+    CustomUser.objects.select_for_update().get(pk=user_id)
+
+
+def lock_team(team):
+    """lock_account for a write to `team`, which was read before the wait: its
+    notes are read again, so a save that leaves them out can't put old ones
+    back. Raises PvpTeam.DoesNotExist when the write it waited on deleted the
+    team; the view answers that as the 404 it would have been a moment later."""
+    lock_account(team.user_id)
+    team.refresh_from_db(fields=["notes"])
+
+
+def delete_team(team):
+    """Delete `team`, its members with it, once no other write is under way."""
+    with transaction.atomic():
+        lock_team(team)
+        team.delete()
+
+
 def replace_team(team, *, members, notes=None, note_pass=None):
     """Replace `team`'s members and cards, and its notes when given.
 
@@ -130,6 +164,7 @@ def replace_team(team, *, members, notes=None, note_pass=None):
     if notes is not None:
         _check_notes(team.user, notes, note_limits.held_lengths(team.user_id, team.notes, note_pass))
     with transaction.atomic():
+        lock_team(team)
         kept = _kept_parents(team, members)  # before the delete takes them
         team.members.all().delete()  # CASCADE takes the cards and the parents
         _write_members(team, members, kept)

@@ -8,12 +8,14 @@ requests sent one by one would leave, a refusal anywhere saves nothing, it has
 a cap, and it costs fewer queries than the requests it replaces.
 """
 
+from unittest import mock
+
 from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
-from calculatorapi import public_payload_cache, pvp_runs
+from calculatorapi import public_payload_cache, pvp_runs, pvp_teams
 from calculatorapi.models import PVP_RUN_DAYS, PVP_RUN_TICKETS, PvpRun, PvpTeam, PvpTeamMember, TrainedUma
 from calculatorapi.tests.base import PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import auth_client, make_user
@@ -403,3 +405,23 @@ class BulkQueryCountTests(BulkFixture):
         self.assertLess(thirty, singles)
         # And each ticket costs what one ticket costs, however long the list.
         self.assertLessEqual(per_ticket, one)
+
+
+class LockTests(BulkFixture):
+    """Every ticket write waits its turn on the account row, as a team's does
+    (pvp_teams.lock_account): a ticket save can write the team, and a team save
+    the tickets. SQLite can't race two requests, so this checks the lock is asked for."""
+
+    def test_every_ticket_write_takes_the_account_lock(self):
+        writes = {
+            "a ticket saved": lambda: self.client.put(
+                self.ticket_url(1, 1), {"runners": self.team_runners()}, format="json"
+            ),
+            "a ticket cleared": lambda: self.client.delete(self.ticket_url(1, 1)),
+            "many at once": lambda: self.bulk([self.entry(1, 1), self.entry(1, 2)]),
+        }
+        for name, write in writes.items():
+            with self.subTest(name):
+                with mock.patch.object(pvp_teams, "lock_account", wraps=pvp_teams.lock_account) as lock:
+                    self.assertLess(write().status_code, 300)
+                lock.assert_called_once_with(self.user.pk)

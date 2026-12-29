@@ -1,5 +1,7 @@
 """PvP teams: the model's constraints and the /pvp-teams routes."""
 
+from unittest import mock
+
 from django.db import IntegrityError, transaction
 from django.test import override_settings
 from rest_framework.test import APIClient
@@ -268,6 +270,43 @@ class DetailTests(PvpTeamFixture):
             f"/pvp-teams/{self.team_id}", {"members": [], "notes": []}, format="json"
         )
         self.assertEqual(response.json()["notes"], [])
+
+    def _after_the_wait(self, change):
+        """Run `change` where the lock would be granted: what another request
+        did while this one waited. SQLite can't race two requests itself."""
+        real = pvp_teams.lock_account
+
+        def lock(user_id):
+            real(user_id)
+            change()
+
+        return mock.patch.object(pvp_teams, "lock_account", side_effect=lock)
+
+    def test_every_write_takes_the_account_lock(self):
+        url = f"/pvp-teams/{self.team_id}"
+        writes = [
+            lambda: self.client.put(url, {"members": []}, format="json"),
+            lambda: self.client.patch(url, {"name": "Main"}, format="json"),
+            lambda: self.client.delete(url),
+        ]
+        for write in writes:
+            with mock.patch.object(pvp_teams, "lock_account", wraps=pvp_teams.lock_account) as lock:
+                self.assertLess(write().status_code, 300)
+            lock.assert_called_once_with(self.user.pk)
+
+    def test_a_team_deleted_during_the_wait_is_a_404(self):
+        url = f"/pvp-teams/{self.team_id}"
+        gone = PvpTeam.objects.filter(pk=self.team_id)
+        with self._after_the_wait(gone.delete):
+            response = self.client.put(url, {"members": self.members(self.oguri)}, format="json")
+        self.assertEqual(response.status_code, 404)
+
+    def test_notes_saved_during_the_wait_are_kept(self):
+        newer = [{"text": "newer", "color": "blue"}]
+        rows = PvpTeam.objects.filter(pk=self.team_id)
+        with self._after_the_wait(lambda: rows.update(notes=newer)):
+            response = self.client.put(f"/pvp-teams/{self.team_id}", {"members": []}, format="json")
+        self.assertEqual(response.json()["notes"], newer)
 
     def test_a_refused_put_changes_nothing(self):
         response = self.client.put(
