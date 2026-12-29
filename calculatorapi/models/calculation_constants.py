@@ -41,12 +41,14 @@ from django.utils.deconstruct import deconstructible
 
 @deconstructible
 class WholeNumbers:
-    """A JSON list of exactly `count` whole numbers, 0 or more. A class and not
+    """A JSON list of exactly `count` whole numbers, 0 or more, adding up to
+    `total` when there is one. A class and not
     a function because the count is part of the rule, and a migration has to be
     able to write it down (`deconstructible`, which also wants `__eq__`)."""
 
-    def __init__(self, count):
+    def __init__(self, count, total=None):
         self.count = count
+        self.total = total
 
     def __call__(self, value):
         if (
@@ -56,12 +58,18 @@ class WholeNumbers:
             or not all(isinstance(each, int) and not isinstance(each, bool) and each >= 0 for each in value)
         ):
             raise ValidationError(f"Enter a list of {self.count} whole numbers, 0 or more.")
+        if self.total is not None and sum(value) != self.total:
+            raise ValidationError(f"The {self.count} numbers have to add up to {self.total}.")
 
     def __eq__(self, other):
-        return isinstance(other, WholeNumbers) and self.count == other.count
+        return isinstance(other, WholeNumbers) and (self.count, self.total) == (other.count, other.total)
 
     def __hash__(self):
-        return hash((WholeNumbers, self.count))
+        return hash((WholeNumbers, self.count, self.total))
+
+
+# How often one roll gives 1, 2, 3, 4 and 5 stamps, in percent: 1.82 on average.
+STAMP_ODDS = [45, 35, 15, 3, 2]
 
 
 def _number_list(*numbers, help_text):
@@ -382,6 +390,22 @@ class CalculationConstants(models.Model):
     paid_scout_cost = models.IntegerField(
         default=1500, db_default=1500, validators=[MinValueValidator(0)],
         help_text="Paid carats for one guaranteed scout (a 10-pull with a guaranteed ★3 or SSR).",
+    )
+    stamp_pull_cost = models.IntegerField(
+        default=150, db_default=150, validators=[MinValueValidator(0)],
+        help_text=(
+            "Paid carats for one pull on a Stamp Banner. The same on a 5-pull (750) and on "
+            "the 10-pull a full sheet unlocks (1,500)."
+        ),
+    )
+    # Database default like the prices above; JSONField wants its SQL value spelled out.
+    stamp_odds = models.JSONField(
+        default=partial(list, STAMP_ODDS), db_default=models.Value(STAMP_ODDS, models.JSONField()),
+        validators=[WholeNumbers(5, total=100)],
+        help_text=(
+            "The chance of 1, 2, 3, 4 and 5 stamps from one 5-pull or guaranteed 10-pull on a "
+            "Stamp Banner, in percent. They add up to 100."
+        ),
     )
 
     # ── Rate-up rates ────────────────────────────────────────────────────────

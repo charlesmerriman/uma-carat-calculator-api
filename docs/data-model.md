@@ -222,7 +222,7 @@ erDiagram
         int id PK
         int banner_timeline_id FK
         int anniversary_event_id FK "null on a scout sold alone"
-        string kind "step_up | scout"
+        string kind "step_up | scout | stamp"
         string name
         string card_type "uma | support"
         int banner_count
@@ -950,7 +950,7 @@ has to be expressible in SQL and enumerating the legal combinations is what Djan
 This is the discriminated union that the frontend mirrors — narrowed with
 `plannedBannerTarget()`, never by checking which FK happens to be set.
 
-### `BannerStepUp` — the paid banners: Select Step-Ups and guaranteed scouts
+### `BannerStepUp` — the paid banners: Select Step-Ups, guaranteed scouts and Stamp Banners
 
 `kind` says which. A **scout** is one 10-pull with a guaranteed ★3 or SSR for a flat
 `CalculationConstants.paid_scout_cost`, each sold once: one row per batch and pool, with
@@ -960,7 +960,13 @@ no odds, no picks (`UserStepUpSelection` refuses it), and no campaign when it is
 `max_steps` is `banner_count` there. `step_up_needs_a_campaign` keeps `anniversary_event`
 required on a step-up, where it supplies the picks' cutoff.
 
-`is_shown` off takes a banner of either kind out of everything a player can choose from
+A **Stamp Banner** sells pulls at `CalculationConstants.stamp_pull_cost`, and stamps that unlock
+three guaranteed SSRs (`stamp_odds`; `docs/income-calculation.md`). One row is one banner, so
+`clean()` holds `banner_count` at 1, and `max_steps` is 170, the most pulls it can take. It has no
+picks here either: the game's three rate-up cards aren't stored. A plan on it counts real pulls,
+so `unit` is `pulls` and its rows join a plan's pull total, unlike steps and scouts.
+
+`is_shown` off takes a banner of any kind out of everything a player can choose from
 (`banner_step_up_data`, the Timeline, Rankings). Planned rows keep working: a signed-in row
 nests its own banner, and ids are looked up in `banner_step_up_hidden_data`. PATCH accepts a
 hidden banner for the same reason. The rest of this section is a step-up.

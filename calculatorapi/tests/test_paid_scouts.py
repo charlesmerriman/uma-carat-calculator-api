@@ -195,7 +195,7 @@ class PaidScoutTotalsTests(CalculatorTestCase):
             for row in self.rows
         ]
         known = plan_gallery.known_banners([{"rows": rows}])
-        self.assertEqual(known["scouts"], {self.scout.id})
+        self.assertEqual(known["paid_units"], {self.rows[1].banner_step_up_id: "steps", self.scout.id: "scouts"})
         self.assertEqual(plan_gallery.summary(rows, known), (3, 30, 5, 3))
 
     def test_the_words(self):

@@ -34,13 +34,16 @@ from calculatorapi.predictions import anniversary_event_effective_dates, build_e
 #   * a support banner clusters at 200, 400 and 600 (one, two and three
 #     sparks), the same way;
 #   * a step-up's planned figure is ladder STEPS (rules file step-up.md), and
-#     a round is five steps, so people plan 5, 10 or 15.
+#     a round is five steps, so people plan 5, 10 or 15;
+#   * a Stamp Banner's is pulls, and its edges are what they buy: 50 can finish
+#     it, 105 is the average, 130 finishes it 99.66% of the time, 170 always.
 # A bucket one wide is labelled with its number alone on the client
 # (utils/pullPlanRankings.ts spreadLabel), so "200" reads as exactly 200.
 UMA_EDGES = (0, 100, 133, 134, 200, 201)
 SUPPORT_EDGES = (0, 200, 201, 400, 401, 600)
 STEP_EDGES = (0, 5, 6, 10, 11, 15)
-EDGES = {"uma": UMA_EDGES, "support": SUPPORT_EDGES, "step_up": STEP_EDGES}
+STAMP_EDGES = (0, 50, 105, 130, 131, 170)
+EDGES = {"uma": UMA_EDGES, "support": SUPPORT_EDGES, "step_up": STEP_EDGES, "stamp": STAMP_EDGES}
 # Banners listed under "also planning".
 ALSO_PLANNING = 3
 
@@ -70,8 +73,11 @@ class PlanFigures:
     (`live_keys`): an ended banner is nothing to plan beside.
     """
 
-    def __init__(self, live_keys):
+    def __init__(self, live_keys, stamps=frozenset()):
+        """`stamps`: the keys that are Stamp Banners. They are ("step_up", id) like
+        every paid banner, but counted in pulls."""
         self.live_keys = live_keys
+        self.kinds = dict.fromkeys(stamps, "stamp")
         self.spreads = {}
         self.together = defaultdict(Counter)
 
@@ -81,12 +87,12 @@ class PlanFigures:
         # this person as not sane.
         totals, sane = defaultdict(int), {}
         for key, pulls in rows:
-            cap = SANE_MAX_STEPS if key[0] == "step_up" else SANE_MAX_PULLS
+            cap = SANE_MAX_STEPS if self.kinds.get(key, key[0]) == "step_up" else SANE_MAX_PULLS
             totals[key] += pulls
             sane[key] = sane.get(key, True) and pulls <= cap
         live = [key for key in totals if key in self.live_keys]
         for key, total in totals.items():
-            edges = EDGES[key[0]]
+            edges = EDGES[self.kinds.get(key, key[0])]
             spread = self.spreads.setdefault(key, {"edges": list(edges), "planners": [0] * len(edges)})
             if sane[key]:
                 spread["planners"][_bucket(total, edges)] += 1

@@ -39,6 +39,7 @@ from calculatorapi.models import (
     DailyLegendRaceRelease, DailyLegendRaceUma,
     UmasOnUmaBanner, SupportsOnSupportBanner,
 )
+from calculatorapi.models.banner_step_up import KIND_SCOUT, KIND_STAMP, KIND_STEP_UP
 from calculatorapi.views.rank_viewsets import (
     ClubRankSerializer,
     TeamTrialsRankSerializer,
@@ -90,7 +91,7 @@ def _planned_banner_kind_rank(planned_banner):
     time the user reloads.
 
     The order is Uma -> Support -> Step-Up Uma -> Step-Up Support -> Scout Uma
-    -> Scout Support. The step-up split reads `BannerStepUp.card_type` and
+    -> Scout Support -> Stamp Uma -> Stamp Support. The step-up split reads `BannerStepUp.card_type` and
     `kind`, which is why this cannot be expressed
     as `Meta.ordering` or an `order_by`: the discriminator lives one FK away on
     whichever of the three targets is set, and the primary key is a resolved
@@ -104,11 +105,11 @@ def _planned_banner_kind_rank(planned_banner):
     if planned_banner.banner_support_id is not None:
         return 1
     if planned_banner.banner_step_up_id is not None:
-        first = 4 if planned_banner.banner_step_up.is_scout else 2
+        first = {KIND_STEP_UP: 2, KIND_SCOUT: 4, KIND_STAMP: 6}[planned_banner.banner_step_up.kind]
         return first if planned_banner.banner_step_up.card_type == "uma" else first + 1
     # Unreachable while exactly_one_banner_target holds, but a row with no
     # target sorts last rather than raising.
-    return 6
+    return 8
 
 
 def _stored_selection_pairs(user):

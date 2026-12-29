@@ -764,11 +764,12 @@ class HintBookStockAdmin(ModelAdmin):
 
 @admin.register(BannerStepUp)
 class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
-    """A banner that takes paid carats only: a Select Step-Up or a guaranteed scout.
+    """A banner that takes paid carats only: a Select Step-Up, a guaranteed scout
+    or a Stamp Banner.
 
     Unlike its uma/support peers there is no card inline. On a step-up the
     player picks their own 10 cards from the back catalogue, bounded by the
-    campaign's JP cutoff, and on a scout they pick nothing.
+    campaign's JP cutoff, and on the others the site has nothing to pick.
     """
 
     list_display = ("name", "kind", "is_shown", "anniversary_event", "card_type", "banner_count",
@@ -788,8 +789,9 @@ class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
                 "Card type picks which pool this draws from. Banner count is how "
                 "many of this type are sold: a step-up can be climbed that many "
                 "times, five steps each, and a scout batch is one row with a "
-                "count of all its scouts. The step costs and the price of a scout "
-                "are shared and live in Calculation constants, not here."
+                "count of all its scouts. A Stamp Banner is one row with a count of "
+                "1. The prices and the stamp odds are shared and live in "
+                "Calculation constants, not here."
             ),
             "fields": ("card_type", "banner_count", "groups"),
         }),
@@ -797,9 +799,9 @@ class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         ("Notes", {"fields": ("admin_comments",)}),
     )
 
-    @admin.display(description="Max steps")
+    @admin.display(description="Most it sells")
     def max_steps(self, obj):
-        return obj.max_steps
+        return f"{obj.max_steps} {obj.unit}"
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         """Offer only the selected campaign's own parts for banner_timeline.
@@ -807,7 +809,7 @@ class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
         The model's clean() is the real guard; this keeps an editor from having
         to hunt through ~200 timelines to find one of the three that are valid.
         Falls back to the full list while adding, when there is no campaign to
-        filter by yet, and on a scout sold without one.
+        filter by yet, and on a scout or Stamp Banner sold without one.
         """
         if db_field.name == "banner_timeline":
             step_up_id = request.resolver_match.kwargs.get("object_id")
@@ -2384,7 +2386,8 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "rate is DERIVED from the pool size (~3% total rate across 10 "
                 "selected cards), so it is not an independent dial. The maximum "
                 "number of rounds is not used by the site today. A guaranteed "
-                "scout costs the same every time."
+                "scout costs the same every time, and a Stamp Banner the same "
+                "a pull. The stamp odds are the chances of 1 to 5 stamps, in percent."
             ),
             "fields": (
                 "step_up_cost_step_1",
@@ -2396,6 +2399,8 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "step_up_target_rate",
                 "step_up_max_rounds",
                 "paid_scout_cost",
+                "stamp_pull_cost",
+                "stamp_odds",
             ),
         }),
         ("Rate-up rates", {

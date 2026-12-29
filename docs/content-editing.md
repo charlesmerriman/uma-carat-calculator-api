@@ -487,7 +487,10 @@ competitions**, **Paid banners** under **Banners**.
   one per card type for the whole batch: ten distance scouts are one banner with a **banner
   count** of 10 and their names in **Groups**, separated by commas. The campaign is optional.
   Without one, any banner timeline can date it.
-- Untick **Shown on the site** to hide a paid banner of either kind. People who already planned it
+- **Paid banners**, kind **Stamp Banner**: one per banner, with a **banner count** of 1. The
+  campaign is optional. Its price, its odds and the three guaranteed SSRs are the same for all of
+  them, so there is nothing else to fill in.
+- Untick **Shown on the site** to hide a paid banner of any kind. People who already planned it
   keep their row.
 - **Scenarios**: a name, an image and the banner it launched with, which gives it its date.
   A scenario never ends, so there is no end date.

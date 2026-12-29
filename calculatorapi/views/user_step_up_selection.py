@@ -84,11 +84,11 @@ class UserStepUpSelectionSerializer(serializers.ModelSerializer):
         if step_up is None:
             return attrs
 
-        # A scout has nothing to pick. Checked with the stored pairs in mind, as
+        # Only a step-up has the ten picks. Checked with the stored pairs in mind, as
         # the cutoff is: an editor who corrects a banner's kind must not 400
         # every save of the people who had picked cards on it.
-        if step_up.is_scout and not self._was_stored(step_up, uma, support):
-            raise serializers.ValidationError("A scout has no cards to pick.")
+        if not step_up.is_step_up and not self._was_stored(step_up, uma, support):
+            raise serializers.ValidationError("Only a step-up has cards to pick.")
 
         # The pool is fixed by the step-up's card_type, so a mismatch is a
         # client bug rather than data drift -- reject it outright.

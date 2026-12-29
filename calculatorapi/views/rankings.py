@@ -84,6 +84,7 @@ from calculatorapi.models import (
     PvpRunRace, PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember, PvpUmaRecommendation, Scenario, SupportCard,
     Uma, UserPlannedPurchase,
 )
+from calculatorapi.models.banner_step_up import KIND_STAMP
 from calculatorapi.predictions import build_effective_date_maps
 from calculatorapi.views.gallery import GalleryThrottle, use_scope
 from calculatorapi.views.team_trials import early_access_refusal as team_trials_refusal
@@ -343,7 +344,7 @@ def pull_plans_payload():
     its id, name and banner window (start, end, predicted, status), and
     `planners`, `total`, `average`, `median`. A step-up row's figures are
     STEPS, and a scout's are scouts (`unit`), never pulls (rules file step-up.md), so the client never
-    adds them to a pull figure. Staff are left out and only active plans
+    adds them to a pull figure. A Stamp Banner is a `step_up` row in pulls. Staff are left out and only active plans
     count (analytics.banners.active_rows); a row with an impossible pull
     count still counts as a planner but not in the figures (`SANE_MAX_*`).
 
@@ -361,7 +362,8 @@ def pull_plans_payload():
     # A banner an editor hid stays off the site, whoever planned it before:
     # here from "also planning", and below from the list itself.
     hidden = {("step_up", pk) for pk in BannerStepUp.objects.filter(is_shown=False).values_list("pk", flat=True)}
-    figures = PlanFigures(live_banner_keys(timeline_dates, timelines) - hidden)
+    stamps = {("step_up", pk) for pk in BannerStepUp.objects.filter(kind=KIND_STAMP).values_list("pk", flat=True)}
+    figures = PlanFigures(live_banner_keys(timeline_dates, timelines) - hidden, stamps)
     planners = fold(popularity, demand, figures)
 
     def window(row):
@@ -377,7 +379,7 @@ def pull_plans_payload():
         for row in banner_popularity(fk_name, timeline_dates, popularity)
     ] + [
         {
-            "type": "step_up", "unit": "scouts" if row["is_scout"] else "steps",
+            "type": "step_up", "unit": row["unit"],
             "id": row["id"], "name": row["name"], **window(row),
             "planners": row["planners"], "total": row["total_steps"],
             "average": row["avg_steps"], "median": row["median_steps"],

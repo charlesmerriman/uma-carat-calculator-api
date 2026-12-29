@@ -193,7 +193,5 @@ class UserPlannedBanner(models.Model):
         banner_name = banner.name if banner else "(no banner)"
         # "pulls" is the wrong noun on a step-up row, where the same column
         # counts steps.
-        unit = "pulls"
-        if self.banner_step_up_id:
-            unit = "scouts" if self.banner_step_up.is_scout else "steps"
+        unit = self.banner_step_up.unit if self.banner_step_up_id else "pulls"
         return f"{self.plan.user.username} - {banner_name} ({self.number_of_pulls} {unit})"

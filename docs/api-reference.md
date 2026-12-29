@@ -788,7 +788,8 @@ choices, with `note` only under `share_notes`, and never `pulls_already_made` or
 resolves names and art from the `/calculator-data` catalogue it already holds. Nothing else
 leaves the account here: no stats, no plan id, no plan name, nothing about the owner. `share_stats` / `share_notes` say what a copy would bring besides the rows.
 `pull_count` sums the ordinary rows' pulls, `step_count` the step-up rows' steps and
-`scout_count` the scout rows' scouts (that column counts what the banner sells); none is ever
+`scout_count` the scout rows' scouts (that column counts what the banner sells, and on a Stamp
+Banner that is pulls, which are in `pull_count`); none is ever
 converted into another. All leave out
 rows with `excluded_from_projection` on; `row_count` counts every row.
 
@@ -1886,7 +1887,7 @@ the largest share under the filters), and `demand` whole.
 ```
 
 `type` is `uma`, `support` or `step_up`; a step-up's figures are **steps** and a guaranteed
-scout's are **scouts** (`unit`), never pulls. A paid banner an editor hid is not sent. A banner's `share` is of everyone with any banner in their active plan, each once
+scout's are **scouts** (`unit`), never pulls. A Stamp Banner is a `step_up` too, in `pulls`. A paid banner an editor hid is not sent. A banner's `share` is of everyone with any banner in their active plan, each once
 (that total is never sent, nor a banner's total pulls: over its median it would give its
 planners away). Staff are left out and only active plans count; an implausible pull count
 still counts its planner but not the figures. Pulls count the ones already made
@@ -3480,7 +3481,7 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
 ```json
 {
   "id": 1,
-  "kind": "step_up | scout",
+  "kind": "step_up | scout | stamp",
   "banner_timeline": { ... },
   "anniversary_event": "12 | null",
   "name": "5th Anniversary ★3 Select Step-Up",
@@ -3498,21 +3499,22 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
 `banner_timeline` is nested exactly as it is on `BannerUma` / `BannerSupport`, which is
 what lets the client resolve all three kinds of planner row through one code path.
 
-`kind` is what the banner sells: a five-step ladder with ten picks, or guaranteed scouts at
-one flat price each (`calculation_constants.paid_scout_cost`). `groups` is a scout batch's
+`kind` is what the banner sells: a five-step ladder with ten picks, guaranteed scouts at
+one flat price each (`calculation_constants.paid_scout_cost`), or pulls that collect stamps
+(`stamp_pull_cost` each, with the chances of 1 to 5 stamps in `stamp_odds`, in percent). `groups` is a scout batch's
 own words for what each one gives cards from; it is empty on a step-up.
 
 Two fields are derived server-side rather than left to the client:
 
-* `max_steps` — `banner_count * 5`, or `banner_count` on a scout. A step-up runs five steps
+* `max_steps` — `banner_count * 5`, `banner_count` on a scout, or 170 pulls on a Stamp Banner. A step-up runs five steps
   per banner, and sending the product keeps the count and the rule that interprets it together.
 * `jp_cutoff_date` — the **campaign's** cutoff, folded in the same way
   `AnniversaryEventProduct` folds it. A step-up's candidates are back-catalogue cards
   released on JP on or before this date. `null` means unrestricted. Read it from here
   rather than joining `anniversary_event_data`.
 
-`anniversary_event` and `jp_cutoff_date` are both `null`, never missing, on a scout sold
-with no campaign.
+`anniversary_event` and `jp_cutoff_date` are both `null`, never missing, on a scout or
+Stamp Banner sold with no campaign.
 
 `anniversary_event` is the campaign's **FK id only** — the campaign itself arrives in
 full under `anniversary_event_data`, and nesting it here would repeat the whole product
@@ -3941,7 +3943,7 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
 which picks its look on the Timeline. It is not the uma / support "banner type". Values and
 rule: `data-model.md`, "`BannerTimeline.banner_category`".
 
-**`banner_step_ups`.** Paid banners (step-ups and scouts, told apart by `kind`) running in this window, as a summary — the full
+**`banner_step_ups`.** Paid banners (step-ups, scouts and Stamp Banners, told apart by `kind`) running in this window, as a summary — the full
 records are sent under `banner_step_up_data`. Reusing `BannerStepUpSerializer` here would
 nest `banner_timeline`, which is the very row this hangs off, sending each timeline back
 inside itself.
