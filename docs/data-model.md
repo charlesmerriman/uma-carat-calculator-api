@@ -411,10 +411,24 @@ live before a release must work on the database after it**, and a column leaves 
 | Release | Code | Database |
 |---|---|---|
 | Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`, `0228`) |
-| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`, `0227`) |
+| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`, `0227`, `0237`) |
 
 A check constraint that names the column goes in the first step (`0204`), or is rewritten without
 it (`0228`): on Postgres, dropping a column drops every constraint that names it, silently.
+
+**An ALTER needs the table to itself, and one that waits its turn stops the site.** Every request that
+arrives while it waits for a slow read waits behind it. So `drop_columns()` asks for the table for
+200 ms, lets go and asks again (`with_table_to_itself`, `0229`'s way for one table). Measured on
+Postgres 16 with 520,000 planned rows, the version before saving throughout, and one read of the table
+that takes 2.5 s:
+
+| | A plain `DROP COLUMN` | `drop_columns()` (`0237`) |
+|---|---|---|
+| Longest request while it waited | 2.2 s | 0.3 s, as with no migration at all |
+| The migration, both columns | 2.2 s | 2.2 s |
+
+A read that lasts longer than about 20 seconds fails the deploy with nothing changed, and the next
+deploy tries again.
 
 A column the live version uses to **find** rows takes one release more, before both: the code
 that finds them another way, still writing the old column.
@@ -806,21 +820,20 @@ file and passes, which is why neither the suite nor `makemigrations --check` can
 
 #### Three releases: `UserPlannedBanner.user`
 
-A row belongs to its plan, and the plan to a person. `user` on the row is what is left from
-before plans. Dropping it takes one release more than "Removing a column takes two releases"
-above, because the version live before the first one uses it to **find** a row (`user` and `plan`
-together), not only to store it. If the code stopped writing it in one step and that release was
-rolled back, the older version would not find the rows saved meanwhile, and would refuse the
-whole save.
+A row belongs to its plan, and the plan to a person. `user` on the row was what was left from
+before plans. Dropping it took one release more than "Removing a column takes two releases"
+above, because the version live before the first one used it to **find** a row (`user` and `plan`
+together), not only to store it. If the code had stopped writing it in one step and that release was
+rolled back, the older version would not have found the rows saved meanwhile, and would have refused
+the whole save.
 
 | Release | Schema | Code |
 |---|---|---|
 | 1 (`0209`, `0210`) | rows with no plan join one; `plan` NOT NULL | finds and reads rows by `plan` only, still writes `user` |
 | 2 (`0229`) | `user_id` may be empty, its foreign key and index go | `user` leaves the model |
-| 3 | `user_id` dropped | no change |
+| 3 (`0237`) | `user_id` dropped | no change |
 
-Release 2 is `0229`. Rows saved since then have an empty `user_id`; the version before still
-writes it, and fills an empty one when it saves the row. Nothing reads either.
+`0237`'s reverse puts the column back empty, and `0229`'s fills it in from each row's plan.
 
 **`0210` does not use Django's own `AlterField` on Postgres.** That one drops the foreign key and
 puts it back, which locks the plans' table after the rows', while a save locks them the other way
@@ -1954,8 +1967,8 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   scalar so it can sit in the check constraint), `plan_range` (the `Scenario` the plan runs
   up to, worked out at posting, SET_NULL) and `source_plan` (SET_NULL, never serialized;
   a plan may have several posts since `0145`, 2026-11-24). `plan_spending`, the F2P to Whale label
-  the amount replaced, left the model in `0228` and was never turned into an amount; its column stays,
-  with a database default of "", until the release after that one drops it. `caption` is a plan's title and `strategy`
+  the amount replaced, left the model in `0228` and the table in `0237`, and was never turned into an
+  amount. `caption` is a plan's title and `strategy`
   its "About this plan". **`visibility`** (`0159`, `GalleryPostVisibility`): `public`
   (listed, the default and the only level a team or guide post may have, by the
   `gallery_post_levels_are_plans` check), `link` (anyone with the address, listed nowhere) or

@@ -647,3 +647,49 @@ class RetirePlanSpendingTests(MigrationTestCase):
         self.assertIn("plan_spending", columns_of(self.TABLE))
         with self.assertRaisesMessage(IntegrityError, self.RULE), transaction.atomic():
             self._post(self.old, "team", kind="pvp_team", champions_meeting_id=self.event, plan_spending="f2p")
+
+
+class DropRetiredColumns3Tests(MigrationTestCase):
+    """0237: the columns 0228 and 0229 retired go, and the live version's rows stay.
+
+    SQLite, like every test. That it never holds up a save on Postgres was
+    measured by hand (docs/data-model.md, "Removing a column takes two releases").
+    """
+
+    migrate_from = "0236_stamp_banners"
+    migrate_to = "0237_drop_retired_columns_3"
+    RETIRED = {f"{APP}_gallerypost": "plan_spending", f"{APP}_userplannedbanner": "user_id"}
+
+    def _written_by(self, models, name):
+        """A plan row and a plan post, saved the way that version saves them."""
+        user = models.get_model(APP, "CustomUser").objects.create(username=name)
+        plan = models.get_model(APP, "Plan").objects.create(user=user, name="Main plan", is_active=True)
+        timeline = models.get_model(APP, "BannerTimeline").objects.create(name=name)
+        banner = models.get_model(APP, "BannerUma").objects.create(banner_timeline=timeline, name=name)
+        models.get_model(APP, "UserPlannedBanner").objects.create(plan=plan, banner_uma=banner, number_of_pulls=7)
+        models.get_model(APP, "GalleryPost").objects.create(public_id=name, author=user, kind="plan", caption=name)
+
+    def test_the_columns_go_and_the_version_before_still_writes(self):
+        for table, column in self.RETIRED.items():
+            self.assertIn(column, columns_of(table))
+        # The live version's models: they left both columns behind already.
+        live = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        self._written_by(live, "before")
+
+        self.migrate(self.migrate_to)
+
+        for table, column in self.RETIRED.items():
+            self.assertNotIn(column, columns_of(table))
+        self._written_by(live, "after")
+        rows = live.get_model(APP, "UserPlannedBanner").objects.filter(number_of_pulls=7)
+        self.assertEqual(sorted(row.plan.user.username for row in rows), ["after", "before"])
+        self.assertEqual(live.get_model(APP, "GalleryPost").objects.get(public_id="before").caption, "before")
+
+    def test_going_back_past_the_retiring_ones_finds_every_owner_again(self):
+        live = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        self._written_by(live, "kept")
+        self.migrate(self.migrate_to)
+        old = self.migrate("0228_retire_plan_spending")
+        row = old.get_model(APP, "UserPlannedBanner").objects.get()
+        self.assertEqual((row.user.username, row.user_id), ("kept", row.plan.user_id))
+        self.assertIn("plan_spending", columns_of(f"{APP}_gallerypost"))
