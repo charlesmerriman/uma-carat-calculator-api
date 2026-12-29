@@ -182,18 +182,16 @@ class OnTheWireTests(ResourcePostFixture):
         self.assertEqual(self.client_for(self.author).get(url).data["resources"], HELD)
         self.assertEqual(self.client_for(self.member()).get(url).status_code, 404)
 
-    def test_a_readers_saved_list_sends_whole_posts_until_they_may_not_open_one(self):
-        """The saved and upvoted lists send posts in full, balances included,
-        and only the ones the reader could open anyway."""
+    def test_a_readers_saved_list_says_nothing_of_them(self):
+        """The saved and upvoted lists send rows, never the balances, and only
+        of posts the reader could open anyway."""
         post = self.share()
         reader = self.client_for(self.member())
         reader.put(f"/gallery/posts/{post.public_id}/save")
         saved = reader.get("/gallery/saved")
-        self.assertEqual([row["resources"] for row in saved.data["results"]], [HELD])
-        # Taken off the post: gone from the list too.
-        self.publish(self.author, self.main)
-        self.assert_holds_nothing(reader.get("/gallery/saved"))
-        # Shown again, then made private: the post itself leaves the list.
+        self.assertEqual([row["plan"]["has_resources"] for row in saved.data["results"]], [True])
+        self.assert_holds_nothing(saved)
+        # Made private: the post itself leaves the list.
         self.share(visibility="private", confirm_public_identity=False)
         hidden = reader.get("/gallery/saved")
         self.assertEqual(hidden.data["results"], [])

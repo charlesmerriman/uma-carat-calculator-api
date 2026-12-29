@@ -12,6 +12,9 @@ out without a trace and comes back when it is readable again).
 
 from unittest import mock
 
+from django.conf import settings
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from calculatorapi import benefits, gallery
@@ -107,8 +110,11 @@ class SavedListTests(SaveFixture):
         )
         self.assertEqual([row["kind"] for row in data["results"]], ["pvp_guide", "plan", "pvp_team"])
         self.assertFalse(data["has_more"])
-        # In full, as "Your posts" is: the account page draws a team's umas.
-        self.assertIn("team", data["results"][2])
+        # What the account page draws, and none of a post's own contents.
+        self.assertEqual(data["results"][2]["event"]["label"], self.cm.name)
+        for row in data["results"]:
+            self.assertIn("copies", row["stats"])
+            self.assertFalse({"team", "rows", "income", "resources", "purchases", "strategy"} & set(row))
         limited = self.saved(limit=2)
         self.assertEqual(len(limited["results"]), 2)
         self.assertTrue(limited["has_more"])
@@ -134,7 +140,8 @@ class SavedListTests(SaveFixture):
         self.assertEqual(self.saved_ids(), [])
         data = self.saved()
         # Nothing says two posts are missing.
-        self.assertEqual(set(data), {"results", "has_more"})
+        self.assertEqual(set(data), {"results", "has_more", "next"})
+        self.assertIsNone(data["next"])
 
         GalleryPost.objects.filter(pk=team.pk).update(is_hidden=False, hidden_reason="")
         GalleryPost.objects.filter(pk=link.pk).update(visibility=GalleryPostVisibility.LINK)
@@ -169,7 +176,99 @@ class SavedListTests(SaveFixture):
         self.assertFalse(GallerySave.objects.exists())
 
 
+class SavedPagesTests(SaveFixture):
+
+    def setUp(self):
+        super().setUp()
+        author = self.person()
+        self.posts = [make_plan_post(author, caption=f"Plan {number}") for number in range(7)]
+        for post in self.posts:
+            self.save(post)
+        self.newest_first = [post.public_id for post in reversed(self.posts)]
+
+    def pages(self, between=lambda page: None, limit=3):
+        """Every page's ids, walked through `next` as the site does. `between`
+        gets each page before the next one is asked for."""
+        pages, params = [], {"limit": limit}
+        while True:
+            page = self.saved(**params)
+            pages.append([row["public_id"] for row in page["results"]])
+            self.assertEqual(page["has_more"], page["next"] is not None)
+            if not page["has_more"]:
+                return pages
+            between(page)
+            params["before"] = page["next"]
+
+    def test_the_pages_hold_every_save_once(self):
+        ids = self.newest_first
+        self.assertEqual(self.pages(), [ids[:3], ids[3:6], ids[6:]])
+        # A list that ends with a full page has no empty one after it.
+        self.client.delete(f"/gallery/posts/{ids[6]}/save")
+        self.assertEqual(self.pages(), [ids[:3], ids[3:6]])
+
+    def test_taking_posts_off_a_page_skips_none_of_the_next(self):
+        """The last one of the page included, which is the one `next` was read from."""
+        def clear(page):
+            for row in page["results"]:
+                self.client.delete(f"/gallery/posts/{row['public_id']}/save")
+        ids = self.newest_first
+        self.assertEqual(self.pages(clear), [ids[:3], ids[3:6], ids[6:]])
+        self.assertEqual(self.saved_ids(), [ids[6]])
+
+    def test_a_post_that_can_not_be_opened_leaves_no_gap(self):
+        hidden = [self.posts[index].pk for index in (6, 4, 0)]
+        GalleryPost.objects.filter(pk__in=hidden).update(visibility=GalleryPostVisibility.PRIVATE)
+        ids = [self.newest_first[index] for index in (1, 3, 4, 5)]
+        self.assertEqual(self.pages(limit=2), [ids[:2], ids[2:]])
+
+    def test_a_tab_from_before_the_pages_still_grows_its_list(self):
+        """It asks from the top with a longer limit, and never sends `before`."""
+        for limit, shown in ((3, 3), (6, 6), (9, 7)):
+            page = self.saved(limit=limit)
+            self.assertEqual([row["public_id"] for row in page["results"]], self.newest_first[:shown])
+            self.assertEqual(page["has_more"], limit < 7)
+
+    def test_a_page_is_never_longer_than_the_most(self):
+        with mock.patch("calculatorapi.views.gallery_lists.PAGE_LONGEST", 2):
+            page = self.saved(limit=500, before="2999-01-01T00:00:00+00:00")
+        self.assertEqual((len(page["results"]), page["has_more"]), (2, True))
+
+    def test_a_page_that_makes_no_sense_is_refused(self):
+        for before in ("", "3", "2026-13-01T00:00:00Z", "2026-01-01T00:00:00"):
+            with self.subTest(before=before):
+                self.assertEqual(self.client.get("/gallery/saved", {"before": before}).status_code, 400)
+
+    def test_a_page_costs_the_same_however_many_are_saved(self):
+        def queries():
+            with CaptureQueriesContext(connection) as captured:
+                self.saved(limit=2)
+            return len(captured)
+        queries()  # warms the caches a first request fills
+        before = queries()
+        author = self.person()
+        for _ in range(20):
+            self.save(make_plan_post(author))
+        self.assertEqual(queries(), before)
+
+    def test_a_whole_list_can_be_taken_back_at_once(self):
+        """Its own budget: saving stops at 120 an hour, and a list holds up to 500."""
+        rates = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+        most = {name: int(rates[name].removesuffix("/hour")) for name in ("gallery_save", "gallery_unsave")}
+        self.assertGreater(most["gallery_unsave"], benefits.highest_limit(benefits.SAVED_POSTS))
+        self.assertGreater(most["gallery_unsave"], most["gallery_save"])
+
+
 class UpvotedListTests(SaveFixture):
+
+    def test_the_pages(self):
+        posts = [make_plan_post(self.person()) for _ in range(3)]
+        for post in posts:
+            gallery.vote(self.saver, post, VoteValue.UP)
+        page = self.client.get("/gallery/upvoted", {"limit": 2}).data
+        self.assertEqual([row["public_id"] for row in page["results"]], [posts[2].public_id, posts[1].public_id])
+        rest = self.client.get("/gallery/upvoted", {"limit": 2, "before": page["next"]}).data
+        self.assertEqual([row["public_id"] for row in rest["results"]], [posts[0].public_id])
+        self.assertIsNone(rest["next"])
 
     def test_upvotes_only_newest_first_through_the_same_filter(self):
         first = self.post(self.person())

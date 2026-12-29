@@ -550,8 +550,10 @@ REST_FRAMEWORK = {
         # Every upvote and take-back. Generous: clicking around a feed is
         # honest use; a script running votes up is capped.
         "gallery_vote": "120/hour",
-        # Saving a post and taking it back, at the vote's rate.
+        # Saving a post, at the vote's rate, and taking saves back: a supporter
+        # may hold 500 and clear them in one sitting.
         "gallery_save": "120/hour",
+        "gallery_unsave": "600/hour",
         # Checked by hand, so an over-limit view is dropped rather than
         # answered 429 (the client fires and forgets).
         "gallery_view": "300/hour",
