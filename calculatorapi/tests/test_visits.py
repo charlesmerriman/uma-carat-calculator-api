@@ -232,6 +232,7 @@ class VisitLandingAndReferrerTests(CalculatorTestCase):
         self.assertEqual(landing_route('/App/'), '/app')
         self.assertEqual(landing_route('/faq?x=1#top'), '/faq')
         self.assertEqual(landing_route(''), '/')
+        self.assertEqual(landing_route('/app/posts?tab=saved'), '/app/posts')
 
     def test_shared_plan_links_share_one_bucket(self):
         """One row for every share link, never the id: an id in an analytics
