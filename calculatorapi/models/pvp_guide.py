@@ -83,7 +83,7 @@ def unknown_skill_mentions(names):
 
 
 # ((Uma name)): a mention of an uma, drawn on the site as her framed picture,
-# which opens her card (Henry, board "Allow us to use (( )) on the guide to add
+# which opens her card (the team, board "Allow us to use (( )) on the guide to add
 # uma picture anywhere", 2026-11-18; first used in the style ranking). Matched
 # ignoring case against the trainee outfits' exact names (Uma.trainees, what
 # /pvp-catalogue offers), never a nickname: "Rickey" stays a word. An outfit's
@@ -159,18 +159,27 @@ class SkillMentionsMixin:  # pylint: disable=too-few-public-methods
 
     MENTION_FIELDS = ()
 
-    def clean(self):
+    def clean_fields(self, exclude=None):
+        # Here and not in clean(), which isn't told what the form leaves out: a
+        # name gone stale in a guide's text was a 500 on the admin list, whose
+        # form holds the visibility alone.
         errors = {}
+        try:
+            super().clean_fields(exclude=exclude)
+        except ValidationError as error:
+            errors = error.update_error_dict(errors)
         for field in self.MENTION_FIELDS:
+            if exclude and field in exclude:
+                continue
             text = getattr(self, field, "")
             unknown = unknown_skill_mentions(find_skill_mentions(text))
             umas = unknown_uma_mentions(find_uma_mentions(text))
             messages = ([mention_error(unknown)] if unknown else []) + ([uma_mention_error(umas)] if umas else [])
             if messages:
-                errors[field] = " ".join(messages)
+                errors.setdefault(field, []).append(ValidationError(" ".join(messages)))
         if errors:
             raise ValidationError(errors)
-        super().clean()
+
 
 MARKDOWN_HELP = (
     "Markdown. A blank line starts a new paragraph, **bold**, *italic*, "
@@ -230,7 +239,7 @@ class PvpSkillCategory(models.TextChoices):
     How a guide groups its skills. The sheet's "Green" and "Debuffs" groups are
     `style=everyone` rows in the green and debuff categories.
 
-    EARLY_MID and LATE are Henry's (board, 2026-11-13: "Acceleration,
+    EARLY_MID and LATE are the team's (board, 2026-11-13: "Acceleration,
     Early-Race / Mid-Game, and Late-Race"). Nothing is retired: an editor
     may pick any group, and the reader hides one with no skills (owner,
     2026-11-13), so old guides keep Speed and "other" until re-filed and
@@ -299,7 +308,7 @@ def _order_field():
 class PvpGuide(SkillMentionsMixin, models.Model):
     """One event's guide. Its children hold every section."""
 
-    MENTION_FIELDS = ("short_description", "meta_analysis")
+    MENTION_FIELDS = ("style_ranking", "short_description", "meta_analysis")
 
     # PROTECT on both: a guide is weeks of an editor's work, so the admin
     # refuses to delete an event that still has one rather than taking the
@@ -343,7 +352,7 @@ class PvpGuide(SkillMentionsMixin, models.Model):
             "and anyone with early access. Public: everyone."
         ),
     )
-    # Henry, 2026-10-24: a guide published early, before its author has
+    # The team, 2026-10-24: a guide published early, before its author has
     # updated it for the event, says so in a banner instead of passing off
     # last event's picks as this one's. Part of the document, so it autosaves
     # with the rest and a revision restores it.
@@ -462,13 +471,14 @@ class PvpUmaRecommendation(SkillMentionsMixin, models.Model):
         PvpGuide, on_delete=models.CASCADE, related_name="uma_recommendations"
     )
     style = _style_field(allow_everyone=False)
-    # Never the "(All)" placeholder, which stands for every uma: the picker
-    # and the form both read this (the same rule as Uma.pickable's second half).
+    # Never the "(All)" placeholder, which stands for every uma, nor a team's
+    # stand-in, who is nobody to recommend: the picker and the form both read
+    # this (Uma.pickable's rules but for the picture).
     uma = models.ForeignKey(
         Uma,
         on_delete=models.CASCADE,
         related_name="pvp_recommendations",
-        limit_choices_to=~models.Q(name__iexact=Uma.ALL_PLACEHOLDER_NAME),
+        limit_choices_to=~models.Q(name__iexact=Uma.ALL_PLACEHOLDER_NAME) & models.Q(is_placeholder=False),
     )
     stars = models.PositiveSmallIntegerField(
         default=3,
@@ -604,7 +614,7 @@ class PvpDeck(SkillMentionsMixin, models.Model):
     )
     note = models.CharField(max_length=300, blank=True, help_text=HIGHLIGHT_HELP)
     # A gold box round the deck, to set it apart from the others: the sheet's
-    # "Honorable Mentions" row (Henry, 2026-10-22). An editor's choice per
+    # "Honorable Mentions" row (the team, 2026-10-22). An editor's choice per
     # deck rather than a rule keyed to the label (owner, 2026-10-22), so any
     # deck can carry it and a label can change without losing it.
     is_highlighted = models.BooleanField(

@@ -8,8 +8,6 @@ bot preview.
 
 import datetime
 import json
-import tempfile
-from pathlib import Path
 from unittest import mock
 
 from django.db import connection
@@ -43,9 +41,7 @@ class AttentionTests(CalculatorTestCase):
         self.root = _superuser()
         self.api, _ = auth_client(self.root)
         # A real snapshot is in the repo; these tests name their own (none).
-        patcher = mock.patch.object(game_data_sources, "SNAPSHOT_DIR", Path(tempfile.mkdtemp()))
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(game_data_sources, "SNAPSHOT_DIR", self.scratch_folder()))
 
     def checks(self, client=None):
         response = (client or self.api).get("/site-admin/attention")
@@ -135,7 +131,7 @@ class AttentionTests(CalculatorTestCase):
         self.assertEqual(urgency["window-no-picture"], "backlog")
 
     def test_missing_from_the_game_files(self):
-        folder = Path(tempfile.mkdtemp())
+        folder = self.scratch_folder()
         (folder / "cards.json").write_text(json.dumps([
             {"id": 109901, "name": "[Test] Durandal", "chara_name": "Durandal"},
             {"id": 106801, "name": "[Wild] Kitasan Black", "chara_name": "Kitasan Black"},

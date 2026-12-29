@@ -28,7 +28,7 @@ removed is OTHER players' account ids (a borrowed veteran's owner, a borrowed
 parent's owner): stripped in the browser before upload and again here
 (trained_umas.strip_other_players), so they are never stored. `is_borrowed`
 remembers that a veteran was someone else's after the id is gone.
-`manual`: typed in on the Collection page, the path for phone players. Henry's
+`manual`: typed in on the Collection page, the path for phone players. The team's
 "enter the stats and skills of your umas" is this.
 `lookup`: found by her Partner ID (notes/partner-lookup-plan.md). Her numbers are
 the game's, so they are locked like an import's, but she is no part of the
@@ -85,9 +85,13 @@ TRAINED_UMA_LABEL_MAX_LENGTH = 40
 TRAINED_UMA_SKILL_CAP = 80
 # The game's memo is a few characters; the ceiling only stops abuse.
 TRAINED_UMA_MEMO_MAX_LENGTH = 100
-# The site's own note on an uma (a veteran here, a Team Trials plan, a logged
-# week): a few lines of the player's own text. The ceiling only stops abuse.
+# The player's own note on a Team Trials plan or a logged week: a few lines of
+# text. The ceiling only stops abuse.
 PLAYER_NOTE_MAX_LENGTH = 1000
+# The same on a veteran, wherever it is written (the Collection, Team Trials).
+# This is the most any of them holds; how long one THIS person may write is
+# benefits.LIMITS' PVP_NOTE_LENGTH, applied by trained_umas.
+VETERAN_NOTE_MAX_LENGTH = 2000
 # One veteran's raw game object, serialized. The owner's average is 7 KB; the
 # ceiling stops a crafted request from filling the database.
 TRAINED_UMA_GAME_DATA_MAX_BYTES = 64 * 1024
@@ -175,7 +179,7 @@ class TrainedUma(models.Model):
     # "Make active". Shown only to the player, like `label`. `db_default`, so
     # an insert from the app still running during `migrate` (which knows no
     # such column) gets "".
-    note = models.CharField(max_length=PLAYER_NOTE_MAX_LENGTH, blank=True, default="", db_default="")
+    note = models.CharField(max_length=VETERAN_NOTE_MAX_LENGTH, blank=True, default="", db_default="")
     # Another player's veteran (a rental), from the game's use_type / owner.
     is_borrowed = models.BooleanField(default=False)
     # When the game says she finished training (`create_time`), promoted out

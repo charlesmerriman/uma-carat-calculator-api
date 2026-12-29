@@ -23,7 +23,7 @@ class UserCampaignNoteSerializer(serializers.ModelSerializer):
         min_value=1,
         max_value=BigIntegerField.MAX_BIGINT,
     )
-    # The banner note's limit. Blank is allowed: it is how a note is cleared.
+    # The banner note's limit (NOTE_MAX_LENGTH says what it is not). Blank is allowed: it is how a note is cleared.
     note = serializers.CharField(max_length=NOTE_MAX_LENGTH, allow_blank=True)
 
     class Meta:
@@ -66,9 +66,11 @@ def replace_campaign_notes(rows, *, scope):
     serializer = UserCampaignNoteSerializer(data=rows, many=True)
     if not serializer.is_valid():
         errors = serializer.errors
-        # One dict per row; answer with the first bad row's, the shape the
-        # other collections' errors have.
-        return _refused(errors if isinstance(errors, dict) else next(filter(None, errors)))
+        # Bad rows are keyed by their index; answer with the first one's, the
+        # shape the other collections' errors have. A body that isn't a list has
+        # `non_field_errors` instead, and goes out as it is.
+        first = next(iter(errors))
+        return _refused(errors[first] if isinstance(first, int) else errors)
 
     wanted = {}
     for row in serializer.validated_data:

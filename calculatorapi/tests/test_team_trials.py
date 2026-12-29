@@ -11,9 +11,7 @@ who may read it.
 
 import datetime
 import sqlite3
-import tempfile
 from importlib import import_module
-from pathlib import Path
 from unittest import mock
 
 from django.apps import apps
@@ -40,7 +38,7 @@ STATS = {"speed": 1200, "stamina": 800, "power": 1000, "guts": 400, "wit": 900}
 def rules_database(rank_steps):
     """A database with Team Trials' six tables and the three text categories,
     a few rows each. `rank_steps` is how many Team Rank steps it holds."""
-    conn = sqlite3.connect(Path(tempfile.mkdtemp()) / "master.mdb")
+    conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
     conn.executescript(
         """
@@ -199,7 +197,7 @@ class TeamTrialsRulesFileTests(CalculatorTestCase):
         self.assertEqual((step["name"], step["group"]), ("SS3", 8))
 
     def test_a_file_missing_a_list_is_refused(self):
-        folder = Path(tempfile.mkdtemp())
+        folder = self.scratch_folder()
         (folder / team_trials_rules.RULES_FILE).write_text('{"scores": [{"id": 1}]}', encoding="utf-8")
         with mock.patch.object(team_trials_rules, "SNAPSHOT_DIR", folder):
             with self.assertRaisesMessage(ValueError, "bonuses"):

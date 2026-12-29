@@ -1,9 +1,9 @@
 """Fill-blanks: an anniversary's 1500 Carat Pack goes on sale with Part 3.
 
-Daptrius, 2026-11-12 (board post 1567668424887509263): "The only things that are
+The team, 2026-11-12 (board post 1567668424887509263): "The only things that are
 consistently in part 3 are 1500 carat packs. They are in part 3 in almost all
 anniversaries." The one exception, the 2.5th Anniversary, sells it with Part 2
-(Daptrius, same post, message 1570537919566057493), so it is left out. The
+(the team, same post, message 1570537919566057493), so it is left out. The
 owner chose to set this here, on deploy (notes/campaign-purchase-parts-plan.md).
 
 It sets `opens_with_part` to 3 only where it is still blank, only on products

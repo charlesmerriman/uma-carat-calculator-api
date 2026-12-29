@@ -181,7 +181,7 @@ def plan_row(username, banner):
     """A player's planned row on an uma banner."""
     user = make_user(username)
     plan = Plan.objects.create(user=user, name="Main plan", is_active=True)
-    return UserPlannedBanner.objects.create(user=user, plan=plan, banner_uma=banner, number_of_pulls=10)
+    return UserPlannedBanner.objects.create(plan=plan, banner_uma=banner, number_of_pulls=10)
 
 
 class GateTests(EngineTestCase):

@@ -114,6 +114,9 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "oshi_slots": 3,
   "oshi_uma_ids": [42, 57],
   "oshi_variants": true,
+  "limits": { "note_length": 2000, "pvp_note_length": 2000, "comment_length": 1000, "plans": 10,
+              "library_plans": 8, "posted_plans": 16, "saved_posts": 500 },
+  "highest_limits": { "note_length": 2000, "plans": 60, "…": "the same keys" },
   "ad_free": true,
   "early_access": true,
   "content_creator": false,
@@ -126,7 +129,7 @@ meaning anything instead of rendering a signed-in shell around nothing.
     { "provider": "google", "linked_at": "2026-07-02" },
     { "provider": "patreon", "linked_at": "2026-09-08" }
   ],
-  "supporter": { "is_supporter": true, "tier": "Junior Class", "benefits": ["ad_free", "oshi"] }
+  "supporter": { "is_supporter": true, "tier": "Junior Class", "benefits": ["ad_free", "longer_comments", "longer_notes", "more_plans", "more_saved_posts", "oshi"] }
 }
 ```
 
@@ -161,6 +164,15 @@ meaning anything instead of rendering a signed-in shell around nothing.
 - **`oshi_variants`** is whether a costume variant (`is_variant` on `GET /umas`)
   may be *added*: `true` for a supporter on any paid tier, a content creator and staff. The
   picker locks those tiles on `false`; the rule itself is in the `PATCH` check.
+- **`limits`** are the limits a pledge raises, already resolved (`benefits.LIMITS`):
+  `note_length` (characters in a planner note), `pvp_note_length` (in a note on a PvP team or a
+  veteran), `comment_length`, `plans`, `library_plans`, `posted_plans` (posted at any level) and
+  `saved_posts`. The numbers per tier are in `data-model.md` ("The raised limits"); a content
+  creator and staff have the highest. A guest has the free numbers. A client reads the number and
+  does no arithmetic, and treats a missing key as the free limit. **`highest_limits`** is the most
+  anyone gets of each, so a client knows when there is no more to get.
+- **A limit only ever refuses what is new or longer.** After a pledge ends, everything over the
+  free numbers stays listed, open and editable; a long text can be kept or shortened.
 - **`ad_free`** is whether the ad script should show this account no ads:
   `true` for a supporter on any paid tier (the `ad_free` benefit key), a content
   creator and staff (`benefits.ad_free_for`). The client adds the `ad-free-member` body
@@ -265,7 +277,7 @@ reflecting the write.
   stored; the first becomes the picture. `[]` clears them. `400` for an unknown
   id, a uma with no image, a repeated id, or a list longer than seven.
   **Pickable:** an id being *added* must be one `GET /umas` offers
-  (`Uma.pickable()`: pictured, and not the `(All)` placeholder); `400` "That
+  (`Uma.pickable()`: pictured, and no placeholder); `400` "That
   one can't be picked." otherwise. A costume variant (`is_variant`) may be
   added only while `oshi_variants` is true: `400` "Costume variants are a
   Patreon supporter perk." A held id that a rule would now refuse may still be
@@ -407,6 +419,7 @@ in that module).
   "banner_uma_data":             [ BannerUma ],
   "banner_support_data":         [ BannerSupport ],
   "banner_step_up_data":         [ BannerStepUp ],
+  "banner_step_up_hidden_data":  [ BannerStepUp ],
   "user_plans":                  [ Plan ],
   "active_plan_id":              12,
   "user_planned_banner_data":    [ UserPlannedBanner ],
@@ -434,6 +447,10 @@ in that module).
 `user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. So does `user_campaign_note_data`. Step-up selections are the account's whichever plan is open.
 
 `user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `legend_race_event_data`, `story_event_data`, `optional_story_event_data`, `banner_step_up_data`, `banner_timeline_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
+
+`banner_step_up_hidden_data` is the paid banners an editor switched off (`is_shown`), apart
+from the ones to choose from. Nothing offers them. They are there so a guest's row, a shared
+plan or a posted one, which hold ids, can still name a banner hidden after it was planned.
 
 `character_nicknames` maps a character id to the names players call her by. Search matches
 them; nothing displays them.
@@ -487,12 +504,15 @@ and `user_step_up_selection_data`:
 > `unique_step_up_selection_slot`. Id-less rows make the reconcile a
 > delete-all-then-create, which cannot collide. A selection's content is its identity, so
 > there is nothing to preserve across the replace.
+>
+> Send `later_pick` on every row, `null` included. A row without the key (a tab loaded
+> before the column existed) keeps what is stored for that card.
 
 **`user_campaign_note_data` is matched by campaign, not by row id.** Send the whole list as
 `{ "anniversary_event", "note" }` rows:
 - Key absent (or `null`) → the notes are left alone, which is how an older client saves
 - A campaign left out, or sent with a blank `note` → its note is deleted; `[]` deletes all
-- A `note` is trimmed and at most 1,000 characters (longer is a `400`)
+- A `note` is trimmed, and its length is limited as a banner row's is ("How long a note may be" below)
 - The same campaign twice, or a note on a campaign that does not exist, is a `400`
 - An `id` on a row is ignored
 
@@ -571,15 +591,31 @@ Rank fields accept the integer primary key of the corresponding rank row. Exactl
 SSR crystal rather than by pulling. Only the count is stored — which resource pays is
 derived client-side per render from the projected balances and JP eligibility.
 
-`note` is an optional free-text reminder on the row, at most 1,000 characters (longer is a
-400), trimmed, `""` when unset. Omitting it on a row that carries an `id` keeps the stored
-note; send `""` to clear it.
+`note` is an optional free-text reminder on the row, trimmed, `""` when unset. Omitting it on
+a row that carries an `id` keeps the stored note; send `""` to clear it.
+
+**How long a note may be** (`note_limits.py`; banner rows and campaigns alike): the account's
+`limits.note_length`, or the length of the note stored in its place when that is longer. So a
+note written while its owner was a supporter can be kept and shortened after the pledge ends,
+and not lengthened. A note over that is **refused alone, never the save**: the stored note stays
+(a new row gets none), everything else in the body is written, and the `200` says so:
+
+```json
+{ "message": "Data updated successfully", "refused_notes": { "count": 1, "limit": 1000 } }
+```
+
+`refused_notes` is there only when a note was refused. A row without an `id` is compared with the
+stored rows the save replaces: the one with the same text, then the one on the same banner, then
+any other. `note_pass` (optional, top level) is what a guest's copy of a plan carries when it holds
+notes over the free limit. The client keeps it on the device and sends it with the import at
+sign-in, so those notes are taken whole. It counts only in a save to a plan that has no rows yet.
 
 `primary_card` / `second_card` are optional card ids (an uma id on an uma row, a support
 card id on a support row), `null` when unset. `primary_card` names the card the odds are
 about (null: the client picks the banner's first card of its highest rarity);
 `second_card` turns on two-card odds for that card (null: off). Not checked against the
-banner's featured cards; the client ignores an id the banner doesn't feature. Omitting
+banner's featured cards; the client ignores an id the banner doesn't feature. On a step-up row `primary_card` is one
+of the player's step 5 picks (null, or an id that isn't one: the first climb's). Omitting
 either on a row with an `id` keeps the stored value; send `null` to clear it.
 
 `primary_target` is how many copies the two-card odds take `primary_card` to before any
@@ -645,7 +681,17 @@ to it with a `PATCH` once it has flushed any pending save for the plan it is lea
 is required, at most 40 characters, and has runs of whitespace collapsed.
 
 **Response `201`** `PlanWithRows` · **`400`** on a blank name, or at the cap
-(`{"error": "You can keep up to 5 plans."}`)
+(`limits.plans`, checked on creation only):
+
+```json
+{ "error": "You have 5 of 5 plans. Supporters can keep up to 60.",
+  "plans_full": { "count": 5, "limit": 5, "highest": 60 } }
+```
+
+`count` can be more than `limit` after a pledge ended. The second sentence is left out at the
+highest number. Every route that makes a plan answers this way: `POST /plans`, the copy of a
+shared plan and the copy of a posted one. `plans_full` is how a client tells this `400` from
+the others.
 
 ### `GET /plans/<id>`
 
@@ -734,8 +780,9 @@ choices, with `note` only under `share_notes`, and never `pulls_already_made` or
 `free_pulls_left`. The client
 resolves names and art from the `/calculator-data` catalogue it already holds. Nothing else
 leaves the account here: no stats, no plan id, no plan name, nothing about the owner. `share_stats` / `share_notes` say what a copy would bring besides the rows.
-`pull_count` sums the ordinary rows' pulls and `step_count` the step-up rows' steps (that
-column counts steps on a step-up row); neither is ever converted into the other. Both leave out
+`pull_count` sums the ordinary rows' pulls, `step_count` the step-up rows' steps and
+`scout_count` the scout rows' scouts (that column counts what the banner sells); none is ever
+converted into another. All leave out
 rows with `excluded_from_projection` on; `row_count` counts every row.
 
 ### `GET /plan/<public_id>` (not under `/api`)
@@ -807,7 +854,8 @@ the `UserStats` block, and `user_planned_purchase_data` that block's purchases
 (`[{ "product", "quantity", "target_uma", "target_support" }]`, ids only), only when the
 owner turned `share_stats` on AND the guest sent `include_stats: true`; else both are
 `null`. A device holds one set of resources, so taking the owner's replaces the guest's own: that is the guest's choice, made on the landing card, never a
-consequence of the owner's. This is the one route that hands
+consequence of the owner's. When a row's `note` is over the free limit there is a `note_pass` too
+("How long a note may be" above), and a posted plan's copy does the same. This is the one route that hands
 a plan's full rows to someone other than its owner, and only for a plan its owner shared.
 
 ---
@@ -826,7 +874,7 @@ The rank tables and the site's other small public lists. All are public and read
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus the YouTube channel's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
-| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
+| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder and the stand-in uma), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
 
 All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object of `pages`, `faq` and `latest_video`; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters`, `/site-content` and `/leagueofheroes` have no retrieve action.
 
@@ -867,8 +915,9 @@ order everyone, runaway, front, pace, late, end; then stat rows and decks by the
 and skills are embedded small objects, since the client's banner data only knows cards that
 were on a banner. `skill_recommendations` and `skill_mentions` hold any skill with a name
 (`Skill.objects.shown()`), JP-only ones included, for a reader with early access
-(`pvp_guide_editing.sees_skills_preview`); anyone else gets only the skills on global
-(`Skill.objects.on_global()`), a Public guide included. `unique_of` names
+(`pvp_guide_editing.sees_jp_only_skills`); anyone else gets only the skills on global
+(`Skill.objects.on_global()`), a Public guide included. A skill that is sent carries the
+same fields for every reader: the site draws its whole card for everyone. `unique_of` names
 the outfit whose unique the skill is, or `null`; `is_inherited` is true on a unique's
 inherited copy (a white, game id 9 then five digits), which the site frames in the unique's
 purple; the other way round, each recommended uma's
@@ -960,7 +1009,7 @@ as letters on the tile.
 `changelog` is what changed in the guide, one entry per sitting of edits, newest first, the
 last 40 (`pvp_guide_changelog.py`, `data-model.md` "The guide's changelog"). `lines` are plain
 sentences with `[[Skill]]` and `((Uma))` mentions, never empty; `changed_at` is the sitting's last
-save. A line about a skill only out in Japan is left out for a reader without the skills preview,
+save. A line about a skill only out in Japan is left out for a reader without early access,
 and an entry with no line left isn't sent. Entries made while the guide was Private or under
 construction are never here, for staff either. `[]` for a guide with none and for a player's
 community guide.
@@ -1643,6 +1692,10 @@ An uma's `trained_icon` (`Uma.trained_icon`, notes/team-trials-plan-2.md PR 3) i
 own portrait already inside its gold (or silver) horseshoe frame, or `null` until linked. Only
 the Team Trials page draws it, in place of its drawn ring, so this is the one route that sends it.
 
+`placeholder_umas` holds the stand-ins a team slot may hold ("NPC uma", `Uma.is_placeholder`),
+`[]` until the row exists: an uma's fields with `placeholder: true`, and null `game_id`,
+`character_id` and aptitudes and no skills. They are never in `umas`.
+
 ```json
 { "umas": [{"id": 41, "name": "Maruzensky", "game_id": 100101, "image": "url", "portrait": "url",
             "portrait_layers": "object | null", "trained_icon": "url | null", "title": "string",
@@ -1791,20 +1844,18 @@ the PvP tab's limited answer shows, nothing else.
 { "generated_at": "2026-10-27T20:15:03.120000+00:00", "posts": 143, "decks": 429,
   "umas": [{"uma": 41, "share": 0.84, "styles": {"pace": 0.49, "end": 0.35}}],
   "cards": [{"card": 12, "share": 0.93, "borrowed": 0.05}],
-  "trios": [{"umas": [41, 52, 77], "share": 0.08}],
-  "copied": [{"public_id": "k3x9...", "caption": "Pace core", "copies": 12, "umas": [41, 52, 77]}] }
+  "trios": [{"umas": [41, 52, 77], "share": 0.08}] }
 ```
 
-Posts are public (the post page shows them and their copies), so `posts`, `decks` and
-`copies` stay counts. An uma's `share` is of every post (a team never repeats a character),
+Posts are public (the post page shows them), so `posts` and `decks` stay counts. An uma's `share` is of every post (a team never repeats a character),
 each style's of every post too; a card's of every full deck (`decks`), `borrowed` of the card's
 own decks. The counting is `views/rankings.count_teams`, shared with the PvP tab, and the shares
 `rankings_shares.team_shares`. Only a team of three counts, and of its decks only those with six
 cards, never a debuffer's (her uma and style still count). A card counts once per deck, the
-borrowed card (slot 6) included and counted apart; placeholder cards never count. Most first,
+borrowed card (slot 6) included and counted apart; placeholder cards never count, nor does a
+stand-in uma or her deck (the team still does). Most first,
 ties by id. `trios` is the top ten exact three-uma teams (sorted ids,
-any styles). `copied` is the event's three most copied visible posts (`copy_count`, none at
-0), without the poster's name: the client links to the post, which shows it.
+any styles).
 
 ### `GET /rankings/pull-plans`
 
@@ -1827,8 +1878,8 @@ the largest share under the filters), and `demand` whole.
   "demand": [{"month": "2026-11", "share": 0.4}, {"month": "Later", "share": 0.1}] }
 ```
 
-`type` is `uma`, `support` or `step_up`; a step-up's figures are **steps** (`unit`), never
-pulls. A banner's `share` is of everyone with any banner in their active plan, each once
+`type` is `uma`, `support` or `step_up`; a step-up's figures are **steps** and a guaranteed
+scout's are **scouts** (`unit`), never pulls. A paid banner an editor hid is not sent. A banner's `share` is of everyone with any banner in their active plan, each once
 (that total is never sent, nor a banner's total pulls: over its median it would give its
 planners away). Staff are left out and only active plans count; an implausible pull count
 still counts its planner but not the figures. Pulls count the ones already made
@@ -2005,12 +2056,19 @@ veteran from the game (`parents.py`). A parent edit moves no CM Runs ticket.
 `kind` is `cm` or `loh`. `style` is `runaway` / `front` / `pace` / `late` / `end`. A draft
 may leave positions and slots empty (no entry). **`400 {"error": "<one sentence>"}`**,
 written for the player, for: an unknown event, more than 3 umas or 6 cards, two members in
-one position or two cards in one slot, the same uma twice, **two outfits of one character**,
+one position or two cards in one slot, the same uma twice (a stand-in from
+`placeholder_umas` may repeat, and takes no `parents`), **two outfits of one character**,
 a casual outfit or an NPC, the same card twice in one deck (borrow slot included; a
 placeholder card may repeat), an unknown uma or card, more than 10
-notes, a note over 1000 characters or an unknown colour (`yellow` / `pink` / `blue` /
-`green`), and creating a sixth team for one event (`PVP_TEAM_CAP_PER_EVENT`; a save to an
+notes, a note over `limits.pvp_note_length` ("Keep notes to 1,000 characters.") or an unknown
+colour (`yellow` / `pink` / `blue` / `green`), and creating a sixth team for one event (`PVP_TEAM_CAP_PER_EVENT`; a save to an
 existing team is never refused for it). A refused `PUT` leaves the team as it was.
+
+**Long notes after a pledge ended** (`note_limits.py`, "A PvP TEAM'S NOTES"): a note over the
+limit is kept while it is no longer than one the team holds, whatever order the notes are sent
+in. A team with a note over 1,000 characters also carries a **`note_pass`**, signed for its owner.
+Send the team's latest one back with a `PUT` (Undo can then bring back a note already erased) and
+with the `POST` of a duplicate. Without it, only what the team holds counts.
 
 ### `/pvp-runs`
 
@@ -2065,7 +2123,7 @@ LoH days 1..6 with tickets 1..5, plus the Top 96 (`PVP_RUN_DAYS` / `PVP_RUN_TICK
 ticket can be saved for later, so its `day` only groups the 30 tickets. An
 unknown kind, event, day or ticket is **`404`**. **`400 {"error": "<one
 sentence>"}`** for: more than 3 runners or two in one spot, the team rules on the lineup
-(the same uma twice, two outfits of one character, an unknown uma; shared through
+(the same uma twice unless a stand-in, two outfits of one character, an unknown uma; shared through
 `pvp_teams.check_lineup`), more than 5 races (1 in a final) or the same race twice, a
 winner in a spot with no runner, a league, group or placement on a day's ticket, a league or
 group on a League of Heroes, a placement
@@ -2141,8 +2199,8 @@ A veteran:
   "skills": [{"skill": 310, "level": 2}], "created_at": "ISO8601", "updated_at": "ISO8601" }
 ```
 
-`note` is the SITE's note on her, the player's own text, up to 1,000 characters (typed in Team
-Trials or the Collection; notes/team-trials-plan-3.md, T13), never the game's `memo`. An import
+`note` is the SITE's note on her, the player's own text, up to `limits.pvp_note_length` characters
+or the stored note's length when that is longer (`400` past it; typed in Team Trials or the Collection; notes/team-trials-plan-3.md, T13), never the game's `memo`. An import
 never writes it: an import item's `note` is ignored, and a re-import keeps it like the label.
 `running_style` is the strategy she was trained on, the game's 1..4 (Front Runner, Pace Chaser,
 Late Surger, End Closer), `null` for a hand entry. `is_locked` is the game's lock on her,
@@ -2438,7 +2496,7 @@ who won it then carries `won: true` in `umas` (and in `team`), a key left out fo
 A plan adds `visibility`, `untitled` (true when `caption` is the made-up
 "Pull plan, N banners"), `plan: {row_count, pull_count, step_count,
 lead: [{banner_uma, banner_support, banner_step_up}], has_notes, has_income, has_purchases, has_resources}`, `yearly_spend`
-(whole US dollars its author typed; `0` is an answer, null is "didn't say"), `spending` (the label it replaced, for older tabs),
+(whole US dollars its author typed; `0` is an answer, null is "didn't say"),
 `sweat`, `sticker` (`advice`, `plan_guide` or `oshi`; each a value or null), `strategies` (a list), `range` (`{id, label}` of the scenario it
 runs up to, or null) and `stats.copies` on the row too (the list has a Copies column); in full also `can_edit` (its author's Edit button: true for them, false for anyone else), `rows` (the share link's row shape, with `note` only when
 the author posted notes) and `income` (the eleven income settings in `user_stats_data`'s shape,
@@ -2448,7 +2506,7 @@ they didn't tick that box or held nothing: `current_carat`, `current_paid_carat`
 `sr_shards`, `sr_crystals`), and the three keys of the author's selectors and packs, each null
 when the post has none: `purchases` (`[{product, quantity, target_uma, target_support}]`),
 `step_up_picks` (`[{banner_step_up, uma, support, slot, is_target}]`, `is_target` the guaranteed
-one) and `campaign_notes` (`[{anniversary_event, note}]`). They are ids into `/calculator-data`'s
+one of the first climb, and `later_pick` beside it only on a card picked for a later climb) and `campaign_notes` (`[{anniversary_event, note}]`). They are ids into `/calculator-data`'s
 `anniversary_event_data` and `banner_step_up_data`; one that left the catalogue is dropped, and a
 selector whose card left has both targets null. `has_notes` counts campaign notes. `lead` is the first four banners still ahead, else the first four.
 Reading a plan post is open to everyone since the opening release (2026-11-30; early access
@@ -2460,25 +2518,25 @@ for a plan post.
 | `POST /pvp-teams/<id>/publish` `{confirm_public_identity: true, caption?, strategy?, show_win?, show_win_rates?, show_parents?}` | owner | `201` a new post, `200` a re-post (link, comments and votes kept, see below). Needs the flag literally `true`, a display name, three umas, six cards for each one that isn't a debuffer, no repeated character, a caption (140) and strategy (2,000) that pass the filters. A refusal about one of the two texts carries `"field": "caption"` or `"strategy"` beside `error`. `show_win` and `show_win_rates`: see "A Finals win on a post" and "Win rates on a post" below; `show_parents`: "Parents on a post" |
 | `GET /pvp-gallery/<kind>/<event_id>?sort=hot\|top\|new&uma=<id>&card=<id>&styles=front,front,late&supporters=all\|<tier name>&won=1&limit=N` | anyone | `{count, sort, limit, has_more, results: [row], umas, cards, styles, supporters, won}`: the top `limit` rows (20 by default, at most 200), and what each filter offers ("The feed's filters" below) |
 | `GET /gallery/posts/<public_id>` | anyone | the full post. Every route on a plan post asks `gallery_access.can_open`, which lets everyone in since 2026-11-30. A PRIVATE plan post answers every route but its author's exactly as a missing id (`404`, same body); a link-only one answers anyone holding its address |
-| `PATCH /gallery/posts/<public_id>` `{visibility?: "private" \| "link" \| "public", confirm_public_identity?, sticker?, yearly_spend?, caption?, strategy?, spending?, sweat?, strategies?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). `sticker` (`advice`, `plan_guide`, `oshi` or `""`) changes a plan's sticker alone or with the level, moving no date (`plan_gallery.set_sticker`), and so does `yearly_spend` (a whole number from 0 to 100,000, or null for none; `plan_gallery.set_spend`). `caption`, `strategy`, `spending`, `sweat` and `strategies` change those words alone, by the publish route's rules and moving no date (`plan_gallery.set_words`): the banners and notes stay as posted, so it works when the plan behind the post was deleted. All or nothing: one refusal changes none of them. A body with none of the keys is refused as a level change. The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team (without a key of the next row) or guide post (only a plan has levels); `404` for anyone but the author |
+| `PATCH /gallery/posts/<public_id>` `{visibility?: "private" \| "link" \| "public", confirm_public_identity?, sticker?, yearly_spend?, caption?, strategy?, sweat?, strategies?}` | author | the post in full, at its new level (`plan_gallery.set_visibility`). `sticker` (`advice`, `plan_guide`, `oshi` or `""`) changes a plan's sticker alone or with the level, moving no date (`plan_gallery.set_sticker`), and so does `yearly_spend` (a whole number from 0 to 100,000, or null for none; `plan_gallery.set_spend`). `caption`, `strategy`, `sweat` and `strategies` change those words alone, by the publish route's rules and moving no date (`plan_gallery.set_words`): the banners and notes stay as posted, so it works when the plan behind the post was deleted. All or nothing: one refusal changes none of them. A body with none of the keys is refused as a level change. The agree flag is needed coming out of `private`; joining `public` needs a title and room under the Library cap, and restarts `published_at` the FIRST time only (`listed_at`), so listing again is never a bump. Throttled as a publish (`429`). `400` on a team (without a key of the next row) or guide post (only a plan has levels); `404` for anyone but the author |
 | `PATCH /gallery/posts/<public_id>` `{show_win?: true \| false, show_win_rates?: true \| false}` | a team post's author | the post in full, with their Finals win or win rates shown or taken off ("A Finals win on a post" and "Win rates on a post" below). Either key or both; with both, a refusal of one changes neither. Moves no date. `400` with one sentence when there is nothing to show, `404` for anyone but the author, throttled as a publish (`429`) |
 | `DELETE /gallery/posts/<public_id>` | author | `204`, the post with its votes, comments and reports |
 | `PUT` / `DELETE /gallery/posts/<public_id>/vote` | signed in | PUT takes `{value: "up" \| "down"}` (no body = up; a second PUT switches); answers `{score, my_vote}`, plus `split` for staff; `400` on another value, `403` on your own post |
 | `POST /gallery/posts/<public_id>/view` | anyone | always `204`; counted once per viewer per day |
 | `POST /gallery/posts/<public_id>/copy` | anyone | a team post: `{kind, event, members}` (here `kind` is the event's, `cm` or `loh`); the client adds the team through its own path. A guide post counts a "Use this deck" and answers `204`; `404` for a plan post |
 | `GET /gallery/my-posts` | signed in | a plain list of the caller's posts in full, every kind and level, last edited first, hidden ones too (`"hidden": true`) |
-| `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past 200 is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Throttled at `gallery_save` (120/hour) |
-| `GET /gallery/saved?limit=N` | signed in | `{results: [post in full], has_more}`, newest save first, every kind, link-only plans included; a post now private, hidden or by a blocked author is left out with no count of what was left out. `limit` 20 by default, at most 200 |
+| `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past `limits.saved_posts` is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Throttled at `gallery_save` (120/hour) |
+| `GET /gallery/saved?limit=N` | signed in | `{results: [post in full], has_more}`, newest save first, every kind, link-only plans included; a post now private, hidden or by a blocked author is left out with no count of what was left out. `limit` 20 by default, at most 500 |
 | `GET /gallery/upvoted?limit=N` | signed in | the same shape, the posts you upvoted, newest vote first, from your newest 200 upvotes. Taking one off is `DELETE .../vote` |
 | `GET /gallery/posts/<public_id>/comments?page=N` | anyone | `{count, page, has_more, results: [comment]}`, 50 top comments per page |
-| `POST /gallery/posts/<public_id>/comments` `{body, parent?}` | signed in, display name | `201` the comment |
+| `POST /gallery/posts/<public_id>/comments` `{body, parent?}` | signed in, display name | `201` the comment; `400` past `limits.comment_length` characters. An edit may also be as long as the comment is already |
 | `PATCH` / `DELETE /gallery/comments/<id>` `{body}` | its author | the comment / `204` |
 | `PUT` / `DELETE /gallery/comments/<id>/vote` | signed in | the same body and answer as a post's vote; `403` on your own comment, `404` on one you can't see |
 | `GET /pvp-guides/<kind>/<event_id>/comments?section=<style>&page=N` | anyone who can read the guide | a guide section's thread, the same shape as a post's; no `section` = the whole guide |
 | `POST /pvp-guides/<kind>/<event_id>/comments` `{body, parent?, section}` | signed in, display name | `201` the comment; `400` for a section that isn't `""` or a running style |
 | `POST /gallery/reports` `{post: public_id}` or `{comment: id}`, `reason`, `note?` | signed in | `201`, no body; `409` on a repeat |
-| `POST /plans/<id>/publish` `{caption, strategy?, yearly_spend?, spending?, sweat?, sticker?, strategies?: [style], include_notes?, include_income?, include_purchases?, include_resources?, confirm_public_identity, as_new?, visibility?}` | the plan's owner, with a display name | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `sticker` is one of `advice`, `plan_guide`, `oshi` or `""` for none; left out, an update keeps the post's sticker. `yearly_spend` is a whole number of US dollars from 0 to 100,000, or null for none; left out, an update keeps the post's amount, and the same goes for `spending`, the label it replaced (older tabs only). `visibility` is the level (`private`, `link` or `public`, notes/pull-plan-database-plan-3.md); left out, a new post is `public` and an update keeps its level. `caption` is the title, required for `public` only (an untitled post is sent to readers as "Pull plan, N banners" with `untitled: true`); `strategy` is "About this plan"; the four include flags and the agree flag count only when literally `true` (`include_resources` posts the balances of the stats block the plan reads; `include_purchases` posts the planned selectors, packs and picked step-up cards of campaigns that have not ended; with `include_notes` also the notes on those campaigns), and the agree flag is needed for `link` and `public`. Refusals name a `field` (`caption`, `strategy`, `yearly_spend`, `spending`, `sweat`, `sticker`, `strategies`, `notes`, `visibility`); a note refusal names its banner or campaign. At most 5 plan posts per person in the Library and 10 at every level together |
-| `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spend_min=<dollars>&spend_max=<dollars>&sweat=<v>&sticker=<v>&limit=N` | anyone | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`), plus up to 3 extra for a long write-up posted inside it (`gallery_ranking.py`; `stats.score` stays the real votes); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one; `spend_min` and `spend_max` include both ends, and a plan with no amount is left out once either is set (`spending=<label>` still filters, for older tabs). Unknown values are ignored. `filters` lists every choice with its `label` (a spending level also its `meaning`) the scenarios some visible plan reaches, and `spend_stops`, where the yearly spend slider can stop (the last one means "or more"; empty while no listed plan has an amount) |
+| `POST /plans/<id>/publish` `{caption, strategy?, yearly_spend?, sweat?, sticker?, strategies?: [style], include_notes?, include_income?, include_purchases?, include_resources?, confirm_public_identity, as_new?, visibility?}` | the plan's owner, with a display name | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `sticker` is one of `advice`, `plan_guide`, `oshi` or `""` for none; left out, an update keeps the post's sticker. `yearly_spend` is a whole number of US dollars from 0 to 100,000, or null for none; left out, an update keeps the post's amount. `visibility` is the level (`private`, `link` or `public`, notes/pull-plan-database-plan-3.md); left out, a new post is `public` and an update keeps its level. `caption` is the title, required for `public` only (an untitled post is sent to readers as "Pull plan, N banners" with `untitled: true`); `strategy` is "About this plan"; the four include flags and the agree flag count only when literally `true` (`include_resources` posts the balances of the stats block the plan reads; `include_purchases` posts the planned selectors, packs and picked step-up cards of campaigns that have not ended; with `include_notes` also the notes on those campaigns), and the agree flag is needed for `link` and `public`. Refusals name a `field` (`caption`, `strategy`, `yearly_spend`, `sweat`, `sticker`, `strategies`, `notes`, `visibility`); a note refusal names its banner or campaign. At most 5 plan posts per person in the Library and 10 at every level together |
+| `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spend_min=<dollars>&spend_max=<dollars>&sweat=<v>&sticker=<v>&limit=N` | anyone | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`), plus up to 3 extra for a long write-up posted inside it (`gallery_ranking.py`; `stats.score` stays the real votes); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one; `spend_min` and `spend_max` include both ends, and a plan with no amount is left out once either is set. Unknown values are ignored. `filters` lists every choice with its `label`, the scenarios some visible plan reaches, and `spend_stops`, where the yearly spend slider can stop (the last one means "or more"; empty while no listed plan has an amount). It also has `spending`, always an empty list: the labels are gone, but a tab opened before v3.1 breaks without the key |
 | `POST /plan-gallery/posts/<public_id>/copy` `{name}` | anyone | signed in: `201` `PlanWithRows` of a new, inactive plan with the posted rows (and their notes, if posted), never an income profile, a purchase or a campaign note; `400` at the plan cap. A guest: `{user_planned_banner_data, user_stats_data: null, user_planned_purchase_data: null}`. Counts a copy unless it is the author's own; `404` for a team post |
 | `GET /post/<public_id>` | anyone | HTML: link-preview tags, then on to the post in the app. **Not under `/api`** |
 | `GET /post/<public_id>/preview.jpg?v=<version>` | anyone | the 1200x630 preview JPEG: the brand strip with the event's name, then the three umas (`gallery_preview.py`). The version is the team's hash plus the drawing's `LAYOUT`; an old one redirects. A plan post's shows its totals and its first five banners (`plan_preview.py`); a guide post has none (`404`, its page uses the site's own picture) |
@@ -2881,6 +2939,10 @@ total_ms, mean_ms, rows}]}}` for the Monday post in `#calc-ops` (`database_stats
 Postgres. A query's text is its normalised SHAPE (every literal is `$1`, `$2`...), cut to 200
 characters: table and column names, never a value.
 
+**The hourly upkeep**: `POST bot/upkeep` deletes visitor hashes older than 90 days and sends
+again any moderation card whose last edit Discord never took (five a call). Safe to repeat.
+Answers `{visitor_hashes_deleted, cards_retried}`, counts only.
+
 **Announcements**: `GET bot/upcoming?days=14` (max 60) returns every banner and event
 moment due from 6 hours ago to `days` ahead (`announcements.py`), from the same
 `build_effective_date_maps` the Timeline uses: `{moments: [{key, kind, milestone, at,
@@ -3015,7 +3077,7 @@ post, and a copy of someone else's shared plan always carries `null`.
 `hint_books` and its three siblings are the hint books held. `monthly_shop_books` (the Friend Point
 Exchange, on by default), `rainbow_cleat_books`, `gold_cleat_books`, `silver_cleat_books` and
 `club_point_books` (off by default) say which monthly shops the player clears of hint books. The
-planner's Hint Books panel is all that reads them, and they are never on a community post.
+planner's Hint Books panel and the forecast's Hint Books view are all that read them, and they are never on a community post.
 
 `uma_selector_ticket` / `support_selector_ticket` are **not** gacha tickets. A gacha
 ticket is worth one pull and is spent by the pull strategy; a selector takes a specific
@@ -3061,12 +3123,11 @@ of another person's plan never carries their campaign notes, whatever they share
 
 ### `UserPlannedBanner` (response)
 
-On GET, `banner_uma`, `banner_support` and `banner_step_up` are expanded to nested objects (not IDs). On PATCH request bodies they must be integer IDs. `user` and `plan` are read-only.
+On GET, `banner_uma`, `banner_support` and `banner_step_up` are expanded to nested objects (not IDs). On PATCH request bodies they must be integer IDs. `plan` is read-only.
 
 ```json
 {
   "id": 1,
-  "user": 1,
   "plan": 12,
   "number_of_pulls": 20,
   "reserved_copies": 0,
@@ -3278,14 +3339,19 @@ so it needs no plan to exist and survives one being deleted.
 `is_target` marks the step 5 pick, the copy the player chooses outright rather than being
 handed at random. At most one per (user, banner).
 
+`later_pick` is `null`, `2` or `3`: the later climb whose step 5 takes this card, on a
+step-up sold more than once (`banner_count`). A climb nobody picked for repeats the one
+before it. At most one row per (user, banner, climb). A climb past `banner_count` is stored
+and served back, and the client ignores it.
+
 Exactly one of `uma` / `support` is set, and it must match the step-up's `card_type`. An
 empty slot is an **absent row**, never a row with no card.
 
 **No rate reads this.** The step-up target rate is 3% ÷ 10 and holds whichever ten are
-chosen, so a partial or empty selection changes no carat or odds figure. The one thing the
-client takes from it is the `is_target` card's release date, when the row reserves a copy:
-a reserved copy on a step-up is a copy of that card, and its date decides which selector
-tickets can pay.
+chosen, so a partial or empty selection changes no carat or odds figure. The
+client takes two things from it: which card each climb's certain copy is of, and the
+`is_target` card's release date when the row reserves a copy (a reserved copy on a step-up
+is a copy of that card, and its date decides which selector tickets can pay).
 
 ```json
 {
@@ -3295,12 +3361,13 @@ tickets can pay.
   "uma": 41,
   "support": null,
   "slot": 5,
-  "is_target": true
+  "is_target": true,
+  "later_pick": null
 }
 ```
 
 Validation returns `400` for: a card whose type does not match the pool, a `slot` outside
-1–10, a row naming neither card or both, a card no selector can take (a time-limited or
+1–10, a `later_pick` other than 2, 3 or `null`, a row naming neither card or both, a card no selector can take (a time-limited or
 non-★3 uma, an SR or R support card), and a card released on JP after the campaign's
 `jp_cutoff_date`. The last two **grandfather pairs the user already had stored**, so an
 editor narrowing a cutoff cannot 400 a plan its owner never touched.
@@ -3401,11 +3468,13 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
 ```json
 {
   "id": 1,
+  "kind": "step_up | scout",
   "banner_timeline": { ... },
-  "anniversary_event": 12,
+  "anniversary_event": "12 | null",
   "name": "5th Anniversary ★3 Select Step-Up",
   "card_type": "uma | support",
   "banner_count": 2,
+  "groups": "",
   "max_steps": 10,
   "jp_cutoff_date": "ISO8601 date | null",
   "image": "url | null",
@@ -3417,14 +3486,21 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
 `banner_timeline` is nested exactly as it is on `BannerUma` / `BannerSupport`, which is
 what lets the client resolve all three kinds of planner row through one code path.
 
+`kind` is what the banner sells: a five-step ladder with ten picks, or guaranteed scouts at
+one flat price each (`calculation_constants.paid_scout_cost`). `groups` is a scout batch's
+own words for what each one gives cards from; it is empty on a step-up.
+
 Two fields are derived server-side rather than left to the client:
 
-* `max_steps` — `banner_count * 5`. A step-up runs five steps per banner, and sending the
-  product keeps the count and the rule that interprets it together.
+* `max_steps` — `banner_count * 5`, or `banner_count` on a scout. A step-up runs five steps
+  per banner, and sending the product keeps the count and the rule that interprets it together.
 * `jp_cutoff_date` — the **campaign's** cutoff, folded in the same way
   `AnniversaryEventProduct` folds it. A step-up's candidates are back-catalogue cards
   released on JP on or before this date. `null` means unrestricted. Read it from here
   rather than joining `anniversary_event_data`.
+
+`anniversary_event` and `jp_cutoff_date` are both `null`, never missing, on a scout sold
+with no campaign.
 
 `anniversary_event` is the campaign's **FK id only** — the campaign itself arrives in
 full under `anniversary_event_data`, and nesting it here would repeat the whole product
@@ -3853,13 +3929,13 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
 which picks its look on the Timeline. It is not the uma / support "banner type". Values and
 rule: `data-model.md`, "`BannerTimeline.banner_category`".
 
-**`banner_step_ups`.** Select Step-Ups running in this window, as a summary — the full
+**`banner_step_ups`.** Paid banners (step-ups and scouts, told apart by `kind`) running in this window, as a summary — the full
 records are sent under `banner_step_up_data`. Reusing `BannerStepUpSerializer` here would
 nest `banner_timeline`, which is the very row this hangs off, sending each timeline back
 inside itself.
 
-Because a step-up's FK points at the campaign **Part** it runs in, this list is non-empty
-on exactly one timeline row per campaign, with no extra filtering. The frontend sums it
+A hidden one (`is_shown` off) is left out. Because a step-up's FK points at the campaign
+**Part** it runs in, its step-ups are on exactly one timeline row per campaign. The frontend sums it
 per pool into a chip such as "2 ★3 + 3 SSR Step-Up".
 
 **`anniversary_event`.** The campaign this banner is a Part of, or `null`. A flat summary

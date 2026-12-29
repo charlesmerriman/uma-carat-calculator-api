@@ -5,6 +5,7 @@ POST   /pvp-teams        create one: {kind, event, name?, members?, notes?}.
 GET    /pvp-teams/<id>   one team.
 PUT    /pvp-teams/<id>   replace its members and cards: {members, notes?}.
                          `notes` left out means "unchanged".
+                         POST and PUT also take a team's `note_pass`.
 PATCH  /pvp-teams/<id>   rename it and/or pin it: {name?, is_focus?}.
 DELETE /pvp-teams/<id>   delete it.
 
@@ -21,6 +22,9 @@ client draws them from GET /pvp-catalogue):
                 cards: [{slot, support_card}],
                 parents: [{position, uma, trained_uma, sparks}]}],
      updated_at, post}    (post: the gallery post's public id, or null; out only)
+
+A team with a note over the free limit also carries `note_pass`, which its page
+sends back with a save or a duplicate (note_limits.py, "A PvP TEAM'S NOTES").
 
 `parents` are the ones planned for that uma (parents.py): positions 1 and 2,
 then 11 and 12 under parent 1, 21 and 22 under parent 2, in one flat list.
@@ -39,7 +43,7 @@ from rest_framework import permissions, serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
-from calculatorapi import pvp_teams
+from calculatorapi import note_limits, pvp_teams
 from calculatorapi.models import (
     PVP_DECK_SIZE,
     PVP_NOTE_CAP,
@@ -61,7 +65,9 @@ _MEMBER_STYLES = [choice for choice in PvpStyle.choices if choice[0] != PvpStyle
 # ── Input ────────────────────────────────────────────────────────────────────
 
 class NoteSerializer(serializers.Serializer):  # pylint: disable=abstract-method
-    """One sticky note. Kept as typed, spaces and line breaks included."""
+    """One sticky note. Kept as typed, spaces and line breaks included.
+    The length here is the most any note holds, so a stored one always passes;
+    how long this person may write is pvp_teams._check_notes."""
     text = serializers.CharField(
         max_length=PVP_NOTE_MAX_LENGTH, allow_blank=True, trim_whitespace=False
     )
@@ -164,9 +170,10 @@ def _bad_request(message):
 
 # ── Output ───────────────────────────────────────────────────────────────────
 
-def serialize_team(team):
+def serialize_team(team, held=()):
     """One team on the wire. Reads `members`, their `cards` and their `parents` through
-    whatever the caller prefetched (pvp_teams.owned_teams)."""
+    whatever the caller prefetched (pvp_teams.owned_teams). `held` is what a save
+    was compared with, for the pass its answer carries (note_limits.team_pass)."""
     return {
         "id": team.id,
         "kind": team.kind,
@@ -203,6 +210,7 @@ def serialize_team(team):
         # most one: a post is per event, and posting another team for the
         # same event moves the post's source to that team.
         "post": next((post.public_id for post in team.gallery_posts.all()), None),
+        **note_limits.team_pass(team.user_id, team.notes, held),
     }
 
 
@@ -233,6 +241,7 @@ def pvp_team_list(request):
             name=data["name"],
             members=data["members"],
             notes=data.get("notes", []),
+            note_pass=request.data.get("note_pass"),
         )
     except pvp_teams.REFUSALS as refusal:
         return _bad_request(str(refusal))
@@ -244,12 +253,14 @@ def _replace(request, team):
     if not payload.is_valid():
         return _bad_request(_first_error(payload.errors))
     data = payload.validated_data
+    note_pass = request.data.get("note_pass")
+    held = note_limits.held_lengths(team.user_id, team.notes, note_pass)
     try:
-        pvp_teams.replace_team(team, members=data["members"], notes=data.get("notes"))
+        pvp_teams.replace_team(team, members=data["members"], notes=data.get("notes"), note_pass=note_pass)
     except pvp_teams.REFUSALS as refusal:
         return _bad_request(str(refusal))
     # How many unraced CM Runs tickets took the new lineup, for the client's toast.
-    return Response({**serialize_team(_fresh(team)), "tickets_followed": getattr(team, "tickets_followed", 0)})
+    return Response({**serialize_team(_fresh(team), held), "tickets_followed": getattr(team, "tickets_followed", 0)})
 
 
 def _update(request, team):

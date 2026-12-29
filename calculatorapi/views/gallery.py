@@ -55,7 +55,7 @@ and each uma's wins in them. On the row and not on each uma in `umas` or
 from the post's own columns, never from CM Runs, which are private
 (gallery_wins.py).
 
-VOTES ON THE WIRE (Henry, 2026-10-26)
+VOTES ON THE WIRE (the team, 2026-10-26)
 -------------------------------------
 `score` is ups minus downs, never below 0 for anyone; the ranking uses the
 real number. `my_vote` is "up", "down" or "none", null for a guest (who
@@ -86,6 +86,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
+    benefits,
     comment_flair,
     gallery, gallery_access, gallery_parents, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
     public_identity,
@@ -175,7 +176,7 @@ class GalleryViewThrottle(GalleryThrottle):
 
 class GallerySaveThrottle(GalleryThrottle):
     """Saving and un-saving, at the vote's rate: clicking around a feed is
-    honest use, a script filling the table is capped (by SAVED_POST_CAP too)."""
+    honest use, a script filling the table is capped (by benefits.SAVED_POSTS too)."""
 
     scope = "gallery_save"
 
@@ -309,12 +310,13 @@ def _plan_fields(post, full, known):
     for the range: every gallery test forbids a "name" key."""
     snapshot = post.plan_snapshot or {}
     rows = plan_gallery.rows_for_display(snapshot, known["plan"])
-    row_count, pulls, steps = plan_gallery.summary(rows)
+    row_count, pulls, steps, scouts = plan_gallery.summary(rows, known["plan"])
     fields = {
         "plan": {
             "row_count": row_count,
             "pull_count": pulls,
             "step_count": steps,
+            "scout_count": scouts,
             "lead": plan_gallery.lead_rows(snapshot, known["plan"]),
             "has_notes": any(row.get("note") for row in rows) or "campaign_notes" in snapshot,
             "has_income": "income" in snapshot,
@@ -330,8 +332,6 @@ def _plan_fields(post, full, known):
         # The amount its author typed, in whole US dollars. 0 is an answer; null
         # is "didn't say".
         "yearly_spend": post.plan_yearly_spend,
-        # The label it replaced, for tabs from before it.
-        "spending": post.plan_spending or None,
         "sweat": post.plan_sweat or None,
         # What the post is for (models.PlanSticker), its author's pick.
         "sticker": post.plan_sticker or None,
@@ -549,7 +549,7 @@ def gallery_post_detail(request, public_id):
     payload = post_payload(post, request.user)
     if post.is_guide:
         # The guide itself, in the reader's own shape, drawn for this reader
-        # (JP-only skills and skill text follow sees_skills_preview).
+        # (JP-only skills follow sees_jp_only_skills).
         payload["guide"] = guide_gallery.render_post(post, request)
     return Response(payload)
 
@@ -660,7 +660,9 @@ def _own_list(request, posts):
         limit = int(request.query_params.get("limit", SAVED_PAGE_SIZE))
     except ValueError:
         limit = SAVED_PAGE_SIZE
-    limit = min(max(limit, 1), gallery.SAVED_POST_CAP)
+    # The most anyone keeps, not the caller's own number: a pledge that ended
+    # leaves saves past it, and they stay on the list.
+    limit = min(max(limit, 1), benefits.highest_limit(benefits.SAVED_POSTS))
     opened = [post for post in posts if gallery_access.can_open(post, request.user)]
     shown = [post.pk for post in opened[:limit]]
     annotated = gallery_ranking.with_points(GalleryPost.objects.filter(pk__in=shown)).select_related(

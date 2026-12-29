@@ -6,10 +6,7 @@ share_notes, and nothing about the owner ever.
 """
 
 import io
-import os
 import re
-import shutil
-import tempfile
 
 from unittest import mock
 
@@ -19,7 +16,7 @@ from PIL import Image
 
 from calculatorapi import plan_preview, plans
 from calculatorapi.models import DEFAULT_PLAN_NAME, UserPlannedBanner
-from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase
+from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase, ScratchMediaMixin
 from calculatorapi.tests.factories import (
     make_step_up_banner,
     make_support_banner,
@@ -27,8 +24,6 @@ from calculatorapi.tests.factories import (
     make_uma_banner,
     make_user,
 )
-
-MEDIA = tempfile.mkdtemp(prefix="plan-share-tests-")
 
 
 def meta(html, attribute, name):
@@ -39,13 +34,8 @@ def meta(html, attribute, name):
 
 # Plain file storage in a scratch folder: the default storage is the Spaces
 # bucket, which a test must never read from or write to.
-@override_settings(STORAGES=PLAIN_TEST_STORAGES, MEDIA_ROOT=MEDIA, FRONTEND_URL="https://site.example")
-class PlanSharePageTests(CalculatorTestCase):
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA, ignore_errors=True)
-        super().tearDownClass()
+@override_settings(STORAGES=PLAIN_TEST_STORAGES, FRONTEND_URL="https://site.example")
+class PlanSharePageTests(ScratchMediaMixin, CalculatorTestCase):
 
     def setUp(self):
         self.owner = make_user(username="sharer")
@@ -60,7 +50,7 @@ class PlanSharePageTests(CalculatorTestCase):
         if not target:
             target = {"banner_uma": banner or make_uma_banner()}
         return UserPlannedBanner.objects.create(
-            user=self.owner, plan=self.plan, number_of_pulls=pulls,
+            plan=self.plan, number_of_pulls=pulls,
             reserved_copies=0, note=note, **target,
         )
 
@@ -200,15 +190,10 @@ class PlanSharePageTests(CalculatorTestCase):
         self.assertEqual(self.plan.copy_count, 0)
 
 
-@override_settings(STORAGES=PLAIN_TEST_STORAGES, MEDIA_ROOT=MEDIA, FRONTEND_URL="https://site.example")
-class PlanSharePictureTests(CalculatorTestCase):
+@override_settings(STORAGES=PLAIN_TEST_STORAGES, FRONTEND_URL="https://site.example")
+class PlanSharePictureTests(ScratchMediaMixin, CalculatorTestCase):
     """The drawn card (plan_preview.py): what it says, where it lives, and that
     it never says more than the tags."""
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA, ignore_errors=True)
-        super().tearDownClass()
 
     def setUp(self):
         self.owner = make_user(username="sharer")
@@ -220,7 +205,7 @@ class PlanSharePictureTests(CalculatorTestCase):
         self.plan.share_notes = True
         self.plan.save()
         UserPlannedBanner.objects.create(
-            user=self.owner, plan=self.plan, number_of_pulls=150, reserved_copies=0,
+            plan=self.plan, number_of_pulls=150, reserved_copies=0,
             note="secret note", banner_uma=make_uma_banner(name="T.M. Opera"),
         )
 
@@ -285,7 +270,6 @@ class PlanSharePictureTests(CalculatorTestCase):
         self.assertEqual(self.client.get("/plan/nothere1/preview.jpg").status_code, 404)
 
     def test_the_art_is_drawn_behind_the_words(self):
-        os.makedirs(MEDIA, exist_ok=True)
         timeline = make_timeline(name="Pictured")
         art = io.BytesIO()
         Image.new("RGB", (800, 400), (0, 200, 0)).save(art, format="PNG")
@@ -293,7 +277,7 @@ class PlanSharePictureTests(CalculatorTestCase):
         timeline.save()
         UserPlannedBanner.objects.filter(plan=self.plan).delete()
         UserPlannedBanner.objects.create(
-            user=self.owner, plan=self.plan, number_of_pulls=10, reserved_copies=0,
+            plan=self.plan, number_of_pulls=10, reserved_copies=0,
             banner_uma=make_uma_banner(timeline=timeline, name="Pictured banner"),
         )
         picture = Image.open(io.BytesIO(self.picture().content)).convert("RGB")
@@ -308,7 +292,7 @@ class PlanSharePictureTests(CalculatorTestCase):
         timeline.save()
         UserPlannedBanner.objects.filter(plan=self.plan).delete()
         UserPlannedBanner.objects.create(
-            user=self.owner, plan=self.plan, number_of_pulls=10, reserved_copies=0,
+            plan=self.plan, number_of_pulls=10, reserved_copies=0,
             banner_uma=make_uma_banner(timeline=timeline, name="Broken banner"),
         )
         response = self.picture()

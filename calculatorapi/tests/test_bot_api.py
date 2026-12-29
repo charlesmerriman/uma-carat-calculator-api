@@ -24,7 +24,9 @@ from calculatorapi.models import (
     GalleryReportResolution,
     SocialAccount,
     TeamQueueEntry,
+    VisitorHash,
 )
+from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.test_gallery import GalleryFixture
 
 KEY = "bot-test-key"
@@ -478,6 +480,23 @@ class BotQueueTests(GalleryFixture):
         with self.settings(BOT_API_SECRET=""):
             self.assertEqual(self.client.get(reverse("bot-queue")).status_code, 404)
         self.assertEqual(self.client.get(reverse("bot-queue")).status_code, 403)
+
+
+@override_settings(BOT_API_SECRET=KEY)
+class BotUpkeepTests(CalculatorTestCase):
+    """The hourly tidy-up: old visitor hashes go, and only for the bot's key."""
+
+    def test_deletes_old_hashes_and_answers_with_counts(self):
+        today = timezone.localdate()
+        for days, letter in ((0, "a"), (90, "b"), (91, "c")):
+            VisitorHash.objects.create(date=today - datetime.timedelta(days=days), visitor_hash=letter * 32)
+        response = self.client.post(reverse("bot-upkeep"), HTTP_X_BOT_KEY=KEY_HEADER)
+        self.assertEqual(response.json(), {"visitor_hashes_deleted": 1, "cards_retried": 0})
+        self.assertEqual(set(VisitorHash.objects.values_list("visitor_hash", flat=True)), {"a" * 32, "b" * 32})
+
+    def test_locked(self):
+        self.assertEqual(self.client.post(reverse("bot-upkeep")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("bot-upkeep"), HTTP_X_BOT_KEY=KEY_HEADER).status_code, 405)
 
 
 @override_settings(BOT_API_SECRET=KEY)

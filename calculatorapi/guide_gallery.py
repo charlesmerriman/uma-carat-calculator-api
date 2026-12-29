@@ -45,7 +45,8 @@ same JSON the site's guide route sends, built by the same function
 (views/pvp_guide.serialize_guide) fed an in-memory stand-in for the guide
 (_Standin). So a skill's other versions, its owner, its JP-only tag, its
 plain-English text, where to get it and the UmaTL credit all come out exactly
-as they do on the site's guide, decided per reader (sees_skills_preview).
+as they do on the site's guide, for every reader; only whether a JP-only skill
+is there at all is decided per reader (sees_jp_only_skills).
 The alternative, rebuilding that shape in the browser from the catalogue,
 would have dropped the UmaTL flag (an invariant) and every JP-only skill.
 """
@@ -214,7 +215,7 @@ def mine(user, kind=None, event_id=None):
 
 
 def _starting_content(user, event, field, start):
-    """Where a guide starts: empty, the event's site guide (Henry, 2026-11-27:
+    """Where a guide starts: empty, the event's site guide (the team, 2026-11-27:
     "allow people to copy from my guides like I can"), or another of the
     writer's own guides for the same event.
 

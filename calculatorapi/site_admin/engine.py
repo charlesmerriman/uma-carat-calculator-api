@@ -62,7 +62,7 @@ from django.forms.models import BaseInlineFormSet
 from django.utils.html import strip_tags
 from django.utils.text import capfirst
 
-from ..models import AdminChange
+from ..models import AdminChange, Plan, UserPlannedBanner
 from ..models.source_notes import SourceNotes
 from . import access, codec, registry
 from .django_admin import clear_site_context, recorded_change, set_site_context
@@ -540,15 +540,21 @@ def delete_preview(request, objs):
     collector = NestedObjects(using=router.db_for_write(type(objs[0])))
     collector.collect(objs)
     own = {(type(obj), obj.pk) for obj in objs}
-    counts, blocked, players, total, others = [], [], set(), 0, 0
+    counts, blocked, players, plan_ids, total, others = [], [], set(), set(), 0, 0
     for model, found in collector.model_objs.items():
         meta = model._meta  # pylint: disable=protected-access
         counts.append({"label": str(meta.verbose_name_plural), "count": len(found)})
         total += len(found)
         others += sum(1 for obj in found if (model, obj.pk) not in own)
-        players.update(getattr(obj, "user_id", None) for obj in found)
+        if model is UserPlannedBanner:
+            # Its plan says whose it is. Asked for all of them at once below: a
+            # popular banner has thousands of these rows.
+            plan_ids.update(obj.plan_id for obj in found)
+        else:
+            players.update(getattr(obj, "user_id", None) for obj in found)
         if admin.site.is_registered(model) and not model_admin(model).has_delete_permission(request):
             blocked.append(str(meta.verbose_name_plural))
+    players.update(Plan.objects.filter(pk__in=plan_ids).values_list("user_id", flat=True))
     players.discard(None)
     return {
         "counts": counts,

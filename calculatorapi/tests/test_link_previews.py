@@ -10,8 +10,6 @@ id or slug gets the site's own tags with a 200, like /post, /plan and /guide.
 import datetime
 import io
 import re
-import shutil
-import tempfile
 from html import unescape
 from unittest import mock
 
@@ -24,11 +22,9 @@ from calculatorapi import banner_preview, share_card
 from calculatorapi.models import (
     BannerTimeline, FaqCategory, FaqItem, SupportCard, SupportsOnSupportBanner, Uma, UmasOnUmaBanner,
 )
-from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase
+from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase, ScratchMediaMixin
 from calculatorapi.tests.factories import make_support_banner, make_timeline, make_uma_banner
 from calculatorapi.views.faq_share import excerpt, plain_text
-
-MEDIA = tempfile.mkdtemp(prefix="link-preview-tests-")
 
 
 def meta(html, attribute, name):
@@ -54,13 +50,8 @@ def at(year, month, day, hour=22):
     return datetime.datetime(year, month, day, hour, tzinfo=datetime.timezone.utc)
 
 
-@override_settings(STORAGES=PLAIN_TEST_STORAGES, MEDIA_ROOT=MEDIA, FRONTEND_URL="https://site.example")
-class BannerSharePageTests(CalculatorTestCase):
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA, ignore_errors=True)
-        super().tearDownClass()
+@override_settings(STORAGES=PLAIN_TEST_STORAGES, FRONTEND_URL="https://site.example")
+class BannerSharePageTests(ScratchMediaMixin, CalculatorTestCase):
 
     def setUp(self):
         # The row's name is an editor's label ("(Rerun)"); the preview never shows it.

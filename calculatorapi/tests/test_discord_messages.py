@@ -138,6 +138,26 @@ class EditTests(CalculatorTestCase):
             self.edit()
         self.assertTrue(DiscordMessage.objects.filter(key="test:1").exists())
 
+    def test_a_failed_edit_is_marked_until_one_lands(self):
+        row = DiscordMessage.objects.create(key="test:1", channel_id=CHANNEL, message_id="555")
+        landed = row.updated_at
+        with mock.patch("requests.request", side_effect=requests.Timeout), warns(self):
+            self.edit()
+        row.refresh_from_db()
+        self.assertTrue(row.edit_failed)
+        self.assertEqual(row.updated_at, landed)
+        with mock.patch("requests.request", return_value=discord_answer()):
+            self.edit()
+        row.refresh_from_db()
+        self.assertFalse(row.edit_failed)
+
+    def test_a_message_deleted_in_discord_is_not_a_failure(self):
+        row = DiscordMessage.objects.create(key="test:1", channel_id=CHANNEL, message_id="555")
+        with mock.patch("requests.request", return_value=discord_answer(status=404)):
+            self.edit()
+        row.refresh_from_db()
+        self.assertFalse(row.edit_failed)
+
 
 class CutLinesTests(CalculatorTestCase):
 

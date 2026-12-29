@@ -32,9 +32,10 @@ WHAT IS DIFFERENT
   cards, skills and their sources, the scenario). A write there can change any
   guide, and LocMem cannot delete by prefix, so every key carries the current
   generation and a write moves to a new one, as in skills_cache.py.
-* TWO BODIES PER GUIDE, never one. A reader who sees the skills preview
-  (pvp_guide_editing.sees_skills_preview) gets JP-only skills that nobody
-  else may be sent yet, so that flag is part of the key.
+* TWO BODIES PER GUIDE, never one. A reader with early access
+  (pvp_guide_editing.sees_jp_only_skills) gets JP-only skills that nobody
+  else may be sent yet, so that flag is part of the key. It is the ONLY
+  difference: a skill's own facts are the same in both.
 * WHO MAY READ IS NOT CACHED. The view asks guide_access.can_read against the
   fresh guide row before it touches this module, so closing a guide refuses
   the very next request whatever is held here.
@@ -53,7 +54,7 @@ from django.core.cache import caches
 CACHE_ALIAS = "pvp-guides"
 GENERATION_KEY = "pvp_guide:generation"
 # Bump the version suffix when the body's SHAPE changes.
-BODY_KEY = "pvp_guide:body:v3:{generation}:{guide_id}:{version}:{updated_at}:{preview}:{origin}"
+BODY_KEY = "pvp_guide:body:v3:{generation}:{guide_id}:{version}:{updated_at}:{jp_only}:{origin}"
 
 # Backstop only, as in pvp_catalogue_cache.py: it bounds how stale a body can
 # be after a write nothing here saw, and how long "out on Global" can lag.
@@ -89,11 +90,11 @@ def _generation():
     return generation
 
 
-def body_key(guide, preview, origin):
+def body_key(guide, jp_only, origin):
     """The key one guide's body lives under right now.
 
     `guide` needs only id, version and updated_at (the view's one-query row
-    read). `preview` is sees_skills_preview for the reader. `origin` is the
+    read). `jp_only` is sees_jp_only_skills for the reader. `origin` is the
     request's scheme and host: image URLs are made absolute against it, so a
     body built for one host is never sent to a reader on another.
 
@@ -108,7 +109,7 @@ def body_key(guide, preview, origin):
         guide_id=guide.pk,
         version=guide.version,
         updated_at=guide.updated_at.timestamp(),
-        preview=int(bool(preview)),
+        jp_only=int(bool(jp_only)),
         origin=origin,
     )
 

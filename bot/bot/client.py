@@ -17,11 +17,12 @@ import discord
 from discord import app_commands
 from discord.ext import tasks
 
-from bot.api import SiteApi
+from bot.api import SiteApi, SiteUnavailable
 from bot import health, lookups
 from bot.announce import Announcer
 from bot.board import Board
 from bot.digitalocean import DigitalOcean
+from bot.keep_open import KeepOpen
 from bot.moderation import Moderation
 from bot.ops import Ops
 from bot.team import Team
@@ -39,6 +40,7 @@ class SiteBot(discord.Client):
         self.moderation = Moderation(self.api, config)
         self.team = Team(self.api, config, self._channel) if config.team_enabled else None
         self.board = Board(self.api, config, self._channel, self._board_threads) if config.board_enabled else None
+        self.keep_open = KeepOpen(config, self.get_channel, self.fetch_channel) if config.board_enabled else None
         self.do = DigitalOcean(config.do_token, config.do_app_id) if config.do_token and config.do_app_id else None
         self.ops = Ops(self.api, config, self._channel, self.do) if config.ops_enabled else None
         self.deploy_news = config.deploys_enabled and self.ops is not None
@@ -71,6 +73,7 @@ class SiteBot(discord.Client):
         if self._loops_started:
             return
         self._loops_started = True
+        self.hourly_upkeep.start()
         if self.board is not None:
             self.hourly_reconcile.start()
             self.monday_summary.start()
@@ -146,13 +149,27 @@ class SiteBot(discord.Client):
             logger.warning("Deploy news failed", exc_info=True)
 
     @tasks.loop(hours=1)
+    async def hourly_upkeep(self):
+        """Ask the site to do its housekeeping (POST /bot/upkeep): the site has
+        no clock of its own. A miss needs nothing: the next hour asks again.
+        Any answer but a 2xx is logged, or a missing route would go unnoticed."""
+        try:
+            answer = await self.api.upkeep()
+        except SiteUnavailable:
+            return
+        if not answer.ok:
+            logger.warning("The site refused the hourly upkeep (status %s)", answer.status)
+
+    @tasks.loop(hours=1)
     async def hourly_reconcile(self):
-        """Repair the queue against the board's tags.
+        """Repair the queue against the board's tags, then reopen the posts Discord
+        closed by itself (bot/keep_open.py).
         The first run is at start-up, which covers anything missed while down."""
         try:
             await self.board.reconcile()
         except discord.HTTPException:
             logger.warning("Queue reconcile failed; next try in an hour", exc_info=True)
+        await self.keep_open.sweep(discord.utils.utcnow())
 
     @tasks.loop(time=datetime.time(hour=9, tzinfo=datetime.timezone.utc))
     async def monday_summary(self):

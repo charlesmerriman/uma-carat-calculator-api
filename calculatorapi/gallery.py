@@ -22,6 +22,7 @@ from django.db.models import Count, F
 from django.utils import timezone
 
 from calculatorapi import (
+    benefits,
     discord_messages,
     gallery_moderation,
     gallery_parents,
@@ -45,7 +46,6 @@ from calculatorapi.models import (
     VoteValue,
     GALLERY_CAPTION_MAX_LENGTH,
     GALLERY_STRATEGY_MAX_LENGTH,
-    GALLERY_COMMENT_MAX_LENGTH,
     GALLERY_REPORT_NOTE_MAX_LENGTH,
     PVP_DECK_SIZE,
     PVP_TEAM_SIZE,
@@ -60,7 +60,7 @@ from calculatorapi.site_admin import lab_scripts, trail as site_admin_trail
 # the same day is not a second view.
 VIEW_WINDOW_SECONDS = 24 * 60 * 60
 
-# A post whose score reaches this tells the moderators, once ever (Henry,
+# A post whose score reaches this tells the moderators, once ever (the team,
 # 2026-10-26: "notified if post goes below -10"; the owner, 2026-10-30: at -10
 # or lower, posts only).
 DOWNVOTE_ALERT_SCORE = -10
@@ -316,7 +316,7 @@ def publish_team(  # pylint: disable=too-many-arguments,too-many-locals
     Returns (post, created). A replacement keeps the post's public id, so its
     link keeps working, and its comments. When the TEAM changed (any uma,
     style or card), the comments read "On an earlier version" from then on
-    and the post reads "Edited". The votes stay either way (Henry,
+    and the post reads "Edited". The votes stay either way (the team,
     2026-10-26), and the post keeps its place in every sort, which ages it
     from `published_at` (gallery_ranking.py). `confirm_public_identity` must be
     literally True: it is the person's agreement, in the dialog, to show
@@ -480,25 +480,24 @@ def unvote(user, post):
 # notes/saved-posts-plan.md). The saver's alone: nothing here is ever read for
 # anyone else.
 
-# The most posts one account may keep saved. It bounds the list and the
-# table; a flat number for everyone, since a save isn't worth a perk (the
-# owner, 2026-12-15). Also how far back the Upvoted list looks.
-SAVED_POST_CAP = 200
+# How far back the Upvoted list looks, for everyone. How many posts an account may
+# keep SAVED is benefits.SAVED_POSTS: 200, or 500 with a pledge (the owner,
+# 2026-12-28; a flat 200 until then).
+UPVOTED_LIST_LENGTH = 200
 
 
 def save_post(user, post):
     """Keep `post` in `user`'s saved list. Saving twice is not an error; a
-    NEW save past SAVED_POST_CAP is refused."""
+    NEW save past their limit is refused."""
     with transaction.atomic():
         # Locks the account row, so two quick saves cannot both pass the cap
         # (publish_plan's idiom).
         type(user).objects.select_for_update().get(pk=user.pk)
         if GallerySave.objects.filter(user=user, post=post).exists():
             return
-        if GallerySave.objects.filter(user=user).count() >= SAVED_POST_CAP:
-            raise GalleryRefused(
-                f"You can save up to {SAVED_POST_CAP} posts. Remove one to save another.", status=403
-            )
+        limit = benefits.full_at(user, benefits.SAVED_POSTS, GallerySave.objects.filter(user=user).count())
+        if limit is not None:
+            raise GalleryRefused(f"You can save up to {limit} posts. Remove one to save another.", status=403)
         GallerySave.objects.create(user=user, post=post)
 
 
@@ -510,8 +509,12 @@ def unsave_post(user, post):
 def _readable_in_order(post_ids):
     """The readable posts among `post_ids`, in that order. A post that turned
     private, was hidden or whose author is blocked is left out without a
-    trace (readable_posts), and comes back once it is readable again."""
-    by_id = {post.pk: post for post in readable_posts().filter(id__in=post_ids)}
+    trace (readable_posts), and comes back once it is readable again.
+
+    Without the posts' contents: up to 500 are read to know which may be opened,
+    and the caller reads the page it shows again, in full."""
+    posts = readable_posts().filter(id__in=post_ids).defer("plan_snapshot", "guide_snapshot", "strategy")
+    by_id = {post.pk: post for post in posts}
     return [by_id[post_id] for post_id in post_ids if post_id in by_id]
 
 
@@ -526,12 +529,12 @@ def saved_posts(user):
 
 def upvoted_posts(user):
     """The posts `user` upvoted, newest vote first, through the same read
-    filter as saved_posts. Reads the newest SAVED_POST_CAP upvotes: a list
-    for finding something again, not an archive."""
+    filter as saved_posts. Reads the newest UPVOTED_LIST_LENGTH upvotes: a
+    list for finding something again, not an archive."""
     ids = list(
         GalleryVote.objects.filter(user=user, value=VoteValue.UP)
         .order_by("-created_at", "-id")
-        .values_list("post_id", flat=True)[:SAVED_POST_CAP]
+        .values_list("post_id", flat=True)[:UPVOTED_LIST_LENGTH]
     )
     return _readable_in_order(ids)
 
@@ -676,12 +679,15 @@ def count_post_copy(request, post):
 REPEAT_WINDOW = datetime.timedelta(hours=24)
 
 
-def _clean_comment(body):
+def _clean_comment(user, body, stored=""):
+    """`body` as it will be stored, or GalleryRefused. `stored` is the text an edit
+    replaces (benefits.too_long)."""
     body = (body or "").strip()
     if not body:
         raise GalleryRefused("Write something first.")
-    if len(body) > GALLERY_COMMENT_MAX_LENGTH:
-        raise GalleryRefused(f"Keep comments to {GALLERY_COMMENT_MAX_LENGTH} characters.")
+    limit = benefits.too_long(user, benefits.COMMENT_LENGTH, body, stored)
+    if limit is not None:
+        raise GalleryRefused(f"Keep comments to {limit:,} characters.")
     try:
         gallery_moderation.check_text(body)
     except gallery_moderation.TextRefused as refusal:
@@ -700,7 +706,7 @@ def add_comment(user, post, body, parent_id=None, *, guide=None, section=""):  #
     blocked): the comment shows the same public block.
     """
     check_may_publish(user)
-    body = _clean_comment(body)
+    body = _clean_comment(user, body)
     siblings = post.comments.all() if post is not None else guide.comments.filter(section=section)
     parent = None
     if parent_id is not None:
@@ -739,7 +745,7 @@ def get_own_comment(user, comment_id):
 def edit_comment(comment, body):
     """Replace a comment's text. It runs the same filters as a new one and is
     marked edited, so a reply that answered the old text still makes sense."""
-    comment.body = _clean_comment(body)
+    comment.body = _clean_comment(comment.author, body, comment.body)
     comment.edited_at = timezone.now()
     comment.save(update_fields=["body", "edited_at"])
     return comment

@@ -12,8 +12,7 @@ views/pvp_team.py.
 from django.db import transaction
 from django.utils import timezone
 
-from calculatorapi import parents as parent_rules
-from calculatorapi import trained_umas
+from calculatorapi import note_limits, parents as parent_rules, trained_umas
 
 from calculatorapi.models import (
     ChampionsMeeting,
@@ -82,14 +81,16 @@ def resolve_event(kind, event_id):
         raise TeamRefused("That event isn't on the site any more.") from exc
 
 
-def create_team(user, *, kind, event_id, name="", members=(), notes=()):  # pylint: disable=too-many-arguments
+def create_team(user, *, kind, event_id, name="", members=(), notes=(), note_pass=None):  # pylint: disable=too-many-arguments
     """A new team for one event. Raises TeamRefused at the per-event cap, and
     any of REFUSALS when `members` break a rule.
 
-    The cap is checked HERE and only here, on creation, like PLAN_CAP: a save
-    to a team that already exists is never refused for it.
+    The cap is checked HERE and only here, on creation, as a plan's is: a save
+    to a team that already exists is never refused for it. `note_pass` is the
+    pass of the team this one is a duplicate of (note_limits.py).
     """
     event = resolve_event(kind, event_id)
+    _check_notes(user, notes, note_limits.held_lengths(user.pk, [], note_pass))
     with transaction.atomic():
         # Locks the account row for the count-then-create, so two quick
         # "New team" clicks cannot both read 4 and both make a fifth.
@@ -104,7 +105,15 @@ def create_team(user, *, kind, event_id, name="", members=(), notes=()):  # pyli
     return team
 
 
-def replace_team(team, *, members, notes=None):
+def _check_notes(user, notes, held):
+    """Raise TeamRefused for a note longer than `user` may write, unless the
+    team already `held` one as long (note_limits.py)."""
+    limit = note_limits.team_notes_over(user, notes, held)
+    if limit is not None:
+        raise TeamRefused(f"Keep notes to {limit:,} characters.")
+
+
+def replace_team(team, *, members, notes=None, note_pass=None):
     """Replace `team`'s members and cards, and its notes when given.
 
     Delete-all-then-create in one transaction, with no nested ids on the wire:
@@ -118,6 +127,8 @@ def replace_team(team, *, members, notes=None):
     (_kept_parents), since a tab opened before the field autosaves whole teams
     and knows nothing about them. `[]` clears them.
     """
+    if notes is not None:
+        _check_notes(team.user, notes, note_limits.held_lengths(team.user_id, team.notes, note_pass))
     with transaction.atomic():
         kept = _kept_parents(team, members)  # before the delete takes them
         team.members.all().delete()  # CASCADE takes the cards and the parents
@@ -134,8 +145,8 @@ def replace_team(team, *, members, notes=None):
 
 def _kept_parents(team, members):
     """{uma id: [PvpTeamParent]} the team holds for the members sent without a
-    `parents` key. By uma, not by place: a team never holds one twice, and an
-    old tab may have moved her. No query when every member names its parents.
+    `parents` key. By uma, not by place: a team holds none twice but a stand-in,
+    who has no parents, and an old tab may have moved her. No query when every member names its parents.
     """
     silent = {member["uma"] for member in members if "parents" not in member}
     if not silent:
@@ -206,17 +217,21 @@ def team_lineup(team):
     return sorted(_lineup_entry(member) for member in team.members.all())
 
 
-def check_lineup(uma_ids):
+def check_lineup(uma_ids, *, placeholders=False):
     """{id: Uma} for a lineup's umas, or TeamRefused for one the game refuses:
     an uma not on the site, the same uma twice, a casual outfit or an NPC, or
     two outfits of one character.
 
     Shared with pvp_runs.py, so a logged ticket's lineup obeys the same rules
-    as the team it was copied from.
+    as the team it was copied from. Those two pass `placeholders=True`: a
+    stand-in (Uma.is_placeholder) is no one uma, so she may fill any number of
+    spots. Team Trials, which scores and trains its umas, refuses her.
     """
     umas = Uma.objects.in_bulk(uma_ids)
     if len(umas) != len(set(uma_ids)):
         raise TeamRefused("One of those umas isn't on the site any more.")
+    if placeholders:
+        uma_ids = [uma_id for uma_id in uma_ids if not umas[uma_id].is_placeholder]
     if len(set(uma_ids)) != len(uma_ids):
         raise TeamRefused("A team can't have the same uma twice.")
     # The pickers offer trainees only (Uma.trainees); this is the same rule for
@@ -302,7 +317,7 @@ def _write_members(team, members, kept_parents=None):
     saved, for this same uma, so they are written back unasked: an old tab
     could do nothing about a refusal.
     """
-    umas = check_lineup([member["uma"] for member in members])
+    umas = check_lineup([member["uma"] for member in members], placeholders=True)
     veterans = trained_umas.check_links(team.user, members)
     check_cards_on_site(card["support_card"] for member in members for card in member["cards"])
     parent_veterans = parent_rules.check_families(

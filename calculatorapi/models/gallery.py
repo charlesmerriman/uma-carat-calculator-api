@@ -27,7 +27,7 @@ A POST IS A FROZEN COPY
 -----------------------
 `team_snapshot` is copied from the player's team when they post, and editing
 the team afterwards never changes it. Posting again for the same event
-replaces the copy and KEEPS the votes (Henry, 2026-10-26; until then a team
+replaces the copy and KEEPS the votes (the team, 2026-10-26; until then a team
 change cleared them, so votes collected on one team couldn't vouch for
 another). What stops that being gamed now: the post says "Edited" whenever
 `content_updated_at` is later than `published_at`, its comments read "On an
@@ -90,8 +90,9 @@ GALLERY_CAPTION_MAX_LENGTH = 140
 # team is built the way it is, or whatever its author wants to say. Never in
 # the feed's rows. About 350 words.
 GALLERY_STRATEGY_MAX_LENGTH = 2000
-# Feedback on a team, not an essay. Also the most a spammer gets per comment.
-GALLERY_COMMENT_MAX_LENGTH = 500
+# Feedback on a team, not an essay. The most any comment holds; how long one THIS
+# person may write is benefits.LIMITS' COMMENT_LENGTH (gallery._clean_comment).
+GALLERY_COMMENT_MAX_LENGTH = 1000
 GALLERY_REPORT_NOTE_MAX_LENGTH = 200
 
 
@@ -105,20 +106,8 @@ class GalleryPostKind(models.TextChoices):
 EVENT_KINDS = (GalleryPostKind.PVP_TEAM, GalleryPostKind.PVP_GUIDE)
 
 
-class PlanSpending(models.TextChoices):
-    """How much a plan's author spends, as they describe it (Henry's list,
-    2026-11-20). A label the author picks when posting, never read from their
-    purchases: a post never shows what an account holds or buys."""
-
-    F2P = "f2p", "F2P"
-    MINNOW = "minnow", "Minnow"
-    DOLPHIN = "dolphin", "Dolphin"
-    ORCA = "orca", "Orca"
-    WHALE = "whale", "Whale"
-
-
 class PlanSweat(models.TextChoices):
-    """How hard the author plays, as they describe it (Henry's list)."""
+    """How hard the author plays, as they describe it (the team's list)."""
 
     CASUAL = "casual", "Casual"
     SEMI_COMP = "semi_comp", "Semi-Comp"
@@ -127,7 +116,7 @@ class PlanSweat(models.TextChoices):
 
 
 class PlanSticker(models.TextChoices):
-    """What a plan post is FOR, as its author says (Henry's three, 2026-12-02;
+    """What a plan post is FOR, as its author says (the team's three, 2026-12-02;
     notes/plan-post-stickers-plan.md). One at most, and changeable on the post
     without re-posting, because "Advice Wanted" stops being true once the
     advice arrives (plan_gallery.set_sticker).
@@ -143,7 +132,7 @@ class PlanSticker(models.TextChoices):
 
 
 # The running styles a plan can be tagged with, in the order they are stored
-# and shown: the guide's own style keys, without runaway and everyone (Henry's
+# and shown: the guide's own style keys, without runaway and everyone (the team's
 # list), so "front" means the same on a plan as in a guide.
 PLAN_STRATEGIES = (PvpStyle.FRONT.value, PvpStyle.PACE.value, PvpStyle.LATE.value, PvpStyle.END.value)
 
@@ -168,7 +157,7 @@ class GalleryHiddenReason(models.TextChoices):
 
 
 class VoteValue(models.IntegerChoices):
-    """A vote on a post or a comment (Henry, 2026-10-26). An integer so a
+    """A vote on a post or a comment (the team, 2026-10-26). An integer so a
     score is a Sum; one row per person, so switching is an update."""
 
     UP = 1, "Up"
@@ -343,12 +332,6 @@ class GalleryPost(models.Model):
     # What the Pull Plan Library's sidebar filters on. The author's own picks,
     # all optional; blank means "not said", and such a post shows only under
     # "Any" for that filter.
-    # `plan_spending` is no longer drawn: a yearly amount replaced it
-    # (notes/yearly-spend-plan.md). Kept for tabs from before the change, and so
-    # the change can be undone; dropped over the next two releases.
-    plan_spending = models.CharField(
-        max_length=12, choices=PlanSpending.choices, blank=True, default=""
-    )
     plan_sweat = models.CharField(
         max_length=12, choices=PlanSweat.choices, blank=True, default=""
     )
@@ -478,7 +461,6 @@ class GalleryPost(models.Model):
             models.CheckConstraint(
                 condition=Q(kind=GalleryPostKind.PLAN)
                 | Q(
-                    plan_spending="",
                     plan_sweat="",
                     plan_strategies="",
                     plan_sticker="",
@@ -489,9 +471,9 @@ class GalleryPost(models.Model):
                 name="gallery_post_plan_matches_kind",
             ),
             # No one-post-per-plan rule since 2026-11-24 (the owner: "users
-            # will now be able to post more than one pull plan", after Henry
+            # will now be able to post more than one pull plan", after the team
             # hit it with a single plan). A plan may have several posts, each
-            # a snapshot from when it was posted; PLAN_POST_CAP still limits
+            # a snapshot from when it was posted; plan_gallery._check_level still limits
             # the person (plan_gallery.publish_plan). Migration 0145 dropped
             # the old `one_gallery_post_per_source_plan` constraint.
         ]
@@ -684,7 +666,7 @@ class GalleryComment(models.Model):
 
 
 class GalleryCommentVote(models.Model):
-    """One account's thumbs-up or thumbs-down on one comment (Henry, board
+    """One account's thumbs-up or thumbs-down on one comment (the team, board
     2026-10-20 for the thumbs-up, 2026-10-26 for the thumbs-down).
 
     Never on your own comment (gallery.vote_comment). The score is public;

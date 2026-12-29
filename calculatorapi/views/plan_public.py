@@ -56,9 +56,8 @@ from rest_framework.decorators import api_view, permission_classes, throttle_cla
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
-from calculatorapi import plans
+from calculatorapi import note_limits, plans
 from calculatorapi.models import (
-    PLAN_CAP,
     BannerTimeline,
     Plan,
     UserPlannedBanner,
@@ -156,24 +155,26 @@ def rows_in_order(plan, emap=None):
 
 
 def plan_totals(rows):
-    """(pulls, steps) across a plan's rows.
+    """(pulls, steps, scouts) across a plan's rows.
 
     `number_of_pulls` counts STEPS on a step-up row (the column's overload,
-    models/user_planned_banner.py), so the two are summed apart and never
-    converted: a step's pull count depends on the ladder, and the preview and
-    the card only state what the owner typed.
+    models/user_planned_banner.py) and SCOUTS on a scout's, so the three are
+    summed apart and never converted: a step's pull count depends on the
+    ladder, and the preview and the card only state what the owner typed.
 
     A row the owner left out of the projection is left out here too: it is a
     "maybe", and a total that counts it would claim more than the plan spends."""
     counted = [row for row in rows if not row.excluded_from_projection]
     pulls = sum(row.number_of_pulls for row in counted if not row.banner_step_up_id)
-    steps = sum(row.number_of_pulls for row in counted if row.banner_step_up_id)
-    return pulls, steps
+    paid = [row for row in counted if row.banner_step_up_id]
+    steps = sum(row.number_of_pulls for row in paid if not row.banner_step_up.is_scout)
+    scouts = sum(row.number_of_pulls for row in paid if row.banner_step_up.is_scout)
+    return pulls, steps, scouts
 
 
 def _summary(plan):
     rows = rows_in_order(plan)
-    pulls, steps = plan_totals(rows)
+    pulls, steps, scouts = plan_totals(rows)
     return {
         "public_id": plan.public_id,
         "updated_at": plan.updated_at,
@@ -184,6 +185,7 @@ def _summary(plan):
         "row_count": len(rows),
         "pull_count": pulls,
         "step_count": steps,
+        "scout_count": scouts,
         # Exactly one banner id is set on every row (the model's
         # exactly_one_banner_target constraint).
         "rows": SharedPlannedBannerSerializer(
@@ -237,6 +239,7 @@ def _guest_copy(request, source):
         "user_planned_banner_data": rows,
         "user_stats_data": stats,
         "user_planned_purchase_data": purchases,
+        **note_limits.pass_for(rows),
     })
 
 
@@ -253,11 +256,8 @@ def _account_copy(request, source):
         plan = plans.copy_shared_plan(
             source, owner=request.user, name=serializer.validated_data["name"]
         )
-    except plans.PlanCapReached:
-        return Response(
-            {"error": f"You can keep up to {PLAN_CAP} plans."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    except plans.PlanCapReached as full:
+        return Response(full.answer(), status=status.HTTP_400_BAD_REQUEST)
     return Response(plan_with_rows(plan), status=status.HTTP_201_CREATED)
 
 

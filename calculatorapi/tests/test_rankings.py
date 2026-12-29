@@ -265,27 +265,27 @@ class GalleryRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-inst
         self.assertEqual((body["posts"], body["decks"]), (3, 8))
         self.assertEqual(next(row for row in body["umas"] if row["uma"] == self.rice.id)["share"], 0.67)
 
-    def test_most_copied_posts_in_copy_order_never_a_hidden_one(self):
-        posts = list(GalleryPost.objects.order_by("id"))
-        GalleryPost.objects.filter(id=posts[0].id).update(copy_count=3, caption="Pace core")
-        GalleryPost.objects.filter(id=posts[1].id).update(copy_count=7)
-        # The blocked author's post is the most copied, and still never listed.
-        GalleryPost.objects.filter(id=posts[2].id).update(copy_count=99)
-        copied = self.client.get(self.url).json()["copied"]
-        self.assertEqual([post["public_id"] for post in copied], [posts[1].public_id, posts[0].public_id])
-        self.assertEqual(copied[1], {
-            "public_id": posts[0].public_id, "caption": "Pace core", "copies": 3,
-            "umas": [self.oguri.id, self.maru.id, self.haru.id],
-        })
+    def test_a_stand_in_uma_and_her_deck_are_never_ranked(self):
+        """Uma.is_placeholder: the team counts, for the uma beside her."""
+        npc = Uma.objects.create(name="NPC uma", is_placeholder=True)
+        self.post(make_user("c"), [
+            self.member(self.oguri, "pace", full_deck(self.any_speed)),
+            self.member(npc, "front", full_deck(self.any_speed, self.light)),
+            self.member(npc, "front", full_deck(self.any_speed, self.light)),
+        ])
+        body = self.client.get(self.url).json()
+        self.assertEqual((body["posts"], body["decks"]), (3, 7))
+        self.assertEqual(body["umas"][0], {"uma": self.oguri.id, "share": 1.0, "styles": {"pace": 0.67, "end": 0.33}})
+        self.assertNotIn(npc.id, [row["uma"] for row in body["umas"]])
+        self.assertEqual(body["cards"][0], {"card": self.light.id, "share": 0.29, "borrowed": 0})
 
     def test_cut_for_anyone_without_early_access_and_a_real_event(self):
         plain, _ = auth_client(make_user("plain"))
         for client in (APIClient(), plain):
             body = client.get(self.url).json()
             self.assertTrue(body["limited"])
-            # No gallery list is drawn on the Rankings page; the copied posts never go out.
+            # No gallery list is drawn on the Rankings page.
             self.assertEqual((body["cards"], body["trios"]), ([], []))
-            self.assertNotIn("copied", body)
         self.assertNotIn("limited", self.client.get(self.url).json())
         self.assertEqual(self.client.get("/rankings/gallery/cm/9999").status_code, 404)
         self.assertEqual(self.client.get(f"/rankings/gallery/xx/{self.cm.id}").status_code, 404)
@@ -458,6 +458,17 @@ class PvpRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-instance
         self.assertFalse({"teams", "decks"} & set(built))
         self.assertEqual(built["umas"][0], {"uma": self.oguri.id, "share": 1.0, "styles": {"pace": 0.5, "end": 0.5}})
         self.assertEqual(built["cards"], [{"card": self.light.id, "share": 0.6, "borrowed": 0.33}])
+
+    def test_a_stand_in_uma_has_no_row_from_teams_or_runs(self):
+        npc = Uma.objects.create(name="NPC uma", is_placeholder=True)
+        self.team(self.player, [(self.oguri, "pace", []), (npc, "front", []), (npc, "front", [])])
+        for ticket in range(1, 6):
+            self.log_run(self.player, [0, 0, 1, None, None], ticket=ticket)
+        PvpRunRunner.objects.filter(uma=self.maru).update(uma=npc)
+        body = self.client.get(self.url).json()
+        self.assertEqual([(row["uma"], row["rate"]) for row in body["runs"]], [(self.oguri.id, 0.4)])
+        self.assertNotIn(npc.id, [row["uma"] for row in body["built"]["umas"]])
+        self.assertFalse(any(npc.id in trio["umas"] for trio in body["built"]["trios"]))
 
     def test_half_built_teams_and_decks_stay_out(self):
         kitasan = SupportCard.objects.create(name="Kitasan Black", card_type="speed", rarity=3)

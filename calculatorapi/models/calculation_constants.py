@@ -25,10 +25,10 @@ created even through the shell, and deletion is refused. Read it with `load()`.
 NOT CACHED, DELIBERATELY
 ------------------------
 `load()` runs one primary-key lookup per request, which is noise next to the
-queries `/calculator-data` already makes. Caching it would be worse than
-useless: production runs several worker processes, so an edit saved by one
-worker would not invalidate a local cache held by the others, and the site would
-serve two different sets of constants depending on which worker answered.
+queries `/calculator-data` already makes. A cache would save nothing worth having
+and add one more thing to invalidate. Production runs one process today
+(gunicorn.conf.py); with a second, a local cache would also go stale in one of
+them, and the site would serve two sets of constants.
 """
 
 from functools import partial
@@ -212,8 +212,8 @@ class CalculationConstants(models.Model):
         help_text=(
             "Monthly approximation of gifts and Team Trials extras (no careers), "
             "dripped daily as monthly/30. Toggled per user. "
-            "The live value is 2700 (90 a day), set here in the admin; this "
-            "field default is only what a fresh database starts from. For "
+            "The live value is the one set here in the admin; the field "
+            "default is only what a fresh database starts from. For "
             "reference the source sheet's own figure (Timeline!AW1) is 3000."
         ),
     )
@@ -376,6 +376,12 @@ class CalculationConstants(models.Model):
             "always lower. The source sheet's 35-step cap is an artifact of its "
             "lookup table's extent rather than a game rule."
         ),
+    )
+    # Database default: the version still running during the deploy, or after a
+    # rollback, never names this column.
+    paid_scout_cost = models.IntegerField(
+        default=1500, db_default=1500, validators=[MinValueValidator(0)],
+        help_text="Paid carats for one guaranteed scout (a 10-pull with a guaranteed ★3 or SSR).",
     )
 
     # ── Rate-up rates ────────────────────────────────────────────────────────

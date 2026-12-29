@@ -202,14 +202,17 @@ class DocumentPut(DocumentInput):
 def flatten_errors(tree, prefix=""):
     """DRF's nested error structure -> [{"path", "message"}], one per message.
 
-    A list of per-row dicts becomes `section[i]`, a field becomes `.field`,
-    and `non_field_errors` lands on the parent path.
+    A row becomes `section[i]`, a field becomes `.field`, and `non_field_errors`
+    lands on the parent path. DRF keys the bad rows by their index (an int, since
+    3.18); the editor's paths keep the brackets.
     """
     found = []
     if isinstance(tree, dict):
         for key, value in tree.items():
             if key == "non_field_errors":
                 found.extend(flatten_errors(value, prefix))
+            elif isinstance(key, int):
+                found.extend(flatten_errors(value, f"{prefix}[{key}]"))
             else:
                 found.extend(flatten_errors(value, f"{prefix}.{key}" if prefix else str(key)))
     elif isinstance(tree, list):
@@ -261,12 +264,12 @@ def errors(data):  # pylint: disable=too-many-locals
         add("scenario", NOT_IN_CATALOGUE)
 
     # The admin's rule (PvpUmaRecommendation.uma's limit_choices_to): any
-    # uma but the "(All)" placeholder. Not Uma.pickable(), which also wants a
+    # uma but the "(All)" placeholder and a team's stand-in. Not Uma.pickable(), which also wants a
     # picture: a guide loaded before an uma's art arrived must still save.
     uma_ids = {row["uma"] for row in data["uma_recommendations"]}
     known_umas = dict(
         Uma.objects.exclude(name__iexact=Uma.ALL_PLACEHOLDER_NAME)
-        .filter(id__in=uma_ids).values_list("id", "name")
+        .filter(id__in=uma_ids, is_placeholder=False).values_list("id", "name")
     )
     seen = set()
     for i, row in enumerate(data["uma_recommendations"]):

@@ -87,7 +87,7 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
 
     def test_a_patreon_name_is_never_shown(self):
         """Not linked, or linked with no site name: counted.
-        The Patreon name is often a billing name (Henry, 2026-12-11)."""
+        The Patreon name is often a billing name (the team, 2026-12-11)."""
         PatreonSupporter.objects.create(
             display_name="Jonathan Reyes", tier=self.junior, is_active=True)
         self._linked("fox", "", patreon_name="Fox")

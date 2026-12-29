@@ -10,6 +10,10 @@ Fetched once by the builder the first time a picker opens, never on /app load.
                    ({turf, dirt, ..., end}, 1..8 = G..S, null when unknown),
                    growth (her growth bonuses, below) and skills
                    [{skill, source, level}]
+    placeholder_umas
+                   Uma.placeholders(), the stand-ins a team slot may hold ("NPC
+                   uma"): an uma's fields, with no game id, character,
+                   aptitudes or skills, and placeholder: true
     support_cards  every card with art: id, name, image, image_borderless
                    (the frameless texture, null until uploaded), card_type,
                    rarity, title, character_id (the game's 4-digit character,
@@ -202,6 +206,39 @@ def add_gold_types(cards):
         card["gold_types"] = sorted(by_card[card["id"]])
 
 
+def _uma_row(uma, on_global, skills):
+    """One uma as the pickers draw her."""
+    return {
+        "id": uma.id,
+        "name": uma.name,
+        "game_id": uma.game_id,
+        "image": _url(uma.image.name),
+        # The borderless cut when there is one (Uma.portrait). The builder
+        # draws the bordered art; the portrait is there for the drawer's
+        # small tiles, where a rarity border reads as a frame in a frame.
+        "portrait": _url(uma.portrait.name),
+        # The layered art for every framed tile, or None (Uma.portrait_layers).
+        "portrait_layers": uma.portrait_layers,
+        # The game's horseshoe portrait (Uma.trained_icon), or None: the
+        # Team Trials page draws it in place of its drawn ring.
+        "trained_icon": _url(uma.trained_icon.name if uma.trained_icon else ""),
+        # Global's or an editor's title, else UmaTL's (Uma.shown_title):
+        # the Encyclopedia's search matches on it, and its lists credit UmaTL.
+        "title": uma.shown_title,
+        "rarity": uma.rarity,
+        "running_style": uma.running_style,
+        # Two outfits of one character may not share a team (the game's
+        # CM rule). The client checks with this; pvp_teams.py re-checks.
+        "character_id": uma.character_id,
+        "is_variant": uma.is_costume_variant,
+        "on_global": on_global,
+        "in_gacha": uma.game_id not in outside_gacha.game_ids(),
+        "apt": {key: getattr(uma, f"apt_{key}") for key in APTITUDE_FIELDS},
+        "growth": growth(uma),
+        "skills": skills,
+    }
+
+
 def build_catalogue():
     """The catalogue as a plain dict. The view caches it rendered."""
     skills = []
@@ -248,38 +285,17 @@ def build_catalogue():
 
     golds = upcoming_golds(out_cards)
 
-    umas = []
     # Trainees only: a casual outfit or an NPC is a picture, not a racer (Uma.trainees).
-    for uma in Uma.trainees().order_by("name", "id"):
-        umas.append({
-            "id": uma.id,
-            "name": uma.name,
-            "game_id": uma.game_id,
-            "image": _url(uma.image.name),
-            # The borderless cut when there is one (Uma.portrait). The builder
-            # draws the bordered art; the portrait is there for the drawer's
-            # small tiles, where a rarity border reads as a frame in a frame.
-            "portrait": _url(uma.portrait.name),
-            # The layered art for every framed tile, or None (Uma.portrait_layers).
-            "portrait_layers": uma.portrait_layers,
-            # The game's horseshoe portrait (Uma.trained_icon), or None: the
-            # Team Trials page draws it in place of its drawn ring.
-            "trained_icon": _url(uma.trained_icon.name if uma.trained_icon else ""),
-            # Global's or an editor's title, else UmaTL's (Uma.shown_title):
-            # the Encyclopedia's search matches on it, and its lists credit UmaTL.
-            "title": uma.shown_title,
-            "rarity": uma.rarity,
-            "running_style": uma.running_style,
-            # Two outfits of one character may not share a team (the game's
-            # CM rule). The client checks with this; pvp_teams.py re-checks.
-            "character_id": uma.character_id,
-            "is_variant": uma.is_costume_variant,
-            "on_global": uma.id in out_umas,
-            "in_gacha": uma.game_id not in outside_gacha.game_ids(),
-            "apt": {key: getattr(uma, f"apt_{key}") for key in APTITUDE_FIELDS},
-            "growth": growth(uma),
-            "skills": uma_skills.get(uma.id, []),
-        })
+    umas = [
+        _uma_row(uma, uma.id in out_umas, uma_skills.get(uma.id, []))
+        for uma in Uma.trainees().order_by("name", "id")
+    ]
+    # The stand-ins for a team slot, apart from `umas` so that only a page that
+    # asks for them can offer them: nearly every list of umas on the site reads
+    # `umas`, and a tab older than this key never meets one it can't explain.
+    placeholder_umas = [
+        {**_uma_row(uma, False, []), "placeholder": True} for uma in Uma.placeholders().order_by("name", "id")
+    ]
 
     support_cards = []
     for card in (
@@ -315,7 +331,7 @@ def build_catalogue():
     add_gold_types(support_cards)
 
     return {
-        "umas": umas, "support_cards": support_cards, "skills": skills,
+        "umas": umas, "placeholder_umas": placeholder_umas, "support_cards": support_cards, "skills": skills,
         "character_colours": character_colours.table(),
         "character_nicknames": CharacterNicknames.as_map(),
         # The Encyclopedia's Skills tab shows how many there are before its

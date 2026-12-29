@@ -163,7 +163,9 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
 - `BannerStepUp` is registered top-level, not as an inline. It hangs off **two** parents
   (a `BannerTimeline` and an `AnniversaryEvent`) that have to agree, so an inline under
   either one would hide half of what the editor has to get right. `clean()` rejects a
-  timeline that is not one of the campaign's own Parts.
+  timeline that is not one of the campaign's own Parts. It is labelled "Paid banners", as it holds
+  the guaranteed scouts too (`kind`); a scout may have no campaign. `is_shown` can be ticked off in
+  the list.
 - `create_content_editor_group` builds a "Content editors" group with permissions for
   game content, rank tables, the site pages and FAQ, the changelog and the Patreon tiers
   and supporters. Editor accounts see nothing else. **A newly
@@ -659,7 +661,7 @@ child are inline-only (`test_join_models_not_registered_top_level`).
 
 One singleton row holding every tunable number the carat projection uses, at
 **Configuration → Calculation constants** in the sidebar. Grouped into fieldsets
-(daily income, packs & passes, login campaigns & gifts, pull costs & uncap, step-up
+(daily income, packs & passes, login campaigns & gifts, pull costs & uncap, paid
 banners, rate-up rates, SR and R support card rate-ups, global date prediction, PvP
 milestones). A "Sheet:" cell in a field's help text is where its number first came from,
 not something to check it against. The PvP milestones are hours

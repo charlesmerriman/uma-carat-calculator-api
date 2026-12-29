@@ -1,5 +1,6 @@
 from django.utils.functional import cached_property
 from rest_framework import serializers
+from calculatorapi import benefits
 from calculatorapi.models import (
     UserPlannedBanner, BannerUma, BannerSupport, BannerStepUp,
 )
@@ -8,14 +9,14 @@ from .banner_support import BannerSupportSerializer
 from .banner_step_up import BannerStepUpSerializer
 
 
-# The cap on a row's note. Enforced here rather than on the column because a
-# TextField has no database-level limit on Postgres, and because the whole row
-# list is re-sent on every auto-save -- an uncapped note would ride along in
-# every one of those bodies. The client mirrors this number for its counter
-# (NOTE_MAX_LENGTH in the frontend's BannerNote); change both together.
-# 1,000 since 2026-11-23 (was 500): players found it too short for the notes
-# they post with a plan, and a posted note's limit (plan_gallery) matches it.
-NOTE_MAX_LENGTH = 1000
+# The most ANY note may hold, whoever wrote it. Enforced here rather than on the
+# column because a TextField has no database-level limit on Postgres, and because
+# the whole row list is re-sent on every auto-save -- an uncapped note would ride
+# along in every one of those bodies.
+# How long a note THIS person may write is note_limits.py's, and must never move
+# here: a stored note is validated again whenever its row changes, so a shorter
+# limit would refuse the whole save of somebody whose pledge ended.
+NOTE_MAX_LENGTH = benefits.highest_limit(benefits.NOTE_LENGTH)
 
 # Copies of a card: the card itself plus four limit breaks. The most a
 # two-card target can ask for (the client's MAX_COPIES).
@@ -79,7 +80,6 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
         model = UserPlannedBanner
         fields = (
             "id",
-            "user",
             "plan",
             "number_of_pulls",
             "reserved_copies",
@@ -104,11 +104,11 @@ class UserPlannedBannerSerializer(serializers.ModelSerializer):
             "banner_support",
             "banner_step_up",
         )
-        # Neither is writable from a row body. Which plan a row lands in comes
+        # Not writable from a row body. Which plan a row lands in comes
         # from the PATCH's top-level plan_id, resolved through
         # plans.get_owned_plan() -- a writable `plan` here would let a row name
         # somebody else's plan and skip that check entirely.
-        read_only_fields = ("user", "plan")
+        read_only_fields = ("plan",)
 
     @cached_property
     def _nested_serializers(self):

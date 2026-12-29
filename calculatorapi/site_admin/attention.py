@@ -28,7 +28,7 @@ THE CHOICES, checked against production on 2026-12-01:
     572 cards), and every featured one on the predicted timeline was 186
     and 260: a list that long is noise. The window is the bot's own look-ahead
     on Today.
-  * Placeholder cards are never listed.
+  * Placeholder cards and umas are never listed.
   * A check nobody acts on is removed, not kept: review the list with the
     team after two weeks of use.
 """
@@ -163,7 +163,7 @@ def _cards_without_purpose(context):
 
 
 def _umas_without_borderless(_context):
-    return _items(Uma.objects.filter(_blank("image_borderless")).order_by("name"))
+    return _items(Uma.objects.filter(_blank("image_borderless"), is_placeholder=False).order_by("name"))
 
 
 def _cards_without_borderless(_context):

@@ -36,6 +36,7 @@ Only when the author ticked "Include my selectors and packs"
 
     "purchases":     [{product, quantity, target_uma, target_support}]
     "step_up_picks": [{banner_step_up, uma, support, slot, is_target}]
+                     and `later_pick` on a card picked for a later climb
     "campaign_notes": [{anniversary_event, note}]   notes ticked as well
 
 Catalogue ids, the rows' choices and the author's words, nothing else: names
@@ -95,12 +96,12 @@ Worked example: 60 people open Top this week in the same minute and there are
 3,000 plans. Ranked per request: 60 ranking queries, 180,000 posts loaded.
 Remembered: 1 ranking query, and 60 pages of 20 posts.
 
-TOP BY WINDOW (Henry's leaderboards)
+TOP BY WINDOW (the team's leaderboards)
 ------------------------------------
 Top counts the points (ups minus downs, every vote equal) a plan RECEIVED inside
 a rolling window: the last 1, 7 or 30 days, or ever. A month-old plan people
 are upvoting this week belongs in this week's Top. Ties go to the newer post,
-then the higher id. (Waiting on Henry: whether "daily" might mean plans
+then the higher id. (Waiting on the team: whether "daily" might mean plans
 posted that day instead. Received is the default.)
 
 A long write-up sorts as if it had up to 3 more upvotes, cast the moment it
@@ -132,7 +133,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from calculatorapi import gallery, gallery_moderation, gallery_ranking, moderation_cards, plans, post_text
+from calculatorapi import benefits, gallery, gallery_moderation, gallery_ranking, moderation_cards, plans, post_text
 from calculatorapi.models import (
     GALLERY_CAPTION_MAX_LENGTH,
     GALLERY_STRATEGY_MAX_LENGTH,
@@ -147,7 +148,6 @@ from calculatorapi.models import (
     GalleryPost,
     GalleryPostKind,
     GalleryPostVisibility,
-    PlanSpending,
     PlanSticker,
     PlanSweat,
     Scenario,
@@ -157,6 +157,7 @@ from calculatorapi.models import (
     UserPlannedPurchase,
     UserStepUpSelection,
 )
+from calculatorapi.models.banner_step_up import KIND_SCOUT
 from calculatorapi.models.pvp_guide import PvpStyle
 from calculatorapi.note_marks import plain_note
 from calculatorapi.predictions import (
@@ -170,20 +171,12 @@ from calculatorapi.views.plan_public import SharedPlannedBannerSerializer, rows_
 
 REFUSED_TEXT = "The Pull Plan Library is open to supporters first."
 
-# Plan posts one person may have IN THE LIBRARY at once: the plan cap's
-# number. A team post is limited to one per event; a plan has no event, so
-# without a count one person could fill the feed.
-PLAN_POST_CAP = 5
-# Plan posts one person may have at all, every level counted (the owner,
-# 2026-12-01, notes/pull-plan-database-plan-3.md): drafts and link-only posts
-# are listed nowhere, but they are still rows and still reportable, so they
-# don't pile up without limit either.
-PLAN_POST_TOTAL_CAP = 10
 # A note is shown beside a name once posted, so it goes through the gallery's
-# text filters. Its length matches what the Calculator lets you write
-# (views/user_planned_banner.NOTE_MAX_LENGTH), 1,000 since 2026-11-23 (was
-# 300, which players found too short), so a note you could save you can post.
-PLAN_NOTE_MAX_LENGTH = 1000
+# text filters. Its length is the most any stored note holds, NOT the author's
+# own limit: what is posted is always a note their plan already has, so
+# note_limits.py has judged it, and asking again here would stop somebody whose
+# pledge ended from updating their own post.
+PLAN_NOTE_MAX_LENGTH = benefits.highest_limit(benefits.NOTE_LENGTH)
 # How many banners a feed row draws, and the link preview's picture.
 LEAD_ROWS = 4
 PREVIEW_ROWS = 5
@@ -205,19 +198,9 @@ SPEND_MAX = 100_000
 # without a web release.
 SPEND_STOPS = (0, 25, 50, 100, 200, 350, 500, 1_000, 2_000, 3_500, 5_000, 10_000)
 
-# "The request didn't name this", for the two fields where None can't say it:
-# a null yearly amount means "take it off", and an old page may send a null label.
+# "The request didn't name this", for the yearly amount: None can't say it,
+# because a null amount means "take it off".
 KEEP = object()
-
-# What each spending level means, shown when someone hovers it (Henry's own
-# words, 2026-11-20). A label the author picks, never read from purchases.
-SPENDING_MEANINGS = {
-    PlanSpending.F2P: "No purchases",
-    PlanSpending.MINNOW: "Daily Carat Pack only",
-    PlanSpending.DOLPHIN: "Selector packs only",
-    PlanSpending.ORCA: "Discounted packs only",
-    PlanSpending.WHALE: "Limitless",
-}
 
 # The stats a post may show when its author ticks "Include my income": what
 # the Calculator's Average Monthly Income tiles read, so the page can show the
@@ -254,7 +237,7 @@ POSTED_BALANCE_FIELDS = (
 # The keys of one posted purchase and one posted step-up pick. Whitelists: a
 # column added to either model reaches no post until it is named here.
 POSTED_PURCHASE_FIELDS = ("product", "quantity", "target_uma", "target_support")
-POSTED_PICK_FIELDS = ("banner_step_up", "uma", "support", "slot", "is_target")
+POSTED_PICK_FIELDS = ("banner_step_up", "uma", "support", "slot", "is_target", "later_pick")
 
 # What readers see of the plan itself. An update that changes one of these
 # moves the "Edited" mark (publish_plan).
@@ -315,6 +298,16 @@ def _check_notes(notes):
             raise gallery.GalleryRefused(f"Check the note on {name}. {refusal}", field="notes") from refusal
 
 
+def _posted_pick(row):
+    """One step-up pick as a post holds it. `later_pick` only where there is
+    one: posts from before the column have no such key, and a null in its place
+    would mark every one of them "Edited" on an update that changed nothing."""
+    pick = {field: row[field] for field in POSTED_PICK_FIELDS}
+    if pick["later_pick"] is None:
+        del pick["later_pick"]
+    return pick
+
+
 def posted_purchases(plan, emap, *, include_notes):
     """The snapshot keys "Include my selectors and packs" adds (the module
     docstring has their shapes), or {} when nothing is planned.
@@ -354,7 +347,7 @@ def posted_purchases(plan, emap, *, include_notes):
             {field: row[field] for field in POSTED_PURCHASE_FIELDS} for row in purchases if row["event"] in shown
         ],
         "step_up_picks": [
-            {field: row[field] for field in POSTED_PICK_FIELDS} for row in picks if row["event"] in shown
+            _posted_pick(row) for row in picks if row["event"] in shown
         ],
     }
     if include_notes:
@@ -470,7 +463,12 @@ def _check_level(user, *, visibility, caption, confirm_public_identity, post=Non
       more people, which is the choice itself. A draft needs no box at all.
     - Only the Library needs a title (the owner, 2026-12-01). A link-only or
       private post without one is read as "Pull plan, N banners" (title_of).
-    - At most PLAN_POST_CAP in the Library and PLAN_POST_TOTAL_CAP in all.
+    - At most benefits.LIBRARY_PLANS in the Library: a team post is limited to
+      one per event, but a plan has no event, so without a count one person
+      could fill the feed. And at most benefits.POSTED_PLANS in all (the owner,
+      2026-12-01): drafts and link-only posts are listed nowhere, but they are
+      still rows and still reportable. Both are asked of a post that is new or
+      joining the Library, so a pledge ending takes nothing down.
     """
     shows_name_now = post is not None and post.visibility != GalleryPostVisibility.PRIVATE
     needs_agree = visibility != GalleryPostVisibility.PRIVATE and (reposting or not shows_name_now)
@@ -479,17 +477,22 @@ def _check_level(user, *, visibility, caption, confirm_public_identity, post=Non
     if visibility == GalleryPostVisibility.PUBLIC and not caption:
         raise gallery.GalleryRefused("Give your plan a title to post it in the Library.", field="caption")
     mine = GalleryPost.objects.filter(author=user, kind=GalleryPostKind.PLAN)
-    if post is None and mine.count() >= PLAN_POST_TOTAL_CAP:
-        raise gallery.GalleryRefused(
-            f"You can have up to {PLAN_POST_TOTAL_CAP} plans posted or shared. Take one down to add another."
-        )
+    if post is None:
+        limit = benefits.full_at(user, benefits.POSTED_PLANS, mine.count())
+        if limit is not None:
+            raise gallery.GalleryRefused(
+                f"You can have up to {limit} plans posted or shared. Take one down to add another."
+            )
     joining_library = visibility == GalleryPostVisibility.PUBLIC and (
         post is None or post.visibility != GalleryPostVisibility.PUBLIC
     )
-    if joining_library and mine.filter(visibility=GalleryPostVisibility.PUBLIC).count() >= PLAN_POST_CAP:
-        raise gallery.GalleryRefused(
-            f"You can have up to {PLAN_POST_CAP} plans in the Library. Take one down or share it by link instead."
-        )
+    if joining_library:
+        listed = mine.filter(visibility=GalleryPostVisibility.PUBLIC).count()
+        limit = benefits.full_at(user, benefits.LIBRARY_PLANS, listed)
+        if limit is not None:
+            raise gallery.GalleryRefused(
+                f"You can have up to {limit} plans in the Library. Take one down or share it by link instead."
+            )
 
 
 def _level_fields(post, visibility, now):
@@ -532,7 +535,7 @@ def _written_words(strategy, snapshot, published_at, *, own_id=None):
     )
 
 
-def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_spend=KEEP, sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
+def publish_plan(user, plan, *, caption="", strategy="", yearly_spend=KEEP, sweat="", strategies=None,  # pylint: disable=too-many-arguments,too-many-locals
                  include_notes=False, include_income=False, include_purchases=False, include_resources=False,
                  confirm_public_identity=False, as_new=False, visibility=None, sticker=None):
     """Post `plan` at a level, or update its post. Returns (post, created).
@@ -563,9 +566,7 @@ def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_s
     must not strip one its author set on the post.
 
     `yearly_spend` left out (KEEP) keeps an updated post's amount for the same
-    reason; None or "" takes it off. `spending`, the label it replaced, is kept
-    the same way: today's page never sends one, and must not blank it while the
-    change can still be undone.
+    reason; None or "" takes it off.
     """
     if not can_use(user):
         raise gallery.GalleryRefused(REFUSED_TEXT, status=403)
@@ -580,17 +581,13 @@ def publish_plan(user, plan, *, caption="", strategy="", spending=KEEP, yearly_s
     strategy = gallery.clean_text(strategy, field="strategy", label="description", limit=GALLERY_STRATEGY_MAX_LENGTH)
     sweat = _clean_choice(sweat, PlanSweat.values, field="sweat", message="Pick a sweat level from the list.")
     strategies = clean_strategies(strategies)
-    # The three a request may leave out: only what it names is written, so an
+    # The two a request may leave out: only what it names is written, so an
     # update keeps the rest and a new post gets the column's default.
     named = {}
     if sticker is not None:
         named["plan_sticker"] = clean_sticker(sticker)
     if yearly_spend is not KEEP:
         named["plan_yearly_spend"] = clean_spend(yearly_spend)
-    if spending is not KEEP:
-        named["plan_spending"] = _clean_choice(
-            spending, PlanSpending.values, field="spending", message="Pick a spending level from the list."
-        )
     snapshot, plan_range = snapshot_from_plan(
         plan,
         include_notes=include_notes is True,
@@ -741,7 +738,7 @@ def set_spend(user, post, yearly_spend):
 
 # What set_words changes: the parts of a post its author wrote or picked that
 # no other PATCH key covers.
-WORD_KEYS = ("caption", "strategy", "spending", "sweat", "strategies")
+WORD_KEYS = ("caption", "strategy", "sweat", "strategies")
 
 
 def set_words(user, post, words, *, visibility=None):
@@ -773,10 +770,6 @@ def set_words(user, post, words, *, visibility=None):
     if "strategy" in words:
         fields["strategy"] = gallery.clean_text(
             words["strategy"], field="strategy", label="description", limit=GALLERY_STRATEGY_MAX_LENGTH
-        )
-    if "spending" in words:
-        fields["plan_spending"] = _clean_choice(
-            words["spending"], PlanSpending.values, field="spending", message="Pick a spending level from the list."
         )
     if "sweat" in words:
         fields["plan_sweat"] = _clean_choice(
@@ -827,19 +820,26 @@ def posted_plan_ids(user):
 
 
 def known_banners(snapshots):
-    """{"banner_uma": {ids}, ...}: the banners these snapshots name that are
-    still in the catalogue. Three queries for a whole page at most, none when
-    the page has no plan post."""
+    """{"banner_uma": {ids}, ..., "scouts": {ids}}: the banners these snapshots
+    name that are still in the catalogue, and which of the paid ones are
+    scouts (a snapshot's row is an id, and their counts are summed apart).
+    Three queries for a whole page at most, none when the page has no plan
+    post."""
     wanted = {key: set() for key in _BANNER_KEYS}
     for snapshot in snapshots:
         for row in snapshot.get("rows", []):
             for key in _BANNER_KEYS:
                 if row.get(key):
                     wanted[key].add(row[key])
-    return {
+    paid = wanted.pop("banner_step_up")
+    kinds = dict(BannerStepUp.objects.filter(id__in=paid).values_list("id", "kind")) if paid else {}
+    known = {
         key: set(_BANNER_MODELS[key].objects.filter(id__in=ids).values_list("id", flat=True)) if ids else set()
         for key, ids in wanted.items()
     }
+    known["banner_step_up"] = set(kinds)
+    known["scouts"] = {banner_id for banner_id, kind in kinds.items() if kind == KIND_SCOUT}
+    return known
 
 
 def _is_known(row, known):
@@ -912,14 +912,18 @@ def purchases_for_display(snapshot, known):
     return {"purchases": purchases, "step_up_picks": picks, "campaign_notes": notes or None}
 
 
-def summary(rows):
-    """(row count, pulls, steps). `number_of_pulls` is STEPS on a step-up row,
-    so the two are summed apart (plan_public.plan_totals' rule), and a row the
-    author left out of their projection is left out of the totals."""
+def summary(rows, known):
+    """(row count, pulls, steps, scouts). `number_of_pulls` is STEPS on a
+    step-up row and scouts on a scout's (`known` is known_banners' answer, which
+    says which is which), so the three are summed apart (plan_public.plan_totals'
+    rule), and a row the author left out of their projection is left out of the
+    totals."""
     counted = [row for row in rows if not row.get("excluded_from_projection")]
     pulls = sum(row["number_of_pulls"] for row in counted if not row.get("banner_step_up"))
-    steps = sum(row["number_of_pulls"] for row in counted if row.get("banner_step_up"))
-    return len(rows), pulls, steps
+    paid = [row for row in counted if row.get("banner_step_up")]
+    steps = sum(row["number_of_pulls"] for row in paid if row["banner_step_up"] not in known["scouts"])
+    scouts = sum(row["number_of_pulls"] for row in paid if row["banner_step_up"] in known["scouts"])
+    return len(rows), pulls, steps, scouts
 
 
 def lead_rows(snapshot, known, count=LEAD_ROWS, now=None):
@@ -977,15 +981,14 @@ def _rank(sort, window, now):
     # survives a change to this list.
     entries = list(
         posts.values_list(
-            "id", "plan_spending", "plan_sweat", "plan_strategies", "plan_range_id", "plan_sticker",
-            "plan_yearly_spend",
+            "id", "plan_sweat", "plan_strategies", "plan_range_id", "plan_sticker", "plan_yearly_spend",
         )
     )
     if sort == SORT_TOP:
         points = _top_points(posts, TOP_WINDOWS[window], now)
         # Python's sort keeps equal ones in the order they came.
         entries.sort(key=lambda entry: points.get(entry[0], 0), reverse=True)
-    reached = {entry[4] for entry in entries if entry[4] is not None}
+    reached = {entry[3] for entry in entries if entry[3] is not None}
     # Release order, by the launch banner's JP date: the same order the
     # site's predicted dates give, without building the date maps per minute.
     ranges = list(
@@ -1016,9 +1019,9 @@ def _in_spend_range(amount, spend_min, spend_max):
     return (spend_min is None or amount >= spend_min) and (spend_max is None or amount <= spend_max)
 
 
-def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sticker="",  # pylint: disable=too-many-arguments,too-many-locals
+def filtered(bundle, *, range_id=None, strategies=(), sweat="", sticker="",  # pylint: disable=too-many-arguments,too-many-locals
              spend_min=None, spend_max=None):
-    """The entries that match. Spending, sweat and sticker: that value. Strategies: ANY
+    """The entries that match. Sweat and sticker: that value. Strategies: ANY
     of the ticked styles. Range: plans that run up to that scenario or an
     earlier one. Yearly spend: _in_spend_range. An unset filter matches everything; a post that left a field
     blank matches only when that filter is unset. In memory, never a query."""
@@ -1027,12 +1030,10 @@ def filtered(bundle, *, range_id=None, strategies=(), spending="", sweat="", sti
     wanted = set(strategies)
     matches = []
     for entry in bundle["entries"]:
-        _, entry_spending, entry_sweat, entry_strategies, entry_range, entry_sticker, entry_yearly = entry
+        _, entry_sweat, entry_strategies, entry_range, entry_sticker, entry_yearly = entry
         if not _in_spend_range(entry_yearly, spend_min, spend_max):
             continue
         if sticker and entry_sticker != sticker:
-            continue
-        if spending and entry_spending != spending:
             continue
         if sweat and entry_sweat != sweat:
             continue
@@ -1048,14 +1049,15 @@ def filter_choices(bundle):
     """Every choice the sidebar offers, with its label: the page never
     hard-codes one. Range offers only the scenarios some visible plan reaches, and
     the yearly spend slider has no stops until some visible plan has an amount
-    (a slider over none would only empty the list). `spending` is there for tabs
-    from before the amounts."""
+    (a slider over none would only empty the list)."""
     return {
-        "spending": [
-            {"value": value, "label": label, "meaning": SPENDING_MEANINGS[value]}
-            for value, label in PlanSpending.choices
-        ],
-        "spend_stops": list(SPEND_STOPS) if any(entry[6] is not None for entry in bundle["entries"]) else [],
+        # The labels the amounts replaced are gone. A tab opened before v3.1
+        # (2026-12-27) still loops over this list with no guard, in the sidebar
+        # and in the post dialog, and would crash without it. Empty, those two
+        # offer only "Any". It goes with the plan_spending column, a release
+        # after 0228.
+        "spending": [],
+        "spend_stops": list(SPEND_STOPS) if any(entry[5] is not None for entry in bundle["entries"]) else [],
         "sweat": [{"value": value, "label": label} for value, label in PlanSweat.choices],
         "stickers": [{"value": value, "label": label} for value, label in PlanSticker.choices],
         "strategies": [{"value": style, "label": PvpStyle(style).label} for style in PLAN_STRATEGIES],

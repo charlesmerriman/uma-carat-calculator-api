@@ -59,6 +59,34 @@ There is no pinned "Up next" any more (owner, 2026-10-21): the board's own pinne
 the hand-written Priority list, is the order, and a tag-sorted copy in `#calc-ops` only
 repeated it.
 
+### Posts that close by themselves come back
+
+`bot/keep_open.py`, right after the hourly queue repair, on the team board and the public
+feedback forum: a post is reopened when it is archived, not locked, has a tag but neither Done
+nor Won't do, and **nobody closed it**. Nothing is posted and nobody is pinged. At most five per
+forum and run, latest closed first, and none once the server has 800 open threads.
+
+- **A post a person or the bot closed stays closed**, whatever its tags. The server's audit log
+  has an entry for every such closing and none for Discord's own. It is read once per run, only
+  when a new closed post needs it. A post closed before what the log still holds (45 days) stays
+  closed, and so does everything when the log can't be read.
+- A post closed in the last ten minutes waits for the next run, in case its tag is on the way,
+  and every post is read again right before it is reopened.
+- **Renaming Done or Won't do** stops the reopening in that forum, with a log warning, until
+  `bot/team.py` and `FINISHED` in `bot/board.py` know the new name. A post carrying a tag its
+  forum has deleted is left alone.
+- Reopening takes *Send Messages in Threads* on an unlocked post, listing the closed ones *Read
+  Message History*, and the audit log *View Audit Log*. The production bot has all three.
+- The auto-archive time only decides how long a post stays in the channel list, so the bot leaves
+  it alone: posts set to one or three days close after about 30 days without a message (seen on
+  these forums; Discord's documentation gives no figure).
+
+## The hourly upkeep
+
+Always on: `POST bot/upkeep` every hour, because the site has no clock of its own. The site
+deletes visitor hashes past their 90 days and tries again the moderation cards whose last edit
+Discord never took. Nothing is posted.
+
 ## Ops (Step 7)
 
 `bot/ops.py`, `bot/health.py`, `bot/digitalocean.py`, on while `DISCORD_OPS_CHANNEL_ID` is set:

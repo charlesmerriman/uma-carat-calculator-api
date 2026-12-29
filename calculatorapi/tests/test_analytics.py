@@ -130,9 +130,9 @@ class AnalyticsReportScenarioTests(CalculatorTestCase):
         # must hold unchanged.
         spare = Plan.objects.create(user=cls.whale, name='What if', is_active=False)
         UserPlannedBanner.objects.create(
-            user=cls.whale, plan=spare, banner_uma=uma_x, number_of_pulls=500)
+            plan=spare, banner_uma=uma_x, number_of_pulls=500)
         UserPlannedBanner.objects.create(
-            user=cls.whale, plan=spare, banner_uma=uma_z, number_of_pulls=50)
+            plan=spare, banner_uma=uma_z, number_of_pulls=50)
 
         cls.report = build_analytics_report()
 
@@ -385,7 +385,7 @@ class AnalyticsOutlierTests(CalculatorTestCase):
         self.assertEqual(self.outlier.current_carat, 999_999_999)
         self.assertEqual(
             UserPlannedBanner.objects
-            .filter(user=self.outlier, banner_uma=self.banner)
+            .filter(plan__user=self.outlier, banner_uma=self.banner)
             .first().number_of_pulls,
             999_999_999,
         )

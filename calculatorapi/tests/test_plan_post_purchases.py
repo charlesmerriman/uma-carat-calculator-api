@@ -29,7 +29,8 @@ PURCHASE_KEYS = {"product", "quantity", "target_uma", "target_support"}
 PICK_KEYS = {"banner_step_up", "uma", "support", "slot", "is_target"}
 NOTE_KEYS = {"anniversary_event", "note"}
 PLAN_BLOCK_KEYS = {
-    "row_count", "pull_count", "step_count", "lead", "has_notes", "has_income", "has_purchases", "has_resources",
+    "row_count", "pull_count", "step_count", "scout_count", "lead", "has_notes", "has_income", "has_purchases",
+    "has_resources",
 }
 
 
@@ -129,6 +130,14 @@ class WhatIsFrozenTests(PurchasePostFixture):
              "is_target": False},
         ])
 
+    def test_a_card_picked_for_a_later_climb_says_which(self):
+        self.pick()
+        UserStepUpSelection.objects.filter(slot=2).update(later_pick=2)
+        post = self.share()
+        for rows in (post.plan_snapshot["step_up_picks"], self.opened(post)["step_up_picks"]):
+            self.assertNotIn("later_pick", rows[0])
+            self.assertEqual((rows[1]["support"], rows[1]["later_pick"]), (self.cards[1].id, 2))
+
     def test_a_step_up_nobody_touched_posts_no_default_ten(self):
         self.assertEqual(self.share().plan_snapshot["step_up_picks"], [])
 
@@ -214,7 +223,7 @@ class CampaignNoteTests(PurchasePostFixture):
 
     def test_a_note_that_may_not_be_posted_names_its_campaign(self):
         self.write(self.new_year, "")
-        for note, words in (("see https://example.com", "Links"), ("x" * 1001, "1,000 characters")):
+        for note, words in (("see https://example.com", "Links"), ("x" * 2001, "2,000 characters")):
             with self.subTest(words=words):
                 UserCampaignNote.objects.filter(anniversary_event=self.new_year).update(note=note)
                 with self.assertRaises(gallery.GalleryRefused) as refused:

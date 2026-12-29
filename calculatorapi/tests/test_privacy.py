@@ -90,7 +90,7 @@ class PurgeUserPiiTests(CalculatorTestCase):
         banner = BannerUma.objects.create(name='B', banner_timeline=timeline)
         make_planned_row(self.user, banner_uma=banner, number_of_pulls=10)
         self._run()
-        self.assertEqual(UserPlannedBanner.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(UserPlannedBanner.objects.filter(plan__user=self.user).count(), 1)
 
     def test_the_prompt_says_a_linked_account_can_sign_in_again(self):
         """It used to promise that nobody could, which a linked provider makes

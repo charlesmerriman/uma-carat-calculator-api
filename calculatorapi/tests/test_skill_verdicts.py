@@ -213,7 +213,7 @@ class GatedZoneTests(CalculatorTestCase):
 
 class StretchAndWordsTests(CalculatorTestCase):
     """An accel's part of the rank runs its stretched duration (team board,
-    2026-11-20), and the lists show the skill's own words, base value (Henry)."""
+    2026-11-20), and the lists show the skill's own words, base value (the team)."""
 
     def test_the_same_accel_adds_more_on_a_longer_course(self):
         gold = [slot(31, value=4000, duration=40000)]
@@ -388,7 +388,7 @@ class CornerPointTests(CalculatorTestCase):
                 places=4,
             )
 
-    def test_henrys_cm_26_carry_over(self):
+    def test_the_teams_cm_26_carry_over(self):
         # Board, 2026-12-02: on Funabashi dirt 1,600 m both fire at a random
         # corner, and Crescent Gale (once a race, 3 s) should carry more often
         # than Professor of Curvature (2.4 s). The first point is corners 1-2

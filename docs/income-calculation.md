@@ -7,7 +7,7 @@
 > `frontend/src/constants/gameConstants.ts` are only the fallback for when the API
 > doesn't send them (`DEFAULT_CONSTANTS`). The model's field defaults are the
 > current calibration, except `misc_earnings_monthly`: it defaults to 1,800 and is
-> set to 2,700 in the admin. The per-rank and per-event amounts (rank
+> set to 2,400 in the admin. The per-rank and per-event amounts (rank
 > tables, event rewards, campaign products) remain ordinary rows as
 > described below.
 
@@ -70,7 +70,7 @@ removing banners never changes the total. Constants: `daily_carat_pack_per_day`,
 
 ## Misc Earnings Approximation (daily drip after a 30-day ramp-in, toggle — on by default)
 
-A flat **`misc_earnings_monthly / 30` carats per day, rounded down** (90 with the live value of 2,700),
+A flat **`misc_earnings_monthly / 30` carats per day, rounded down** (80 with the live value of 2,400),
 approximating miscellaneous earnings the projection doesn't
 model individually: gifts and Team Trials extras. None of it is careers, which have their own setting
 below (the team, 2026-12-27). It began as the source sheet's "Misc Earnings" figure.
@@ -96,8 +96,8 @@ from that instant. Constants: `misc_earnings_monthly` and `misc_earnings_delay_d
 
 ## Hint books (their own panel, never income)
 
-The four hint books are counted only by the planner's Hint Books panel: the events' (`hint_books` on an
-income ledger row, paid whole at the event's start) and everything in `HintBookStock`.
+The four hint books are counted only by the planner's Hint Books panel and the forecast's Hint Books
+view: the events' (`hint_books` on an income ledger row, paid whole at the event's start) and everything in `HintBookStock`.
 
 | Source | When it pays | Counted for |
 |---|---|---|
@@ -120,10 +120,7 @@ that can **lower** a projection. Gated behind `careers_enabled` (on `GameStats`,
 the player's own `careers_per_day`, `races_per_career` and `rerolls_per_day` (all 0 at first), and
 the `reroll_pack` switch.
 
-**In early access**, so it counts only for an account whose `GET /account` says `early_access`
-(`benefits.early_access`). The website decides (`CAREERS_EARLY_ACCESS_ONLY` in its
-`hooks/useCareersAccess.ts`), because the projection is the website's. The settings are the
-account's and are kept, served and saved either way, so they are there again when access returns.
+Open to everyone, guests included (early access from 2026-12-27 to the release after v3.2).
 
 One day, with the default constants:
 
@@ -471,7 +468,7 @@ An event counts when its `in_income` tick is on and it has a resolved start
   (`carat_amount - first_day_carats`), and every ticket and shard
   (`uma_ticket_amount`, `support_ticket_amount`, `ssr_shard_amount`, `sr_shard_amount`). So does
   every hint book (`hint_book_amount` and its three siblings), which only the planner's Hint Books
-  panel reads.
+  panel and the forecast's Hint Books view read.
 - **Days 2 to `payout_days`:** one share each, at the start's time of day on each following
   day (`later_days_at = start_time`), or at each 15:00 UTC daily reset after the start
   (`reset`, the way login gifts pay).
@@ -572,8 +569,12 @@ Constants live on `CalculationConstants` (editable in admin, served on every req
 | `step_up_pulls_per_step` | 10 | Each step is a 10-pull |
 | `step_up_target_rate` | 0.003 | The ~3% pool rate split across the player's 10 picks |
 | `step_up_max_rounds` | 7 | Not read by the engine today |
+| `paid_scout_cost` | 1500 | One guaranteed scout, the same price every time |
 
 The ceiling is a step-up's own `banner_count * 5`.
+
+A **guaranteed scout** (`BannerStepUp.kind = scout`) is bought the same way, from paid carats
+only, with no ladder: `cost(n) = n * paid_scout_cost`, and the ceiling is `banner_count`.
 
 ### Rate-up rates (odds only, no carats)
 

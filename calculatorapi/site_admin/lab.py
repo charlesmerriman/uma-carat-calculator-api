@@ -31,7 +31,7 @@ works on this snapshot, and a script never reads a person (plan, Design 7).
 NOT CACHED, ON PURPOSE. The plan had it cached under the "site-admin" alias.
 Measured on 2026-12-03 against a copy of the content: 24 tables, 4.8 MB as
 JSON and about 100 ms to read, of which Skill alone is 3.2 MB. That cache has
-eight slots in a 0.5 GB container; a cached copy would hold megabytes there to
+eight slots in a 1 GB container; a cached copy would hold megabytes there to
 save a tenth of a second for the few people who open the Lab. So it is read
 fresh, and the three big tables (HEAVY) are left out unless asked for by name.
 

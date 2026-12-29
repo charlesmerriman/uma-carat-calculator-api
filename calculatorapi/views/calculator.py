@@ -10,7 +10,7 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils.cache import patch_vary_headers
-from calculatorapi import career_periods, plans, public_payload_cache
+from calculatorapi import career_periods, note_limits, plans, public_payload_cache
 from calculatorapi.eligibility import build_first_jp_date_maps
 from calculatorapi.hint_book_stock import stock_payload
 from calculatorapi.ledger import (
@@ -86,8 +86,9 @@ def _planned_banner_kind_rank(planned_banner):
     without a matching rank here the sheet appears to reshuffle itself the next
     time the user reloads.
 
-    The order is Uma -> Support -> Step-Up Uma -> Step-Up Support. The step-up
-    split reads `BannerStepUp.card_type`, which is why this cannot be expressed
+    The order is Uma -> Support -> Step-Up Uma -> Step-Up Support -> Scout Uma
+    -> Scout Support. The step-up split reads `BannerStepUp.card_type` and
+    `kind`, which is why this cannot be expressed
     as `Meta.ordering` or an `order_by`: the discriminator lives one FK away on
     whichever of the three targets is set, and the primary key is a resolved
     date map that is computed in Python anyway.
@@ -100,10 +101,11 @@ def _planned_banner_kind_rank(planned_banner):
     if planned_banner.banner_support_id is not None:
         return 1
     if planned_banner.banner_step_up_id is not None:
-        return 2 if planned_banner.banner_step_up.card_type == "uma" else 3
+        first = 4 if planned_banner.banner_step_up.is_scout else 2
+        return first if planned_banner.banner_step_up.card_type == "uma" else first + 1
     # Unreachable while exactly_one_banner_target holds, but a row with no
     # target sorts last rather than raising.
-    return 4
+    return 6
 
 
 def _stored_selection_pairs(user):
@@ -123,6 +125,51 @@ def _stored_selection_pairs(user):
         elif support_id is not None:
             pairs.add((step_up_id, "support", support_id))
     return pairs
+
+
+def _body_rows(data, key, user):
+    """The body's rows for one collection. A step-up pick that leaves
+    `later_pick` out carries what is stored for its card.
+
+    Only a tab loaded before that column existed leaves it out, and its first
+    save after ANY edit resends every pick (the web's performSave). The rows
+    are recreated from the body (replace_user_rows), so without this, changing
+    a carat balance in that tab would wipe the later picks made in another.
+    A body from a current tab names the key on every row and costs no query.
+    """
+    rows = data.get(key)
+    if key != "user_step_up_selection_data" or not rows or all("later_pick" in row for row in rows):
+        return rows
+    stored = {
+        (str(step_up_id), str(uma_id), str(support_id)): later_pick
+        for step_up_id, uma_id, support_id, later_pick in UserStepUpSelection.objects
+        .filter(user=user, later_pick__isnull=False)
+        .values_list("banner_step_up_id", "uma_id", "support_id", "later_pick")
+    }
+    # Popped, so two rows naming one card can't both claim its climb.
+    return [
+        row if "later_pick" in row else {
+            **row,
+            "later_pick": stored.pop(
+                tuple(str(row.get(key)) for key in ("banner_step_up", "uma", "support")), None
+            ),
+        }
+        for row in rows
+    ]
+
+
+def _save_stats(data, plan):
+    """Write the body's stats, if any, to the PLAN's target: the account row, or
+    the plan's own income profile. The body already names the plan beside the
+    stats, so the two can never disagree about which block is being written.
+    Returns an error Response or None."""
+    if not data:
+        return None
+    serializer = stats_serializer(plans.stats_target(plan), data=data, partial=True)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    serializer.save()
+    return None
 
 
 def _save_contexts(data, user):
@@ -644,7 +691,7 @@ class CalculatorViewSet(ViewSet):
                 "anniversary_links__anniversary_event",
                 # Same reason: the step-up chip would otherwise be one lookup
                 # per timeline row.
-                "step_up_banners",
+                Prefetch("step_up_banners", queryset=BannerStepUp.objects.filter(is_shown=True)),
             ),
             key=lambda t: effective_sort_key(emap.get(t.id)),
         )
@@ -676,8 +723,17 @@ class CalculatorViewSet(ViewSet):
                 banner_support_data, many=True,
                 context={"effective_dates": emap, **card_context}
             ).data,
+            # What players can choose from, and apart from it the ones an editor
+            # hid. A signed-in row carries its own banner, but a guest's row, a
+            # shared plan and a posted one are ids the client looks up, so a
+            # hidden banner still has to be findable. Its own key, so a list of
+            # choices can't show one by forgetting to filter.
             "banner_step_up_data": BannerStepUpSerializer(
-                banner_step_up_data, many=True,
+                [banner for banner in banner_step_up_data if banner.is_shown], many=True,
+                context={"effective_dates": emap}
+            ).data,
+            "banner_step_up_hidden_data": BannerStepUpSerializer(
+                [banner for banner in banner_step_up_data if not banner.is_shown], many=True,
                 context={"effective_dates": emap}
             ).data,
             # The guest values. A signed-in request overwrites all of them from
@@ -752,16 +808,20 @@ class CalculatorViewSet(ViewSet):
         # rolled back but the accepted half would persist -- which is exactly
         # the state this transaction exists to prevent.
         with transaction.atomic():
-            error = self._apply_updates(request)
+            notes = note_limits.NoteCheck(request.user, request.data.get("note_pass"))
+            error = self._apply_updates(request, notes)
             if error is not None:
                 transaction.set_rollback(True)
                 return error
 
-        return Response({"message": "Data updated successfully"}, status=status.HTTP_200_OK)
+        return Response(
+            {"message": "Data updated successfully", **notes.answer()}, status=status.HTTP_200_OK
+        )
 
     @staticmethod
-    def _apply_updates(request):
+    def _apply_updates(request, notes):
         """Apply every section of the PATCH body. Returns an error Response or None.
+        `notes` (note_limits.NoteCheck) collects the notes it had to refuse.
 
         Order matters only in that stats are cheapest to validate; all three
         sections stand or fall together via the caller's transaction.
@@ -792,17 +852,9 @@ class CalculatorViewSet(ViewSet):
             return Response({"error": "Plan not found"},
                             status=status.HTTP_404_NOT_FOUND)
 
-        # Stats save to the PLAN's target: the account row, or the plan's own
-        # income profile. The body already names the plan beside the stats, so
-        # the two can never disagree about which block is being written.
-        user_stats_data = request.data.get("user_stats_data")
-        if user_stats_data:
-            serializer = stats_serializer(
-                plans.stats_target(plan), data=user_stats_data, partial=True
-            )
-            if not serializer.is_valid():
-                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-            serializer.save()
+        error = _save_stats(request.data.get("user_stats_data"), plan)
+        if error is not None:
+            return error
 
         # Built BEFORE any collection is written: see _save_contexts.
         contexts = _save_contexts(request.data, user)
@@ -824,8 +876,11 @@ class CalculatorViewSet(ViewSet):
         )
         for key, model, serializer_class, missing_message, context, scope \
                 in collections:
+            rows = _body_rows(request.data, key, user)
+            if key == "user_planned_banner_data":
+                rows = notes.check_rows(rows, plan)
             error = replace_user_rows(
-                request.data.get(key),
+                rows,
                 model=model,
                 serializer_class=serializer_class,
                 scope=scope,
@@ -837,8 +892,9 @@ class CalculatorViewSet(ViewSet):
 
         # The campaign notes follow the purchases' stats block. Apart from the
         # loop because they are matched by campaign, not by row id.
+        scope = plans.purchase_scope(plan)
         error = replace_campaign_notes(
-            request.data.get("user_campaign_note_data"), scope=plans.purchase_scope(plan)
+            notes.check_campaign_notes(request.data.get("user_campaign_note_data"), scope), scope=scope
         )
         if error is not None:
             return error

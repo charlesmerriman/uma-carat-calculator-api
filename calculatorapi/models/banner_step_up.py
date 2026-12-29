@@ -11,12 +11,34 @@ CARD_TYPE_CHOICES = [
     ("support", "SSR Support"),
 ]
 
+# What a paid banner sells. A new kind also needs its rules on the web side:
+# frontend/src/utils/paidBanner.ts is the one place that reads this.
+KIND_STEP_UP = "step_up"
+KIND_SCOUT = "scout"
+KIND_CHOICES = [
+    (KIND_STEP_UP, "Select Step-Up"),
+    (KIND_SCOUT, "Guaranteed scout"),
+]
+# Steps in one full climb. A scout is a one-step ladder: buy one, get one 10-pull.
+STEPS_PER_BANNER = {KIND_STEP_UP: 5, KIND_SCOUT: 1}
+
 
 class BannerStepUp(models.Model):
-    """A paid-carats-only Select Step-Up banner sold during a campaign.
+    """A banner that takes paid carats only: a Select Step-Up, or a guaranteed
+    scout (`kind`). The model is named after the first of them.
 
-    WHAT IT IS
-    ----------
+    A SCOUT
+    -------
+    One 10-pull with a guaranteed ★3 or SSR, at a flat price
+    (`CalculationConstants.paid_scout_cost`), each sold once. `banner_count` is
+    how many the batch sells, so 10 distance sets are one row with a count of
+    10 and their names in `groups`. A scout has no ten picks, no odds and not
+    always a campaign. Everything below about the ladder and the picks is a
+    step-up's; the dates, the one row per card type and the paid carats are
+    both kinds'.
+
+    WHAT A STEP-UP IS
+    -----------------
     The player picks 10 cards from the back catalogue (everything released on JP
     on or before the campaign's `jp_cutoff_date`), then climbs a five-step
     ladder of 10-pulls at 500/700/1000/1300/1500 paid carats. Steps 3 and 4
@@ -49,20 +71,44 @@ class BannerStepUp(models.Model):
     pooled row cannot — ★3 copies read 1x..5x and SSR copies read 0LB..MLB.
     """
 
+    # The three columns added with scouts have database defaults: the version
+    # still running during the deploy inserts rows without naming them, and so
+    # does that version after a rollback.
+    kind = models.CharField(
+        max_length=10,
+        choices=KIND_CHOICES,
+        default=KIND_STEP_UP,
+        db_default=KIND_STEP_UP,
+        help_text="A five-step ladder with ten picks, or scouts at one flat price each.",
+    )
+    is_shown = models.BooleanField(
+        "shown on the site",
+        default=True,
+        db_default=True,
+        help_text=(
+            "Off hides it from players: nobody new can plan it. Someone who already "
+            "planned it keeps their row."
+        ),
+    )
     banner_timeline = models.ForeignKey(
         BannerTimeline,
         on_delete=models.CASCADE,
         related_name="step_up_banners",
         help_text=(
-            "The campaign part this step-up runs alongside — normally Part 2. "
-            "Supplies the dates the projection uses."
+            "The banner window it runs alongside. For a campaign's, one of its parts, "
+            "normally Part 2. Supplies the dates the projection uses."
         ),
     )
     anniversary_event = models.ForeignKey(
         AnniversaryEvent,
         on_delete=models.CASCADE,
         related_name="step_up_banners",
-        help_text="The campaign selling it. Supplies the JP cutoff for candidates.",
+        null=True,
+        blank=True,
+        help_text=(
+            "The campaign selling it. A step-up needs one (it supplies the JP cutoff "
+            "for the ten picks). A scout can go without."
+        ),
     )
     name = models.CharField(
         max_length=255,
@@ -78,8 +124,18 @@ class BannerStepUp(models.Model):
         default=1,
         validators=[MinValueValidator(1)],
         help_text=(
-            "How many banners of this card type the campaign sells. This is the "
-            "hard ceiling on steps: banner_count x 5."
+            "How many of this card type it sells: times a step-up can be climbed, or "
+            "scouts in the batch. This is the hard ceiling on a plan."
+        ),
+    )
+    groups = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=(
+            "Scouts only: what each one gives cards from, as shown on the campaign "
+            "card, e.g. 'Sprint, Mile, Medium, Long'."
         ),
     )
     # A step-up has no featured cards to borrow art from — the player picks their
@@ -95,8 +151,26 @@ class BannerStepUp(models.Model):
     class Meta:
         ordering = ["order", "id"]
         # Default would be "banner step up / banner step ups" — confusing for editors.
-        verbose_name = "step-up banner"
-        verbose_name_plural = "step-up banners"
+        verbose_name = "paid banner"
+        verbose_name_plural = "paid banners"
+        constraints = [
+            # A step-up with no campaign has no cutoff, and no cutoff reads as
+            # "every card may be picked". A scout has no picks to bound.
+            models.CheckConstraint(
+                condition=models.Q(anniversary_event__isnull=False) | models.Q(kind=KIND_SCOUT),
+                name="step_up_needs_a_campaign",
+            ),
+        ]
+
+    @property
+    def is_scout(self):
+        return self.kind == KIND_SCOUT
+
+    @property
+    def jp_cutoff_date(self):
+        """The campaign's cutoff for the ten picks. None means unrestricted, or
+        no campaign at all, which only a scout can have."""
+        return self.anniversary_event.jp_cutoff_date if self.anniversary_event_id else None
 
     def clean(self):
         """The two FKs must agree: the timeline has to be one of the campaign's
@@ -108,6 +182,8 @@ class BannerStepUp(models.Model):
         discipline, because a step-up pointed at an unrelated banner would date
         itself off an unrelated window and silently project the wrong income.
         """
+        if self.anniversary_event_id is None and not self.is_scout:
+            raise ValidationError({"anniversary_event": "A step-up needs the campaign that sells it."})
         if self.anniversary_event_id is None or self.banner_timeline_id is None:
             return
         is_part = self.anniversary_event.banner_links.filter(
@@ -123,13 +199,13 @@ class BannerStepUp(models.Model):
 
     @property
     def max_steps(self):
-        """Steps that physically exist: five per banner sold.
+        """Steps that physically exist: five per step-up sold, one per scout.
 
         The source sheet caps at 35, but that is the extent of its lookup table
         rather than a game rule — with at most 3 banners the real ceiling is
         always lower. Exposed here so the count and the rule live together.
         """
-        return self.banner_count * 5
+        return self.banner_count * STEPS_PER_BANNER[self.kind]
 
     def __str__(self):
         return str(self.name)

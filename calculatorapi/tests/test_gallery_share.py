@@ -4,7 +4,6 @@ import io
 import os
 import re
 import shutil
-import tempfile
 from unittest import mock
 
 from django.test import override_settings
@@ -12,10 +11,9 @@ from PIL import Image
 
 from calculatorapi import gallery_preview, share_card
 from calculatorapi.models import GalleryHiddenReason, GalleryPost, Uma
-from calculatorapi.tests.base import PLAIN_TEST_STORAGES
+from calculatorapi.tests.base import PLAIN_TEST_STORAGES, ScratchMediaMixin
 from calculatorapi.tests.test_gallery import GalleryFixture
 
-MEDIA = tempfile.mkdtemp(prefix="gallery-share-tests-")
 # The middle of a full team's first portrait, which starts at the margin.
 FIRST_CENTRE = share_card.MARGIN + gallery_preview.PORTRAIT // 2
 
@@ -28,13 +26,8 @@ def meta(html, attribute, name):
 
 # Plain file storage in a scratch folder: the default storage is the Spaces
 # bucket, which a test must never read from or write to.
-@override_settings(STORAGES=PLAIN_TEST_STORAGES, MEDIA_ROOT=MEDIA, FRONTEND_URL="https://site.example")
-class SharePageTests(GalleryFixture):
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA, ignore_errors=True)
-        super().tearDownClass()
+@override_settings(STORAGES=PLAIN_TEST_STORAGES, FRONTEND_URL="https://site.example")
+class SharePageTests(ScratchMediaMixin, GalleryFixture):
 
     def setUp(self):
         super().setUp()
@@ -95,8 +88,8 @@ class SharePageTests(GalleryFixture):
         self.assertEqual((picture.format, picture.size), ("JPEG", (1200, 630)))
 
     def test_a_real_portrait_is_drawn(self):
-        os.makedirs(os.path.join(MEDIA, "umas"), exist_ok=True)
-        Image.new("RGBA", (200, 200), (255, 0, 0, 255)).save(os.path.join(MEDIA, "umas", "100401.png"))
+        os.makedirs(os.path.join(self.media, "umas"), exist_ok=True)
+        Image.new("RGBA", (200, 200), (255, 0, 0, 255)).save(os.path.join(self.media, "umas", "100401.png"))
         picture = Image.open(io.BytesIO(self.image().content)).convert("RGB")
         middle = (FIRST_CENTRE, gallery_preview.PORTRAIT_TOP + gallery_preview.PORTRAIT // 2)
         red, green, blue = picture.getpixel(middle)
@@ -106,12 +99,12 @@ class SharePageTests(GalleryFixture):
     def test_layered_art_is_drawn_with_the_ears_over_the_frame(self):
         """Base, frame, then the foreground reaching above the portrait: the
         order FramedUma draws (notes/layered-uma-art-plan.md)."""
-        os.makedirs(os.path.join(MEDIA, "umas_layered"), exist_ok=True)
-        Image.new("RGBA", (360, 360), (255, 0, 0, 255)).save(os.path.join(MEDIA, "umas_layered", "base.png"))
+        os.makedirs(os.path.join(self.media, "umas_layered"), exist_ok=True)
+        Image.new("RGBA", (360, 360), (255, 0, 0, 255)).save(os.path.join(self.media, "umas_layered", "base.png"))
         # A foreground that is blue in its top 60 rows (the headroom) only.
         foreground = Image.new("RGBA", (392, 420), (0, 0, 0, 0))
         foreground.paste((0, 0, 255, 255), (16, 0, 376, 60))
-        foreground.save(os.path.join(MEDIA, "umas_layered", "fg.png"))
+        foreground.save(os.path.join(self.media, "umas_layered", "fg.png"))
         uma = Uma.objects.get(pk=self.post_row.team_snapshot[0]["uma"])
         uma.image_layer_base, uma.image_layer_foreground = "umas_layered/base.png", "umas_layered/fg.png"
         uma.save()
@@ -166,8 +159,8 @@ class SharePageTests(GalleryFixture):
         self.assertEqual(self.image().status_code, 404)
 
     def test_missing_portraits_become_silhouettes(self):
-        # No files exist under MEDIA for these umas: every portrait read fails.
-        shutil.rmtree(os.path.join(MEDIA, "umas"), ignore_errors=True)
+        # No files exist under self.media for these umas: every portrait read fails.
+        shutil.rmtree(os.path.join(self.media, "umas"), ignore_errors=True)
         jpeg = gallery_preview.render(self.post_row.team_snapshot)
         self.assertEqual(Image.open(io.BytesIO(jpeg)).size, (1200, 630))
 

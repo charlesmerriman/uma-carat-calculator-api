@@ -292,6 +292,85 @@ class PlanlessRowsTests(MigrationTestCase):
                 insert(plan_id)
 
 
+class RetirePlannedRowOwnerTests(MigrationTestCase):
+    """0229: `user` leaves the rows' model while the version still running writes it.
+
+    SQLite, like every test, so this covers what the columns and rows end up as.
+    The Postgres half (locks, running against live saves) was measured by hand:
+    docs/data-model.md, "Three releases".
+    """
+
+    migrate_from = "0228_retire_plan_spending"
+    migrate_to = "0229_retire_planned_row_owner"
+    TABLE = f"{APP}_userplannedbanner"
+
+    def setUp(self):
+        super().setUp()
+        self.live = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        self.user = self.live.get_model(APP, "CustomUser").objects.create(username="planner")
+        self.plan = self.live.get_model(APP, "Plan").objects.create(user=self.user, name="Main plan", is_active=True)
+        timeline = self.live.get_model(APP, "BannerTimeline").objects.create(name="Timeline")
+        self.banner = self.live.get_model(APP, "BannerUma").objects.create(banner_timeline=timeline, name="Banner")
+        self.old_row(1)
+
+    def old_row(self, pulls):
+        """A row saved by the live version, which names its owner."""
+        return self.live.get_model(APP, "UserPlannedBanner").objects.create(
+            user=self.user, plan=self.plan, banner_uma=self.banner, number_of_pulls=pulls)
+
+    def new_row(self, apps, pulls):
+        return apps.get_model(APP, "UserPlannedBanner").objects.create(
+            plan_id=self.plan.pk, banner_uma_id=self.banner.pk, number_of_pulls=pulls)
+
+    def owners(self):
+        with connection.cursor() as cursor:
+            cursor.execute(f"SELECT number_of_pulls, user_id FROM {self.TABLE} ORDER BY number_of_pulls")
+            return dict(cursor.fetchall())
+
+    def links_on_owner(self):
+        with connection.cursor() as cursor:
+            found = connection.introspection.get_constraints(cursor, self.TABLE).values()
+        return [link for link in found if link["columns"] == ["user_id"]]
+
+    def test_both_versions_write_rows_and_read_each_others(self):
+        apps = self.migrate(self.migrate_to)
+        self.assertEqual(self.links_on_owner(), [])
+        self.old_row(2)
+        self.new_row(apps, 3)
+
+        self.assertEqual(self.owners(), {1: self.user.pk, 2: self.user.pk, 3: None})
+        for models in (self.live, apps):
+            rows = models.get_model(APP, "UserPlannedBanner").objects.filter(plan__user_id=self.user.pk)
+            self.assertEqual(sorted(row.number_of_pulls for row in rows), [1, 2, 3])
+
+    def test_a_leftover_owner_does_not_hold_an_account(self):
+        """The new models don't know the column, so nothing clears it when an account goes."""
+        apps = self.migrate(self.migrate_to)
+        other = apps.get_model(APP, "CustomUser").objects.create(username="gone")
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {self.TABLE} SET user_id = %s", [other.pk])
+        other.delete()
+        connection.check_constraints()
+        self.assertEqual(apps.get_model(APP, "UserPlannedBanner").objects.count(), 1)
+
+    def test_going_back_fills_the_owners_in(self):
+        self.new_row(self.migrate(self.migrate_to), 2)
+        self.migrate(self.migrate_from)
+        self.assertEqual(self.owners(), {1: self.user.pk, 2: self.user.pk})
+        self.assertTrue(any(link["foreign_key"] for link in self.links_on_owner()))
+        self.assertTrue(any(link["index"] for link in self.links_on_owner()))
+        with self.assertRaises(IntegrityError), transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {self.TABLE} SET user_id = NULL")
+
+    def test_it_reverses_after_a_later_table_rebuild_lost_the_column(self):
+        """What SQLite does the next time this table gains a field."""
+        self.migrate(self.migrate_to)
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {self.TABLE} DROP COLUMN user_id")
+        self.migrate(self.migrate_from)
+        self.assertEqual(self.owners(), {1: self.user.pk})
+
+
 class StoryEventHintBooksTests(MigrationTestCase):
     """0211 and 0212: the hint books an event keeps under the sheet's names reach
     their columns, and the figures the game's files correct are corrected."""
@@ -464,3 +543,107 @@ class RerollsPerDayTests(MigrationTestCase):
         for table, names in retired.items():
             self.assertLessEqual(names, columns_of(table))
         self.assertNotIn("rerolls_per_day", columns_of(self.USERS))
+
+
+class DropRetiredColumns2Tests(MigrationTestCase):
+    """0227: the columns 0204 and 0225 retired go, and the live version's rows stay."""
+
+    migrate_from = "0226_misc_earnings_help"
+    migrate_to = "0227_drop_retired_columns_2"
+    RETIRED = {
+        f"{APP}_pvpguide": {"tools_public"},
+        f"{APP}_customuser": {"rerolls_per_career"},
+        f"{APP}_incomeprofile": {"rerolls_per_career"},
+        f"{APP}_calculationconstants": {"extra_reroll_carats", "career_max_rerolls"},
+    }
+
+    def test_the_columns_go_and_the_version_before_still_writes(self):
+        for table, retired in self.RETIRED.items():
+            self.assertLessEqual(retired, columns_of(table))
+        # The live version's models: they left the columns behind at 0204 and 0225.
+        live = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        before = live.get_model(APP, "CustomUser").objects.create(username="before", rerolls_per_day=8)
+
+        self.migrate(self.migrate_to)
+
+        for table, retired in self.RETIRED.items():
+            self.assertFalse(retired & columns_of(table))
+        self.assertEqual(live.get_model(APP, "CustomUser").objects.get(pk=before.pk).rerolls_per_day, 8)
+        live.get_model(APP, "IncomeProfile").objects.create(user=before)
+        live.get_model(APP, "CalculationConstants").objects.create(pk=1)
+
+    def test_it_reverses(self):
+        self.migrate(self.migrate_to)
+        self.migrate(self.migrate_from)
+        for table, retired in self.RETIRED.items():
+            self.assertLessEqual(retired, columns_of(table))
+
+
+class RetirePlanSpendingTests(MigrationTestCase):
+    """0228: the old spending label leaves the model, its column stays for the
+    version still running, and the rule that named it is rewritten without it."""
+
+    migrate_from = "0227_drop_retired_columns_2"
+    migrate_to = "0228_retire_plan_spending"
+    TABLE = f"{APP}_gallerypost"
+    RULE = "gallery_post_plan_matches_kind"
+
+    def setUp(self):
+        super().setUp()
+        self.old = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        self.author = self.old.get_model(APP, "CustomUser").objects.create(username="author").pk
+        self.event = self.old.get_model(APP, "ChampionsMeeting").objects.create(name="Cup", cm_number=1).pk
+
+    def _post(self, models, public_id, **fields):
+        return models.get_model(APP, "GalleryPost").objects.create(
+            public_id=public_id, author_id=self.author, **{"kind": "plan", **fields}
+        )
+
+    def _drop_column(self):
+        with connection.cursor() as cursor:
+            cursor.execute(f'ALTER TABLE "{self.TABLE}" DROP COLUMN "plan_spending"')
+
+    def test_both_versions_read_and_write_posts_afterwards(self):
+        self._post(self.old, "labelled", plan_spending="dolphin", plan_yearly_spend=120)
+
+        new = self.migrate(self.migrate_to)
+
+        old_posts, new_posts = (models.get_model(APP, "GalleryPost").objects for models in (self.old, new))
+        self.assertEqual(old_posts.get(public_id="labelled").plan_spending, "dolphin")
+        self.assertEqual(new_posts.get(public_id="labelled").plan_yearly_spend, 120)
+        # The version before: a new post, an update, and a filter by label.
+        self._post(self.old, "old-code", plan_spending="f2p")
+        post = old_posts.get(public_id="labelled")
+        post.plan_spending = "whale"
+        post.save()
+        self.assertEqual(old_posts.get(plan_spending="whale").pk, post.pk)
+        # This version saves the same post and leaves its label alone.
+        post = new_posts.get(public_id="labelled")
+        post.caption = "Edited"
+        post.save()
+        self.assertEqual(old_posts.get(public_id="labelled").plan_spending, "whale")
+        # Its new posts read as "not said" to the version before.
+        self._post(new, "new-code")
+        self.assertEqual(old_posts.get(public_id="new-code").plan_spending, "")
+
+    def test_the_rule_still_keeps_plan_columns_off_a_team_post(self):
+        new = self.migrate(self.migrate_to)
+        for models in (self.old, new):
+            for field, value in (("plan_sweat", "comp"), ("plan_strategies", "front"), ("plan_sticker", "advice"),
+                                 ("plan_yearly_spend", 0)):
+                with self.subTest(field=field):
+                    with self.assertRaisesMessage(IntegrityError, self.RULE), transaction.atomic():
+                        self._post(models, "team", kind="pvp_team", champions_meeting_id=self.event, **{field: value})
+        self._post(self.old, "old-team", kind="pvp_team", champions_meeting_id=self.event)
+
+    def test_dropping_the_column_next_leaves_the_rule(self):
+        """Step 2 on this database: Postgres drops a rule that names the column with it."""
+        new = self.migrate(self.migrate_to)
+        self._drop_column()
+        with self.assertRaisesMessage(IntegrityError, self.RULE), transaction.atomic():
+            self._post(new, "team", kind="pvp_team", champions_meeting_id=self.event, plan_sweat="comp")
+        # What a later table rebuild does on SQLite. Going back still works.
+        self.migrate(self.migrate_from)
+        self.assertIn("plan_spending", columns_of(self.TABLE))
+        with self.assertRaisesMessage(IntegrityError, self.RULE), transaction.atomic():
+            self._post(self.old, "team", kind="pvp_team", champions_meeting_id=self.event, plan_spending="f2p")

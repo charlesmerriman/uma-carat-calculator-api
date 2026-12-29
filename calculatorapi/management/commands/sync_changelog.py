@@ -7,9 +7,8 @@ written in the same pull request as the work it announces, gets reviewed with
 it, and ships when it ships. This command is what closes that loop.
 
 Production runs it on every deploy, in the service's run_command next to
-`migrate` (see backend/.do/app.yaml). There is no other route to the production
-database — the app's database is an App Platform *dev* database with no external
-endpoint — so a deploy is how a changelog entry reaches the live site.
+`migrate` (see backend/.do/app.yaml). The production database accepts connections
+from the app alone, so a deploy is how a changelog entry reaches the live site.
 
 Usage:
     python manage.py sync_changelog --dry-run     # report, write nothing

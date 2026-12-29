@@ -156,7 +156,7 @@ class BannerStepUpTests(CalculatorTestCase):
         res = self.client.patch('/calculator-data', payload, format='json')
         self.assertEqual(res.status_code, 200)
 
-        saved = UserPlannedBanner.objects.get(user=self.user)
+        saved = UserPlannedBanner.objects.get(plan__user=self.user)
         self.assertEqual(saved.banner_step_up_id, step_up.id)
         self.assertIsNone(saved.banner_uma_id)
 
@@ -385,7 +385,76 @@ class UserStepUpSelectionTests(CalculatorTestCase):
         self.eligible_uma.delete()
         self.assertEqual(UserStepUpSelection.objects.filter(user=self.user).count(), 0)
 
+    # ── A pick for each climb ────────────────────────────────────────────
+
+    def _pick(self, slot, uma, **fields):
+        return UserStepUpSelection(
+            user=self.user, banner_step_up=self.uma_step_up, slot=slot, uma=uma, **fields
+        )
+
+    def test_constraint_rejects_two_cards_for_one_later_climb(self):
+        self._pick(1, self.eligible_uma, later_pick=2).save()
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                self._pick(2, self.other_uma, later_pick=2).save()
+        # The next climb is a pick of its own, and so is another person's.
+        self._pick(2, self.other_uma, later_pick=3).save()
+        UserStepUpSelection.objects.create(
+            user=make_user(username='other'), banner_step_up=self.uma_step_up, slot=1,
+            uma=self.eligible_uma, later_pick=2,
+        )
+
+    def test_constraint_rejects_a_climb_that_is_not_the_second_or_third(self):
+        for climb in (0, 1, 4):
+            with self.subTest(climb=climb), self.assertRaises(IntegrityError):
+                with transaction.atomic():
+                    self._pick(1, self.eligible_uma, later_pick=climb).save()
+
+    def test_the_first_climbs_card_can_come_back_on_the_third(self):
+        # A, B, A: the one shape where a card carries both markers.
+        self.uma_step_up.banner_count = 3
+        row = self._pick(1, self.eligible_uma, is_target=True, later_pick=3)
+        row.full_clean()
+        self.assertIn('climb 1 and 3', str(row))
+
+    def test_clean_says_how_often_the_step_up_is_climbed(self):
+        row = self._pick(1, self.eligible_uma, later_pick=3)
+        for count, words in ((1, 'only be climbed once'), (2, 'only be climbed 2 times')):
+            with self.subTest(count=count):
+                self.uma_step_up.banner_count = count
+                with self.assertRaisesMessage(ValidationError, words):
+                    row.clean()
+        self.uma_step_up.banner_count = 3
+        row.clean()
+
     # ── API: writing ─────────────────────────────────────────────────────
+
+    def test_later_picks_round_trip(self):
+        res = self._patch([
+            self._slot(slot=1, is_target=True, later_pick=3),
+            self._slot(slot=2, uma=self.other_uma.id, is_target=False, later_pick=2),
+        ])
+        self.assertEqual(res.status_code, 200, res.content)
+        rows = self.client.get('/calculator-data').json()['user_step_up_selection_data']
+        self.assertEqual(
+            [(row['uma'], row['is_target'], row['later_pick']) for row in rows],
+            [(self.eligible_uma.id, True, 3), (self.other_uma.id, False, 2)],
+        )
+
+    def test_a_pick_past_the_climbs_sold_is_kept_never_refused(self):
+        # The uma step-up is climbed twice, and an editor may have just made it so.
+        body = {
+            'user_stats_data': {'current_paid_carat': 5000},
+            'user_step_up_selection_data': [self._slot(is_target=True, later_pick=3)],
+        }
+        res = self.client.patch('/calculator-data', body, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(UserStepUpSelection.objects.get(user=self.user).later_pick, 3)
+
+    def test_rejects_a_climb_that_is_not_the_second_or_third(self):
+        for climb in (0, 1, 4, 'second'):
+            with self.subTest(climb=climb):
+                self.assertEqual(self._patch([self._slot(later_pick=climb)]).status_code, 400)
 
     def test_patch_creates_selections(self):
         res = self._patch([
@@ -613,7 +682,7 @@ class UserStepUpSelectionTests(CalculatorTestCase):
 
         self.user.refresh_from_db()
         self.assertEqual(self.user.current_paid_carat, 5000)
-        self.assertEqual(UserPlannedBanner.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(UserPlannedBanner.objects.filter(plan__user=self.user).count(), 1)
         self.assertEqual(UserStepUpSelection.objects.filter(user=self.user).count(), 2)
 
         # And it reads back through the same endpoint.
@@ -651,7 +720,7 @@ class UnchangedStepUpPicksTests(CalculatorTestCase):
         """The rows as the client sends them: every writable field, no ids."""
         return [
             {'banner_step_up': self.step_up.id, 'uma': uma.id, 'support': None, 'slot': slot,
-             'is_target': uma == target}
+             'is_target': uma == target, 'later_pick': None}
             for slot, uma in enumerate(umas, start=1)
         ]
 
@@ -706,3 +775,34 @@ class UnchangedStepUpPicksTests(CalculatorTestCase):
         partial = [{key: value for key, value in row.items() if key != 'is_target'} for row in self._picks(*self.umas)]
         self.assertTrue(self._save(partial))
         self.assertEqual([target for _, _, target in self._stored()], [False, False, False])
+
+    def _stored_climbs(self):
+        return dict(UserStepUpSelection.objects.filter(user=self.user).values_list('uma_id', 'later_pick'))
+
+    def test_a_new_later_pick_is_written(self):
+        self._save(self._picks(*self.umas, target=self.umas[0]))
+        picks = self._picks(*self.umas, target=self.umas[0])
+        picks[1]['later_pick'] = 2
+        self.assertTrue(self._save(picks))
+        self.assertEqual(self._save(picks), [])
+        self.assertEqual(self._stored_climbs()[self.umas[1].id], 2)
+
+    def test_a_tab_from_before_later_picks_leaves_them_alone(self):
+        """Its rows have no `later_pick`, and its first save resends them all."""
+        picks = self._picks(*self.umas, target=self.umas[0])
+        picks[1]['later_pick'] = 2
+        self._save(picks)
+
+        def old_tab(rows):
+            return [{key: value for key, value in row.items() if key != 'later_pick'} for row in rows]
+
+        # Nothing about the picks changed there, so nothing is written at all.
+        self.assertEqual(self._save(old_tab(picks)), [])
+        # It moves the star, and the later pick stays with its card.
+        self.assertTrue(self._save(old_tab(self._picks(*self.umas, target=self.umas[2]))))
+        self.assertEqual(self._stored_climbs(), {
+            self.umas[0].id: None, self.umas[1].id: 2, self.umas[2].id: None,
+        })
+        # It drops the card, and the later pick goes with it.
+        self.assertTrue(self._save(old_tab(self._picks(self.umas[0], self.umas[2]))))
+        self.assertEqual(set(self._stored_climbs().values()), {None})

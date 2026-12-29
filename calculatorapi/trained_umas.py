@@ -14,7 +14,7 @@ from django.db.models import BooleanField, Case, IntegerField, Value, When
 from django.db.models.fields.json import KeyTransform
 from django.utils import timezone
 
-from calculatorapi import game_account
+from calculatorapi import benefits, game_account
 from calculatorapi.models import (
     APTITUDE_KEYS,
     STAT_FIELDS,
@@ -400,9 +400,18 @@ def _skill_rows(veteran, skills):
     return [TrainedUmaSkill(trained_uma=veteran, skill_id=entry["skill"], level=entry["level"]) for entry in skills]
 
 
+def _check_note(user, note, stored=""):
+    """VeteranRefused for a note longer than `user` may write, unless it takes the
+    place of a `stored` one at least as long (benefits.too_long)."""
+    limit = benefits.too_long(user, benefits.PVP_NOTE_LENGTH, note, stored)
+    if limit is not None:
+        raise VeteranRefused(f"Keep notes to {limit:,} characters.")
+
+
 def create_manual(user, data):
     """A hand-entered veteran. VeteranRefused for an unknown uma or skill."""
     _check_catalogue([data["uma"]], [entry["skill"] for entry in data["skills"]])
+    _check_note(user, data.get("note", ""))
     with transaction.atomic():
         veteran = TrainedUma(
             user=user, uma_id=data["uma"], label=data["label"], note=data.get("note", ""),
@@ -427,6 +436,8 @@ def update(veteran, data):
         raise VeteranRefused("A veteran from the game keeps the game's numbers. You can change its label and note.")
     if "uma" in data and data["uma"] != veteran.uma_id:
         raise VeteranRefused("A veteran can't change uma. Add a new one instead.")
+    if "note" in data:
+        _check_note(veteran.user, data["note"], veteran.note)
     if "skills" in data:
         _check_catalogue([], [entry["skill"] for entry in data["skills"]])
     with transaction.atomic():

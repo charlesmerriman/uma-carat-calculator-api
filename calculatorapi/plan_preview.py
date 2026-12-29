@@ -31,7 +31,7 @@ Art that cannot be read leaves the plain background rather than an error: a
 crawler that gets a failure caches a card with no picture at all.
 
 A COMMUNITY PLAN POST (views/gallery_share.py) uses the same card with
-`tiles`: its first banners' art in a row under the words (Henry, 2026-11-20:
+`tiles`: its first banners' art in a row under the words (the team, 2026-11-20:
 "a preview image showcasing the first 5 banners"), on the plain background,
 and "Pull Plan Library" over the headline. Still only the counts and catalogue
 names: never the post's title, its words, or its author.
@@ -81,13 +81,16 @@ def _plural(count, one, many):
     return f"{count:,} {one if count == 1 else many}"
 
 
-def plan_counts(rows, pulls, steps):
-    """'230 pulls on 4 banners', with the steps when there are any. A step is
-    not converted to pulls (plan_totals says why)."""
-    counts = [_plural(pulls, "pull", "pulls")] if pulls or not steps else []
+def plan_counts(rows, pulls, steps, scouts):
+    """'230 pulls on 4 banners', with the steps and the scouts when there are
+    any. Neither is converted to pulls (plan_totals says why)."""
+    counts = [_plural(pulls, "pull", "pulls")] if pulls or not (steps or scouts) else []
     if steps:
         counts.append(_plural(steps, "step-up step", "step-up steps"))
-    return f"{' and '.join(counts)} on {_plural(len(rows), 'banner', 'banners')}"
+    if scouts:
+        counts.append(_plural(scouts, "paid scout", "paid scouts"))
+    listed = counts[0] if len(counts) == 1 else f"{', '.join(counts[:-1])} and {counts[-1]}"
+    return f"{listed} on {_plural(len(rows), 'banner', 'banners')}"
 
 
 def banner_names(rows):

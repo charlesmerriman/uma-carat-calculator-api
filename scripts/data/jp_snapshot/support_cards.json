@@ -6318,5 +6318,38 @@
   "card_type": "speed",
   "skill_set_id": 9081095,
   "start_date": 1796007600
+ },
+ {
+  "id": 30329,
+  "chara_id": 1104,
+  "chara_name": "カツラギエース",
+  "name": "[紅蓮を纏いて]カツラギエース",
+  "title": "[紅蓮を纏いて]",
+  "rarity": 3,
+  "card_type": "stamina",
+  "skill_set_id": 9081104,
+  "start_date": 1798426800
+ },
+ {
+  "id": 30330,
+  "chara_id": 1074,
+  "chara_name": "メジロブライト",
+  "name": "[春待月、恵風吹きて]メジロブライト",
+  "title": "[春待月、恵風吹きて]",
+  "rarity": 3,
+  "card_type": "wit",
+  "skill_set_id": 9081074,
+  "start_date": 1798426800
+ },
+ {
+  "id": 30331,
+  "chara_id": 1073,
+  "chara_name": "ツルマルツヨシ",
+  "name": "[ゆく年くる年、健やかに]ツルマルツヨシ",
+  "title": "[ゆく年くる年、健やかに]",
+  "rarity": 3,
+  "card_type": "wit",
+  "skill_set_id": 9081073,
+  "start_date": 1798426800
  }
 ]

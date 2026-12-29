@@ -43,7 +43,7 @@ class CustomUser(GameStats, AbstractUser):
     )
     # SUPPORTER LIST (views/patreon_supporters.py). The person's switch for
     # being thanked by their display name on the home page while their Patreon
-    # is linked. ON by default (Henry, 2026-12-11): choosing a display name is
+    # is linked. ON by default (the team, 2026-12-11): choosing a display name is
     # choosing to be seen by it, and the list names nobody without one. The
     # Patreon-side name is never shown (notes/supporter-names-plan.md), so this
     # switch and a non-blank name are the whole of the consent.

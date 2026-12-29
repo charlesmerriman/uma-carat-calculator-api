@@ -2,7 +2,7 @@
 
 from django.db import migrations, models
 
-# The 21 stand-in cards Daptrius added on prod (2026-10-23), by their made-up
+# The 21 stand-in cards the team added on prod (2026-10-23), by their made-up
 # game id and exact name: the first digit is the rarity (1 R, 2 SR, 3 SSR),
 # the second the type, in the order below.
 PLACEHOLDERS = {

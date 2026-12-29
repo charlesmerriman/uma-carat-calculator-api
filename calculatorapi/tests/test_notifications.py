@@ -94,7 +94,7 @@ class WhoIsToldTests(GalleryFixture):
         self.assertEqual(told(reply), {self.alice.username: NotificationReason.REPLY})
 
     def test_a_comment_on_an_official_guide_tells_every_guide_editor(self):
-        # Henry, board 2026-12-04: a ping for every comment on a guide.
+        # The team, board 2026-12-04: a ping for every comment on a guide.
         editor = self.person()
         other_editor = self.person()
         retired = self.person()

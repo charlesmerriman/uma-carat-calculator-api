@@ -24,10 +24,11 @@ WHAT A SAVE MAY HOLD
 --------------------
 A draft may be incomplete (an empty slot is simply no row), but it may never
 hold a shape the game refuses: the same uma twice, the same card twice in one
-deck, or two outfits of one character on a team. The first is a unique
-constraint. The second is the deck serializer's (views/pvp_team.py), since a
-placeholder card may sit in one deck twice (0121 dropped its constraint). The
-character rule spans rows and is checked by pvp_teams.py on every save, not
+deck, or two outfits of one character on a team. The card rule is the deck
+serializer's (views/pvp_team.py), since a placeholder card may sit in one deck
+twice (0121 dropped its constraint). The two uma rules are pvp_teams.py's, for
+the same reason: a stand-in uma may fill two slots (Uma.is_placeholder, whose
+migration dropped the constraint). They run on every save, not
 only when posting, so a draft never drifts into a team that cannot be posted
 without the player noticing.
 """
@@ -48,8 +49,8 @@ from .uma import Uma
 PVP_PARENT_POSITIONS = (1, 2, 11, 12, 21, 22)
 
 # The most teams one account may hold for ONE event. Checked on creation only,
-# like PLAN_CAP: it never refuses a save to a team that exists, so lowering it
-# later strands nobody's work.
+# never on a save to a team that exists, so lowering it later strands nobody's
+# work. The same for everyone, supporters included.
 PVP_TEAM_CAP_PER_EVENT = 5
 
 # A team is three umas; a deck is five owned cards plus one borrowed.
@@ -62,7 +63,9 @@ PVP_BORROW_SLOT = 6
 # table would add a model, a migration and a reconcile for no query anyone
 # runs. views/pvp_team.py NoteSerializer is the validator.
 PVP_NOTE_CAP = 10
-PVP_NOTE_MAX_LENGTH = 1000
+# The most any note holds. How long one THIS person may write is benefits.LIMITS'
+# PVP_NOTE_LENGTH, applied by note_limits.check_team_notes.
+PVP_NOTE_MAX_LENGTH = 2000
 
 
 class PvpNoteColor(models.TextChoices):
@@ -168,7 +171,6 @@ class PvpTeamMember(models.Model):
             models.UniqueConstraint(
                 fields=["team", "position"], name="unique_pvp_team_position"
             ),
-            models.UniqueConstraint(fields=["team", "uma"], name="unique_pvp_team_uma"),
             models.CheckConstraint(
                 condition=Q(position__lte=PVP_TEAM_SIZE - 1),
                 name="pvp_team_position_in_range",

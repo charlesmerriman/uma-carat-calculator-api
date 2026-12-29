@@ -4,7 +4,7 @@ one per tab:
 
   GET /rankings/guides                     every pick in the published PvP guides
   GET /rankings/gallery/<kind>/<event_id>  one event's gallery posts, counted
-                                           (the PvP page's Rankings tab)
+                                           (the PvP tab's share of posts)
   GET /rankings/pull-plans                 the banners players plan to pull
                                            on, and when (?type= &sort= &ended=
                                            for a free reader's cut)
@@ -80,9 +80,9 @@ from calculatorapi.analytics.people import engaged_subset, non_staff_users
 from calculatorapi.analytics.team_trials import tally as team_trials_tally
 from calculatorapi.analytics.team_trials_sitewide import match_tally, training_tally
 from calculatorapi.models import (
-    PUBLISHED_VISIBILITIES, PVP_DECK_SIZE, PVP_TEAM_SIZE, BannerTimeline, PvpDeckSlot, PvpGuide, PvpRunRace,
-    PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember, PvpUmaRecommendation, Scenario, SupportCard,
-    UserPlannedPurchase,
+    PUBLISHED_VISIBILITIES, PVP_DECK_SIZE, PVP_TEAM_SIZE, BannerStepUp, BannerTimeline, PvpDeckSlot, PvpGuide,
+    PvpRunRace, PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember, PvpUmaRecommendation, Scenario, SupportCard,
+    Uma, UserPlannedPurchase,
 )
 from calculatorapi.predictions import build_effective_date_maps
 from calculatorapi.views.gallery import GalleryThrottle, use_scope
@@ -96,8 +96,6 @@ from calculatorapi.rankings_figures import PlanFigures, budget_by_class, selecto
 TIERS = ("beginner", "standard", "whale")
 # Exact three-uma teams listed under "Trios players build most".
 TOP_TRIOS = 10
-# Posts listed under the PvP page's "Most copied posts".
-TOP_COPIED = 3
 # A gallery member's borrowed card sits in slot 6 (gallery.snapshot_from_team).
 BORROW_SLOT = 6
 # Matched as the label's START, any case: prod has "Honorable mention",
@@ -195,7 +193,9 @@ def _add_cards(guides):
 
 def _add_umas(guides):
     umas = (
-        PvpUmaRecommendation.objects.filter(guide__visibility__in=PUBLISHED_VISIBILITIES)
+        PvpUmaRecommendation.objects.filter(
+            guide__visibility__in=PUBLISHED_VISIBILITIES, uma__is_placeholder=False,
+        )
         .order_by("guide_id", "order", "id")
         .values_list("guide_id", "style", "uma_id", "stars")
     )
@@ -239,6 +239,8 @@ def count_teams(teams):
         apart in `borrows`;
       - placeholder cards ("your best SSR Speed card") never: they are no
         card to pull, though one still fills its slot;
+      - a stand-in uma ("NPC uma") never, nor her deck: she is nobody players
+        build. The team still counts, for the umas beside her;
       - only a team of three, and of its decks only the full ones: half-built
         teams pulled every share down (owner, 2026-10-30). A posted team is
         complete but for a debuffer's deck;
@@ -248,13 +250,17 @@ def count_teams(teams):
         as before.
 
     `teams` is every team counted (an uma's share is out of it), `decks`
-    every full deck in them (a card's share). Ties go to the lower id. One
-    query.
+    every full deck in them (a card's share). Ties go to the lower id. Two
+    queries.
 
     `trios`: the exact three-uma teams built most, any styles, as sorted id
     triples, the top TOP_TRIOS (the redesign's "Trios players build most").
     """
-    teams = [team for team in teams if len(team) == PVP_TEAM_SIZE]
+    stand_ins = set(Uma.objects.filter(is_placeholder=True).values_list("id", flat=True))
+    teams = [
+        [member for member in team if member["uma"] not in stand_ins]
+        for team in teams if len(team) == PVP_TEAM_SIZE
+    ]
     card_ids = {card["support_card"] for team in teams for member in team for card in member["cards"]}
     placeholders = set(
         SupportCard.objects.filter(id__in=card_ids, is_placeholder=True).values_list("id", flat=True)
@@ -299,26 +305,10 @@ def gallery_payload(event):
     """One event's visible gallery posts, counted (count_teams); `posts` is
     its `teams`. COUNTED HERE, unlike the guides: the tab has no filters, so
     the client needs totals, and a few hundred posts' snapshots stay on the
-    server. Two queries."""
+    server. One query."""
     counted = count_teams(gallery.visible_teams().filter(**event).values_list("team_snapshot", flat=True))
     counted["posts"] = counted.pop("teams")
-    counted["copied"] = most_copied(event)
     return counted
-
-
-def most_copied(event):
-    """The event's TOP_COPIED most copied visible posts, as {"public_id",
-    "caption", "copies", "umas"}: what the post page already shows anyone,
-    minus the poster's name (the client links to the post, which carries it).
-    A post nobody copied isn't listed. One query."""
-    return [
-        {"public_id": public_id, "caption": caption, "copies": copies, "umas": [member["uma"] for member in snapshot]}
-        for public_id, caption, copies, snapshot in (
-            gallery.visible_teams().filter(copy_count__gt=0, **event)
-            .order_by("-copy_count", "id")
-            .values_list("public_id", "caption", "copy_count", "team_snapshot")[:TOP_COPIED]
-        )
-    ]
 
 
 def _most_first(counter):
@@ -352,7 +342,7 @@ def pull_plans_payload():
     One row per banner anyone plans: `type` ("uma" / "support" / "step_up"),
     its id, name and banner window (start, end, predicted, status), and
     `planners`, `total`, `average`, `median`. A step-up row's figures are
-    STEPS (`unit`), never pulls (rules file step-up.md), so the client never
+    STEPS, and a scout's are scouts (`unit`), never pulls (rules file step-up.md), so the client never
     adds them to a pull figure. Staff are left out and only active plans
     count (analytics.banners.active_rows); a row with an impossible pull
     count still counts as a planner but not in the figures (`SANE_MAX_*`).
@@ -368,7 +358,10 @@ def pull_plans_payload():
     timeline_dates = build_effective_date_maps()[BannerTimeline]
     timelines = banner_timelines()
     popularity, demand = BannerTally(), DemandTally(timeline_dates, timelines, months=PULL_PLAN_DEMAND_MONTHS)
-    figures = PlanFigures(live_banner_keys(timeline_dates, timelines))
+    # A banner an editor hid stays off the site, whoever planned it before:
+    # here from "also planning", and below from the list itself.
+    hidden = {("step_up", pk) for pk in BannerStepUp.objects.filter(is_shown=False).values_list("pk", flat=True)}
+    figures = PlanFigures(live_banner_keys(timeline_dates, timelines) - hidden)
     planners = fold(popularity, demand, figures)
 
     def window(row):
@@ -384,13 +377,14 @@ def pull_plans_payload():
         for row in banner_popularity(fk_name, timeline_dates, popularity)
     ] + [
         {
-            "type": "step_up", "unit": "steps", "id": row["id"], "name": row["name"], **window(row),
+            "type": "step_up", "unit": "scouts" if row["is_scout"] else "steps",
+            "id": row["id"], "name": row["name"], **window(row),
             "planners": row["planners"], "total": row["total_steps"],
             "average": row["avg_steps"], "median": row["median_steps"],
         }
         for row in step_up_popularity(timeline_dates)
         # Picked cards but planned no steps: nothing to rank.
-        if row["planners"] > 0
+        if row["planners"] > 0 and ("step_up", row["id"]) not in hidden
     ]
     names = {(row["type"], row["id"]): row["name"] for row in banners}
     by_key = figures.result(names)
@@ -481,7 +475,9 @@ def run_results(event):
     # (run, spot) -> the row its runner counts in, for the places below.
     spots = {}
     for run_id, user_id, position, uma_id, style in (
-        PvpRunRunner.objects.filter(**base).values_list("run_id", "run__user_id", "position", "uma_id", "style")
+        # A stand-in ("NPC uma") is nobody to rank; her places drop with her row.
+        PvpRunRunner.objects.filter(uma__is_placeholder=False, **base)
+        .values_list("run_id", "run__user_id", "position", "uma_id", "style")
     ):
         if not races[run_id]:
             continue

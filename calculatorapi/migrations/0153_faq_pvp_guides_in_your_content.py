@@ -1,5 +1,5 @@
 """
-Adds ONE FAQ question on deploy: Henry's permission to use the site's PvP
+Adds ONE FAQ question on deploy: the team's permission to use the site's PvP
 guides in your own content (2026-11-27, notes/community-guides-plan.md,
 decision 6: "an FAQ section only, no links inside guides").
 

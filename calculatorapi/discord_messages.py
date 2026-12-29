@@ -25,7 +25,8 @@ THE CONTRACT, SAME AS gallery_moderation.alert
   announces a write that was rolled back. Outside a transaction (a management
   command) that is immediately.
 * Short timeouts, one retry on a 429, and every failure logged and swallowed.
-  Discord being slow or down must never fail a deploy or a request.
+  Discord being slow or down must never fail a deploy or a request. A failed
+  edit is also marked on its row (`edit_failed`), for whoever can rebuild it.
 * **Never twice for one key** (models/discord_message.py). `send` claims the
   key before posting; a key that already has a row is skipped.
 """
@@ -94,6 +95,11 @@ def _call(method, path, body):
             continue
         if response.ok:
             return response.json()
+        if method == "PATCH" and response.status_code == 404:
+            # Somebody deleted the message in Discord. What the edit would have
+            # changed is gone with it, so this is done and not a failure.
+            logger.info("Discord %s %s: the message no longer exists", method, path)
+            return {}
         # The body is Discord's error ("Missing Access", "Unknown Channel"),
         # never our token, so it is safe and useful in the log.
         logger.warning(
@@ -165,7 +171,8 @@ def send(key, channel_id, *, content=None, embed=None, ping_roles=(), components
 
 def edit(key, *, content=None, embed=None, components=None):
     """Replace the text of the message sent under `key`. A key never sent, or
-    still in flight, is left alone: there is nothing to edit yet."""
+    still in flight, is left alone: there is nothing to edit yet. A failure is
+    marked on the row: no text is kept here, so the caller rebuilds the message."""
     if not settings.DISCORD_BOT_TOKEN:
         return
     row = DiscordMessage.objects.filter(key=key).exclude(message_id="").first()
@@ -178,7 +185,11 @@ def edit(key, *, content=None, embed=None, components=None):
             f"/channels/{row.channel_id}/messages/{row.message_id}",
             _payload(content, embed, components=components),
         ) is not None:
-            row.save(update_fields=["updated_at"])
+            row.edit_failed = False
+            row.save(update_fields=["edit_failed", "updated_at"])
+        else:
+            # update(), so `updated_at` still says when the last edit landed.
+            DiscordMessage.objects.filter(pk=row.pk).update(edit_failed=True)
 
     transaction.on_commit(patch)
 

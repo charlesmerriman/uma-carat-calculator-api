@@ -3,10 +3,11 @@
 Entity-relationship overview for the `calculatorapi` app. All models live in `calculatorapi/models/`, one file per entity or family.
 
 For the complete diagram, paste [database-schema.dbml](database-schema.dbml) into
-[dbdiagram.io](https://dbdiagram.io). The DBML snapshot covers every application model, the
-automatic join tables and the framework tables; its header names the migration it was last
-checked against. It uses PostgreSQL types and documents Django defaults, deletion behavior,
-and partial unique indexes in notes. Update the snapshot when models change; the Mermaid
+[dbdiagram.io](https://dbdiagram.io). It covers every application model, the automatic join
+tables and the framework tables, in PostgreSQL types, with Django defaults, deletion behavior and
+partial unique indexes in notes. `python manage.py write_schema_diagram` writes it from the models:
+run that after any model change and commit the file, or `tests/test_schema_diagram.py` fails. What a
+model can't say goes in `calculatorapi/data/schema_notes.yaml`, never in the file itself. The Mermaid
 diagram below is a selected overview.
 
 ---
@@ -211,7 +212,6 @@ erDiagram
     UserPlannedBanner {
         int id PK
         int plan_id FK "the owner"
-        int user_id FK "transitional, never read"
         int banner_uma_id FK
         int banner_support_id FK
         int banner_step_up_id FK
@@ -221,7 +221,8 @@ erDiagram
     BannerStepUp {
         int id PK
         int banner_timeline_id FK
-        int anniversary_event_id FK
+        int anniversary_event_id FK "null on a scout sold alone"
+        string kind "step_up | scout"
         string name
         string card_type "uma | support"
         int banner_count
@@ -368,12 +369,11 @@ erDiagram
     Plan }o--o| IncomeProfile : "income_profile"
     IncomeProfile }o--|| CustomUser : "user"
     UserPlannedBanner }o--|| Plan : "plan"
-    UserPlannedBanner }o--|| CustomUser : "user (transitional)"
     UserPlannedBanner }o--o| BannerUma : "banner_uma"
     UserPlannedBanner }o--o| BannerSupport : "banner_support"
     UserPlannedBanner }o--o| BannerStepUp : "banner_step_up"
     BannerStepUp }o--|| BannerTimeline : "banner_timeline"
-    BannerStepUp }o--|| AnniversaryEvent : "anniversary_event"
+    BannerStepUp }o--o| AnniversaryEvent : "anniversary_event"
 
     StoryEvent }o--o| BannerTimeline : "banner_timeline"
     StoryEventCard }o--|| StoryEvent : "story_event"
@@ -410,8 +410,11 @@ live before a release must work on the database after it**, and a column leaves 
 
 | Release | Code | Database |
 |---|---|---|
-| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`) |
-| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`) |
+| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`, `0228`) |
+| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`, `0227`) |
+
+A check constraint that names the column goes in the first step (`0204`), or is rewritten without
+it (`0228`): on Postgres, dropping a column drops every constraint that names it, silently.
 
 A column the live version uses to **find** rows takes one release more, before both: the code
 that finds them another way, still writing the old column.
@@ -617,14 +620,14 @@ What a day costs or wins is the player's own five columns on `GameStats` (`caree
 on a posted plan.
 
 `0225` replaced `rerolls_per_career`. It filled the new column with the careers a day of everyone who had
-typed one, so 8 careers with 1 reroll each became 8 a day at the same price. The old column,
-`extra_reroll_carats` and `career_max_rerolls` are out of the models and still in the database
-(step 1 of "Removing a column takes two releases"). A tab from before it still sends
+typed one, so 8 careers with 1 reroll each became 8 a day at the same price. `0227` dropped the old
+column with `extra_reroll_carats` and `career_max_rerolls`. A tab from before `0225` still sends
 `rerolls_per_career`; the API ignores it, so it can't overwrite a number typed in a newer tab.
 
 ### `Plan` — a named list of planned banners, and nothing else
 
-An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the active one.
+An account holds up to `benefits.PLANS` plans (5, up to 60 with a pledge: "The raised limits" below)
+and the calculator opens on the active one.
 `UserPlannedBanner.plan` is what a row belongs to; the row's owner is `plan.user`.
 
 **A plan holds choices. The account holds facts.** That line decides what goes where:
@@ -638,7 +641,7 @@ An account holds up to `PLAN_CAP` (5) plans and the calculator opens on the acti
 | The income toggles | same row as the balances | income side |
 | `UserPlannedPurchase` | the same stats block as the balances (`income_profile`, nullable) | money the person spends; it feeds income, so it follows the income it feeds |
 | `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
-| `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its pick only dates a step-up row's reserved copies) |
+| `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its step 5 picks say which card each climb's certain copy is of, and the first one dates a step-up row's reserved copies) |
 
 So the same plan projected for two people gives two different answers, which is the point.
 Worked example: Alice (80,000 carats, top ranks) and Bob (12,000 carats, middling ranks)
@@ -654,7 +657,8 @@ someone holds or spends. **Do not add a field to `Plan` that describes the perso
 pays for each copy is derived on render from the viewer's own balances.
 
 `note` is the one row column that does NOT pass it: it is the owner's private free text
-(capped at 1,000 characters by the serializer, `NOTE_MAX_LENGTH`; 500 until 2026-11-23). It lives on the row
+(1,000 characters, 2,000 for supporters since 2026-12-28; `note_limits.py`, which never cuts or
+refuses a note already stored). It lives on the row
 because it is about the choice and should differ per plan, and `copy_plan()` keeps the
 portability rule true by blanking every note when the copy changes owner, exactly as it
 drops `income_profile`. The two overrides are the owner's own: a shared plan with
@@ -811,17 +815,35 @@ whole save.
 | Release | Schema | Code |
 |---|---|---|
 | 1 (`0209`, `0210`) | rows with no plan join one; `plan` NOT NULL | finds and reads rows by `plan` only, still writes `user` |
-| 2 | `user_id` may be empty, its foreign key and index go | `user` leaves the model |
+| 2 (`0229`) | `user_id` may be empty, its foreign key and index go | `user` leaves the model |
 | 3 | `user_id` dropped | no change |
 
-What exists only for this is marked `TRANSITIONAL` in the code: the `save()` that fills `user`,
-and the two bulk copies in `plans.py`, which skip it.
+Release 2 is `0229`. Rows saved since then have an empty `user_id`; the version before still
+writes it, and fills an empty one when it saves the row. Nothing reads either.
 
 **`0210` does not use Django's own `AlterField` on Postgres.** That one drops the foreign key and
 puts it back, which locks the plans' table after the rows', while a save locks them the other way
 round (`plans.lock_plan` first). At production's size, with a few saves running, it killed saves
 in every try and the migration itself in some. Any change to a foreign key on this table needs the
-same care, release 2's included.
+same care.
+
+**`0229` drops a foreign key, so it has to lock two tables, and it gives way instead of waiting.** It
+asks for both locks for 200 ms at a time, up to 40 times. Postgres only kills somebody over a deadlock
+after a full second, so no save is ever the one killed. Measured on Postgres 17 at 525,000 rows with
+the version before it saving throughout:
+
+| | Django's own `AlterField` | `0229` |
+|---|---|---|
+| Runs where a save or the migration was killed | 6 of 10 | 0 of 29 |
+| Both tables locked for | not measured | under 1 ms |
+| Longest request while it ran | 1.25 s | 0.29 s |
+
+If a read holds one of the tables for longer than about 20 seconds, it gives up, changes nothing and
+fails the deploy. The next deploy tries again.
+
+An `AlterField` subclass that replaces `database_forwards` must replace `database_backwards` too:
+Django's calls `self.database_forwards`, so the reverse silently runs the forward path. The suite
+runs on SQLite and can't see it.
 
 ### `IncomeProfile` — a second stats block, for a plan that reads its own numbers
 
@@ -881,7 +903,7 @@ purchases. Step-up picks stay on the account: they change no rate.
 
 Migration `0191`. One row is what a player wrote about one `AnniversaryEvent` on the
 Selectors page: `user`, `income_profile` (null is the account's own), `anniversary_event`,
-`note` (1,000 characters, the banner note's `NOTE_MAX_LENGTH`, checked by the serializer).
+`note` (the banner note's limits, `note_limits.py`).
 A campaign has no row of the user's own to put a column on, hence a table.
 
 - **It follows the stats block exactly as purchases do**: `plans.purchase_scope()` decides
@@ -914,7 +936,20 @@ has to be expressible in SQL and enumerating the legal combinations is what Djan
 This is the discriminated union that the frontend mirrors — narrowed with
 `plannedBannerTarget()`, never by checking which FK happens to be set.
 
-### `BannerStepUp` — a campaign's Select Step-Up ladder
+### `BannerStepUp` — the paid banners: Select Step-Ups and guaranteed scouts
+
+`kind` says which. A **scout** is one 10-pull with a guaranteed ★3 or SSR for a flat
+`CalculationConstants.paid_scout_cost`, each sold once: one row per batch and pool, with
+`banner_count` scouts and their distances or teams in `groups`. It shares the step-up's dates,
+pool and paid-only rule, which is why it shares the table, and has none of the rest: no ladder,
+no odds, no picks (`UserStepUpSelection` refuses it), and no campaign when it is sold alone.
+`max_steps` is `banner_count` there. `step_up_needs_a_campaign` keeps `anniversary_event`
+required on a step-up, where it supplies the picks' cutoff.
+
+`is_shown` off takes a banner of either kind out of everything a player can choose from
+(`banner_step_up_data`, the Timeline, Rankings). Planned rows keep working: a signed-in row
+nests its own banner, and ids are looked up in `banner_step_up_hidden_data`. PATCH accepts a
+hidden banner for the same reason. The rest of this section is a step-up.
 
 A Select Step-Up is not a banner you pull on; it is a five-step cost ladder bought with
 paid carats, where the fifth step of each round hands over a card the player chooses from
@@ -948,13 +983,32 @@ Hanging it off `UserPlannedBanner` would have forced a writable nested serialize
 because a newly staged planner row has no id until the same request creates it — the
 client could not have referenced it.
 
-Three constraints:
+Five constraints:
 
 | Constraint | What it says |
 |---|---|
 | `exactly_one_selection_card` | one of `uma` / `support`. **Exactly** one, unlike `UserPlannedPurchase.at_most_one_selector_target` — an empty slot is an absent row, so a row with no card means nothing |
 | `unique_step_up_selection_slot` | one card per `(user, banner_step_up, slot)` |
-| `one_step_up_target_per_banner` | partial unique index on `is_target=True` — at most one step 5 pick per banner |
+| `one_step_up_target_per_banner` | partial unique index on `is_target=True` — at most one first-climb step 5 pick per banner |
+| `step_up_later_pick_is_a_climb` | `later_pick` is null, 2 or 3 |
+| `one_step_up_pick_per_later_climb` | partial unique index — one card per `(user, banner_step_up, later_pick)` |
+
+**A step-up sold more than once has a step 5 pick per climb** (`0231`). A campaign sells the
+same ladder up to three times (`banner_count`). `is_target` is the first climb's pick and
+`later_pick` (2 or 3) a later climb's. A climb with no pick of its own repeats the one
+before it, so one column holds every case of three:
+
+| Climbs 1, 2, 3 | Stored |
+|---|---|
+| A, A, A | A is the target |
+| A, B, B | A is the target, B has 2 |
+| A, A, B | A is the target, B has 3 |
+| A, B, A | A is the target and has 3, B has 2 |
+| A, B, C | A is the target, B has 2, C has 3 |
+
+A `later_pick` past `banner_count` is stored and served, never refused, and the web ignores
+it: an editor correcting a count must not `400` a whole plan. Only the admin form
+(`clean()`) objects. The ten cards themselves are one set for every climb.
 
 The card FKs **CASCADE**, not `SET_NULL`. A nulled FK would leave a row the first
 constraint forbids, and nothing is lost: the UI renders slots 1–10 and derives the empty
@@ -970,7 +1024,7 @@ cannot work here because selections are replaced wholesale with **id-less** rows
 every row is a create. `_stored_selection_pairs` snapshots the prior set before the
 reconcile instead.
 
-The projection reads one thing from it: the step 5 pick is the card a row's reserved copies
+The projection reads one thing from it: the first climb's step 5 pick is the card a row's reserved copies
 are of, so its JP date decides which selectors can pay for them (`stepUpReservedCards` in
 `useBannerResources.ts`). See `frontend/docs/resource-projection-logic.md`.
 
@@ -1224,7 +1278,7 @@ erDiagram
     (form and admin autocomplete), `clean()`, and the prefetch filter in
     `pvp_guides.guide_queryset`, so a skill that loses its name later stays stored but
     unshown. A reader without early access is sent only the skills on global
-    (`pvp_guide_editing.sees_skills_preview`).
+    (`pvp_guide_editing.sees_jp_only_skills`).
   - `PvpStyleNote`: one markdown block per style, unique `(guide, style)`.
   - `PvpDeck` → `PvpDeckSlot`: slot 1..6, `is_borrow`, `order` 0 = the card and 1+ =
     alternatives for the same slot, unique `(deck, slot, order)`; `support_card` is
@@ -1250,8 +1304,8 @@ erDiagram
   may show (`Skill.objects.shown()`), ignoring case, with suggestions; the API resolves them
   into `skill_mentions`. The same check refuses a **`((Uma name))`** that names no trainee
   outfit (`find_uma_mentions`, `uma_mention_error`; a teammate's ask, 2026-11-18), and the API
-  resolves those into `uma_mentions`. The site's editor checks the style ranking for both; the
-  admin page does not.
+  resolves those into `uma_mentions`. The style ranking is checked too, by the
+  site's editor and the admin page alike.
 - **There is no proxy model any more.** `PvpGuideSkills` (migration `0086`) gave the
   skills a page of their own; `0088` deleted it once the admin became one page per guide
   with a tab per style (`admin_pvp.py`, `admin.md` "PvP guides"). `0089` keeps the
@@ -1260,8 +1314,7 @@ erDiagram
   `notes/guide-visibility-plan.md`): `private` (staff only), `supporters` (early access),
   `public`. My team and the Gallery are open to everyone on every event since 2026-12-03.
   The switch that used to open them, `tools_public`, left the model in `0204`, together with the
-  rule that kept it on Public guides only. Its column stays, with a database default of false,
-  until the release after that one drops it.
+  rule that kept it on Public guides only, and its column went in `0227`.
   `guide_access.py` is the one place the API decides (`can_read`, `open_to_everyone`); it
   replaced `pvp_gate.py`, a hand-kept copy of the frontend's old rule (the rolling free
   guide, `PVP_OPEN_CM_NUMBER`). `PvpGuide.objects.published()` and
@@ -1342,7 +1395,7 @@ What is compared and how it reads is `pvp_guide_changes.py`.
   `PATCH /pvp-guides/<id>/changelog/<entry_id>` (`pvp_guide_changelog.edit_entry`, `api-reference.md`). When a sitting is worked out again, a rewording is dropped if its
   line's facts changed, a deletion stays, and an edit whose line is gone goes.
 - **A deleted roll-up is stored on the lines under it**, never on its own `many:` key: a reader
-  without the skills preview may see too few of them for a roll-up, and would be shown the single
+  without early access may see too few of them for a roll-up, and would be shown the single
   lines. Its rewording does stay on the `many:` key, so such a reader gets the automatic single lines.
 - **It never costs a save**: `note` runs in its own savepoint and a failure is logged.
 - **Only `public_entries` goes out with a guide**, in the cached body. Held and internal entries
@@ -1370,8 +1423,8 @@ shape on the device (frontend `services/guestPvpTeamStore.ts`).
   `league_of_heroes` pair as `PvpGuide` under `exactly_one_pvp_team_event`, a private
   `name` (blank: the client numbers it), `is_focus` (the R2b drawer's pin, at most one per
   account by the partial `one_focus_pvp_team_per_user`, the `Plan.is_active` idiom) and
-  `notes`, a JSON list of `{text, color}` (at most 10, 1000 characters, four colours;
-  validated by `views/pvp_team.py` `NoteSerializer`). A JSON column rather than a table
+  `notes`, a JSON list of `{text, color}` (at most 10, 1,000 characters or 2,000 for supporters,
+  four colours; validated by `views/pvp_team.py` `NoteSerializer` and `pvp_teams._check_notes`). A JSON column rather than a table
   because notes are only ever read and written whole, with the team.
 - **`PvpTeamMember`**: `position` 0..2, `uma`, `style` (a `PvpStyle`, never `everyone`),
   `is_debuffer` (`0174`, default false: the team's debuffer, a flag beside the style and
@@ -1395,7 +1448,7 @@ shape on the device (frontend `services/guestPvpTeamStore.ts`).
 - **Two outfits of one character** (`game_id // 100`) may not share a team. That rule spans
   rows, so `pvp_teams.py` checks it on every save, not only on posting: a draft can be
   incomplete but never unpostable.
-- **`PVP_TEAM_CAP_PER_EVENT` = 5**, checked on creation only, like `PLAN_CAP`.
+- **`PVP_TEAM_CAP_PER_EVENT` = 5**, for everyone, checked on creation only, like the number of plans.
 - Every team id goes through `pvp_teams.get_owned_team()`; somebody else's is a 404.
 - `DELETE /account` cascades; `purge_user_pii` leaves teams alone, the names and notes
   typed on them included.
@@ -1485,7 +1538,7 @@ for CM Runs").
   account among the rows not flagged `missing_from_import`, `one_trained_uma_per_import_key`, `0189`),
   `imported_at`, `missing_from_import`, `game_data` (the whole raw game object, NULL for a
   hand entry, deferred by every list), `memo` (the player's own game note, shown only to
-  them), `note` (`0187`, up to 1,000 characters: the SITE's note, typed in Team Trials or the
+  them), `note` (`0187`, up to 1,000 characters, 2,000 for supporters since `0234`: the SITE's note, typed in Team Trials or the
   Collection, never written by an import, so a re-import keeps it like the label;
   `db_default=""`), `is_borrowed` (another player's veteran, a rental) and `trained_at` (the game's
   `create_time`, UTC; NULL for a hand entry). Ordered by `Coalesce(trained_at, created_at)`
@@ -1874,15 +1927,15 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   the sidebar's filter values: `plan_yearly_spend` (`0214`, whole US dollars from 0 to
   `plan_gallery.SPEND_MAX`, the number the author typed and never one worked out from their account;
   null is "didn't say" and 0 is an answer; changed on the post like the sticker, moving no date;
-  `notes/yearly-spend-plan.md`), `plan_sweat` (`PlanSweat`, blank for "not said"), `plan_spending`
-  (`PlanSpending`, the label the amount replaced: no longer drawn, kept for older tabs until it is
-  dropped, and never turned into an amount), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
+  `notes/yearly-spend-plan.md`), `plan_sweat` (`PlanSweat`, blank for "not said"), `plan_sticker` (`0175`, `PlanSticker`: `advice` "Advice Wanted",
   `plan_guide` "Guide", `oshi` "Oshi Player", blank for none; what the post is FOR, one at
   most, which its author may change on the post without re-posting and which moves no date,
   `notes/plan-post-stickers-plan.md`), `plan_strategies` (`PLAN_STRATEGIES` keys joined by commas, a
   scalar so it can sit in the check constraint), `plan_range` (the `Scenario` the plan runs
   up to, worked out at posting, SET_NULL) and `source_plan` (SET_NULL, never serialized;
-  a plan may have several posts since `0145`, 2026-11-24). `caption` is a plan's title and `strategy`
+  a plan may have several posts since `0145`, 2026-11-24). `plan_spending`, the F2P to Whale label
+  the amount replaced, left the model in `0228` and was never turned into an amount; its column stays,
+  with a database default of "", until the release after that one drops it. `caption` is a plan's title and `strategy`
   its "About this plan". **`visibility`** (`0159`, `GalleryPostVisibility`): `public`
   (listed, the default and the only level a team or guide post may have, by the
   `gallery_post_levels_are_plans` check), `link` (anyone with the address, listed nowhere) or
@@ -1890,8 +1943,8 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   (notes/pull-plan-database-plan-3.md). `gallery.visible_posts()` is the LIST filter (public
   only), `gallery.readable_posts()` what a holder of the address may read, and
   `gallery.get_post()` hides a private post from all but its author like a missing id. The
-  rules are `plan_gallery.py`: posting (`publish_plan`, at most `PLAN_POST_CAP` = 5 plan
-  posts per person in the Library and `PLAN_POST_TOTAL_CAP` = 10 at every level),
+  rules are `plan_gallery.py`: posting (`publish_plan`, at most `benefits.LIBRARY_PLANS` plan
+  posts per person in the Library and `benefits.POSTED_PLANS` at every level),
   `set_visibility` (joining the Library restarts `published_at` once: `listed_at`, filled for the posts before it by `0160`), the income whitelist (`POSTED_INCOME_FIELDS`,
   what the Average Monthly Income tiles read, never a balance), the balance whitelist
   (`POSTED_BALANCE_FIELDS`, posted only with its own box ticked), the range (`range_for`: the
@@ -1922,8 +1975,8 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
 - **`GallerySave`** (`0176`, `notes/saved-posts-plan.md`): `(post, user)` unique, `created_at`;
   CASCADE both ways. Any kind of post, a link-only plan included. **Private to the saver**:
   never counted or listed for anyone else, no admin page or inline, in `PRIVATE_MODELS` and
-  `_IRRELEVANT_MODELS`, deleted by `gallery.erase_users`. At most `gallery.SAVED_POST_CAP`
-  (200) per account, checked on a new save. The saver's list reads `gallery.readable_posts()`,
+  `_IRRELEVANT_MODELS`, deleted by `gallery.erase_users`. At most `benefits.SAVED_POSTS`
+  (200, 500 with a pledge) per account, checked on a new save. The saver's list reads `gallery.readable_posts()`,
   so a post that turned private, was hidden or whose author is blocked drops out silently
   and its row stays, bringing it back once it is readable again.
 - **`GalleryVote`**: `(post, user)` unique, `value` +1 or -1 (`VoteValue`, a check
@@ -1932,7 +1985,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   and the author's head start). A post whose score reaches -10 tells `#calc-mod-queue` once
   (`gallery.DOWNVOTE_ALERT_SCORE`, key `downvoted:post:<id>`), with the link and the split only.
 - **`GalleryComment`**: one level of replies (`parent`; a reply to a reply attaches to its top
-  comment), `body` (500), `edited_at`, the hidden trio, and `is_deleted`: a comment deleted
+  comment), `body` (500 characters, 1,000 for supporters since `0234`), `edited_at`, the hidden trio, and `is_deleted`: a comment deleted
   while it has replies keeps its place as "[deleted]" with no text and no author.
   `author` is SET_NULL for the same reason. **Two kinds of parent** (`0107`, owner
   2026-10-22, `guide-comments-plan.md` option A): a post OR a PvP `guide`, never both
@@ -2490,6 +2543,10 @@ One row per message the site sent as the bot (`discord_messages.py`): a unique
   deletes the claim, so the next run retries. A row with a blank `message_id` is a
   claim in flight.
 - **Edits need the message id**, which only Discord's answer to the post carries.
+  `edit_failed` marks a message whose last edit never landed. For a moderation card that
+  means reported text and names still showing in Discord, so the bot worker asks every hour
+  (`POST /bot/upkeep`) for the marked cards to be rebuilt and sent again
+  (`moderation_cards.retry_failed`).
 
 Routing only: no message text and nothing about a person. PRIVATE in
 `content_snapshot` (a local copy would believe it had already posted), in
@@ -2633,7 +2690,7 @@ holds no copy). **`on_global_q()`** (`Skill.objects.on_global()` / `.not_on_glob
 `Skill.is_on_global`) is what counts as in the game on global: on global; or announced and not
 evolved. The team builder's catalogue, a skill's "other versions", the track greens and the
 course map read it, and so does a guide for a reader without early access
-(`pvp_guide_editing.sees_skills_preview`), who sees no other skills there. The admin filter
+(`pvp_guide_editing.sees_jp_only_skills`), who sees no other skills there. The admin filter
 titled "shown to players" is this second rule.
 
 **Announced skills count (2026-10-16).** The global client ships the official English
@@ -2712,8 +2769,24 @@ ticked by `0121`'s fill step. The catalogue sends `placeholder`; the team builde
 as always out, skips the uma-clash rules for it, and a deck may hold it twice (the
 `unique_pvp_deck_card` constraint went in `0121`; `pvp_teams.check_deck` checks repeats).
 Placeholders teach no skills and stay out of any ranking or team analytics. Guides don't use
-them: a guide's "Any Wit" slot already says that. An NPC uma placeholder is still to come
-(no row or art yet).
+them: a guide's "Any Wit" slot already says that.
+
+**`Uma.is_placeholder`** (a team ask) is the same for an uma: a stand-in ("NPC uma")
+for a team slot when any filler will do. The row is made by hand (`content-editing.md`, "The
+stand-in uma"), with no game id, so she has no character, aptitudes or skills, and shows once
+she has a picture. She departs from the cards in one way, on purpose:
+
+- **She is not in the lists of umas.** `Uma.pickable()` and so `trainees()` leave her out, and
+  the catalogue sends her under its own key, `placeholder_umas` (`Uma.placeholders()`). Some
+  twenty places read `umas` (favourites, the Collection, the Encyclopedia, mentions, guides);
+  only the team builder asks for her. `Uma.kind` is `placeholder`, so whatever refuses a casual
+  outfit or an NPC (parents, Team Trials) refuses her too.
+- **Teams and the runs copied from them may hold her twice**, so `unique_pvp_team_uma` and
+  `unique_pvp_run_uma` are gone and `pvp_teams.check_lineup(placeholders=True)` checks repeats.
+  Code that keys a team by uma must allow for it. She has no parents, no veteran, and nobody
+  "lost to" her.
+- **Nothing counts her**: Rankings drop her and her deck (the umas beside her still count), and a
+  gallery post shows no Finals win or win rate of hers.
 
 ### `GameDataVersion`: which game data version is live
 
@@ -3142,6 +3215,26 @@ API sync over the CSV upload.
 **Backfill needs no data migration.** The first API sync after deploy matches
 existing rows by name and writes the id in (`ids_filled` in the summary); from
 then on that patron is matched the reliable way.
+
+#### The raised limits
+
+`benefits.LIMITS`, by tier order. A creator and staff have the Champion column; a tier added below
+Junior gets Junior's numbers.
+
+| Limit | Free | Junior (3) | Classic (2) | Senior (1) | Champion (0) |
+|---|---|---|---|---|---|
+| `plans` | 5 | 10 | 15 | 30 | 60 |
+| `library_plans` | 5 | 8 | 10 | 15 | 20 |
+| `posted_plans` (at any level) | 10 | 16 | 20 | 30 | 40 |
+| `saved_posts` | 200 | 500 | 500 | 500 | 500 |
+| `comment_length` | 500 | 1,000 | 1,000 | 1,000 | 1,000 |
+| `note_length` (planner) | 1,000 | 2,000 | 2,000 | 2,000 | 2,000 |
+| `pvp_note_length` (a PvP team's, a veteran's) | 1,000 | 2,000 | 2,000 | 2,000 | 2,000 |
+
+**A lapse never deletes, hides, cuts or refuses what is there.** The person's own number is asked only
+when something is added or lengthened (`benefits.full_at`, `benefits.too_long`, `note_limits.py`);
+whatever reads a list, accepts a body that resends stored text or sizes a column uses
+`benefits.highest_limit()`. Team Trials' own notes stay at 1,000 for everyone.
 
 ### `email` — admin-only, and why it is the exception
 

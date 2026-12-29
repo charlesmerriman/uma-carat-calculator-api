@@ -155,6 +155,12 @@ class SiteApi:  # pylint: disable=too-many-public-methods
         and the queries that took the most time (aggregates and query shapes)."""
         return await self._request("GET", "bot/database")
 
+    async def upkeep(self):
+        """The site's hourly tidy-up: old visitor hashes deleted, moderation
+        cards whose edit failed tried again. Up to five calls to Discord, so it
+        gets the long timeout."""
+        return await self._request("POST", "bot/upkeep", timeout=DIGEST_TIMEOUT_SECONDS)
+
     # The team board's ordered queue (the site's team_queue.py).
 
     async def queue(self):

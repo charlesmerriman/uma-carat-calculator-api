@@ -1,8 +1,5 @@
 from django.utils.functional import cached_property
-from rest_framework.viewsets import ViewSet
-from rest_framework.response import Response
 from rest_framework import serializers
-from rest_framework import status
 from calculatorapi.models import (
     BannerTimeline, BannerSupport, BannerUma, BannerStepUp,
 )
@@ -138,6 +135,9 @@ class BannerUmaNestedSerializer(serializers.ModelSerializer):
 class BannerStepUpSummarySerializer(serializers.ModelSerializer):
     """Just enough of a step-up to draw a chip on the Timeline.
 
+    `kind` keeps the scouts out of the step-ups' count, and a hidden banner is
+    left out by the queryset (views/calculator.py).
+
     Deliberately not BannerStepUpSerializer: that one nests the whole
     banner_timeline, which is the very row this is attached to, so using it here
     would send each timeline back inside itself. The Timeline only needs to say
@@ -147,7 +147,7 @@ class BannerStepUpSummarySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BannerStepUp
-        fields = ("id", "name", "card_type", "banner_count")
+        fields = ("id", "kind", "name", "card_type", "banner_count")
 
 
 class BannerTimelineForViewingSerializer(EventTypeMixin, RelativeOffsetMixin, EffectiveDateMixin,  # pylint: disable=too-many-ancestors
@@ -204,18 +204,3 @@ class BannerTimelineForViewingSerializer(EventTypeMixin, RelativeOffsetMixin, Ef
             "image": event.image.url if event.image else None,
             "part_number": link.part_number,
         }
-
-
-class BannerTimelineViewSet(ViewSet):
-    def list(self, request):
-        banner_timelines = BannerTimeline.objects.all().order_by("global_start_date")
-        serializer = BannerTimelineSerializer(banner_timelines, many=True)
-        return Response(serializer.data)
-
-    def retrieve(self, request, pk=None):
-        try:
-            banner_timeline = BannerTimeline.objects.get(pk=pk)
-            serializer = BannerTimelineSerializer(banner_timeline)
-            return Response(serializer.data)
-        except BannerTimeline.DoesNotExist:
-            return Response({"message": "Banner Timeline not found."}, status=status.HTTP_404_NOT_FOUND)

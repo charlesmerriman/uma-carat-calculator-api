@@ -61,7 +61,7 @@ PVP_MAX_RACE_RUNNERS = max(PVP_RACE_RUNNERS.values())
 # The highest day and ticket number per event kind ("cm" / "loh"), checked by
 # pvp_runs.py rather than the database so a game change is one line here.
 # CM: Round 1 is days 1-2 and Round 2 days 3-4, four attempts a day (GameTora,
-# Henry, 2026-10-26). LoH: five tickets a day for six days (a tester). A LoH
+# the team, 2026-10-26). LoH: five tickets a day for six days (a tester). A LoH
 # ticket can be saved, up to ten at once, so its `day` only groups the 30
 # tickets: it says nothing about when one ran, and the client never shows it.
 PVP_RUN_DAYS = {"cm": 4, "loh": 6}
@@ -254,7 +254,8 @@ class PvpRunRunner(models.Model):
     """One of the three umas that ran the ticket, in a spot 0..2.
 
     A copy of the lineup at the time, never a pointer at a team member: see the
-    module docstring. Same shape and rules as PvpTeamMember minus the deck."""
+    module docstring. Same shape and rules as PvpTeamMember minus the deck, a
+    stand-in uma in two spots included."""
 
     run = models.ForeignKey(PvpRun, on_delete=models.CASCADE, related_name="runners")
     position = models.PositiveSmallIntegerField(
@@ -278,7 +279,6 @@ class PvpRunRunner(models.Model):
             models.UniqueConstraint(
                 fields=["run", "position"], name="unique_pvp_run_position"
             ),
-            models.UniqueConstraint(fields=["run", "uma"], name="unique_pvp_run_uma"),
             models.CheckConstraint(
                 condition=Q(position__lte=PVP_TEAM_SIZE - 1),
                 name="pvp_run_position_in_range",

@@ -30,7 +30,7 @@ than a 404, so an old link still unfurls as the site.
 
 A COMMUNITY PLAN POST says what a shared plan's link says (views/plan_share.py):
 its totals and its first banners' catalogue names, and its picture shows its
-first five banners (plan_preview.py, Henry's ask). Never its title, its words,
+first five banners (plan_preview.py, the team's ask). Never its title, its words,
 its notes, its income or its author, for the same reason as above. It opens
 the post on /app/plans.
 
@@ -97,32 +97,32 @@ def _plan_rows(post):
         )
         for row in rows
     ]
+    _, *totals = plan_gallery.summary(rows, known)
     lead = plan_gallery.lead_rows(post.plan_snapshot, known, count=plan_gallery.PREVIEW_ROWS)
     lead_banners = [next(banners[key].get(row[key]) for key in banners if row.get(key)) for row in lead]
-    return rows, shaped, lead_banners
+    return totals, shaped, lead_banners
 
 
 def plan_card(post):
     """A Community plan post's picture: its totals and names, and its first
     five banners (the ones still ahead first, as its feed row)."""
-    rows, shaped, lead = _plan_rows(post)
-    _, pulls, steps = plan_gallery.summary(rows)
+    totals, shaped, lead = _plan_rows(post)
     tiles = tuple(
         art for art in (getattr(banner, "image", None) or banner.banner_timeline.image for banner in lead) if art
     )
     return plan_preview.Card(
-        headline=plan_preview.plan_counts(shaped, pulls, steps) if rows else "No banners in it",
+        headline=plan_preview.plan_counts(shaped, *totals) if shaped else "No banners in it",
         names=plan_preview.banner_names(shaped),
         kicker="Pull Plan Library",
         tiles=tiles,
-    ), shaped, pulls, steps
+    ), shaped
 
 
 def _plan_context(post):
     """The tags for a Community plan post: counts and catalogue names only."""
-    card, shaped, pulls, steps = plan_card(post)
+    card, shaped = plan_card(post)
     names = plan_preview.banner_list(shaped)
-    title = f"Pull Plan Library: {plan_preview.plan_counts(shaped, pulls, steps)}" if shaped else "Pull Plan Library"
+    title = f"Pull Plan Library: {card.headline}" if shaped else "Pull Plan Library"
     context = _default_context(post.public_id)
     context.update(
         title=title,

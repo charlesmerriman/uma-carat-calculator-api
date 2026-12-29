@@ -81,7 +81,7 @@ same shape the card gets.
 The display name is public in two places only: beside the gallery posts and
 comments the person makes (public_identity.py), and on GET /supporters while
 their Patreon is linked and `show_name_on_supporters` is on (on by default,
-Henry 2026-12-11; views/patreon_supporters.py). The supporter list shows no
+the team 2026-12-11; views/patreon_supporters.py). The supporter list shows no
 Patreon-side name any more (notes/supporter-names-plan.md).
 
 OSHIS: ONE FOR EVERYONE, MORE FOR SUPPORTERS (AND STAFF)
@@ -488,6 +488,11 @@ def _account_summary(request):
         # count (supporter, creator or staff), so the picker locks the right tiles
         # without a second copy of the rule.
         "oshi_variants": benefits.oshi_variants_for(supporter, complimentary=complimentary),
+        # The limits a pledge raises, as numbers (benefits.LIMITS), and the most
+        # anyone gets of each, so "supporters can keep up to 60" is said with
+        # the real number and never to somebody who has it.
+        "limits": benefits.limits_for(supporter, complimentary=complimentary),
+        "highest_limits": benefits.highest_limits(),
         # Whether the ad script should show this account no ads (supporter,
         # creator or staff). The client adds a body class on true and Raptive's layout
         # honours it; nothing here changes what the API serves.

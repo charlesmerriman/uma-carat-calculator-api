@@ -177,7 +177,7 @@ class UserContextCacheTests(CalculatorTestCase):
 
     def test_a_users_own_save_keeps_them(self):
         self._row_order()
-        UserPlannedBanner.objects.filter(user=self.user).first().save()
+        UserPlannedBanner.objects.filter(plan__user=self.user).first().save()
         self.assertIsNotNone(public_payload_cache.read_user_context())
 
     def test_a_moved_banner_reorders_the_next_signed_in_load(self):
@@ -240,7 +240,7 @@ class SharedNestedSerializerTests(CalculatorTestCase):
             {'banner_step_up': step_up},
         ):
             UserPlannedBanner.objects.create(
-                user=self.user, plan=self.plan, number_of_pulls=10 + index, **target)
+                plan=self.plan, number_of_pulls=10 + index, **target)
 
     def _context(self):
         emap, _, card_context = build_user_context()

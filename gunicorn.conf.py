@@ -19,7 +19,7 @@ one request grew past what any browser waits for (see the cache module for the
 rebuild bug that made each request slow in the first place). Most of a
 request's wall time here is waiting -- on Postgres, and on sending a megabyte
 of JSON back through the ingress -- and threads overlap that even under the
-GIL. Four is a modest number for the 0.5 GB instance; raise it before adding a
+GIL. Four is a modest number for one vCPU and 1 GB; raise it before adding a
 worker, and if a worker ever becomes necessary move CACHES onto Redis first.
 """
 

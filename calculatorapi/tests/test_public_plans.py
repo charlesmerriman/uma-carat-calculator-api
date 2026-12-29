@@ -15,12 +15,11 @@ from django.conf import settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from calculatorapi import plans
+from calculatorapi import benefits, plans
 from calculatorapi.models import (
     AnniversaryEventProduct,
     DEFAULT_PLAN_NAME,
     IncomeProfile,
-    PLAN_CAP,
     Plan,
     UserPlannedBanner,
     UserPlannedPurchase,
@@ -40,14 +39,14 @@ from calculatorapi.views.plan_public import SharedPlannedBannerSerializer
 PUBLIC_ID = r"^[A-Za-z0-9]{8}$"
 SUMMARY_KEYS = {
     "public_id", "updated_at", "copy_count", "share_stats", "share_notes",
-    "row_count", "pull_count", "step_count", "rows",
+    "row_count", "pull_count", "step_count", "scout_count", "rows",
 }
 
 
 def _row(plan, pulls=10, *, banner=None, note=""):
-    """A planned uma-banner row in `plan`, carrying the transitional `user` too."""
+    """A planned uma-banner row in `plan`."""
     return UserPlannedBanner.objects.create(
-        user=plan.user, plan=plan, banner_uma=banner or make_uma_banner(),
+        plan=plan, banner_uma=banner or make_uma_banner(),
         number_of_pulls=pulls, reserved_copies=1, note=note,
     )
 
@@ -114,21 +113,6 @@ class PublicIdTests(CalculatorTestCase):
         self.assertFalse(copy.share_notes)
         self.assertEqual(copy.copy_count, 0)
 
-    def test_reset_changes_the_id_and_nothing_else(self):
-        plan = _share(plans.get_active_plan(self.user), share_notes=True)
-        Plan.objects.filter(pk=plan.pk).update(copy_count=3)
-        plan.refresh_from_db()
-        old_id = plan.public_id
-
-        plans.reset_public_id(plan)
-        plan.refresh_from_db()
-
-        self.assertNotEqual(plan.public_id, old_id)
-        self.assertRegex(plan.public_id, PUBLIC_ID)
-        self.assertTrue(plan.is_shared)
-        self.assertTrue(plan.share_notes)
-        self.assertEqual(plan.copy_count, 3)
-
 
 class SummaryRouteTests(CalculatorTestCase):
     """GET /plans/public/<id>: what the landing card shows, and nothing more."""
@@ -167,7 +151,7 @@ class SummaryRouteTests(CalculatorTestCase):
         support_banner = make_support_banner()
         _row(self.plan, pulls=42, banner=uma_banner, note="my secret")
         UserPlannedBanner.objects.create(
-            user=self.sharer, plan=self.plan, banner_support=support_banner,
+            plan=self.plan, banner_support=support_banner,
             number_of_pulls=7, reserved_copies=0,
         )
         _share(self.plan, share_stats=True, share_notes=True)
@@ -220,7 +204,7 @@ class SummaryRouteTests(CalculatorTestCase):
         """number_of_pulls carries STEPS on a step-up row; the totals keep them apart."""
         _row(self.plan, pulls=30)
         UserPlannedBanner.objects.create(
-            user=self.sharer, plan=self.plan, banner_step_up=make_step_up_banner(),
+            plan=self.plan, banner_step_up=make_step_up_banner(),
             number_of_pulls=4, reserved_copies=0,
         )
         _share(self.plan)
@@ -492,7 +476,7 @@ class AccountCopyTests(CalculatorTestCase):
         )
         [row] = res.data["user_planned_banner_data"]
         self.assertEqual(row["number_of_pulls"], 42)
-        self.assertEqual(row["user"], self.copier.id)
+        self.assertEqual(row["plan"], copy.id)
 
     def test_the_source_is_counted_and_never_changed(self):
         _share(self.plan)
@@ -569,13 +553,13 @@ class AccountCopyTests(CalculatorTestCase):
     def test_the_cap_refuses_the_copy_and_it_is_not_counted(self):
         _share(self.plan)
         plans.get_active_plan(self.copier)
-        for i in range(PLAN_CAP - 1):
+        for i in range(benefits.free_limit(benefits.PLANS) - 1):
             plans.create_plan(self.copier, f"Plan {i}")
 
         res = self._copy()
 
         self.assertEqual(res.status_code, 400)
-        self.assertIn(str(PLAN_CAP), res.data["error"])
+        self.assertEqual(res.data["error"], "You have 5 of 5 plans. Supporters can keep up to 60.")
         self.plan.refresh_from_db()
         self.assertEqual(self.plan.copy_count, 0)
 

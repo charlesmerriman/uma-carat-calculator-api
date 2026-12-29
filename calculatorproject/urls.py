@@ -75,6 +75,7 @@ from calculatorapi.views.bot_api import (
     bot_unblock,
     bot_undo,
     bot_upcoming,
+    bot_upkeep,
 )
 from calculatorapi.views.patreon_supporters import patreon_sync
 from calculatorapi.views.game_data_versions import game_data_versions_view
@@ -253,6 +254,7 @@ urlpatterns = [
     path("bot/health", bot_health, name="bot-health"),
     path("bot/database", bot_database, name="bot-database"),
     path("bot/upcoming", bot_upcoming, name="bot-upcoming"),
+    path("bot/upkeep", bot_upkeep, name="bot-upkeep"),
     path("bot/queue/sync", bot_queue_sync, name="bot-queue-sync"),
     path("bot/queue/<str:thread_id>", bot_queue_entry, name="bot-queue-entry"),
     path("bot/queue/<str:thread_id>/move", bot_queue_move, name="bot-queue-move"),

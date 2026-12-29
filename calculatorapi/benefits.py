@@ -54,7 +54,14 @@ import logging
 from django.db import IntegrityError, transaction
 from rest_framework import permissions
 
-from calculatorapi.models import OSHI_SLOT_CAP, PatreonSupporter, SocialAccount
+from calculatorapi.models import (
+    GALLERY_COMMENT_MAX_LENGTH,
+    OSHI_SLOT_CAP,
+    PVP_NOTE_MAX_LENGTH,
+    VETERAN_NOTE_MAX_LENGTH,
+    PatreonSupporter,
+    SocialAccount,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +88,13 @@ OSHI = "oshi"
 # learns a tier order from it, only a picture or null.
 SUPPORTER_LIST_PICTURE = "supporter_list_picture"
 
+# The raised limits (LIMITS below). These keys are only how the Account page
+# names them; the limits themselves are numbers.
+LONGER_NOTES = "longer_notes"
+LONGER_COMMENTS = "longer_comments"
+MORE_PLANS = "more_plans"
+MORE_SAVED_POSTS = "more_saved_posts"
+
 # feature key -> the tier order a supporter must be at or above, or
 # ANY_PAID_TIER. Nothing but the keys defined above belongs here; an unknown key
 # raises rather than returning False, so a typo in a gate is a loud failure at
@@ -88,8 +102,12 @@ SUPPORTER_LIST_PICTURE = "supporter_list_picture"
 BENEFITS = {
     AD_FREE: ANY_PAID_TIER,
     OSHI: ANY_PAID_TIER,
-    # 0, not 1: the one thing Champion Class has over Senior Class. Every
-    # ladder below tops out at 1, so order 0 gets Senior's perks and this.
+    LONGER_NOTES: ANY_PAID_TIER,
+    LONGER_COMMENTS: ANY_PAID_TIER,
+    MORE_PLANS: ANY_PAID_TIER,
+    MORE_SAVED_POSTS: ANY_PAID_TIER,
+    # 0, not 1: Champion Class alone. The only other things it has over Senior
+    # Class are the plan numbers in LIMITS (the owner, 2026-12-28).
     SUPPORTER_LIST_PICTURE: 0,
 }
 
@@ -280,10 +298,9 @@ def early_access_for(supporter, *, complimentary=False, granted=False):
     Those stay with the pledge.
 
     WHO, not WHAT: this says who is early, and the client decides which
-    features are still early access (frontend `CAREERS_EARLY_ACCESS_ONLY`, the
-    planner's Careers from 2026-12-27, the owner's call). So opening a feature
-    to everyone is one flag there, and the next early-access feature needs no
-    change here. A client gate, and so spoofable: nothing that must be
+    features are still early access. So opening a feature to everyone is a
+    change there (the planner's Careers, 2026-12-28), and the next early-access
+    feature needs no change here. A client gate, and so spoofable: nothing that must be
     enforced rests on it.
     """
     return granted or complimentary or supporter is not None
@@ -405,6 +422,105 @@ def _ladder_value(supporter, ladder, default):
         if _meets(supporter, threshold):
             return value
     return default
+
+
+# ── Limits ───────────────────────────────────────────────────────────────────
+# Limits everyone has and a pledge raises, by name: what an account without one
+# gets, then a ladder read like OSHI_SLOT_LADDER. Its first rung is the most
+# anyone gets, and what a creator or staff gets. GET /account sends them all
+# resolved, as `limits`, so the client only ever sees numbers.
+#
+# A LIMIT IS ASKED ONLY WHEN SOMETHING IS ADDED OR LENGTHENED. A lapse never
+# deletes, hides, cuts or refuses what exists: 40 plans stay open and editable
+# and only a 41st is refused, a long text can be kept or shortened. So whatever
+# reads a list, checks a body that resends stored text or sizes a column uses
+# highest_limit(), never the person's own number.
+#
+# NOTE_LENGTH: the characters a note on a planned banner or a campaign holds,
+# and so a note on a posted plan. note_limits.py applies it.
+NOTE_LENGTH = "note_length"
+# The notes on a PvP team and on a veteran. Team Trials' own notes (a planned
+# uma's, a week's) are not among them: models.PLAYER_NOTE_MAX_LENGTH, for everyone.
+PVP_NOTE_LENGTH = "pvp_note_length"
+# Every comment: on a post, and on a site guide.
+COMMENT_LENGTH = "comment_length"
+# Saved plans, and plan posts in the Library. POSTED_PLANS counts posts at every
+# level (link-only and private too) and is twice the Library's number, so it is
+# never what stops somebody filling the Library.
+PLANS = "plans"
+LIBRARY_PLANS = "library_plans"
+POSTED_PLANS = "posted_plans"
+SAVED_POSTS = "saved_posts"
+
+# Prod's tiers are Champion 0, Senior 1, Classic 2, Junior 3. A tier added below
+# Junior gets Junior's numbers, one moved above Champion gets Champion's.
+LIMITS = {
+    NOTE_LENGTH: (1000, ((ANY_PAID_TIER, 2000),)),
+    PVP_NOTE_LENGTH: (1000, ((ANY_PAID_TIER, 2000),)),
+    COMMENT_LENGTH: (500, ((ANY_PAID_TIER, 1000),)),
+    PLANS: (5, ((0, 60), (1, 30), (2, 15), (ANY_PAID_TIER, 10))),
+    LIBRARY_PLANS: (5, ((0, 20), (1, 15), (2, 10), (ANY_PAID_TIER, 8))),
+    POSTED_PLANS: (10, ((0, 40), (1, 30), (2, 20), (ANY_PAID_TIER, 16))),
+    SAVED_POSTS: (200, ((ANY_PAID_TIER, 500),)),
+}
+
+
+def free_limit(name):
+    """The limit `name` for a guest, and for an account with no pledge."""
+    return LIMITS[name][0]
+
+
+def highest_limit(name):
+    """The most anyone gets of `name`."""
+    return LIMITS[name][1][0][1]
+
+
+# The columns and the serializers hold the most anyone may write.
+assert highest_limit(COMMENT_LENGTH) == GALLERY_COMMENT_MAX_LENGTH
+assert highest_limit(PVP_NOTE_LENGTH) == PVP_NOTE_MAX_LENGTH == VETERAN_NOTE_MAX_LENGTH
+
+
+def highest_limits():
+    """{name: number}, the most anyone gets of each: what a pledge can raise a
+    limit to, so the client can say so and knows when there is no more to get."""
+    return {name: highest_limit(name) for name in LIMITS}
+
+
+def limits_for(supporter, *, complimentary=False):
+    """{name: number} for an already-resolved supporter row (or None).
+    `complimentary` (is_complimentary above) gets the most of everything."""
+    return {
+        name: highest_limit(name) if complimentary else _ladder_value(supporter, ladder, free)
+        for name, (free, ladder) in LIMITS.items()
+    }
+
+
+def limit(user, name):
+    """The limit `name` for a signed-in `user` right now."""
+    return limits_for(entitled_supporter(user), complimentary=is_complimentary(user))[name]
+
+
+def full_at(user, name, count):
+    """The limit `name` when `user`, who holds `count` of them, may add no more,
+    else None. Nobody's number is under the free one, so the pledge is only
+    looked up from there."""
+    if count < free_limit(name):
+        return None
+    allowed = limit(user, name)
+    return allowed if count >= allowed else None
+
+
+def too_long(user, name, text, stored=""):
+    """How long `text` may be when it is longer than `user` may write, else None.
+
+    `stored` is the text it replaces: over the limit it can be kept or shortened,
+    not lengthened, so what is there already is allowed however long it is. The
+    pledge is only looked up for a text over the free limit and over that.
+    """
+    if len(text) <= max(free_limit(name), len(stored)):
+        return None
+    allowed = max(limit(user, name), len(stored))
+    return allowed if len(text) > allowed else None
 
 
 # ── Gallery looks ────────────────────────────────────────────────────────────

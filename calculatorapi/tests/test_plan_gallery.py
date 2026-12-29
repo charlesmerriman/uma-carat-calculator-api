@@ -17,10 +17,9 @@ from django.core.management import call_command
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from calculatorapi import gallery, gallery_moderation, moderation_cards, plan_gallery, plans
+from calculatorapi import benefits, gallery, gallery_moderation, moderation_cards, plan_gallery, plans
 from calculatorapi.models import (
     BlockedTerm,
-    PLAN_CAP,
     GalleryPost,
     GalleryPostVisibility,
     GalleryVote,
@@ -56,6 +55,10 @@ NEVER_POSTED = {
     "rainbow_cleat_books", "gold_cleat_books", "silver_cleat_books", "club_point_books",
     "careers_enabled", "careers_per_day", "races_per_career", "rerolls_per_day", "reroll_pack",
 }
+# How many posts an account without a benefit may have, in the Library and in all.
+IN_LIBRARY = benefits.free_limit(benefits.LIBRARY_PLANS)
+IN_ALL = benefits.free_limit(benefits.POSTED_PLANS)
+
 ROW_FIELDS = set(SharedPlannedBannerSerializer.Meta.fields)
 
 
@@ -89,7 +92,7 @@ class PlanGalleryFixture(RouteFixture):
         plan = plans.get_active_plan(user) if name == "Main" else Plan.objects.create(user=user, name=name)
         for index, banner in enumerate(banners if banners is not None else self.banners[:3]):
             UserPlannedBanner.objects.create(
-                plan=plan, user=user, banner_uma=banner, number_of_pulls=200, note=(notes or {}).get(index, "")
+                plan=plan, banner_uma=banner, number_of_pulls=200, note=(notes or {}).get(index, "")
             )
         return plan
 
@@ -166,8 +169,8 @@ class SnapshotTests(PlanGalleryFixture):
         self.assertNotEqual(post.plan_snapshot["income"]["daily_carat"], user.daily_carat)
 
     def test_a_note_as_long_as_the_calculator_allows_can_be_posted(self):
-        """The posting limit is the Calculator's: a note you could save, you
-        can post (both 1,000 since 2026-11-23)."""
+        """A note a plan holds can be posted, whoever's limit it was written
+        under (note_limits.py)."""
         self.assertEqual(plan_gallery.PLAN_NOTE_MAX_LENGTH, NOTE_MAX_LENGTH)
         user = self.member()
         post = self.publish(user, self.plan(user, notes={0: "x" * NOTE_MAX_LENGTH}), include_notes=True)
@@ -175,7 +178,7 @@ class SnapshotTests(PlanGalleryFixture):
 
     def test_a_note_that_may_not_be_posted_names_its_banner(self):
         user = self.member()
-        for note, words in (("see https://example.com", "Links"), ("x" * 1001, "1,000 characters")):
+        for note, words in (("see https://example.com", "Links"), ("x" * 2001, "2,000 characters")):
             with self.subTest(words=words):
                 plan = self.plan(user, notes={1: note}, name=words)
                 with self.assertRaises(gallery.GalleryRefused) as refused:
@@ -249,14 +252,12 @@ class PublishTests(PlanGalleryFixture):
             self.publish(self.member(), caption="visit https://spam.example")
         self.assertEqual(refused.exception.message, gallery_moderation.LINKS_REFUSED)
 
-    def test_the_three_picks(self):
+    def test_the_two_picks(self):
         user = self.member()
-        post = self.publish(user, spending="dolphin", sweat="no_life", strategies=["end", "front"])
-        self.assertEqual(
-            (post.plan_spending, post.plan_sweat, post.plan_strategies), ("dolphin", "no_life", "front,end")
-        )
-        for fields, field in (({"spending": "rich"}, "spending"), ({"sweat": "x"}, "sweat"),
-                              ({"strategies": ["runaway"]}, "strategies"), ({"strategies": "front"}, "strategies")):
+        post = self.publish(user, sweat="no_life", strategies=["end", "front"])
+        self.assertEqual((post.plan_sweat, post.plan_strategies), ("no_life", "front,end"))
+        for fields, field in (({"sweat": "x"}, "sweat"), ({"strategies": ["runaway"]}, "strategies"),
+                              ({"strategies": "front"}, "strategies")):
             with self.subTest(fields=fields):
                 with self.assertRaises(gallery.GalleryRefused) as refused:
                     self.publish(user, **fields)
@@ -264,7 +265,7 @@ class PublishTests(PlanGalleryFixture):
 
     def test_five_posts_at_once(self):
         user = self.member()
-        for _ in range(plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_LIBRARY):
             make_plan_post(user)
         with self.assertRaises(gallery.GalleryRefused) as refused:
             self.publish(user)
@@ -280,13 +281,13 @@ class PublishTests(PlanGalleryFixture):
         self.assertEqual((again.pk, again.public_id), (post.pk, post.public_id))
         self.assertEqual(again.content_updated_at, first_edit)
         self.assertEqual(again.votes.count(), 1)
-        UserPlannedBanner.objects.create(plan=plan, user=user, banner_uma=self.banners[4], number_of_pulls=133)
+        UserPlannedBanner.objects.create(plan=plan, banner_uma=self.banners[4], number_of_pulls=133)
         changed = self.publish(user, plan)
         self.assertGreater(changed.content_updated_at, first_edit)
         self.assertEqual(GalleryPost.objects.filter(author=user).count(), 1)
 
     def test_as_new_posts_the_same_plan_again(self):
-        # Several posts per plan (owner, 2026-11-24): Henry, with one plan,
+        # Several posts per plan (owner, 2026-11-24): someone with one plan,
         # could only ever update the one post.
         user = self.member()
         plan = self.plan(user)
@@ -312,7 +313,7 @@ class PublishTests(PlanGalleryFixture):
     def test_as_new_still_counts_against_the_cap(self):
         user = self.member()
         plan = self.plan(user)
-        for _ in range(plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_LIBRARY):
             self.publish(user, plan, as_new=True)
         with self.assertRaises(gallery.GalleryRefused) as refused:
             self.publish(user, plan, as_new=True)
@@ -378,7 +379,7 @@ class FeedTests(PlanGalleryFixture):
         user = self.member(display_name="CaratSaver")
         user.current_carat = 126500
         user.save()
-        self.publish(user, spending="f2p", include_income=True, include_notes=True)
+        self.publish(user, sweat="casual", include_income=True, include_notes=True)
         response = self.feed()
         self.assertEqual(set(response.data), {"count", "sort", "window", "limit", "has_more", "results", "filters"})
         row = response.data["results"][0]
@@ -387,7 +388,7 @@ class FeedTests(PlanGalleryFixture):
         self.assertEqual(row["plan"]["pull_count"], 600)
         self.assertTrue(row["plan"]["has_income"])
         self.assertEqual(len(row["plan"]["lead"]), 3)
-        self.assertEqual(row["spending"], "f2p")
+        self.assertEqual(row["sweat"], "casual")
         # The list's Copies column: a plan row carries the count.
         self.assertEqual(row["stats"]["copies"], 0)
         self.assertNotIn("rows", row)
@@ -443,30 +444,26 @@ class FeedTests(PlanGalleryFixture):
     def test_filters(self):
         early = make_scenario("Early", banner_timeline=make_timeline("E", global_start_date=days(-100)))
         late = make_scenario("Late", banner_timeline=make_timeline("L", global_start_date=days(30)))
-        short = self.publish(self.member(), caption="Short", spending="f2p", sweat="casual", strategies=["front"])
+        short = self.publish(self.member(), caption="Short", sweat="casual", strategies=["front"])
         user = self.member()
-        long_plan = self.publish(user, self.plan(user, banners=self.banners), caption="Long", spending="whale",
+        long_plan = self.publish(user, self.plan(user, banners=self.banners), caption="Long",
                                  strategies=["late", "end"])
         self.assertEqual((short.plan_range, long_plan.plan_range), (early, late))
 
         def captions(**params):
             return [row["caption"] for row in self.feed(sort="new", **params).data["results"]]
 
-        self.assertEqual(captions(spending="f2p"), ["Short"])
         self.assertEqual(captions(sweat="casual"), ["Short"])
         self.assertEqual(captions(sweat="comp"), [])
         self.assertEqual(captions(strategy="end,front"), ["Long", "Short"])
         self.assertEqual(captions(strategy="pace"), [])
         self.assertEqual(captions(range=early.id), ["Short"])
         self.assertEqual(captions(range=late.id), ["Long", "Short"])
-        self.assertEqual(captions(spending="whale", strategy="end", range=late.id), ["Long"])
+        self.assertEqual(captions(strategy="end", range=late.id), ["Long"])
         # An unknown value is no filter at all.
-        self.assertEqual(captions(spending="rich", strategy="runaway"), ["Long", "Short"])
+        self.assertEqual(captions(sweat="lots", strategy="runaway"), ["Long", "Short"])
         filters = self.feed().data["filters"]
         self.assertEqual([choice["label"] for choice in filters["ranges"]], ["Early", "Late"])
-        self.assertEqual(
-            filters["spending"][1], {"value": "minnow", "label": "Minnow", "meaning": "Daily Carat Pack only"}
-        )
         self.assertEqual([choice["value"] for choice in filters["strategies"]], ["front", "pace", "late", "end"])
 
 
@@ -476,7 +473,7 @@ class RememberedOrderTests(PlanGalleryFixture):
         self.publish(self.member())
         with mock.patch.object(plan_gallery, "_rank", wraps=plan_gallery._rank) as rank:  # pylint: disable=protected-access
             self.feed()
-            self.feed(spending="f2p")
+            self.feed(sweat="casual")
             self.assertEqual(rank.call_count, 1)
             self.publish(self.member())
             self.assertEqual(self.feed().data["count"], 2)
@@ -553,11 +550,11 @@ class CopyTests(PlanGalleryFixture):
 
     def test_the_plan_cap(self):
         copier = self.member()
-        for index in range(PLAN_CAP):
+        for index in range(benefits.free_limit(benefits.PLANS)):
             Plan.objects.create(user=copier, name=f"P{index}")
         response = self.client_for(copier).post(self.url, {"name": "One more"}, format="json")
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data, {"error": "You can keep up to 5 plans."})
+        self.assertEqual(response.data["error"], "You have 5 of 5 plans. Supporters can keep up to 60.")
 
     def test_anyone_may_copy_and_a_get_makes_nothing(self):
         """Open to everyone since the opening release (2026-11-30): a guest
@@ -756,12 +753,12 @@ class PlanLevelTests(PlanGalleryFixture):  # pylint: disable=too-many-public-met
     def test_five_in_the_library_ten_in_all(self):
         user = self.member()
         plan = self.plan(user)
-        for _ in range(plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_LIBRARY):
             self.publish(user, plan, as_new=True)
         with self.assertRaises(gallery.GalleryRefused):
             self.publish(user, plan, as_new=True)
         # Full in the Library, not in all: links and drafts still go.
-        for _ in range(plan_gallery.PLAN_POST_TOTAL_CAP - plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_ALL - IN_LIBRARY):
             self.publish(user, plan, as_new=True, visibility="link")
         with self.assertRaises(gallery.GalleryRefused) as refused:
             self.publish(user, plan, as_new=True, visibility="private")
@@ -769,7 +766,7 @@ class PlanLevelTests(PlanGalleryFixture):  # pylint: disable=too-many-public-met
 
     def test_a_link_cant_join_a_full_library(self):
         user = self.member()
-        for _ in range(plan_gallery.PLAN_POST_CAP):
+        for _ in range(IN_LIBRARY):
             make_plan_post(user)
         _, link = self.level_post("link", user=user)
         with self.assertRaises(gallery.GalleryRefused):
