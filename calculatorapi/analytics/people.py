@@ -17,6 +17,7 @@ from ..models import (
     UserOshi,
     UserPlannedBanner,
     UserPlannedPurchase,
+    UserLegendRaceMark,
     UserStepUpSelection,
 )
 from ..models.patreon_supporter import NAMED_ON_SUPPORTER_LIST
@@ -76,6 +77,8 @@ def engaged_q():
         | _has(UserPlannedPurchase)
         # Chose their own ten cards for a step-up.
         | _has(UserStepUpSelection)
+        # Marked an uma on the Legend Races page.
+        | _has(UserLegendRaceMark)
         # Picked a favourite uma (every account has one slot).
         | _has(UserOshi)
         # Made a separate stats block for a plan (another game account).
@@ -291,6 +294,7 @@ FEATURES = [
     ("A two-card target set", lambda: _row_feature(primary_target__isnull=False)),
     ("Reserved copies on a banner", lambda: _row_feature(reserved_copies__gt=0)),
     ("Step-up cards chosen", lambda: _has(UserStepUpSelection)),
+    ("An uma marked on Legend Races", lambda: _has(UserLegendRaceMark)),
     ("A favourite uma", lambda: _has(UserOshi)),
     ("Two or more favourites (a supporter perk)",
      lambda: _has(UserOshi, position__gte=1)),

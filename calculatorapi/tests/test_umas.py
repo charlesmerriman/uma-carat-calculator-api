@@ -24,6 +24,7 @@ from calculatorapi.models import (
     UmasOnUmaBanner,
     UserOshi,
     UserPlannedPurchase,
+    UserLegendRaceMark,
     UserStepUpSelection,
 )
 from calculatorapi.global_release import card_is_released, uma_is_released
@@ -184,6 +185,16 @@ class MergeDuplicateUmasRelationTests(CalculatorTestCase):
         self.assertEqual(list(self.user.oshis.values_list("uma_id", "position")),
                          [(self.original.pk, 0)])
         self.assertIn("dropped 1 row(s)", out)
+
+    def test_a_legend_race_mark_follows_the_merge_and_two_become_one(self):
+        both = make_user("marked_both")
+        for user, uma in ((self.user, self.rerun), (both, self.original), (both, self.rerun)):
+            UserLegendRaceMark.objects.create(user=user, uma=uma)
+
+        merge()
+
+        self.assertEqual(self.user.legend_race_marks.get().uma, self.original)
+        self.assertEqual(both.legend_race_marks.get().uma, self.original)
 
     def test_step_up_selection_follows_the_merge(self):
         step_up = make_step_up_banner(card_type="uma")

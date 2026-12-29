@@ -245,6 +245,20 @@ Table calculatorapi_userstepupselection as UserStepUpSelection {
   Note: 'Django model: calculatorapi.UserStepUpSelection. Source: calculatorapi/models/user_step_up_selection.py. One filled slot per user and step-up. Slots 1..10 and matching card_type are validated in application code. Selections survive deleting a planned banner. An empty slot has no row. Partial unique index one_step_up_target_per_banner: UNIQUE ("user_id", "banner_step_up_id") WHERE "is_target". Partial unique index one_step_up_pick_per_later_climb: UNIQUE ("user_id", "banner_step_up_id", "later_pick") WHERE "later_pick" IS NOT NULL.'
 }
 
+Table calculatorapi_userlegendracemark as UserLegendRaceMark {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+
+  indexes {
+    (user_id, uma_id) [unique, name: 'one_legend_race_mark_per_uma']
+    user_id
+    uma_id
+  }
+
+  Note: 'Django model: calculatorapi.UserLegendRaceMark. Source: calculatorapi/models/user_legend_race_mark.py. PRIVATE. An uma the player marked on the Legend Races page. The outfit, not the character.'
+}
+
 Table calculatorapi_pvpteam as PvpTeam {
   id bigint [pk, increment, not null]
   user_id bigint [not null, note: 'Django on_delete: CASCADE.']
@@ -2669,6 +2683,8 @@ Ref: UserStepUpSelection.user_id > CustomUser.id
 Ref: UserStepUpSelection.banner_step_up_id > BannerStepUp.id
 Ref: UserStepUpSelection.uma_id > Uma.id
 Ref: UserStepUpSelection.support_id > SupportCard.id
+Ref: UserLegendRaceMark.user_id > CustomUser.id
+Ref: UserLegendRaceMark.uma_id > Uma.id
 Ref: PvpTeam.user_id > CustomUser.id
 Ref: PvpTeam.champions_meeting_id > ChampionsMeeting.id
 Ref: PvpTeam.league_of_heroes_id > LeagueOfHeroes.id
@@ -2836,6 +2852,7 @@ TableGroup Accounts_and_Plans {
   UserCampaignNote
   PullRecord
   UserStepUpSelection
+  UserLegendRaceMark
   PvpTeam
   PvpTeamMember
   PvpTeamCard

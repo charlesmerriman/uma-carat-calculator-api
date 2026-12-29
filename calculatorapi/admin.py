@@ -111,6 +111,7 @@ from .models import (
     AnniversaryEvent, AnniversaryEventBanner, AnniversaryEventProduct,
     UserPlannedPurchase,
     UserCampaignNote,
+    UserLegendRaceMark,
     UserStepUpSelection,
     CalculationConstants,
     PatreonTier, PatreonSupporter, PatreonCredentials,
@@ -2261,6 +2262,21 @@ class UserStepUpSelectionAdmin(ModelAdmin):
     @admin.display(description="Card")
     def selected_card(self, obj):
         return obj.card or "—"
+
+
+@admin.register(UserLegendRaceMark)
+class UserLegendRaceMarkAdmin(ModelAdmin):
+    """Who marked whom on the Legend Races page. The player's own list, so there
+    is nothing to add or change here, only a row to delete."""
+    list_display = ("user", "uma")
+    list_select_related = ("user", "uma")
+    search_fields = ("user__username", "uma__name")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 # Group is registered by django.contrib.auth with a plain ModelAdmin;

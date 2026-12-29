@@ -18,6 +18,7 @@ sections:
   - UserCampaignNote
   - PullRecord
   - UserStepUpSelection
+  - UserLegendRaceMark
   - PvpTeam
   - PvpTeamMember
   - PvpTeamCard
@@ -164,6 +165,7 @@ tables:
   UserStepUpSelection: One filled slot per user and step-up. Slots 1..10 and matching card_type are
     validated in application code. Selections survive deleting a planned banner. An empty slot has no
     row.
+  UserLegendRaceMark: PRIVATE. An uma the player marked on the Legend Races page. The outfit, not the character.
   Token: DRF authentication token. TokenProxy is a proxy over this same table and has no separate table.
   BannerTimeline: Stores JP dates and confirmed global dates. Effective start/end dates and applied
     schedule offsets are computed. banner_category is separate from a planner row kind (Uma, Support,

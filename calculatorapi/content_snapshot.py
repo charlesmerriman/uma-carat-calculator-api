@@ -103,6 +103,8 @@ PRIVATE_MODELS = (
     # What a player wrote about a campaign.
     "UserCampaignNote",
     "UserStepUpSelection",
+    # The umas a player wants to farm (the Legend Races page).
+    "UserLegendRaceMark",
     "UserOshi",
     "PvpTeam",
     "PvpTeamMember",

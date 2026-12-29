@@ -54,6 +54,7 @@ _EXPECTED_GET_KEYS = {
     'user_planned_purchase_data',
     'user_campaign_note_data',
     'user_step_up_selection_data',
+    'user_legend_race_mark_data',
     'user_plans', 'active_plan_id',
     'income_ledger', 'calculation_constants', 'hint_book_stock_data',
     # When a career costs half the TP or its races pay more (career_periods.py).

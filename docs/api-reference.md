@@ -380,7 +380,7 @@ Protected. Detaches the provider. **`204`** on success.
 
 Public. Returns a single aggregated payload containing all reference data and user-specific state. The frontend calls this once on mount.
 
-For anonymous requests, all reference keys are populated as usual but the user-scoped keys are empty: `user_stats_data` and `active_plan_id` are `null`, and `user_plans` / `user_planned_banner_data` / `user_planned_purchase_data` / `user_campaign_note_data` / `user_step_up_selection_data` are `[]`. The frontend uses the `null` stats to detect guest mode and seed local defaults.
+For anonymous requests, all reference keys are populated as usual but the user-scoped keys are empty: `user_stats_data` and `active_plan_id` are `null`, and `user_plans` / `user_planned_banner_data` / `user_planned_purchase_data` / `user_campaign_note_data` / `user_step_up_selection_data` / `user_legend_race_mark_data` are `[]`. The frontend uses the `null` stats to detect guest mode and seed local defaults.
 
 **`user_planned_banner_data` is the ACTIVE plan's rows.** `user_plans` lists every plan the
 account holds (`Plan` shape below) and `active_plan_id` says which one the rows belong to.
@@ -437,6 +437,7 @@ in that module).
   "user_planned_purchase_data":  [ UserPlannedPurchase ],
   "user_campaign_note_data":     [ UserCampaignNote ],
   "user_step_up_selection_data": [ UserStepUpSelection ],
+  "user_legend_race_mark_data":  [ 1042, 1088 ],
   "income_ledger":               [ IncomeLedgerRow ],
   "career_periods":              [ CareerPeriod ],
   "calculation_constants":       CalculationConstants,
@@ -444,7 +445,7 @@ in that module).
 }
 ```
 
-`user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. So does `user_campaign_note_data`. Step-up selections are the account's whichever plan is open.
+`user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. So does `user_campaign_note_data`. Step-up selections and Legend Race marks are the account's whichever plan is open.
 
 `user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `legend_race_event_data`, `story_event_data`, `optional_story_event_data`, `banner_step_up_data`, `banner_timeline_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
 
@@ -516,6 +517,11 @@ and `user_step_up_selection_data`:
 - The same campaign twice, or a note on a campaign that does not exist, is a `400`
 - An `id` on a row is ignored
 
+**`user_legend_race_mark_data` is a plain list of uma ids**, the whole list each time (`[1042, 1088]`):
+- Key absent (or `null`) → the marks are left alone; an id left out → its mark is taken off; `[]` takes off all
+- An id no uma has is dropped, never refused: an uma merged while a tab is open must not cost that tab its saves
+- Anything but a list of ids is a `400`
+
 The whole request is one transaction: if any section fails validation, **nothing** is
 written, including sections already applied earlier in the same request. This relies on
 `transaction.set_rollback(True)` — returning a `Response` from inside an atomic block
@@ -581,7 +587,8 @@ exits it normally, so Django would otherwise commit the accepted half.
   ],
   "user_campaign_note_data": [
     { "anniversary_event": 4, "note": "Uma selector here, skip the packs" }
-  ]
+  ],
+  "user_legend_race_mark_data": [1042, 1088]
 }
 ```
 
@@ -3329,6 +3336,11 @@ campaign without one has no row.
 ```json
 { "anniversary_event": 4, "note": "Uma selector here, skip the packs" }
 ```
+
+### Legend Race marks (`user_legend_race_mark_data`)
+
+The umas the user marked on the Legend Races page, as `Uma` ids, lowest first: `[1042, 1088]`.
+The same ids as `daily_legend_race_data[].umas[].id` and `legend_race_event_data[].races[].uma_id`.
 
 ### `UserStepUpSelection` (from `user_step_up_selection_data`)
 

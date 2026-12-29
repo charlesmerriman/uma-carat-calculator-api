@@ -64,6 +64,9 @@ from calculatorapi.views.ledger import IncomeLedgerRowSerializer
 from calculatorapi.views.calculation_constants import CalculationConstantsSerializer
 from calculatorapi.views.user_planned_purchase import UserPlannedPurchaseSerializer
 from calculatorapi.views.user_step_up_selection import UserStepUpSelectionSerializer
+from calculatorapi.views.user_legend_race_mark import (
+    replace_legend_race_marks, serialize_legend_race_marks,
+)
 from calculatorapi.views.user_campaign_note import (
     replace_campaign_notes, serialize_campaign_notes,
 )
@@ -350,6 +353,7 @@ USER_PAYLOAD_KEYS = frozenset({
     "user_planned_purchase_data",
     "user_campaign_note_data",
     "user_step_up_selection_data",
+    "user_legend_race_mark_data",
     "user_stats_data",
 })
 
@@ -362,9 +366,9 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
 
     Planned banners are the ACTIVE PLAN's, and so are the stats, the
     purchases and the campaign notes: a plan reads either the account's own or its income profile's
-    (plans.stats_target, plans.purchase_scope). Step-up selections belong to
-    the account and are the same whichever plan is open -- see models/plan.py
-    for why the line falls there.
+    (plans.stats_target, plans.purchase_scope). Step-up selections and Legend
+    Race marks belong to the account and are the same whichever plan is open --
+    see models/plan.py for why the line falls there.
     """
     # Creates the account's first plan if it has none, so everything below can
     # assume one exists. A write on a GET, deliberately: see get_active_plan.
@@ -398,6 +402,7 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
         "user_step_up_selection_data": UserStepUpSelectionSerializer(
             step_up_selections, many=True
         ).data,
+        "user_legend_race_mark_data": serialize_legend_race_marks(user),
         "user_stats_data": stats_serializer(plans.stats_target(active_plan)).data,
     }
 
@@ -747,6 +752,7 @@ class CalculatorViewSet(ViewSet):
             "user_planned_purchase_data": [],
             "user_campaign_note_data": [],
             "user_step_up_selection_data": [],
+            "user_legend_race_mark_data": [],
             "anniversary_event_data": AnniversaryEventSerializer(
                 anniversary_event_data, many=True,
                 context={"effective_dates": anniversary_emap}
@@ -896,6 +902,10 @@ class CalculatorViewSet(ViewSet):
         error = replace_campaign_notes(
             notes.check_campaign_notes(request.data.get("user_campaign_note_data"), scope), scope=scope
         )
+        if error is not None:
+            return error
+
+        error = replace_legend_race_marks(request.data.get("user_legend_race_mark_data"), user=user)
         if error is not None:
             return error
 
