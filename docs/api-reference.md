@@ -17,7 +17,7 @@ The read-only reference endpoints ("Reference Data" below) and `GET /calculator-
 
 **Any route may answer `429`** with `{"detail": "Too many requests. Try again in a few minutes."}`
 and a `Retry-After` header (seconds). That's the per-visitor request limit
-(`calculatorapi/rate_limit.py`): more than 240 requests in a minute, or 1,200 in ten minutes,
+(`calculatorapi/rate_limit.py`): more than 180 requests in a minute, or 1,200 in ten minutes,
 from one account blocks it for ten minutes. An address has its own, higher numbers (300 in a
 minute, 1,200 in ten: many people can share one), and only logs what it would refuse until
 `RATE_LIMIT_ADDRESS_MODE` is `enforce` (notes/rate-limit-plan.md, in the private notes repo).
@@ -2336,7 +2336,7 @@ route, checked on the server: `403` without it. Nothing here is saved; keeping h
 - **Refusals** are `{"error": "<a sentence for the player>"}`: `400` not 9 digits, `403` no early
   access, `429` past 10 lookups in 10 minutes for the account (with `Retry-After`), `503` lookups
   unavailable or the waiting list full (15), each with its own sentence.
-- **The `GET`s have no limit of their own.** The per-visitor one (240 a minute, 1,200 in ten minutes)
+- **The `GET`s have no limit of their own.** The per-visitor one (180 a minute, 1,200 in ten minutes)
   holds: ten lookups each waited on for a minute are 610 requests.
 
 ### `/pull-records`
