@@ -179,13 +179,17 @@ class BellRouteTests(GalleryFixture):
             public_id=gallery.generate_unique_post_id(), kind=GalleryPostKind.PVP_GUIDE, author=self.author,
             champions_meeting=self.cm, caption="My guide",
         )
-        for post in (self.post_row, make_plan_post(self.author), guide_post):
+        plan_post = make_plan_post(self.author)
+        # Not the plan's own page: a tab opened before those pages existed reads this list too.
+        self.assertEqual(gallery.app_path_for_any_build(plan_post), f"/app/plans?post={plan_post.public_id}")
+        for post in (self.post_row, plan_post, guide_post):
             with self.subTest(kind=post.kind):
                 top = gallery.add_comment(self.alice, post, f"Top {post.kind}")
                 reply = gallery.add_comment(self.person(), post, "Reply", top.pk)
                 links = {item["snippet"]: item["link"] for item in self.items()}
-                self.assertEqual(links[top.body], f"{gallery.app_path(post)}&comment={top.pk}")
-                self.assertEqual(links["Reply"], f"{gallery.app_path(post)}&comment={reply.pk}")
+                path = gallery.app_path_for_any_build(post)
+                self.assertEqual(links[top.body], f"{path}&comment={top.pk}")
+                self.assertEqual(links["Reply"], f"{path}&comment={reply.pk}")
                 Notification.objects.all().delete()
 
     def test_the_account_carries_the_count_and_the_switches(self):

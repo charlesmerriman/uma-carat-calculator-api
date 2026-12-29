@@ -242,7 +242,10 @@ class PlanPostRouteTests(RouteFixture):  # pylint: disable=too-many-public-metho
         self.assertNotIn(SITE_NAME + "</title>", html)
         self.assertNotIn(self.post_row.caption, html)
         self.assertNotIn(self.post_row.strategy, html)
-        self.assertIn(f"/app/plans?post={self.post_row.public_id}", html)
+        # The plan's own page, and the address a website from before those pages opens.
+        self.assertIn(f"/app/plans/{self.post_row.public_id}", html)
+        self.assertIn(f"/app/plans?post\\u003D{self.post_row.public_id}", html)
+        self.assertIn("/version.json", html)
         picture = APIClient().get(f"/post/{self.post_row.public_id}/preview.jpg")
         self.assertEqual(picture.status_code, 200)
         self.assertEqual(picture["Content-Type"], "image/jpeg")

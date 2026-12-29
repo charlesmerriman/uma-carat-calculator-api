@@ -32,7 +32,8 @@ A COMMUNITY PLAN POST says what a shared plan's link says (views/plan_share.py):
 its totals and its first banners' catalogue names, and its picture shows its
 first five banners (plan_preview.py, the team's ask). Never its title, its words,
 its notes, its income or its author, for the same reason as above. It opens
-the post on /app/plans.
+the plan's own page, /app/plans/<id>, once the page has seen that the website
+running has one (`fallback_url`, link_preview.html).
 
 `/post` must never be disallowed in robots.txt: X's crawler obeys it. The
 `noindex` tag is what keeps these pages out of search results.
@@ -131,6 +132,7 @@ def _plan_context(post):
             "Open it to see every banner, then copy it into your own plans.",
         ) if part),
         app_url=_app_url(post.public_id, post),
+        fallback_url=_site(gallery.app_path_for_any_build(post)),
         image_url=_site(f"/post/{post.public_id}/preview.jpg?v={card.version}"),
         image_type="image/jpeg",
         image_width=plan_preview.WIDTH,

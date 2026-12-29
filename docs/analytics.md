@@ -171,8 +171,8 @@ lower — and more honest — than a raw request count.
 site linked them, over the last 30 days beside the 30 before. Both are
 **visits, not visitors**: the beacon fires once per browser session, and no
 de-duplication applies. Every shared plan's link (`/app/<id>`) counts as one
-row, `/app/<shared>`, never by its id, and the Encyclopedia's uma, card and skill pages
-count as one row per kind. A landing page outside the site's own list
+row, `/app/<shared>`, never by its id, every Library plan's page as another
+(`/app/plans/<id>`), and the Encyclopedia's uma, card and skill pages count as one row per kind. A landing page outside the site's own list
 (a typo, an old link, a bot's probe) counts as `other`. **"direct" runs high because of
 how browsers work**: a bookmark, a typed address and most chat apps send no
 referrer at all, and Discord's desktop app is one of them, so Discord traffic
@@ -497,10 +497,10 @@ it; the CSV and the JSON carry numbers only.
   totals counted by `visits.record_visit()` from the beacon's `path` and `ref`
   query parameters, after the bot filter, with `F()` like the daily counter.
   `visits.KNOWN_ROUTES` is the list of nameable pages: **a new public route
-  goes there too**, or its visits read as `other`. Two kinds of address cannot be
+  goes there too**, or its visits read as `other`. Three kinds of address cannot be
   listed and are matched by shape instead, only after `KNOWN_ROUTES` misses
   (`/app/timeline` fits the first shape too): a shared plan's link, into
-  `visits.SHARED_PLAN_ROUTE`, and an Encyclopedia page, into one route per kind
+  `visits.SHARED_PLAN_ROUTE`, a Library plan's page, into `visits.PLAN_POST_ROUTE`, and an Encyclopedia page, into one route per kind
   (`/app/umas/<id>`, `/app/cards/<id>`, `/app/skills/<id>`). A plan's id is never
   stored: it would be a live link to someone's plan. Both tables are kept, are
   not in the admin, and are listed in `PRIVATE_MODELS` and
