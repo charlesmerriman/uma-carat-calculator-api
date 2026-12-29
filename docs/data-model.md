@@ -642,6 +642,7 @@ and the calculator opens on the active one.
 | `UserPlannedPurchase` | the same stats block as the balances (`income_profile`, nullable) | money the person spends; it feeds income, so it follows the income it feeds |
 | `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
 | `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its step 5 picks say which card each climb's certain copy is of, and the first one dates a step-up row's reserved copies) |
+| `UserLegendRaceMark` | the account | the umas to farm, whatever is being planned |
 
 So the same plan projected for two people gives two different answers, which is the point.
 Worked example: Alice (80,000 carats, top ranks) and Bob (12,000 carats, middling ranks)
@@ -920,6 +921,19 @@ A campaign has no row of the user's own to put a column on, hence a table.
   on, and no share route carries them. A Library post does only when its author ticks both
   notes and purchases (`plan_gallery.posted_purchases`). The admin page shows whose note is on which
   campaign and never the text. It is in `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
+
+### `UserLegendRaceMark`: an uma to farm
+
+Migration `0235`. One row is an uma a player marked on the Legend Races page: `user`, `uma`, once each
+(`one_legend_race_mark_per_uma`).
+
+- **The uma, not her race.** Her pieces come from her daily race and from the limited event before it, and both
+  name her by the same `Uma` row. An editor can also move her between batches that have no date yet.
+- **The account's**, like the step-up picks: no plan, copy, share link or post carries them.
+- **An id with no uma is dropped by a save, not refused** (`views/user_legend_race_mark.py`): the same body holds the
+  player's stats and banners. `merge_duplicate_umas` moves a mark with its uma; it finds the row through
+  `related_name`, so never make that `"+"`.
+- In `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
 
 ### `UserPlannedBanner` — exactly-one check constraint
 

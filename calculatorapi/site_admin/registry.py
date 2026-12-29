@@ -67,7 +67,7 @@ SECTIONS = (
     Section("people", (
         "CustomUser", "SocialAccount", "PatreonSupporter",
         "Plan", "IncomeProfile", "UserPlannedBanner", "UserPlannedPurchase", "UserCampaignNote",
-        "UserStepUpSelection",
+        "UserStepUpSelection", "UserLegendRaceMark",
         "GalleryPost", "GalleryComment", "GalleryReport", "BlockedTerm",
     )),
     Section("history", ("GameDataVersion",), always=True),

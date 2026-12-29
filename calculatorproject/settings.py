@@ -410,6 +410,12 @@ UNFOLD = {
                         "permission": _requires_perm("calculatorapi.view_userstepupselection"),
                     },
                     {
+                        "title": _("Legend race marks"),
+                        "icon": "sports_score",
+                        "link": reverse_lazy("admin:calculatorapi_userlegendracemark_changelist"),
+                        "permission": _requires_perm("calculatorapi.view_userlegendracemark"),
+                    },
+                    {
                         "title": _("Gallery reports"),
                         "icon": "flag",
                         "link": reverse_lazy("admin:calculatorapi_galleryreport_changelist"),

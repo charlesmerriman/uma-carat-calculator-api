@@ -185,6 +185,7 @@ _IRRELEVANT_MODELS = frozenset({
     "userplannedpurchase",
     "usercampaignnote",
     "userstepupselection",
+    "userlegendracemark",
     # Plans, their stats blocks and oshis are user-scoped too. Plan and
     # IncomeProfile shipped on 2026-09-17 and 2026-09-21 WITHOUT being listed
     # here, and every auto-save touches Plan.updated_at (views/calculator.py),
