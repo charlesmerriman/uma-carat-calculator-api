@@ -1053,12 +1053,6 @@ def filter_choices(bundle):
     the yearly spend slider has no stops until some visible plan has an amount
     (a slider over none would only empty the list)."""
     return {
-        # The labels the amounts replaced are gone. A tab opened before v3.1
-        # (2026-12-27) still loops over this list with no guard, in the sidebar
-        # and in the post dialog, and would crash without it. Empty, those two
-        # offer only "Any". It goes with the plan_spending column, a release
-        # after 0228.
-        "spending": [],
         "spend_stops": list(SPEND_STOPS) if any(entry[5] is not None for entry in bundle["entries"]) else [],
         "sweat": [{"value": value, "label": label} for value, label in PlanSweat.choices],
         "stickers": [{"value": value, "label": label} for value, label in PlanSticker.choices],

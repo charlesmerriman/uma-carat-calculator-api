@@ -155,8 +155,7 @@ tables:
     and notifications_off are account preferences written by PATCH /account; early_access, content_creator
     and publishing_blocked are set only in the admin.
   UserPlannedBanner: Exactly one of the three banner FKs must be set. number_of_pulls stores STEPS for
-    a step-up, scouts for a guaranteed scout and pulls otherwise. reserved_copies are copies obtained without pulling. Production's
-    table still holds user_id, retired in migration 0229, until a later release drops it.
+    a step-up, scouts for a guaranteed scout and pulls otherwise. reserved_copies are copies obtained without pulling.
   UserPlannedPurchase: At most one selector target may be set; neither is valid for an unchosen target
     or a carat pack.
   PullRecord: What a player pulled on one banner, or picked with one selector.
@@ -181,8 +180,6 @@ tables:
   PvpRun: PRIVATE. One ticket or the final of one CM / LoH event. One row per slot by partial unique
     constraints.
   TrainedUma: PRIVATE. A veteran. Teams and runs LINK it, never copy it.
-  GalleryPost: Production's table still holds plan_spending, retired in migration 0228, until a later
-    release drops it.
   CalculationConstants: 'Singleton: model save() pins pk=1 and instance delete() does nothing. These
     are application rules, not database check constraints.'
   PatreonSupporter: linked_user is optional and one-to-one. Account or tier deletion preserves the supporter.
