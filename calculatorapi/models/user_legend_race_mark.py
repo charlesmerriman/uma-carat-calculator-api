@@ -20,7 +20,6 @@ class UserLegendRaceMark(models.Model):
     """
 
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="legend_race_marks")
-    # A real related_name: merge_duplicate_umas can't see a relation named "+".
     uma = models.ForeignKey(Uma, on_delete=models.CASCADE, related_name="legend_race_marks")
 
     class Meta:
