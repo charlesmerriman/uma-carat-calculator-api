@@ -153,7 +153,8 @@ tables:
   CustomUser: Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous
     handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches
     and notifications_off are account preferences written by PATCH /account; early_access, content_creator
-    and publishing_blocked are set only in the admin.
+    and publishing_blocked are set only in the admin. Production's table still holds
+    show_shared_plans_on_card, retired in migration 0238, until a later release drops it.
   UserPlannedBanner: Exactly one of the three banner FKs must be set. number_of_pulls stores STEPS for
     a step-up, scouts for a guaranteed scout and pulls otherwise. reserved_copies are copies obtained without pulling.
   UserPlannedPurchase: At most one selector target may be set; neither is valid for an unchosen target
@@ -218,7 +219,6 @@ columns:
       is not taking part in. No FK; shape checked by GameStatsSerializer.'
     display_name: Public beside their gallery posts and comments, and in the supporter list. Blanked
       by purge_user_pii.
-    show_shared_plans_on_card: 'Has no effect: the profile card lists no shared plans since 2026-12-01.'
     notifications_off: Keys of the bell kinds this person switched off (notifications.KINDS).
     notifications_seen_at: When they last opened the bell. NULL = since date_joined.
     content_creator: Set by staff. Turned off by purge_user_pii.

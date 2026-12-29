@@ -116,11 +116,9 @@ class ProfileCardTests(CalculatorTestCase):  # pylint: disable=too-many-public-m
         plan.save(update_fields=["is_shared"])
         self.assertEqual(self.card().json()["plans"], [])
 
-    def test_a_card_lists_no_shared_plans_even_with_the_old_switch_on(self):
-        # The switch retired with the old share links (2026-12-01,
+    def test_a_card_lists_no_shared_plans(self):
+        # They retired with the old share links (2026-12-01,
         # notes/pull-plan-database-plan-3.md): a card lists Library posts only.
-        self.author.show_shared_plans_on_card = True
-        self.author.save(update_fields=["show_shared_plans_on_card"])
         shared = Plan.objects.create(user=self.author, name="Secret plan name", is_shared=True)
         UserPlannedBanner.objects.create(
             plan=shared, banner_uma=make_uma_banner(), number_of_pulls=200, reserved_copies=0,
@@ -179,9 +177,9 @@ class ProfileCardTests(CalculatorTestCase):  # pylint: disable=too-many-public-m
         comment = GalleryComment.objects.create(guide=guide, author=self.author, body="Draft")
         self.assertEqual(self.comment_card(comment).status_code, 404)
 
-    def test_the_switch_is_the_persons_own(self):
+    def test_an_old_tab_may_still_send_the_retired_switch(self):
         client = APIClient()
         client.force_authenticate(self.author)
-        self.assertIs(client.get("/account").data["show_shared_plans_on_card"], False)
         response = client.patch("/account", {"show_shared_plans_on_card": True}, format="json")
-        self.assertIs(response.data["show_shared_plans_on_card"], True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("show_shared_plans_on_card", response.data)

@@ -364,7 +364,7 @@ It adds two things to what sits beside a post: every favorite the slots cover
 (`public_identity.favorite_umas`, so a lapsed supporter's greyed-out picks stay private), and their
 visible gallery posts (Library posts only: a link-only or private plan is listed nowhere). The
 shared-plans list and its switch (`show_shared_plans_on_card`) retired on 2026-12-01 with the old
-share links; `plans` is always empty. The card opens through `gallery.get_post` and
+share links, and the switch left the model in `0238`; `plans` is always empty. The card opens through `gallery.get_post` and
 `readable_posts` (so from a link-only post too) and lists `visible_posts`: `publishing_blocked`
 and a hidden post close it, and `gallery.erase_users` removes it with
 the account. The Privacy Policy and the post dialog both mention the card.

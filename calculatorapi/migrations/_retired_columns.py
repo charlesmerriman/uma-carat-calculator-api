@@ -63,6 +63,20 @@ def with_table_to_itself(schema_editor, table, change):
             time.sleep(PAUSE_SECONDS)
 
 
+class AlterGivingWay(migrations.AlterField):
+    """An AlterField through with_table_to_itself, for the instant kind on a busy
+    table: giving a column its database default, the first step of retiring it.
+    Never for a foreign key, which locks a second table (`0229`)."""
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        # Django's database_backwards calls this too, so going back gives way as well.
+        table = to_state.apps.get_model(app_label, self.model_name)._meta.db_table
+        change = super().database_forwards
+        with_table_to_itself(
+            schema_editor, table, lambda: change(app_label, schema_editor, from_state, to_state)
+        )
+
+
 def _columns_in(schema_editor, table):
     connection = schema_editor.connection
     with connection.cursor() as cursor:

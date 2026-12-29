@@ -410,7 +410,7 @@ live before a release must work on the database after it**, and a column leaves 
 
 | Release | Code | Database |
 |---|---|---|
-| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`, `0228`) |
+| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`, `0228`, `0238`) |
 | Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`, `0227`, `0237`) |
 
 A check constraint that names the column goes in the first step (`0204`), or is rewritten without
@@ -418,7 +418,8 @@ it (`0228`): on Postgres, dropping a column drops every constraint that names it
 
 **An ALTER needs the table to itself, and one that waits its turn stops the site.** Every request that
 arrives while it waits for a slow read waits behind it. So `drop_columns()` asks for the table for
-200 ms, lets go and asks again (`with_table_to_itself`, `0229`'s way for one table). Measured on
+200 ms, lets go and asks again (`with_table_to_itself`, `0229`'s way for one table). `AlterGivingWay`
+does the same for the default a retired column gets. Measured on
 Postgres 16 with 520,000 planned rows, the version before saving throughout, and one read of the table
 that takes 2.5 s:
 
@@ -2046,9 +2047,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   notes, a guide's text), comments and display names, stored normalised
   (NFKC, invisible characters removed, casefolded), matched as a whole word or anywhere.
   Staff edit it in the admin; PRIVATE, so a local database starts empty.
-- **`CustomUser`** gains `show_shared_plans_on_card` (`0125`, default off: the person's switch for
-  listing their shared plans on their profile card; read by nothing since 2026-12-01, a later release
-  drops it), `show_supporter_badge` (their switch for their
+- **`CustomUser`** gains `show_supporter_badge` (their switch for their
   tier name and look on posts and comments), `show_name_on_supporters` (`0168`, default on:
   their switch for being named by their display name on the home page's supporter list,
   `notes/supporter-names-plan.md`) and `publishing_blocked` (admin only: no posting, commenting,
