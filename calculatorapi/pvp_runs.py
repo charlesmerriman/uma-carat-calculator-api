@@ -116,6 +116,7 @@ def write_run(user, kind, event_id, *, day=None, ticket=None, data):  # pylint: 
     check_slot(kind, day, ticket)
     event = pvp_teams.resolve_event(kind, event_id)
     with transaction.atomic():
+        pvp_teams.lock_account(user.pk)
         run = _write_slot(user, kind, event, day, ticket, data)
         _update_gallery_post(user, event, finals_saved=day is None)
     return run
@@ -275,7 +276,8 @@ def _follow_or_unlink(run, runners, unraced):
 def _get_or_create(lookup):
     """The slot's row, created if it is new.
 
-    Two first saves of one ticket can still arrive together (two tabs). The
+    The account lock (pvp_teams.lock_account) already keeps two first saves of
+    one ticket apart; this is what is left if a caller ever forgets it. The
     loser of the insert hits the slot's unique constraint; the savepoint keeps
     the surrounding transaction usable, and it reads the winner's row instead.
     """
@@ -400,6 +402,7 @@ def clear_run(user, kind, event_id, *, day=None, ticket=None):
     check_slot(kind, day, ticket)
     event = pvp_teams.resolve_event(kind, event_id)
     with transaction.atomic():
+        pvp_teams.lock_account(user.pk)
         _clear_slot(user, event, day, ticket)
         _update_gallery_post(user, event, finals_saved=day is None)
 
@@ -413,7 +416,7 @@ def _clear_slot(user, event, day, ticket):
     here and not by the client, so a tab from before they existed can't lose
     them either."""
     rows = PvpRun.objects.filter(**_slot_filter(user, event, day, ticket))
-    run = rows.select_for_update().first() if day is None else None
+    run = rows.first() if day is None else None
     if run is None or not any(getattr(run, key) for key in _KEPT_ANSWERS):
         rows.delete()
         return
@@ -477,6 +480,7 @@ def write_slots(user, kind, event_id, writes):
     event = pvp_teams.resolve_event(kind, event_id)
     seen = set()
     with transaction.atomic():
+        pvp_teams.lock_account(user.pk)
         for day, ticket, data in writes:
             try:
                 check_slot(kind, day, ticket)
