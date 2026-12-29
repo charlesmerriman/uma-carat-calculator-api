@@ -188,8 +188,8 @@ class UserStepUpSelection(models.Model):
 
         if self.banner_step_up_id is None:
             return
-        if self.banner_step_up.is_scout:
-            raise ValidationError({"banner_step_up": "A scout has no cards to pick."})
+        if not self.banner_step_up.is_step_up:
+            raise ValidationError({"banner_step_up": "Only a step-up has cards to pick."})
         # The pool a step-up draws from is fixed by its card_type, so a support
         # card on an uma step-up is not a card the game would ever offer.
         expected_uma = self.banner_step_up.card_type == "uma"

@@ -135,7 +135,7 @@ class BannerUmaNestedSerializer(serializers.ModelSerializer):
 class BannerStepUpSummarySerializer(serializers.ModelSerializer):
     """Just enough of a step-up to draw a chip on the Timeline.
 
-    `kind` keeps the scouts out of the step-ups' count, and a hidden banner is
+    `kind` keeps the scouts and Stamp Banners out of the step-ups' count, and a hidden banner is
     left out by the queryset (views/calculator.py).
 
     Deliberately not BannerStepUpSerializer: that one nests the whole

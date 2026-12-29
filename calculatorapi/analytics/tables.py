@@ -483,7 +483,7 @@ def _banner_tables(report):
             help_text=(
                 "Step-up plans count ladder STEPS, never pulls: one step is one "
                 "10-pull, paid carats only, at most five per banner. A scout is "
-                "one step. “Chose "
+                "one step. A Stamp Banner counts pulls. “Chose "
                 "their cards” is everyone who picked their own ten, planning to "
                 "climb or not; an untouched step-up uses the default ten and "
                 "is not counted."

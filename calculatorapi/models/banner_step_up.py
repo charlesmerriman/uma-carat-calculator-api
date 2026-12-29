@@ -15,17 +15,30 @@ CARD_TYPE_CHOICES = [
 # frontend/src/utils/paidBanner.ts is the one place that reads this.
 KIND_STEP_UP = "step_up"
 KIND_SCOUT = "scout"
+KIND_STAMP = "stamp"
 KIND_CHOICES = [
     (KIND_STEP_UP, "Select Step-Up"),
     (KIND_SCOUT, "Guaranteed scout"),
+    (KIND_STAMP, "Stamp Banner"),
 ]
-# Steps in one full climb. A scout is a one-step ladder: buy one, get one 10-pull.
-STEPS_PER_BANNER = {KIND_STEP_UP: 5, KIND_SCOUT: 1}
+
+# A Stamp Banner has three sheets of ten stamps. A 5-pull rolls at least one
+# stamp, and so does the guaranteed 10-pull each full sheet unlocks; the third of
+# those closes the banner. With the worst luck the 30 stamps take 30 rolls, two of
+# them the first two 10-pulls: 28 x 5 pulls + 3 x 10 = 170.
+STAMP_MOST_PULLS = 170
+
+# The most ONE of each kind can take, in what its number counts: steps in a full
+# climb, one scout (a one-step ladder), a Stamp Banner's pulls.
+MOST_PER_BANNER = {KIND_STEP_UP: 5, KIND_SCOUT: 1, KIND_STAMP: STAMP_MOST_PULLS}
+
+# What `UserPlannedBanner.number_of_pulls` counts on a row of each kind.
+UNITS = {KIND_STEP_UP: "steps", KIND_SCOUT: "scouts", KIND_STAMP: "pulls"}
 
 
 class BannerStepUp(models.Model):
-    """A banner that takes paid carats only: a Select Step-Up, or a guaranteed
-    scout (`kind`). The model is named after the first of them.
+    """A banner that takes paid carats only: a Select Step-Up, a guaranteed
+    scout or a Stamp Banner (`kind`). The model is named after the first of them.
 
     A SCOUT
     -------
@@ -35,7 +48,16 @@ class BannerStepUp(models.Model):
     10 and their names in `groups`. A scout has no ten picks, no odds and not
     always a campaign. Everything below about the ladder and the picks is a
     step-up's; the dates, the one row per card type and the paid carats are
-    both kinds'.
+    every kind's.
+
+    A STAMP BANNER
+    --------------
+    Pulls at a flat price (`CalculationConstants.stamp_pull_cost`), each 5-pull
+    giving 1 to 5 stamps at the chances in `stamp_odds`. Ten stamps unlock a
+    10-pull with a guaranteed SSR, at the same price a pull, and the third one
+    closes the banner (STAMP_MOST_PULLS). A plan on it counts real PULLS, so
+    they join a plan's pull total. One row is one banner: `banner_count` is 1.
+    No picks and, like a scout, not always a campaign.
 
     WHAT A STEP-UP IS
     -----------------
@@ -79,7 +101,7 @@ class BannerStepUp(models.Model):
         choices=KIND_CHOICES,
         default=KIND_STEP_UP,
         db_default=KIND_STEP_UP,
-        help_text="A five-step ladder with ten picks, or scouts at one flat price each.",
+        help_text="A five-step ladder with ten picks, scouts at one flat price each, or pulls that collect stamps.",
     )
     is_shown = models.BooleanField(
         "shown on the site",
@@ -107,7 +129,7 @@ class BannerStepUp(models.Model):
         blank=True,
         help_text=(
             "The campaign selling it. A step-up needs one (it supplies the JP cutoff "
-            "for the ten picks). A scout can go without."
+            "for the ten picks). A scout or a Stamp Banner can go without."
         ),
     )
     name = models.CharField(
@@ -125,7 +147,7 @@ class BannerStepUp(models.Model):
         validators=[MinValueValidator(1)],
         help_text=(
             "How many of this card type it sells: times a step-up can be climbed, or "
-            "scouts in the batch. This is the hard ceiling on a plan."
+            "scouts in the batch. This is the hard ceiling on a plan. 1 on a Stamp Banner."
         ),
     )
     groups = models.CharField(
@@ -155,21 +177,28 @@ class BannerStepUp(models.Model):
         verbose_name_plural = "paid banners"
         constraints = [
             # A step-up with no campaign has no cutoff, and no cutoff reads as
-            # "every card may be picked". A scout has no picks to bound.
+            # "every card may be picked". The other kinds have no picks to bound,
+            # so the rule names the step-up and not each of them.
             models.CheckConstraint(
-                condition=models.Q(anniversary_event__isnull=False) | models.Q(kind=KIND_SCOUT),
+                condition=models.Q(anniversary_event__isnull=False) | ~models.Q(kind=KIND_STEP_UP),
                 name="step_up_needs_a_campaign",
             ),
         ]
 
     @property
-    def is_scout(self):
-        return self.kind == KIND_SCOUT
+    def is_step_up(self):
+        """The ladder: the one kind with ten picks and a campaign it must have."""
+        return self.kind == KIND_STEP_UP
+
+    @property
+    def unit(self):
+        """What a planned number counts here: "steps", "scouts" or "pulls"."""
+        return UNITS[self.kind]
 
     @property
     def jp_cutoff_date(self):
         """The campaign's cutoff for the ten picks. None means unrestricted, or
-        no campaign at all, which only a scout can have."""
+        no campaign at all, which a step-up can't have."""
         return self.anniversary_event.jp_cutoff_date if self.anniversary_event_id else None
 
     def clean(self):
@@ -182,8 +211,11 @@ class BannerStepUp(models.Model):
         discipline, because a step-up pointed at an unrelated banner would date
         itself off an unrelated window and silently project the wrong income.
         """
-        if self.anniversary_event_id is None and not self.is_scout:
+        if self.anniversary_event_id is None and self.is_step_up:
             raise ValidationError({"anniversary_event": "A step-up needs the campaign that sells it."})
+        # Its stamps are one count that ends the banner, so two of them are two rows.
+        if self.kind == KIND_STAMP and self.banner_count != 1:
+            raise ValidationError({"banner_count": "A Stamp Banner is one row per banner, so this is 1."})
         if self.anniversary_event_id is None or self.banner_timeline_id is None:
             return
         is_part = self.anniversary_event.banner_links.filter(
@@ -199,13 +231,14 @@ class BannerStepUp(models.Model):
 
     @property
     def max_steps(self):
-        """Steps that physically exist: five per step-up sold, one per scout.
+        """The most a plan can hold: five steps per step-up sold, one per scout,
+        170 pulls on a Stamp Banner.
 
         The source sheet caps at 35, but that is the extent of its lookup table
         rather than a game rule — with at most 3 banners the real ceiling is
         always lower. Exposed here so the count and the rule live together.
         """
-        return self.banner_count * STEPS_PER_BANNER[self.kind]
+        return self.banner_count * MOST_PER_BANNER[self.kind]
 
     def __str__(self):
         return str(self.name)

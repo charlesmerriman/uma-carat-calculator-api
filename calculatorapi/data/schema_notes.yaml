@@ -155,7 +155,7 @@ tables:
     and notifications_off are account preferences written by PATCH /account; early_access, content_creator
     and publishing_blocked are set only in the admin.
   UserPlannedBanner: Exactly one of the three banner FKs must be set. number_of_pulls stores STEPS for
-    step-up rows and pulls otherwise. reserved_copies are copies obtained without pulling. Production's
+    a step-up, scouts for a guaranteed scout and pulls otherwise. reserved_copies are copies obtained without pulling. Production's
     table still holds user_id, retired in migration 0229, until a later release drops it.
   UserPlannedPurchase: At most one selector target may be set; neither is valid for an unchosen target
     or a carat pack.
@@ -170,8 +170,8 @@ tables:
   BannerTimeline: Stores JP dates and confirmed global dates. Effective start/end dates and applied
     schedule offsets are computed. banner_category is separate from a planner row kind (Uma, Support,
     Step Up).
-  BannerStepUp: Paid-carats-only banners. max_steps (banner_count * 5, or banner_count on a scout) is
-    computed, not stored. Application validation requires banner_timeline to be a part of anniversary_event
+  BannerStepUp: Paid-carats-only banners. max_steps (banner_count * 5, banner_count on a scout, 170 on
+    a Stamp Banner) is computed, not stored. Application validation requires banner_timeline to be a part of anniversary_event
     when there is one.
   AnniversaryEvent: Campaign parts are linked through AnniversaryEventBanner. Start, end and main_start_date
     are derived from those parts, not database columns.

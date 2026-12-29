@@ -51,6 +51,8 @@ UserRateThrottle keys an account by its id and a guest by address. Rates in
 settings.py.
 """
 
+from collections import Counter
+
 from rest_framework import permissions, serializers, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
@@ -160,16 +162,16 @@ def plan_totals(rows):
     `number_of_pulls` counts STEPS on a step-up row (the column's overload,
     models/user_planned_banner.py) and SCOUTS on a scout's, so the three are
     summed apart and never converted: a step's pull count depends on the
-    ladder, and the preview and the card only state what the owner typed.
+    ladder, and the preview and the card only state what the owner typed. A
+    Stamp Banner's row counts real pulls, so it joins the pulls.
 
     A row the owner left out of the projection is left out here too: it is a
     "maybe", and a total that counts it would claim more than the plan spends."""
     counted = [row for row in rows if not row.excluded_from_projection]
-    pulls = sum(row.number_of_pulls for row in counted if not row.banner_step_up_id)
-    paid = [row for row in counted if row.banner_step_up_id]
-    steps = sum(row.number_of_pulls for row in paid if not row.banner_step_up.is_scout)
-    scouts = sum(row.number_of_pulls for row in paid if row.banner_step_up.is_scout)
-    return pulls, steps, scouts
+    totals = Counter()
+    for row in counted:
+        totals[row.banner_step_up.unit if row.banner_step_up_id else "pulls"] += row.number_of_pulls
+    return totals["pulls"], totals["steps"], totals["scouts"]
 
 
 def _summary(plan):

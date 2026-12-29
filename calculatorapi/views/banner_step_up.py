@@ -6,7 +6,7 @@ from .banner_timeline import BannerTimelineSerializer
 
 
 class BannerStepUpSerializer(serializers.ModelSerializer):
-    """A paid banner (step-up or scout), shaped like its BannerUma / BannerSupport peers.
+    """A paid banner (step-up, scout or Stamp Banner), shaped like its BannerUma / BannerSupport peers.
 
     `banner_timeline` is nested exactly as it is on those two, because that is
     what lets the client resolve all three kinds of row through one code path
@@ -15,7 +15,7 @@ class BannerStepUpSerializer(serializers.ModelSerializer):
     Two derived fields the client would otherwise have to re-derive:
 
       * `max_steps` — the real ceiling on a plan: banner_count x 5, or
-        banner_count on a scout. Sent rather than computed client-side so the
+        banner_count on a scout, or 170 pulls on a Stamp Banner. Sent rather than computed client-side so the
         count and the rule stay together.
       * `jp_cutoff_date` — the campaign's cutoff, folded in the same way
         AnniversaryEventProductSerializer folds it, so a row can show what its
