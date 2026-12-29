@@ -17,7 +17,10 @@ from django.test import override_settings
 
 from calculatorapi.models import (
     AnniversaryEventProduct,
+    OwnedUma,
     PvpGuide,
+    PvpTeam,
+    PvpTeamMember,
     PvpUmaRecommendation,
     SupportCard,
     Uma,
@@ -27,6 +30,7 @@ from calculatorapi.models import (
     UserLegendRaceMark,
     UserStepUpSelection,
 )
+from calculatorapi.management.commands import merge_duplicate_support_cards, merge_duplicate_umas
 from calculatorapi.global_release import card_is_released, uma_is_released
 from calculatorapi.models.uma import game_id_from_image
 from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
@@ -195,6 +199,30 @@ class MergeDuplicateUmasRelationTests(CalculatorTestCase):
 
         self.assertEqual(self.user.legend_race_marks.get().uma, self.original)
         self.assertEqual(both.legend_race_marks.get().uma, self.original)
+
+    def test_a_players_team_and_owned_uma_follow_the_merge(self):
+        # Both links are related_name="+", which related_objects leaves out:
+        # the merge used to miss them and its delete took the rows along.
+        team = PvpTeam.objects.create(user=self.user, champions_meeting=make_champions_meeting())
+        member = PvpTeamMember.objects.create(team=team, position=0, uma=self.rerun, style="front")
+        owned = OwnedUma.objects.create(user=self.user, uma=self.rerun)
+
+        out = merge()
+
+        self.assertEqual(PvpTeamMember.objects.get(pk=member.pk).uma, self.original)
+        self.assertEqual(OwnedUma.objects.get(pk=owned.pk).uma, self.original)
+        self.assertIn("re-pointed 2 row(s)", out)
+
+    def test_every_link_to_a_card_is_one_the_merges_know(self):
+        for command in (merge_duplicate_umas.Command(), merge_duplicate_support_cards.Command()):
+            links = {
+                (model, field.name)
+                for model in apps.get_models(include_auto_created=True)
+                for field in model._meta.concrete_fields  # pylint: disable=protected-access
+                if field.is_relation and field.related_model is command.model
+            }
+            with self.subTest(command.noun):
+                self.assertEqual(set(command.relations()), links)
 
     def test_step_up_selection_follows_the_merge(self):
         step_up = make_step_up_banner(card_type="uma")
