@@ -89,6 +89,7 @@ KNOWN_ROUTES = frozenset({
     "/app/team-trials",
     # Account only and not prerendered, like /account, but a landing all the same.
     "/app/collection",
+    "/app/posts",
     "/account",
     "/login",
 })
