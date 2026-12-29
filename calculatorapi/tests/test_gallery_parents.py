@@ -94,10 +94,8 @@ class PostFixture(ParentFixture):
 
     @staticmethod
     def teams_in(route, body):
-        """The whole team in an answer that carries one, else None. Saved,
-        upvoted and my posts send each post as it opens."""
-        if route in ("saved", "upvoted"):
-            return body["results"][0]["team"]
+        """The whole team in an answer that carries one, else None. My posts
+        sends each post as it opens."""
         if route == "my posts":
             return body[0]["team"]
         return body.get("members" if route == "copy" else "team")

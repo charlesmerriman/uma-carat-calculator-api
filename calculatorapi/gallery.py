@@ -506,37 +506,32 @@ def unsave_post(user, post):
     GallerySave.objects.filter(user=user, post=post).delete()
 
 
-def _readable_in_order(post_ids):
+def readable_in_order(post_ids):
     """The readable posts among `post_ids`, in that order. A post that turned
     private, was hidden or whose author is blocked is left out without a
     trace (readable_posts), and comes back once it is readable again.
 
-    Without the posts' contents: up to 500 are read to know which may be opened,
-    and the caller reads the page it shows again, in full."""
+    Without the posts' contents: these are read to know which may be opened,
+    and the caller reads the ones it shows again."""
     posts = readable_posts().filter(id__in=post_ids).defer("plan_snapshot", "guide_snapshot", "strategy")
     by_id = {post.pk: post for post in posts}
     return [by_id[post_id] for post_id in post_ids if post_id in by_id]
 
 
-def saved_posts(user):
-    """The posts `user` saved, newest save first: every kind, link-only plans
-    included (the owner, 2026-12-15), through readable_posts() so the list
-    never shows a post its reader could not open by its address. Each
-    route's gallery_access gate is the caller's to ask."""
-    ids = list(GallerySave.objects.filter(user=user).order_by("-created_at", "-id").values_list("post_id", flat=True))
-    return _readable_in_order(ids)
+def saved_marks(user):
+    """[(post id, when)] for every post `user` saved, newest save first: every
+    kind, link-only plans included (the owner, 2026-12-15). Which of them may
+    still be shown is readable_in_order's and then gallery_access's to say."""
+    saves = GallerySave.objects.filter(user=user).order_by("-created_at", "-id")
+    return list(saves.values_list("post_id", "created_at"))
 
 
-def upvoted_posts(user):
-    """The posts `user` upvoted, newest vote first, through the same read
-    filter as saved_posts. Reads the newest UPVOTED_LIST_LENGTH upvotes: a
-    list for finding something again, not an archive."""
-    ids = list(
-        GalleryVote.objects.filter(user=user, value=VoteValue.UP)
-        .order_by("-created_at", "-id")
-        .values_list("post_id", flat=True)[:UPVOTED_LIST_LENGTH]
-    )
-    return _readable_in_order(ids)
+def upvoted_marks(user):
+    """The same for the posts `user` upvoted, newest vote first. The newest
+    UPVOTED_LIST_LENGTH upvotes: a list for finding something again, not an
+    archive."""
+    votes = GalleryVote.objects.filter(user=user, value=VoteValue.UP).order_by("-created_at", "-id")
+    return list(votes.values_list("post_id", "created_at")[:UPVOTED_LIST_LENGTH])
 
 
 def _alert_if_sunk(post):

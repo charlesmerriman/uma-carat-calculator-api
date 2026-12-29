@@ -2009,7 +2009,8 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   CASCADE both ways. Any kind of post, a link-only plan included. **Private to the saver**:
   never counted or listed for anyone else, no admin page or inline, in `PRIVATE_MODELS` and
   `_IRRELEVANT_MODELS`, deleted by `gallery.erase_users`. At most `benefits.SAVED_POSTS`
-  (200, 500 with a pledge) per account, checked on a new save. The saver's list reads `gallery.readable_posts()`,
+  (200, 500 with a pledge) per account, checked on a new save. The saver's list comes a page at a time, each
+  starting after the moment the last row was saved, so taking posts off it never skips one. It reads `gallery.readable_posts()`,
   so a post that turned private, was hidden or whose author is blocked drops out silently
   and its row stays, bringing it back once it is readable again.
 - **`GalleryVote`**: `(post, user)` unique, `value` +1 or -1 (`VoteValue`, a check
