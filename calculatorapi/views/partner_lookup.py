@@ -19,7 +19,7 @@ NO REQUEST WAITS ON THE GAME. partner_lookup/ has one background thread that doe
 the talking; everything called here only reads or adds to its list in memory.
 The page asks again once a second until the lookup settles, so a GET is kept
 cheap and carries NO throttle of its own: a wait of a minute is 60 of them. The
-site's own limit (rate_limit.py, 240 a minute and 1,200 in ten) is the only cap
+site's own limit (rate_limit.py, 180 a minute and 1,200 in ten) is the only cap
 on them, and ten lookups each waited on for a full minute stay near half of it.
 
 A Partner ID IS TEXT EVERYWHERE. It can start with 0, which a number would drop.
