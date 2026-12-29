@@ -223,14 +223,13 @@ class AccountPreferencesSerializer(serializers.ModelSerializer):
         model = CustomUser
         # show_supporter_badge: the person's switch for their tier and look
         # beside gallery posts and comments (public_identity.poster_block).
-        # show_shared_plans_on_card: the same, for their profile card.
         # show_name_on_supporters: whether the home page's supporter list
         # thanks them by their display name (views/patreon_supporters.py).
         # notifications_off: the bell's kinds this person switched off.
         # channel_url: a content creator's link. `content_creator` itself is
         # staff's to set and must never join this list.
         fields = [
-            "display_name", "oshis", "show_supporter_badge", "show_shared_plans_on_card",
+            "display_name", "oshis", "show_supporter_badge",
             "show_name_on_supporters", "notifications_off", "channel_url",
         ]
 
@@ -466,8 +465,6 @@ def _account_summary(request):
         # Whether the home page's supporter list names them by display_name
         # while their Patreon is linked. On by default.
         "show_name_on_supporters": user.show_name_on_supporters,
-        # Whether their shared plans are listed on their profile card.
-        "show_shared_plans_on_card": user.show_shared_plans_on_card,
         # null, not "", when there is no picture: the client draws its own
         # fallback on null and would try to load "" as an image.
         "avatar_url": public_identity.current_avatar_url(oshis, slots),

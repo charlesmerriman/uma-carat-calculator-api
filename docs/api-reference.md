@@ -105,7 +105,6 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "display_name": "Rhondal",
   "show_supporter_badge": true,
   "show_name_on_supporters": true,
-  "show_shared_plans_on_card": false,
   "avatar_url": "https://…/media/umas/special-week.png",
   "avatar_layers": null,
   "oshis": [
@@ -260,10 +259,8 @@ reflecting the write.
   `notifications.KINDS` (`comments`, `changelog`, `banner_confirmed`, `banner_started`,
   `banner_ending`, `pvp_registration`, `pvp_guide`, `new_video`). `400` for an unknown key; stored once
   each, in that order. `GET /account` answers with it and with `unread_notifications`.
-- **`show_supporter_badge`**, **`show_name_on_supporters`**, **`show_shared_plans_on_card`**:
-  booleans. The first shows their tier and look beside their gallery posts and comments, the
-  second names them on `/supporters`. The third is retired with the old share links: still
-  stored, read by nothing.
+- **`show_supporter_badge`**, **`show_name_on_supporters`**: booleans. The first shows their tier
+  and look beside their gallery posts and comments, the second names them on `/supporters`.
 
 - **`display_name`** — stripped of surrounding whitespace, at most 32
   characters, `""` to clear. `400` for a name containing control or invisible
