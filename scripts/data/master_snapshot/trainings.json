@@ -1,0 +1,349 @@
+{
+ "scenarios": [
+  {
+   "id": 1,
+   "title": "The Beginning: URA Finale",
+   "start": null,
+   "trainings": {
+    "speed": {
+     "1": {
+      "speed": 11,
+      "power": 6,
+      "sp": 4
+     },
+     "5": {
+      "speed": 15,
+      "power": 8,
+      "sp": 4
+     }
+    },
+    "stamina": {
+     "1": {
+      "stamina": 10,
+      "guts": 6,
+      "sp": 4
+     },
+     "5": {
+      "stamina": 14,
+      "guts": 8,
+      "sp": 4
+     }
+    },
+    "power": {
+     "1": {
+      "stamina": 6,
+      "power": 9,
+      "sp": 4
+     },
+     "5": {
+      "stamina": 8,
+      "power": 13,
+      "sp": 4
+     }
+    },
+    "guts": {
+     "1": {
+      "speed": 5,
+      "power": 5,
+      "guts": 8,
+      "sp": 4
+     },
+     "5": {
+      "speed": 6,
+      "power": 5,
+      "guts": 13,
+      "sp": 4
+     }
+    },
+    "wit": {
+     "1": {
+      "speed": 2,
+      "wit": 10,
+      "sp": 5
+     },
+     "5": {
+      "speed": 4,
+      "wit": 14,
+      "sp": 5
+     }
+    }
+   }
+  },
+  {
+   "id": 2,
+   "title": "Unity Cup: Shine On, Team Spirit!",
+   "start": "2025-11-06T22:00:00+00:00",
+   "trainings": {
+    "speed": {
+     "1": {
+      "speed": 8,
+      "power": 4,
+      "sp": 4
+     },
+     "5": {
+      "speed": 12,
+      "power": 6,
+      "sp": 4
+     }
+    },
+    "stamina": {
+     "1": {
+      "stamina": 8,
+      "guts": 6,
+      "sp": 4
+     },
+     "5": {
+      "stamina": 12,
+      "guts": 8,
+      "sp": 4
+     }
+    },
+    "power": {
+     "1": {
+      "stamina": 4,
+      "power": 9,
+      "sp": 4
+     },
+     "5": {
+      "stamina": 6,
+      "power": 13,
+      "sp": 4
+     }
+    },
+    "guts": {
+     "1": {
+      "speed": 3,
+      "power": 3,
+      "guts": 6,
+      "sp": 4
+     },
+     "5": {
+      "speed": 4,
+      "power": 4,
+      "guts": 10,
+      "sp": 4
+     }
+    },
+    "wit": {
+     "1": {
+      "speed": 2,
+      "wit": 6,
+      "sp": 5
+     },
+     "5": {
+      "speed": 4,
+      "wit": 10,
+      "sp": 5
+     }
+    }
+   }
+  },
+  {
+   "id": 3,
+   "title": "Brighter Together Our Grand Concert",
+   "start": "2026-07-22T22:00:00+00:00",
+   "trainings": {
+    "speed": {
+     "1": {
+      "speed": 8,
+      "power": 4,
+      "sp": 4
+     },
+     "5": {
+      "speed": 12,
+      "power": 6,
+      "sp": 4
+     }
+    },
+    "stamina": {
+     "1": {
+      "stamina": 8,
+      "guts": 6,
+      "sp": 4
+     },
+     "5": {
+      "stamina": 12,
+      "guts": 8,
+      "sp": 4
+     }
+    },
+    "power": {
+     "1": {
+      "stamina": 4,
+      "power": 9,
+      "sp": 4
+     },
+     "5": {
+      "stamina": 6,
+      "power": 13,
+      "sp": 4
+     }
+    },
+    "guts": {
+     "1": {
+      "speed": 2,
+      "power": 2,
+      "guts": 7,
+      "sp": 4
+     },
+     "5": {
+      "speed": 3,
+      "power": 3,
+      "guts": 11,
+      "sp": 4
+     }
+    },
+    "wit": {
+     "1": {
+      "speed": 2,
+      "wit": 6,
+      "sp": 5
+     },
+     "5": {
+      "speed": 4,
+      "wit": 10,
+      "sp": 5
+     }
+    }
+   }
+  },
+  {
+   "id": 4,
+   "title": "Trackblazer: Start of the Climax",
+   "start": "2026-03-12T22:00:00+00:00",
+   "trainings": {
+    "speed": {
+     "1": {
+      "speed": 8,
+      "power": 4,
+      "sp": 2
+     },
+     "5": {
+      "speed": 12,
+      "power": 6,
+      "sp": 2
+     }
+    },
+    "stamina": {
+     "1": {
+      "stamina": 7,
+      "guts": 3,
+      "sp": 2
+     },
+     "5": {
+      "stamina": 11,
+      "guts": 5,
+      "sp": 2
+     }
+    },
+    "power": {
+     "1": {
+      "stamina": 4,
+      "power": 6,
+      "sp": 2
+     },
+     "5": {
+      "stamina": 6,
+      "power": 10,
+      "sp": 2
+     }
+    },
+    "guts": {
+     "1": {
+      "speed": 3,
+      "power": 3,
+      "guts": 6,
+      "sp": 2
+     },
+     "5": {
+      "speed": 4,
+      "power": 4,
+      "guts": 10,
+      "sp": 2
+     }
+    },
+    "wit": {
+     "1": {
+      "speed": 2,
+      "wit": 6,
+      "sp": 3
+     },
+     "5": {
+      "speed": 4,
+      "wit": 10,
+      "sp": 3
+     }
+    }
+   }
+  },
+  {
+   "id": 5,
+   "title": "Grandmasters Legacies Immortal",
+   "start": "2026-12-01T22:00:00+00:00",
+   "trainings": {
+    "speed": {
+     "1": {
+      "speed": 10,
+      "power": 3,
+      "sp": 5
+     },
+     "5": {
+      "speed": 14,
+      "power": 5,
+      "sp": 5
+     }
+    },
+    "stamina": {
+     "1": {
+      "stamina": 8,
+      "guts": 6,
+      "sp": 5
+     },
+     "5": {
+      "stamina": 12,
+      "guts": 8,
+      "sp": 5
+     }
+    },
+    "power": {
+     "1": {
+      "stamina": 4,
+      "power": 9,
+      "sp": 5
+     },
+     "5": {
+      "stamina": 6,
+      "power": 13,
+      "sp": 5
+     }
+    },
+    "guts": {
+     "1": {
+      "speed": 2,
+      "power": 3,
+      "guts": 9,
+      "sp": 5
+     },
+     "5": {
+      "speed": 3,
+      "power": 4,
+      "guts": 13,
+      "sp": 5
+     }
+    },
+    "wit": {
+     "1": {
+      "speed": 2,
+      "wit": 8,
+      "sp": 5
+     },
+     "5": {
+      "speed": 4,
+      "wit": 12,
+      "sp": 5
+     }
+    }
+   }
+  }
+ ]
+}

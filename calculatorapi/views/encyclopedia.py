@@ -43,7 +43,7 @@ from django.http import Http404
 from rest_framework import permissions
 from rest_framework.decorators import api_view, permission_classes
 
-from calculatorapi import character_colours, skills_cache, support_effects
+from calculatorapi import character_colours, skills_cache, support_effects, trainings
 from calculatorapi.career import shown_goals
 from calculatorapi.global_release import (
     annotate_cards, annotate_umas, card_is_released, game_release_passed, uma_is_released,
@@ -335,6 +335,11 @@ def build_card_effects():
     (notes/card-effect-sort-plan.md). Keyed by the card's pk, the id the list
     already has from /pvp-catalogue. `types` names every effect type any card
     has, for the sort's picker, in the game's type order.
+
+    `trainings` is what each training gives before a card is on it, for
+    Compare's Training table (trainings.py); a unique effect the training
+    itself settles carries `training`, the rule for its amount
+    (support_effects.training_rules).
     """
     cards, present = {}, set()
     for card in SupportCard.objects.filter(is_placeholder=False).exclude(game_id=None).only(
@@ -344,16 +349,20 @@ def build_card_effects():
         if not effects:
             continue
         present.update(effects)
+        unique = support_effects.unique_parts(card.unique_effect)
+        rules = support_effects.training_rules(card.unique_effect)
+        if rules:
+            unique["training"] = {str(kind): rule for kind, rule in rules.items()}
         cards[str(card.id)] = {
             "caps": list(support_effects.caps(card.rarity)),
             "effects": {str(kind): values for kind, values in effects.items()},
-            "unique": support_effects.unique_parts(card.unique_effect),
+            "unique": unique,
         }
     types = [
         {"type": kind, "name": support_effects.TYPES[kind]["name"], "format": support_effects.TYPES[kind]["format"]}
         for kind in sorted(present)
     ]
-    return {"types": types, "cards": cards}
+    return {"types": types, "cards": cards, "trainings": trainings.by_scenario()}
 
 
 @api_view(["GET"])

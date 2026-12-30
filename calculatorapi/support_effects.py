@@ -621,3 +621,37 @@ def unique_parts(unique):
                 if effect["type"] >= FRIENDSHIP_GAUGE:
                     varies.add(kind)
     return {"level": unique["level"], "values": values, "varies": sorted(varies), "conditional": conditional}
+
+
+# ── On one training (Compare's Training table, notes/card-compare-plan-2.md) ──
+
+# The conditional types whose amount the training itself settles: which one it
+# is, its level, or how many cards are on it. Off "most" they would show a
+# number the card never gives there: 30107 is 5 at facility level 1, not 25.
+TRAINING_RULES = {102: "off_type", 110: "card", 111: "level", 113: "friendship"}
+
+
+def training_rules(unique):
+    """
+    {effect type: {"rule", "value"}} for the parts of a unique effect that
+    Compare's Training table can work out instead of writing "up to":
+
+      off_type    `value`, only on a training that isn't the card's own type,
+                  and still only once the gauge is there (30083: 20)
+      card        `value` for each support card on the training (30102: 5)
+      level       `value` for each facility level (30107: 5)
+      friendship  `value`, on Friendship Training only (30127: 60)
+
+    A type another slot gives too is left out, since the two can't be told
+    apart in `unique_parts`' sum; it stays "up to". No card has that today.
+    """
+    slots = [effect for effect in (unique or {}).get("effects", []) if effect_amounts(effect) is not None]
+    given = [kind for effect in slots for found in effect_amounts(effect) for kind in found["sorts"]]
+    rules = {}
+    for effect in slots:
+        if effect["type"] not in TRAINING_RULES:
+            continue
+        kind = TRAINING if effect["type"] == 102 else effect["value"]
+        if given.count(kind) == 1:
+            rules[kind] = {"rule": TRAINING_RULES[effect["type"]], "value": effect["params"][0]}
+    return rules
