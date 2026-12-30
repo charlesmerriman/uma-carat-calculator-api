@@ -827,6 +827,8 @@ def extract_support_effects(conn, region="global"):
     extra numbers (`params`) nobody here has decoded, so the page words a
     unique effect with the game's OWN sentence (text_data 155, by card id),
     which only the global client has in English. Null for a card with none.
+    JP's file has level 1 for every card; support_effects.unlock() knows that
+    isn't Global's.
     """
     if not has_table(conn, "support_card_effect_table"):
         return []

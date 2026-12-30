@@ -215,7 +215,7 @@ def build_card(card):
     others = [] if is_group else [
         row for row in _cards_of(card.character_id, card.name) if row["id"] != card.id
     ]
-    unique = support_effects.unique_effect(card.unique_effect, card.effects)
+    unique = support_effects.unique_effect(card.unique_effect, card.effects, card.rarity)
     return {
         "id": card.id,
         "game_id": card.game_id,
@@ -349,7 +349,7 @@ def build_card_effects():
         if not effects:
             continue
         present.update(effects)
-        unique = support_effects.unique_parts(card.unique_effect)
+        unique = support_effects.unique_parts(card.unique_effect, card.rarity)
         rules = support_effects.training_rules(card.unique_effect)
         if rules:
             unique["training"] = {str(kind): rule for kind, rule in rules.items()}
