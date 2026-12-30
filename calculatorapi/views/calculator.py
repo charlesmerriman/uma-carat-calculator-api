@@ -50,7 +50,7 @@ from calculatorapi.views.user_planned_banner import UserPlannedBannerSerializer
 from calculatorapi.views.income_profile import stats_serializer
 from calculatorapi.views.banner_uma import BannerUmaSerializer
 from calculatorapi.views.banner_support import BannerSupportSerializer
-from calculatorapi.views.banner_step_up import BannerStepUpSerializer
+from calculatorapi.views.banner_step_up import BannerStepUpCatalogueSerializer
 from calculatorapi.views.champions_meeting import ChampionsMeetingSerializer
 from calculatorapi.views.league_of_heroes import LeagueOfHeroesSerializer
 from calculatorapi.views.pvp_guide import annotate_has_guide
@@ -563,7 +563,7 @@ class CalculatorViewSet(ViewSet):
         banner_step_up_data = sorted(
             BannerStepUp.objects.select_related(
                 "banner_timeline", "anniversary_event"
-            ),
+            ).prefetch_related("game_banners"),
             key=lambda b: effective_sort_key(emap.get(b.banner_timeline_id)),
         )
         # Campaigns own no dates — resolved by spanning the BannerTimeline parts
@@ -734,11 +734,11 @@ class CalculatorViewSet(ViewSet):
             # shared plan and a posted one are ids the client looks up, so a
             # hidden banner still has to be findable. Its own key, so a list of
             # choices can't show one by forgetting to filter.
-            "banner_step_up_data": BannerStepUpSerializer(
+            "banner_step_up_data": BannerStepUpCatalogueSerializer(
                 [banner for banner in banner_step_up_data if banner.is_shown], many=True,
                 context={"effective_dates": emap}
             ).data,
-            "banner_step_up_hidden_data": BannerStepUpSerializer(
+            "banner_step_up_hidden_data": BannerStepUpCatalogueSerializer(
                 [banner for banner in banner_step_up_data if not banner.is_shown], many=True,
                 context={"effective_dates": emap}
             ).data,

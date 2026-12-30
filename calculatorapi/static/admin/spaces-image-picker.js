@@ -209,7 +209,9 @@
 
     // A pending file upload would win over this pick on the server, so clear
     // it to keep the form honest about what is actually going to be saved.
-    var fileInput = document.getElementById(block.dataset.fileInput);
+    // Found beside the block, not by an id written on it: Django renumbers the
+    // inputs of a row added on the page, but no attribute of ours.
+    var fileInput = block.parentElement.querySelector('input[type="file"]');
     if (fileInput) fileInput.value = "";
 
     closeModal();
@@ -222,26 +224,21 @@
 
   // ── Wiring ────────────────────────────────────────────────────────────
 
-  function init() {
-    document.querySelectorAll(".spaces-picker").forEach(function (block) {
-      block.querySelector('[data-role="open"]').addEventListener("click", function () {
-        if (!modal) modal = buildModal();
-        activeBlock = block;
-        modal.hidden = false;
-        modal.querySelector('[data-role="search"]').value = "";
-        load(block.dataset.prefix, false);
-        modal.querySelector('[data-role="search"]').focus();
-      });
-
-      block.querySelector('[data-role="clear"]').addEventListener("click", function () {
-        clearChoice(block);
-      });
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
+  // One listener on the page, not one per block: an inline's "Add another" copies
+  // an empty row, and a copy has none of the listeners the original was given.
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest(".spaces-picker [data-role]");
+    if (!button) return;
+    var block = button.closest(".spaces-picker");
+    if (button.dataset.role === "open") {
+      if (!modal) modal = buildModal();
+      activeBlock = block;
+      modal.hidden = false;
+      modal.querySelector('[data-role="search"]').value = "";
+      load(block.dataset.prefix, false);
+      modal.querySelector('[data-role="search"]').focus();
+    } else if (button.dataset.role === "clear") {
+      clearChoice(block);
+    }
+  });
 })();

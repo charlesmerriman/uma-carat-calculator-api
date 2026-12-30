@@ -72,7 +72,9 @@ from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationFo
 from unfold.overrides import FORMFIELD_OVERRIDES_INLINE
 from unfold.widgets import UnfoldAdminExpandableTextareaWidget, UnfoldAdminSelectWidget
 
-from .admin_image_picker import SpacesImagePickerMixin
+from .admin_image_picker import (
+    SpacesImagePickerForm, SpacesImagePickerInlineMixin, SpacesImagePickerMixin, forget_uploads,
+)
 # Importing admin_pvp registers the PvP guide admin; the mixin and fieldset
 # put the "PvP guide" link on the two event pages.
 from .admin_pvp import PVP_GUIDE_FIELDSET, PicturePickersMixin, PvpGuideLinkMixin
@@ -90,6 +92,7 @@ from .admin_patreon_import import (
 from .global_release import card_is_released, uma_is_released
 from .predictions import build_effective_date_maps, resolve_event_dates
 from .site_admin.registry import SITE_TAB_CLASS
+from .models.banner_step_up import KIND_SCOUT
 from .models.story_event import HINT_BOOK_FIELDS
 from .models.uma import CASUAL_IDS, TRAINEE_IDS
 from .models import (
@@ -99,7 +102,7 @@ from .models import (
     Plan, IncomeProfile,
     TeamTrialsRank, ClubRank, ChampionsMeetingRank, LeagueOfHeroesRank,
     ChampionsMeetingRankReward, LeagueOfHeroesRankReward,
-    BannerTimeline, BannerUma, BannerSupport, BannerStepUp, GameGacha, HintBookStock,
+    BannerTimeline, BannerUma, BannerSupport, BannerStepUp, PaidGameBanner, GameGacha, HintBookStock,
     ChampionsMeeting,
     SupportsOnSupportBanner, UmasOnUmaBanner,
     LeagueOfHeroes, Scenario,
@@ -301,6 +304,34 @@ class LegendRaceEntryInline(PicturePickersMixin, TabularInline):
     model = LegendRaceEntry
     fields = ("uma", "order", "carat_amount", "ssr_shard_amount", "sr_shard_amount", "image")
     autocomplete_fields = ("uma",)
+    ordering = ("order", "id")
+    extra = 0
+
+
+class PaidGameBannerForm(SpacesImagePickerForm):
+    """A row the editor left alone is not validated again (admin_pvp.ChildRowForm
+    says how), so saving a batch of ten doesn't look its hundred cards up."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Django compares a field whose default is a callable (`list`) with a hidden
+        # copy the page posts back. Admin mode posts none, so every row it saved
+        # would count as changed. The stored value is all there is to compare with.
+        self.fields["card_game_ids"].show_hidden_initial = False
+        if self.is_bound and self.instance.pk is not None:
+            self.empty_permitted = True
+
+
+class PaidGameBannerInline(SpacesImagePickerInlineMixin, StackedInline):
+    """The banners a paid banner is sold as in the game, each with its picture and
+    cards, edited on the paid banner's page."""
+    model = PaidGameBanner
+    form = PaidGameBannerForm
+    fields = (("order", "game_id", "label"), "image", "card_game_ids")
+    formfield_overrides = {
+        **FORMFIELD_OVERRIDES_INLINE,
+        models.JSONField: {"widget": UnfoldAdminExpandableTextareaWidget},
+    }
     ordering = ("order", "id")
     extra = 0
 
@@ -769,7 +800,8 @@ class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
 
     Unlike its uma/support peers there is no card inline. On a step-up the
     player picks their own 10 cards from the back catalogue, bounded by the
-    campaign's JP cutoff, and on the others the site has nothing to pick.
+    campaign's JP cutoff, and on the others the site has nothing to pick. The
+    inline it does have is what the game sells: one row per game banner.
     """
 
     list_display = ("name", "kind", "is_shown", "anniversary_event", "card_type", "banner_count",
@@ -781,7 +813,8 @@ class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     search_fields = ("name",)
     ordering = ("anniversary_event", "order")
     autocomplete_fields = ("banner_timeline",)
-    readonly_fields = ("image_preview",)
+    inlines = (PaidGameBannerInline,)
+    readonly_fields = ("image_preview", "game_banners_entered")
     fieldsets = (
         (None, {"fields": ("kind", "name", "is_shown", "anniversary_event", "banner_timeline", "order")}),
         ("What it sells", {
@@ -793,15 +826,38 @@ class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
                 "1. The prices and the stamp odds are shared and live in "
                 "Calculation constants, not here."
             ),
-            "fields": ("card_type", "banner_count", "groups"),
+            "fields": ("card_type", "banner_count", "groups", "game_banners_entered"),
         }),
-        ("Artwork", {"fields": ("image", "image_preview")}),
+        ("Artwork", {
+            "description": (
+                "Leave this one empty: the planner draws it in a small square in place of the "
+                "row's icon. The game's own banner pictures go under Banners in the game, below."
+            ),
+            "fields": ("image", "image_preview"),
+        }),
         ("Notes", {"fields": ("admin_comments",)}),
     )
 
     @admin.display(description="Most it sells")
     def max_steps(self, obj):
         return f"{obj.max_steps} {obj.unit}"
+
+    @admin.display(description="Banners in the game")
+    def game_banners_entered(self, obj):
+        """How many of the game's banners the row has, and a warning when that
+        doesn't fit its banner count. Only a warning: the count is what holds a
+        plan, and a picture must never change what a plan may spend."""
+        entered = obj.game_banners.count() if obj.pk else 0
+        # The game sells some scouts twice each (a count of 4 from two banners),
+        # so a scout's count is a multiple of its banners. The others are one banner.
+        fits = entered == 1 if obj.kind != KIND_SCOUT else entered and obj.banner_count % entered == 0
+        if not entered:
+            return "None yet"
+        return str(entered) if fits else f"{entered}. Check this: it doesn't fit a banner count of {obj.banner_count}."
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        forget_uploads(formsets)
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         """Offer only the selected campaign's own parts for banner_timeline.

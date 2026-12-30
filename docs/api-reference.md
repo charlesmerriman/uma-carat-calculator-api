@@ -3502,9 +3502,18 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
   "jp_cutoff_date": "ISO8601 date | null",
   "image": "url | null",
   "admin_comments": "string | null",
-  "order": 0
+  "order": 0,
+  "game_banners": [
+    { "id": 1, "game_id": 50201, "label": "Mile", "image": "url | null", "card_game_ids": [100201, 100301] }
+  ]
 }
 ```
+
+`game_banners` is what the game sells under this one row, in order: eight for a batch of eight
+scouts, one for a step-up or a Stamp Banner, none until an editor enters them. `card_game_ids` are
+the ★3 umas or SSR cards that scout can give, `game_id`s of `/umas` or `/support-cards`; empty on the
+other two kinds. It is only sent here and in `banner_step_up_hidden_data`: a planned row's nested
+`banner_step_up` leaves it out.
 
 `banner_timeline` is nested exactly as it is on `BannerUma` / `BannerSupport`, which is
 what lets the client resolve all three kinds of planner row through one code path.

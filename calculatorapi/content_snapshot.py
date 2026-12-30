@@ -50,6 +50,8 @@ CONTENT_MODELS = (
     "BannerUma",
     "BannerSupport",
     "BannerStepUp",
+    # Each paid banner's own picture, name and cards.
+    "PaidGameBanner",
     "UmasOnUmaBanner",
     "SupportsOnSupportBanner",
     # The game's own banner list, tied to the two above.

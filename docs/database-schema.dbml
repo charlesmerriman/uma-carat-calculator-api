@@ -885,6 +885,22 @@ Table calculatorapi_bannerstepup as BannerStepUp {
   Note: 'Django model: calculatorapi.BannerStepUp. Source: calculatorapi/models/banner_step_up.py. Paid-carats-only banners. max_steps (banner_count * 5, banner_count on a scout, 170 on a Stamp Banner) is computed, not stored. Application validation requires banner_timeline to be a part of anniversary_event when there is one.'
 }
 
+Table calculatorapi_paidgamebanner as PaidGameBanner {
+  id bigint [pk, increment, not null]
+  banner_id bigint [not null, note: 'Django on_delete: CASCADE. The paid banner players plan, which this is one of.']
+  game_id integer [not null, unique, check: `"game_id" >= 0`, note: 'The game\'s own banner id, e.g. 50201. Its picture is named after it.']
+  label varchar(60) [not null, note: 'What tells it from the others in its row: "Mile", "Medium 2", "2024 releases", "Step-Up".']
+  image varchar(100) [null, note: 'Stored file path, not binary data. The game\'s own banner picture, 696 x 256. Without one the site shows a plain tile.']
+  card_game_ids jsonb [not null, note: 'Django default: []. Game ids of the ★3 umas or SSR cards a scout can give, from the game\'s file. Empty on a step-up or a Stamp Banner.']
+  order integer [not null, check: `"order" >= 0`, note: 'Django default: 0. Its place among the others in its row.']
+
+  indexes {
+    banner_id
+  }
+
+  Note: 'Django model: calculatorapi.PaidGameBanner. Source: calculatorapi/models/paid_game_banner.py. A paid banner as the game sells it (8 for a batch of 8 scouts, 1 for a step-up or a Stamp Banner). Drawn on the Timeline and the Selectors page, never read by the planner. Application validation requires every card_game_ids entry to be a card of the banner\'s pool.'
+}
+
 Table calculatorapi_gamegacha as GameGacha {
   id integer [pk, not null, check: `"id" >= 0`, note: 'The game\'s own banner id. Application validator: MinValueValidator(1).']
   card_type varchar(8) [not null, note: 'Django choices: uma (Uma); support (Support card).']
@@ -2734,6 +2750,7 @@ Ref: BannerUma.banner_timeline_id > BannerTimeline.id
 Ref: BannerSupport.banner_timeline_id > BannerTimeline.id
 Ref: BannerStepUp.banner_timeline_id > BannerTimeline.id
 Ref: BannerStepUp.anniversary_event_id > AnniversaryEvent.id
+Ref: PaidGameBanner.banner_id > BannerStepUp.id
 Ref: GameGacha.banner_uma_id > BannerUma.id
 Ref: GameGacha.banner_support_id > BannerSupport.id
 Ref: UmasOnUmaBanner.banner_uma_id > BannerUma.id
@@ -2887,6 +2904,7 @@ TableGroup Banners_and_Cards {
   BannerUma
   BannerSupport
   BannerStepUp
+  PaidGameBanner
   GameGacha
   HintBookStock
   Uma

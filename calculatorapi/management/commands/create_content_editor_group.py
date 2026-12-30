@@ -25,7 +25,7 @@ from django.core.management.base import BaseCommand
 from calculatorapi.models import (
     RaceCourse,
     Uma, SupportCard, Skill, CharacterNicknames,
-    BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
+    BannerTimeline, BannerUma, BannerSupport, BannerStepUp, PaidGameBanner,
     UmasOnUmaBanner, SupportsOnSupportBanner, GameGacha, HintBookStock,
     StoryEvent, StoryEventCard, EventKind, LegendRaceEntry,
     ChampionsMeeting,
@@ -51,7 +51,7 @@ CONTENT_MODELS = [
     Uma, SupportCard, Skill,
     # The names search finds a character by (models/character_nicknames.py).
     CharacterNicknames,
-    BannerTimeline, BannerUma, BannerSupport, BannerStepUp,
+    BannerTimeline, BannerUma, BannerSupport, BannerStepUp, PaidGameBanner,
     UmasOnUmaBanner, SupportsOnSupportBanner,
     # The game's own banner list (which site banner each one is).
     GameGacha,

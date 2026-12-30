@@ -230,6 +230,16 @@ erDiagram
         int order
     }
 
+    PaidGameBanner {
+        int id PK
+        int banner_id FK
+        int game_id UK "the game's own banner id"
+        string label
+        string image "nullable"
+        json card_game_ids "what a scout can give"
+        int order
+    }
+
     StoryEvent {
         int id PK
         string kind "story | main_story | anniversary | special, or an EventKind slug"
@@ -374,6 +384,7 @@ erDiagram
     UserPlannedBanner }o--o| BannerStepUp : "banner_step_up"
     BannerStepUp }o--|| BannerTimeline : "banner_timeline"
     BannerStepUp }o--o| AnniversaryEvent : "anniversary_event"
+    PaidGameBanner }o--|| BannerStepUp : "banner"
 
     StoryEvent }o--o| BannerTimeline : "banner_timeline"
     StoryEventCard }o--|| StoryEvent : "story_event"
@@ -1004,6 +1015,25 @@ The cutoff is **folded onto the serialized step-up** as `jp_cutoff_date`, the sa
 `AnniversaryEventProductSerializer` folds it onto a selector product. The client reads it
 from there rather than joining the campaign: one place resolves the cutoff, and it is the
 server.
+
+### `PaidGameBanner` — a paid banner as the game sells it
+
+One row per banner in the game: its picture, what tells it from its batch ("Mile", "Medium 2")
+and, on a scout, the ★3 umas or SSR cards it can give. A batch of eight scouts is one
+`BannerStepUp` to plan and eight of these to look at; a step-up and a Stamp Banner have one each.
+The Timeline and the Selectors page draw them. **The planner never reads them**: `banner_count`
+alone says how much a plan may hold, so the two are never made to agree. The admin shows how many
+are entered and warns when the count isn't a whole multiple of it (the game sells some scouts twice
+each: a count of 4 from two banners).
+
+`card_game_ids` is a list of the game's ids, not two link tables. The game's file owns it, nobody
+edits it by hand, and the browser already has every card by game id. The price is that the database
+can't check the ids, so `clean()` refuses one the site has no card for. The browser skips an id it
+doesn't know.
+
+The picture is `paid_banners/<game id>.webp`. It never goes in `BannerStepUp.image`: the planner
+draws that one in a small square in place of the row's staircase, ticket or stamp.
+`scripts/upload_paid_banners.py` puts the pictures in the Space, run by hand.
 
 ### `UserStepUpSelection` — the ten cards a user would pick
 
