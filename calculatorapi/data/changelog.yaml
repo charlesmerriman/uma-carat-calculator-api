@@ -33,7 +33,7 @@
 # page sorts by date.
 
 - key: simulate-your-plan
-  date: 2026-12-29
+  date: 2026-12-30
   title: "Simulate your whole plan"
   version: "v3.4"
   changes:
