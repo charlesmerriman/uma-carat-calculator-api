@@ -43,10 +43,11 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 from django.core.cache import caches
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from calculatorapi.models import (
+    BannerStepUp,
     BannerTimeline,
     CalculationConstants,
     ChampionsMeeting,
@@ -60,7 +61,7 @@ from calculatorapi.models import (
     UserPlannedBanner,
 )
 from calculatorapi import youtube_feed
-from calculatorapi.predictions import build_effective_date_maps
+from calculatorapi.predictions import build_effective_date_maps, paid_banner_dates
 # The link preview's module: featured_names is THE rule for who a banner
 # features (umas first, SSRs and pictured SRs, placeholders out) and app_path
 # the Timeline's deep link, so the bell and the preview can't disagree.
@@ -163,6 +164,20 @@ def banner_block(banner, entry):
     }
 
 
+def paid_banner_block(banner, entry):
+    """banner_block for a paid banner with an end of its own. It goes by its own
+    name, never by the window's umas and cards, whose banner has other dates."""
+    window = banner.banner_timeline
+    return {
+        "id": window.pk,
+        "title": banner.name,
+        "names": [],
+        "image": window.image.url if window.image else None,
+        "starts_at": entry["start_date"],
+        "ends_at": entry["end_date"],
+    }
+
+
 def _banners(emap, since, until):
     confirmed = {
         row.pk: row.global_confirmed_at
@@ -253,33 +268,67 @@ def ending_soon(user, now=None):
     within 24 hours: the one personal kind of news, so never cached. Read
     only: plans.get_active_plan would CREATE a plan for someone with none.
     A row excluded from the projection counts as not planned (the planner's
-    own rule for background pulls)."""
+    own rule for background pulls).
+
+    A paid banner that ends on its own day is news then and by its own name,
+    and never when its window ends; any other paid banner is its window."""
     now = now or timezone.now()
     plan = Plan.objects.filter(user=user, is_active=True).first()
     if plan is None:
         return []
-    ids = set()
-    for row in UserPlannedBanner.objects.filter(plan=plan, excluded_from_projection=False).values_list(
-        "banner_uma__banner_timeline", "banner_support__banner_timeline", "banner_step_up__banner_timeline"
+    ids, paid_ids = set(), set()
+    for *windows, paid_id in UserPlannedBanner.objects.filter(plan=plan, excluded_from_projection=False).values_list(
+        "banner_uma__banner_timeline", "banner_support__banner_timeline", "banner_step_up"
     ):
-        ids.update(banner_id for banner_id in row if banner_id is not None)
-    soon = BannerTimeline.objects.filter(
-        pk__in=ids, global_end_date__gt=now, global_end_date__lte=now + ENDING_NOTICE
-    ).values_list("pk", flat=True)
-    if not soon:
+        ids.update(banner_id for banner_id in windows if banner_id is not None)
+        if paid_id is not None:
+            paid_ids.add(paid_id)
+    # Only an announced end is news, so the two confirmed columns are enough to
+    # tell whether anything can be: the date maps are built only when one is.
+    paid = list(
+        BannerStepUp.objects.filter(
+            _soon("global_end_date", now) | _soon("banner_timeline__global_end_date", now), pk__in=paid_ids
+        ).select_related("banner_timeline")
+    ) if paid_ids else []
+    windows = set(BannerTimeline.objects.filter(
+        _soon("global_end_date", now), pk__in=ids).values_list("pk", flat=True))
+    if not windows and not paid:
         return []
     emap = build_effective_date_maps()[BannerTimeline]
+    own = []
+    for banner in paid:
+        entry = paid_banner_dates(banner, emap)
+        if entry is not None and entry.get("own_end"):
+            own.append((banner, entry))
+        else:
+            windows.add(banner.banner_timeline_id)
     news = []
-    for banner in _banner_rows(list(soon)):
+    for banner in _banner_rows(windows):
         entry = emap.get(banner.pk)
         if entry is None or entry["is_predicted"] or entry["end_date"] is None:
             continue
-        news.append({
-            "key": f"banner-{banner.pk}-ending",
-            "kind": BANNER_ENDING,
-            "created_at": entry["end_date"] - ENDING_NOTICE,
-            # The Calculator, where the plan's rows are.
-            "link": "/app",
-            "banner": banner_block(banner, entry),
-        })
+        news.append(_ending(f"banner-{banner.pk}-ending", entry, banner_block(banner, entry)))
+    for banner, entry in own:
+        # An end worked out from JP is no announcement, and the window ending
+        # is what may have let this one through the filter above.
+        if entry["is_predicted"] or not now < entry["end_date"] <= now + ENDING_NOTICE:
+            continue
+        news.append(_ending(f"paid-banner-{banner.pk}-ending", entry, paid_banner_block(banner, entry)))
     return news
+
+
+def _soon(column, now):
+    """The filter for a stored end within ENDING_NOTICE of `now`."""
+    return Q(**{f"{column}__gt": now, f"{column}__lte": now + ENDING_NOTICE})
+
+
+def _ending(key, entry, block):
+    """One "ends within a day" row."""
+    return {
+        "key": key,
+        "kind": BANNER_ENDING,
+        "created_at": entry["end_date"] - ENDING_NOTICE,
+        # The Calculator, where the plan's rows are.
+        "link": "/app",
+        "banner": block,
+    }

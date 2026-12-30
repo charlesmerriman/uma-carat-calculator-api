@@ -416,12 +416,61 @@ def effective_sort_key(entry):
     return (start is None, start if start is not None else _NO_DATE_SENTINEL)
 
 
+def paid_banner_dates(step_up, emap):
+    """A paid banner's effective dates: its window's entry in `emap`, with the
+    end replaced when the banner has one of its own. None when the window has no
+    entry. THE one place `BannerStepUp.jp_end_date` and `global_end_date` are
+    applied, so every reader of a paid banner's dates asks here.
+
+      neither filled in   the window's own entry, untouched
+      JP end              the window's end, moved by the days between the two JP ends
+      Global end          that date, whatever else is filled in
+
+    A window that ended 2025-11-19 in JP beside a banner that ended 2025-12-26 is
+    37 days, so a window predicted to end 2028-11-09 gives the banner 2028-12-16.
+    The difference is added to the FINISHED end, after the offsets, so a delay on
+    the window moves both alike.
+
+    `own_end` is on the entry, and True, only when the end isn't the window's.
+    An end worked out from JP is an estimate even beside a confirmed window, so
+    it makes the entry predicted. The start is always the window's.
+
+    Reads `step_up.banner_timeline`, only on a banner with a JP end of its own: a
+    caller with many of them needs select_related("banner_timeline"). Never
+    changes `emap`, which signed-in requests share (views/calculator.user_context).
+    """
+    entry = emap.get(step_up.banner_timeline_id)
+    if entry is None:
+        return None
+    if step_up.global_end_date is not None:
+        end, is_predicted = step_up.global_end_date, entry["is_predicted"]
+    elif step_up.jp_end_date is not None:
+        window_jp_end = step_up.banner_timeline.jp_end_date
+        # A window that lost its JP end, or has no end at all, gives nothing to measure from.
+        if window_jp_end is None or entry["end_date"] is None:
+            return entry
+        # Whole days, so the end keeps the window's time of day (21:59:59) however
+        # an editor typed the hour. A JP date is stored as the JP day in UTC.
+        days = _utc_day(step_up.jp_end_date) - _utc_day(window_jp_end)
+        end, is_predicted = entry["end_date"] + days, True
+    else:
+        return entry
+    if end == entry["end_date"]:
+        return entry
+    return {**entry, "end_date": end, "is_predicted": is_predicted, "own_end": True}
+
+
+def _utc_day(instant):
+    return instant.astimezone(timezone.utc).date()
+
+
 def planned_effective_start(planned_banner, emap):
     """Resolve the effective-date entry for a UserPlannedBanner via whichever of
     its three banner FKs is set.
 
     All three kinds carry the same banner_timeline FK, which is what lets one
-    lookup serve them all. Miss a branch here and rows of that kind resolve to
+    lookup serve them all; a paid banner may end on a day of its own
+    (paid_banner_dates). Miss a branch here and rows of that kind resolve to
     None and sort to the front of the user's sheet — silently, since None is a
     legal "no dates yet" answer for a genuinely undated row.
     """
@@ -431,7 +480,7 @@ def planned_effective_start(planned_banner, emap):
     elif planned_banner.banner_support_id is not None:
         timeline_id = planned_banner.banner_support.banner_timeline_id
     elif planned_banner.banner_step_up_id is not None:
-        timeline_id = planned_banner.banner_step_up.banner_timeline_id
+        return paid_banner_dates(planned_banner.banner_step_up, emap)
     return emap.get(timeline_id)
 
 

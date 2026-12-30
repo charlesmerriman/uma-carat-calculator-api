@@ -73,8 +73,17 @@ class BannerStepUp(models.Model):
     reason this feature is tractable: income in the projection is a pure
     function of a banner's end date, so every date, ordering and income path
     resolves a step-up through exactly the same code as its siblings. Only the
-    SPEND half of the engine branches. Do NOT give this model a different date
-    source.
+    SPEND half of the engine branches.
+
+    WHEN IT ENDS ON A DAY OF ITS OWN
+    --------------------------------
+    The game keeps some paid banners open after the ordinary banner they opened
+    with. `jp_end_date` and `global_end_date` hold that end, and both empty
+    means the window's. The start, the delays and the prediction are the
+    window's either way: income still needs one date per row, worked out one
+    way. So `predictions.paid_banner_dates` is the ONE place that applies these
+    two columns. Ask it for a paid banner's dates, and never look its window up
+    in the date map yourself.
 
     WHY banner_timeline IS EXPLICIT AND NOT DERIVED FROM THE CAMPAIGN
     ----------------------------------------------------------------
@@ -119,6 +128,27 @@ class BannerStepUp(models.Model):
         help_text=(
             "The banner window it runs alongside. For a campaign's, one of its parts, "
             "normally Part 2. Supplies the dates the projection uses."
+        ),
+    )
+    # Its own end, for a banner that outlasts its window (the docstring has the
+    # rule). Nullable with no default, so a version from before them can still
+    # insert a row.
+    jp_end_date = models.DateTimeField(
+        "JP end date",
+        null=True,
+        blank=True,
+        help_text=(
+            "Leave empty when it ends with its banner. Otherwise the day it ended in the JP game: "
+            "the site ends it as many days after (or before) its banner on Global as it did in JP."
+        ),
+    )
+    global_end_date = models.DateTimeField(
+        "Global end date",
+        null=True,
+        blank=True,
+        help_text=(
+            "Leave empty until the game announces a Global end that isn't its banner's. "
+            "The site then uses this date."
         ),
     )
     anniversary_event = models.ForeignKey(
@@ -216,6 +246,7 @@ class BannerStepUp(models.Model):
         # Its stamps are one count that ends the banner, so two of them are two rows.
         if self.kind == KIND_STAMP and self.banner_count != 1:
             raise ValidationError({"banner_count": "A Stamp Banner is one row per banner, so this is 1."})
+        self._clean_own_end()
         if self.anniversary_event_id is None or self.banner_timeline_id is None:
             return
         is_part = self.anniversary_event.banner_links.filter(
@@ -228,6 +259,29 @@ class BannerStepUp(models.Model):
                     "to the campaign first if it belongs there."
                 )
             })
+
+    def _clean_own_end(self):
+        """An end of its own needs a start on the same server to run from, and a
+        JP one needs the window's JP end, which it is measured against
+        (predictions.paid_banner_dates)."""
+        if self.banner_timeline_id is None:
+            return
+        window = self.banner_timeline
+        errors = {}
+        if self.jp_end_date is not None:
+            if window.jp_start_date is None or window.jp_end_date is None:
+                errors["jp_end_date"] = (
+                    "Its banner window has no JP dates to measure this from. Fill those in first.")
+            elif self.jp_end_date <= window.jp_start_date:
+                errors["jp_end_date"] = "It can't end before its banner window opens."
+        if self.global_end_date is not None:
+            if window.global_start_date is None:
+                errors["global_end_date"] = (
+                    "Its banner window has no confirmed Global start yet. Fill that in first.")
+            elif self.global_end_date <= window.global_start_date:
+                errors["global_end_date"] = "It can't end before its banner window opens."
+        if errors:
+            raise ValidationError(errors)
 
     @property
     def max_steps(self):

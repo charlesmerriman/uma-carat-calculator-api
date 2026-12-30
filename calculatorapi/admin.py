@@ -816,7 +816,8 @@ class BannerStepUpAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     inlines = (PaidGameBannerInline,)
     readonly_fields = ("image_preview", "game_banners_entered")
     fieldsets = (
-        (None, {"fields": ("kind", "name", "is_shown", "anniversary_event", "banner_timeline", "order")}),
+        (None, {"fields": ("kind", "name", "is_shown", "anniversary_event", "banner_timeline",
+                           "jp_end_date", "global_end_date", "order")}),
         ("What it sells", {
             "description": (
                 "Card type picks which pool this draws from. Banner count is how "

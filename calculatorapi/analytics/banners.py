@@ -26,6 +26,7 @@ from django.utils import timezone
 
 from ..models import BannerStepUp, BannerSupport, BannerUma, UserOshi, UserPlannedBanner, UserStepUpSelection
 from ..models.banner_step_up import KIND_STAMP
+from ..predictions import paid_banner_dates
 from .common import SANE_MAX_PULLS, SANE_MAX_STEPS
 
 # How many calendar months the demand calendar lists one by one, this one
@@ -126,25 +127,25 @@ def fold(*tallies):
     return people
 
 
-def banner_timelines():
-    """{key: banner_timeline_id} for every banner of the three kinds. Three
-    small queries (a few hundred banners), so a pass over the rows never joins
-    the banner tables."""
-    timelines = {}
-    for kind, model in (("uma", BannerUma), ("support", BannerSupport), ("step_up", BannerStepUp)):
+def banner_dates(timeline_dates):
+    """{key: effective-date entry} for every banner of the three kinds: its
+    window's, but for a paid banner that ends on its own day. Three small
+    queries (a few hundred banners), so a pass over the rows never joins the
+    banner tables."""
+    dates = {}
+    for kind, model in (("uma", BannerUma), ("support", BannerSupport)):
         for banner_id, timeline_id in model.objects.values_list("id", "banner_timeline_id"):
-            timelines[(kind, banner_id)] = timeline_id
-    return timelines
+            dates[(kind, banner_id)] = timeline_dates.get(timeline_id)
+    for step_up in BannerStepUp.objects.select_related("banner_timeline"):
+        dates[("step_up", step_up.id)] = paid_banner_dates(step_up, timeline_dates)
+    return dates
 
 
-def live_banner_keys(timeline_dates, timelines=None):
-    """The keys of every banner still to come or running (not "ended")."""
+def live_banner_keys(dates):
+    """The keys of every banner still to come or running (not "ended").
+    `dates` is banner_dates' answer."""
     now = timezone.now()
-    timelines = banner_timelines() if timelines is None else timelines
-    return {
-        key for key, timeline_id in timelines.items()
-        if banner_status(timeline_dates.get(timeline_id), now) != "ended"
-    }
+    return {key for key, entry in dates.items() if banner_status(entry, now) != "ended"}
 
 
 def banner_status(entry, now):
@@ -163,15 +164,14 @@ def banner_status(entry, now):
     return "running"
 
 
-def _dated(timeline_id, timeline_dates, now):
-    """The date columns every banner row carries, from the effective-date map.
+def _dated(entry, now):
+    """The date columns every banner row carries, from its effective-date entry.
 
     The map resolves PREDICTED dates too, so a banner that is not yet
     announced still shows when it is expected (`predicted` says which). These
     rows used to carry only the confirmed global dates, which left every
     predicted banner blank.
     """
-    entry = timeline_dates.get(timeline_id)
     return {
         "start_date": entry["start_date"] if entry else None,
         "end_date": entry["end_date"] if entry else None,
@@ -248,7 +248,7 @@ def banner_popularity(fk_name, timeline_dates, tally=None):
             "id": banner_id,
             "name": banner["name"],
             "timeline": banner["banner_timeline__name"],
-            **_dated(banner["banner_timeline_id"], timeline_dates, now),
+            **_dated(timeline_dates.get(banner["banner_timeline_id"]), now),
             "planners": people,
             # A banner planned only by an outlier has no sane row: zero, not
             # an error.
@@ -343,7 +343,7 @@ def step_up_popularity(timeline_dates):
     medians = _medians("banner_step_up", sane)
     step_ups = (BannerStepUp.objects
                 .filter(id__in=planned.keys() | picked.keys())
-                .select_related("anniversary_event"))
+                .select_related("anniversary_event", "banner_timeline"))
     now = timezone.now()
     rows = []
     for step_up in step_ups:
@@ -356,7 +356,7 @@ def step_up_popularity(timeline_dates):
             # A scout or a Stamp Banner can be sold with no campaign.
             "campaign": step_up.anniversary_event.name if step_up.anniversary_event else "",
             "card_type": step_up.get_card_type_display(),
-            **_dated(step_up.banner_timeline_id, timeline_dates, now),
+            **_dated(paid_banner_dates(step_up, timeline_dates), now),
             "planners": plan.get("planners", 0),
             "picked": picked.get(step_up.id, 0),
             "total_steps": plan.get("total_steps") or 0,
@@ -424,7 +424,8 @@ class DemandTally:  # pylint: disable=too-few-public-methods
     there, the people (each once per month), the sane pulls, the rows over
     SANE_MAX_PULLS, and the people planning a step-up there."""
 
-    def __init__(self, timeline_dates, timelines=None, months=DEMAND_MONTHS):
+    def __init__(self, timeline_dates, dates=None, months=DEMAND_MONTHS):
+        # `dates`: banner_dates' answer, for a caller that already has it.
         # `months`: how many calendar months to list one by one before
         # "Later". The admin report keeps DEMAND_MONTHS; Rankings asks for
         # more and groups the far ones into quarters itself (views/rankings.py).
@@ -432,8 +433,7 @@ class DemandTally:  # pylint: disable=too-few-public-methods
         self.months = [_month_start(self.now)]
         while len(self.months) < months:
             self.months.append(_next_month(self.months[-1]))
-        self.timeline_dates = timeline_dates
-        self.timelines = banner_timelines() if timelines is None else timelines
+        self.dates = banner_dates(timeline_dates) if dates is None else dates
         self.month_of = {}
         self.buckets = defaultdict(lambda: {"banners": set(), "planners": 0, "total_pulls": 0,
                                             "excluded": 0, "step_up_planners": 0})
@@ -442,7 +442,7 @@ class DemandTally:  # pylint: disable=too-few-public-methods
         """The bucket a banner's rows land in, or _ENDED. Worked out once per
         banner, not once per row."""
         if key not in self.month_of:
-            entry = self.timeline_dates.get(self.timelines.get(key))
+            entry = self.dates.get(key)
             if banner_status(entry, self.now) == "ended":
                 self.month_of[key] = _ENDED
             else:
