@@ -149,7 +149,9 @@ which belongs in the same commit.
 The global extract also writes `team_trials.json`, Team Trials' rule tables, and
 `affinity.json`, the game's affinity tables. Nothing imports them: the API serves each file as
 it is (`GET /team-trials/rules`, `GET /team-trials/affinity`), so a change to either is live on
-the next deploy (`docs/data-model.md`, "Team Trials rules"). Both extracts write
+the next deploy (`docs/data-model.md`, "Team Trials rules"). It writes `trainings.json` too, what
+each training gives at levels 1 and 5; the levels between are checked in by hand, and a new scenario or a moved
+number fails `test_trainings` until they are (`docs/data-model.md`, "What a training gives"). Both extracts write
 `gacha_pools.json` the same way, which `GET /gacha-pools/<kind>/<banner id>` reads.
 
 **The daily masterdata check does this by itself** (`.github/workflows/masterdata-check.yml`,

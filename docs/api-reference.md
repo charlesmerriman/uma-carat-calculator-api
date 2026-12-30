@@ -1349,8 +1349,21 @@ a most and Compare writes "up to",
 ```json
 {"types": [{"type": 19, "name": "Specialty Priority", "format": "number"}],
  "cards": {"42": {"caps": [30, 35, 40, 45, 50], "effects": {"19": [20, 25, 30, 35, 35]},
-                  "unique": {"level": 30, "values": {"19": 40}, "varies": [], "conditional": false}}}}
+                  "unique": {"level": 30, "values": {"19": 40}, "varies": [], "conditional": false}}},
+ "trainings": [{"id": 5, "name": "Grandmasters", "start": "2026-12-01T22:00:00+00:00",
+                "trainings": {"speed": {"speed": [10, 11, 12, 13, 14], "power": [3, 3, 3, 4, 5],
+                                        "sp": [5, 5, 5, 5, 5]}}}]}
 ```
+
+- `trainings` (2026-12-30, notes/card-compare-plan-2.md) is what a successful training gives in each Global
+  scenario before any card or mood, for Compare's Training table: per training, each gain (a stat or `sp`, skill
+  points) at facility levels 1 to 5. In release order; `start` is null for the scenario there from launch.
+  `[]` when the files are missing. Where the numbers come from: `docs/data-model.md`, "What a training gives".
+- `unique.training` is there only on a unique whose amount the training itself settles: effect type to
+  `{"rule", "value"}` (`support_effects.training_rules`). `level`: `value` per facility level (30107, whose
+  `values` say 25, gives 5 at level 1). `card`: `value` per support card on the training. `friendship`: only on
+  Friendship Training. `off_type`: only on a training that isn't the card's type. `values` and `varies` are the
+  same with it, so the sort and Compare's effects table read as before.
 
 ### `GET /encyclopedia/index`
 

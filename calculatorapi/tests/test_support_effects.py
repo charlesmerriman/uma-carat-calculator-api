@@ -445,6 +445,28 @@ class EffectSortTests(SimpleTestCase):
                          {"level": 30, "values": {8: 25, 15: 5}, "varies": [8], "conditional": False})
 
 
+class TrainingRuleTests(SimpleTestCase):
+    """What Compare's Training table works out for itself (notes/card-compare-plan-2.md)."""
+
+    def test_each_rule_with_its_effect_and_amount(self):
+        for effect, wanted in (
+            ({"type": 102, "value": 80, "params": [20, 0, 0, 0]}, {8: {"rule": "off_type", "value": 20}}),  # 30083
+            ({"type": 110, "value": 8, "params": [5, 0, 0, 0]}, {8: {"rule": "card", "value": 5}}),  # 30102
+            ({"type": 111, "value": 8, "params": [5, 0, 0, 0]}, {8: {"rule": "level", "value": 5}}),  # 30107
+            ({"type": 113, "value": 2, "params": [60, 0, 0, 0]}, {2: {"rule": "friendship", "value": 60}}),  # 30127
+            # Fans and a steady bonus: nothing the training decides.
+            ({"type": 104, "value": 10000, "params": [20, 0, 0, 0]}, {}),
+            ({"type": 8, "value": 5}, {}),
+        ):
+            with self.subTest(kind=effect["type"]):
+                self.assertEqual(support_effects.training_rules({"level": 30, "effects": [effect]}), wanted)
+        self.assertEqual(support_effects.training_rules(None), {})
+
+    def test_an_effect_two_slots_give_has_no_rule(self):
+        both = {"level": 30, "effects": [{"type": 8, "value": 5}, {"type": 111, "value": 8, "params": [5, 0, 0, 0]}]}
+        self.assertEqual(support_effects.training_rules(both), {})
+
+
 class CardEffectsRouteTests(CalculatorTestCase):
     def test_every_card_keyed_by_pk_with_the_types_any_card_has(self):
         card = SupportCard.objects.create(
@@ -460,6 +482,17 @@ class CardEffectsRouteTests(CalculatorTestCase):
         self.assertEqual(row["unique"], {"level": 30, "values": {"6": 1, "12": 20}, "varies": [],
                                          "conditional": False})
         self.assertEqual([entry["type"] for entry in body["types"]], [1, 2, 5, 8, 14, 17, 18, 19])
+
+    def test_a_unique_the_training_settles_carries_its_rule(self):
+        """30107: Training Effectiveness 5 per facility level. Its most stays in `values`, for the sort."""
+        card = SupportCard.objects.create(
+            name="Maruzensky", game_id=30107, rarity=3, card_type="speed", image="support_cards/30107.png",
+            effects=BRIGHTEST_STAR,
+            unique_effect={"level": 30, "effects": [{"type": 111, "value": 8, "params": [5, 0, 0, 0]}]},
+        )
+        unique = self.client.get("/encyclopedia/card-effects").json()["cards"][str(card.id)]["unique"]
+        self.assertEqual(unique, {"level": 30, "values": {"8": 25}, "varies": [8], "conditional": False,
+                                  "training": {"8": {"rule": "level", "value": 5}}})
 
     def test_a_guest_reads_it_like_the_pages(self):
         # Open to everyone since 2026-11-18; self.client is signed out.

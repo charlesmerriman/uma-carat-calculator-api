@@ -3023,7 +3023,8 @@ id), `team_stadium_score_bonus` (named by 148), `support_card_team_score_bonus`,
 and `GET /team-trials/rules` serves it whole.
 
 **It and `affinity.json` are the two snapshot files the API serves whole, with no import
-and no model** (`gacha_pools.json` has none either, but goes out one banner at a time). Every
+and no model** (`gacha_pools.json` and `trainings.json` have none either, but the first goes out one banner at
+a time and the second is joined with a file of ours). Every
 other game table goes `master.mdb` → snapshot JSON → `import_game_data` → a model. These are
 only ever read whole, by one page, and never joined to anything, so a model each would be
 five models, five admin decisions and a migration for no query anyone runs. The cost is a
@@ -3042,6 +3043,24 @@ is confirmed about that sum is in `notes/affinity-notes.md`.
 so `TEAM_RANK_NAMES` in the extractor is a hand list of 75, read off the icons. A step the
 game adds later comes out with `name: null`; add its name to the list once its icon has been
 seen. A test holds the list to the committed file.
+
+### What a training gives: two files and no model (2026-12-30)
+
+Compare's Training table needs what each training gives at facility levels 1 to 5, before any card
+(`notes/card-compare-plan-2.md`). `calculatorapi/trainings.py` joins two files once per process, and
+`GET /encyclopedia/card-effects` sends the result as `trainings`:
+
+- **`trainings.json` in the global snapshot: levels 1 and 5**, from `single_mode_training_effect`
+  (`extract_trainings`; `result_state` 2, `sub_id` 1), with each scenario's start and full name. The game has a
+  row for level 1 and one for the summer camp, and a camp trains at level 5. The daily check refreshes it.
+- **`calculatorapi/data/training_levels.json`: all five levels, checked in by hand**, with the short name the
+  page shows. Only 2 to 4 are read from it. Its 1 and 5 are held to the snapshot by a test, so a game update
+  that moves a number fails there.
+
+**Levels 2 to 4 can't be worked out from the ends.** URA's Guts goes 8, 9, 10, 12, 13 where every other
+training's own stat climbs by one, and Guts training's second stats don't climb alike. So a scenario with no
+levels checked in isn't served, and the same test names it. **When a scenario comes to Global**, add its five
+levels and a short name (words from its own title) to `training_levels.json`. Nothing on the web changes.
 
 ### The JP snapshot and the UmaTL slice (2026-10-23)
 
