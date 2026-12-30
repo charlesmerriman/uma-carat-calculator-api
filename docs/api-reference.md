@@ -1330,7 +1330,9 @@ sent so it can find them there and in the Collection. Never `admin_comments`.
   Effectiveness 1% per 10,000 fans, up to 20%") and `scope` ("card", or "deck" for an effect on
   other cards), or `null` when a part can't be read yet; `multiplies` names the effects, of
   Friendship Bonus and Specialty Priority, that it multiplies with the card's own instead of adding
-  to; support_effects.py, notes/unique-effects-plan.md), `skills` (hints, then events),
+  to; `level` is an assumption when `level_latest` is there too, the latest it may turn out to be:
+  no level is on file for a card Global doesn't have yet, so the page shows none
+  (`support_effects.unlock`); support_effects.py, notes/unique-effects-plan.md), `skills` (hints, then events),
   `outfits` (a group card's are its members'), `cards` (the character's other cards; `[]`
   on a group card).
 
@@ -1344,7 +1346,9 @@ its value at each of those caps, `null` before it unlocks; `support_effects.at_c
 (`level`, `values`: type to the most the unique gives the card itself, deck effects left out,
 `varies`: the types in `values` that depend on a condition or a scale, at least in part, so that value is
 a most and Compare writes "up to",
-`conditional`: true when a part no reader can read was left out; null for no unique). A card with no effects is left out.
+`conditional`: true when a part no reader can read was left out,
+`level_latest`: only when `level` is assumed, so at a cap below it the unique counts as an estimate and Compare
+writes "est."; null for no unique). A card with no effects is left out.
 
 ```json
 {"types": [{"type": 19, "name": "Specialty Priority", "format": "number"}],

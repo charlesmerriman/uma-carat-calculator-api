@@ -533,12 +533,49 @@ def multiplied(text, effects, amounts=None):
     return [TYPES[kind]["name"] for kind in MULTIPLIED_TYPES if kind in own and TYPES[kind]["name"] in text]
 
 
-def unique_effect(unique, effects=None):
+# ── The level a unique effect unlocks at ──
+#
+# Only a card in the Global file has one we know. Every card in the JP file has
+# level 1 there, the 196 both files hold included, and Global has those at 25 to
+# 40 (each other column agrees; read 2026-12-30). JP may have dropped the
+# requirement, but this site is for Global, so a JP-only card's level is
+# unknown until the card reaches the Global file and the import brings it.
+#
+# Every unique in Global's file is unlocked at one of these two, by rarity
+# (2 SR, 3 SSR): the level assumed for an unknown one, which 156 of Global's
+# 196 have, and the latest it may turn out to be.
+UNLOCK_LEVELS = {2: (25, 35), 3: (30, 40)}
+
+
+def unlock(unique, rarity):
+    """
+    {"level": 30} for a level the game files state, {"level": 30,
+    "level_latest": 40} for one they don't: `level` is then assumed, and the
+    real one may be as late as `level_latest`. Whoever shows a level leaves
+    it out when `level_latest` is there; whoever counts the effect marks what
+    it adds before that level as an estimate.
+
+    `level` is a number either way, never null: a tab opened before this
+    writes whatever it gets ("From level null") and compares it with a cap.
+
+    Known is told by the game's own sentence, which only Global's file has, and
+    not by the level alone: if Global ever moves its cards to level 1 too, that
+    is a real 1. A JP level above 1 would be a real one as well.
+    """
+    if (unique.get("text") or "").strip() or unique["level"] > 1:
+        return {"level": unique["level"]}
+    # An unknown rarity is read as SSR's; only SR and SSR cards have a unique.
+    assumed, latest = UNLOCK_LEVELS.get(rarity, UNLOCK_LEVELS[3])
+    return {"level": assumed, "level_latest": latest}
+
+
+def unique_effect(unique, effects=None, rarity=None):
     """
     The unique effect for the page: {"level", "text", "translated",
     "from_amounts", "amounts", "multiplies"}, or None when the card has none
     or there are no confirmed words for it. `effects` is the card's own stored
-    table, for `multiplies`.
+    table, for `multiplies`; `rarity` is for a level that isn't known yet, which
+    adds "level_latest" (`unlock`).
 
     The text is the game's own sentence where the global client has one, else
     UmaTL's (`translated_text`, the import's; `translated` is then True and
@@ -564,7 +601,7 @@ def unique_effect(unique, effects=None):
     sent = None
     if amounts is not None:
         sent = [{key: value for key, value in found.items() if key != "sorts"} for found in amounts]
-    return {"level": unique["level"], "text": text, "translated": translated, "from_amounts": from_amounts,
+    return {**unlock(unique, rarity), "text": text, "translated": translated, "from_amounts": from_amounts,
             "amounts": sent, "multiplies": multiplied(text, effects, amounts)}
 
 
@@ -591,10 +628,11 @@ def at_caps(effects, rarity):
     return found
 
 
-def unique_parts(unique):
+def unique_parts(unique, rarity=None):
     """
     The unique effect's parts for a sort: {"level", "values": {type: value},
-    "varies": [type], "conditional"}. Each part this card gives itself counts at its most (as
+    "varies": [type], "conditional"}, and "level_latest" when the level isn't
+    known yet (`unlock`, which `rarity` is for). Each part this card gives itself counts at its most (as
     if its condition is met; owner, 2026-11-14 for the gauge, 2026-11-16 for
     the rest), summed under every type in its `sorts`. A deck effect, or one
     whose stat depends on the deck, counts nowhere (owner, 2026-11-16). A
@@ -620,7 +658,7 @@ def unique_parts(unique):
                 values[kind] = values.get(kind, 0) + found["value"]
                 if effect["type"] >= FRIENDSHIP_GAUGE:
                     varies.add(kind)
-    return {"level": unique["level"], "values": values, "varies": sorted(varies), "conditional": conditional}
+    return {**unlock(unique, rarity), "values": values, "varies": sorted(varies), "conditional": conditional}
 
 
 # ── On one training (Compare's Training table, notes/card-compare-plan-2.md) ──

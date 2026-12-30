@@ -3223,6 +3223,14 @@ adding to it (the teammate, same reply), so the page never sums the two and is t
 (`unique_effect.multiplies`). JP already has a type (32) the global client doesn't
 name; an effect of an unnamed type is left out of the page until its name is extracted.
 
+**The level a unique effect unlocks at is known only from Global's file** (since 2026-12-30). JP's file says
+level 1 for every card, the ones Global has at 25 to 40 included. `support_effects.unlock()` decides it
+when a payload is built, so the stored row stays a copy of the file and nothing needs a migration: a card without the
+game's English sentence is taken to unlock at 30 (SSR) or 25 (SR), sent with `level_latest` (40 or 35),
+the latest any Global card of its rarity does. The site shows no level for it, and marks as "est." a
+number the assumption can change: at 0LB and 1LB only, since both levels are reached from 2LB. Once the import
+brings the card's Global row, its real level is used and both marks go.
+
 ## `PatreonTier` / `PatreonSupporter`
 
 The public thank-you list on the home page (`GET /supporters`). Since 2026-12-11 it
