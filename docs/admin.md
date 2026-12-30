@@ -165,7 +165,9 @@ PvP guide → its sections, one tab per running style), autocomplete pickers, im
   either one would hide half of what the editor has to get right. `clean()` rejects a
   timeline that is not one of the campaign's own Parts. It is labelled "Paid banners", as it holds
   the guaranteed scouts and Stamp Banners too (`kind`); those may have no campaign. `is_shown` can be ticked off in
-  the list.
+  the list. Its one inline, `PaidGameBanner` ("Banners in the game"), is what the game sells: the
+  pictures and each scout's cards. It uses the picker on inline rows (`SpacesImagePickerInlineMixin`),
+  and picking a picture counts as a change to its row.
 - `create_content_editor_group` builds a "Content editors" group with permissions for
   game content, rank tables, the site pages and FAQ, the changelog and the Patreon tiers
   and supporters. Editor accounts see nothing else. **A newly

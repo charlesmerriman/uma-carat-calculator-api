@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from calculatorapi.models import BannerStepUp
+from calculatorapi.models import BannerStepUp, PaidGameBanner
 
 from .banner_timeline import BannerTimelineSerializer
 
@@ -46,3 +46,26 @@ class BannerStepUpSerializer(serializers.ModelSerializer):
             "admin_comments",
             "order",
         )
+
+
+class PaidGameBannerSerializer(serializers.ModelSerializer):
+    """One paid banner as the game sells it. Its cards are game ids only: the
+    client holds every one of them already, on the ordinary banners."""
+
+    class Meta:
+        model = PaidGameBanner
+        fields = ("id", "game_id", "label", "image", "card_game_ids")
+
+
+class BannerStepUpCatalogueSerializer(BannerStepUpSerializer):
+    """A paid banner as the catalogue sends it: with the game's own banners in it.
+
+    Apart from BannerStepUpSerializer because that one is also nested in every
+    planned row, which would repeat the lists once per row and cost a query for
+    each. The queryset prefetches `game_banners`.
+    """
+
+    game_banners = PaidGameBannerSerializer(many=True, read_only=True)
+
+    class Meta(BannerStepUpSerializer.Meta):
+        fields = (*BannerStepUpSerializer.Meta.fields, "game_banners")

@@ -22,6 +22,7 @@ from .champions_meeting import ChampionsMeeting
 from .banner_uma import BannerUma
 from .banner_support import BannerSupport
 from .banner_step_up import BannerStepUp
+from .paid_game_banner import PaidGameBanner
 from .game_gacha import GachaCardType, GachaKind, GameGacha
 from .hint_book_stock import HintBookSource, HintBookStock, ONE_OFF_SOURCES
 from .umas_on_uma_banner import UmasOnUmaBanner
