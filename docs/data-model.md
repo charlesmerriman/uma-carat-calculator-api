@@ -226,6 +226,8 @@ erDiagram
         string name
         string card_type "uma | support"
         int banner_count
+        datetime jp_end_date "null when it ends with its window"
+        datetime global_end_date "null until announced"
         string image
         int order
     }
@@ -993,7 +995,28 @@ so `unit` is `pulls` and its rows join a plan's pull total, unlike steps and sco
 `is_shown` off takes a banner of any kind out of everything a player can choose from
 (`banner_step_up_data`, the Timeline, Rankings). Planned rows keep working: a signed-in row
 nests its own banner, and ids are looked up in `banner_step_up_hidden_data`. PATCH accepts a
-hidden banner for the same reason. The rest of this section is a step-up.
+hidden banner for the same reason.
+
+**An end of its own.** The game keeps some paid banners open after the ordinary banner they opened
+with. `jp_end_date` and `global_end_date` hold that end, and both are empty on a banner that ends
+with its window. `predictions.paid_banner_dates` is the only place that applies them:
+
+| Filled in | The end |
+|---|---|
+| Neither | the window's |
+| `jp_end_date` | the window's, moved by the whole days between the two JP ends |
+| `global_end_date` | that date, whatever else is filled in |
+
+A window that ended 2025-11-19 in JP beside a Stamp Banner that ended 2025-12-26 is 37 days. While the
+site predicts that window's Global end as 2028-11-09, the stamp ends 2028-12-16, and a delay on the
+window moves both. The start is always the window's, so a plan's order never depends on these columns.
+An end worked out from JP is an estimate even beside a confirmed window, so those dates are served as
+predicted and the bell never announces them. `clean()` wants the window's dates on the same server
+first, and an end after its start. Every reader of a paid banner's dates asks this function (the
+serializer, `planned_effective_start`, `analytics/banners.py` and Rankings with it,
+`site_news.ending_soon`): one that looks the window up in the date map itself gets the wrong end.
+
+The rest of this section is a step-up.
 
 A Select Step-Up is not a banner you pull on; it is a five-step cost ladder bought with
 paid carats, where the fifth step of each round hands over a card the player chooses from
@@ -2124,7 +2147,7 @@ list); `notes/comment-notifications-plan.md` has the design. PRIVATE and on
 - **Site news has no rows** (`site_news.py`): it's worked out from the tables that hold it (a new
   video from the YouTube feed, `youtube_feed.py`), cached 5 minutes in the `site-news` cache,
   the same list for everyone, and read against `notifications_seen_at`. The one personal kind,
-  `banner_ending` (a banner on the active plan ends within 24 hours), is never cached
+  `banner_ending` (a banner on the active plan ends within 24 hours, a paid one on its own end), is never cached
   (`ending_soon`). Three columns exist for it, all set by code and blank on rows
   older than the bell, so old content never makes news:
   `ChangelogEntry.created_at` (set on creation; `date` is the day a release is about, often
@@ -2475,7 +2498,7 @@ There are now four ways a model gets dates from `BannerTimeline`, and it is wort
 
 | # | Shape | Who | Dates |
 |---|---|---|---|
-| 1 | Content on a banner | `BannerUma`, `BannerSupport`, `BannerStepUp` | none of its own |
+| 1 | Content on a banner | `BannerUma`, `BannerSupport`, `BannerStepUp` | none of its own, but a paid banner can end on its own day |
 | 2 | Borrow the banner's window | `StoryEvent` with no dates of its own | start = banner start; end = banner end (the end varies by kind: see `StoryEvent` above) |
 | 3 | Span several "Parts" | `AnniversaryEvent` | earliest part start → latest part end |
 | 4 | **Borrow the banner's START only** | **`Scenario`**, `DailyLegendRaceRelease` | **start = banner start (+ `offset_days` on a release); no end, ever** |

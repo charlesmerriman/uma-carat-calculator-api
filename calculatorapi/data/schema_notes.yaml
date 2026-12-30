@@ -173,7 +173,8 @@ tables:
     Step Up).
   BannerStepUp: Paid-carats-only banners. max_steps (banner_count * 5, banner_count on a scout, 170 on
     a Stamp Banner) is computed, not stored. Application validation requires banner_timeline to be a part of anniversary_event
-    when there is one.
+    when there is one. jp_end_date and global_end_date are an end of its own, null when it ends with its
+    window (predictions.paid_banner_dates).
   PaidGameBanner: A paid banner as the game sells it (8 for a batch of 8 scouts, 1 for a step-up or a Stamp Banner).
     Drawn on the Timeline and the Selectors page, never read by the planner. Application validation requires every
     card_game_ids entry to be a card of the banner's pool.

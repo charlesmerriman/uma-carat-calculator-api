@@ -2773,7 +2773,8 @@ is read when it is older than the account's `notifications_seen_at` (blank: `dat
 | `new_video` | `title` (the video's) | the video's YouTube watch page (`https://www.youtube.com/watch?v=<id>`) |
 
 `banner_ending` is the caller's own: a banner on their active plan (rows not excluded from
-the projection) whose confirmed end is within 24 hours.
+the projection) whose confirmed end is within 24 hours. A paid banner with an end of its own is
+listed at that end, under its own name (`names` is then empty), and not when its window ends.
 
 `new_video` is a long-form upload on Henry Handsome Derby's channel (`youtube_feed.py`; no
 streams, no Shorts), `id` `video-<YouTube id>`, `created_at` its publish time. Only videos
@@ -3497,6 +3498,7 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
   "id": 1,
   "kind": "step_up | scout | stamp",
   "banner_timeline": { ... },
+  "own_end": false,
   "anniversary_event": "12 | null",
   "name": "5th Anniversary ★3 Select Step-Up",
   "card_type": "uma | support",
@@ -3520,7 +3522,11 @@ other two kinds. It is only sent here and in `banner_step_up_hidden_data`: a pla
 `banner_step_up` leaves it out.
 
 `banner_timeline` is nested exactly as it is on `BannerUma` / `BannerSupport`, which is
-what lets the client resolve all three kinds of planner row through one code path.
+what lets the client resolve all three kinds of planner row through one code path. Its `end_date`
+and `is_predicted` are this banner's, though: a paid banner can stay open after its window
+(`docs/data-model.md`, "An end of its own"). `own_end` is true when it does, and every other key is
+the window's, `jp_end_date` and `global_end_date` included. A planned row's nested
+`banner_step_up` is resolved the same way.
 
 `kind` is what the banner sells: a five-step ladder with ten picks, guaranteed scouts at
 one flat price each (`calculation_constants.paid_scout_cost`), or pulls that collect stamps
