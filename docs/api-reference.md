@@ -1330,7 +1330,9 @@ sent so it can find them there and in the Collection. Never `admin_comments`.
   Effectiveness 1% per 10,000 fans, up to 20%") and `scope` ("card", or "deck" for an effect on
   other cards), or `null` when a part can't be read yet; `multiplies` names the effects, of
   Friendship Bonus and Specialty Priority, that it multiplies with the card's own instead of adding
-  to; support_effects.py, notes/unique-effects-plan.md), `skills` (hints, then events),
+  to; `level` is an assumption when `level_latest` is there too, the latest it may turn out to be:
+  no level is on file for a card Global doesn't have yet, so the page shows none
+  (`support_effects.unlock`); support_effects.py, notes/unique-effects-plan.md), `skills` (hints, then events),
   `outfits` (a group card's are its members'), `cards` (the character's other cards; `[]`
   on a group card).
 
@@ -1344,13 +1346,28 @@ its value at each of those caps, `null` before it unlocks; `support_effects.at_c
 (`level`, `values`: type to the most the unique gives the card itself, deck effects left out,
 `varies`: the types in `values` that depend on a condition or a scale, at least in part, so that value is
 a most and Compare writes "up to",
-`conditional`: true when a part no reader can read was left out; null for no unique). A card with no effects is left out.
+`conditional`: true when a part no reader can read was left out,
+`level_latest`: only when `level` is assumed, so at a cap below it the unique counts as an estimate and Compare
+writes "est."; null for no unique). A card with no effects is left out.
 
 ```json
 {"types": [{"type": 19, "name": "Specialty Priority", "format": "number"}],
  "cards": {"42": {"caps": [30, 35, 40, 45, 50], "effects": {"19": [20, 25, 30, 35, 35]},
-                  "unique": {"level": 30, "values": {"19": 40}, "varies": [], "conditional": false}}}}
+                  "unique": {"level": 30, "values": {"19": 40}, "varies": [], "conditional": false}}},
+ "trainings": [{"id": 5, "name": "Grandmasters", "start": "2026-12-01T22:00:00+00:00",
+                "trainings": {"speed": {"speed": [10, 11, 12, 13, 14], "power": [3, 3, 3, 4, 5],
+                                        "sp": [5, 5, 5, 5, 5]}}}]}
 ```
+
+- `trainings` (2026-12-30, notes/card-compare-plan-2.md) is what a successful training gives in each Global
+  scenario before any card or mood, for Compare's Training table: per training, each gain (a stat or `sp`, skill
+  points) at facility levels 1 to 5. In release order; `start` is null for the scenario there from launch.
+  `[]` when the files are missing. Where the numbers come from: `docs/data-model.md`, "What a training gives".
+- `unique.training` is there only on a unique whose amount the training itself settles: effect type to
+  `{"rule", "value"}` (`support_effects.training_rules`). `level`: `value` per facility level (30107, whose
+  `values` say 25, gives 5 at level 1). `card`: `value` per support card on the training. `friendship`: only on
+  Friendship Training. `off_type`: only on a training that isn't the card's type. `values` and `varies` are the
+  same with it, so the sort and Compare's effects table read as before.
 
 ### `GET /encyclopedia/index`
 
@@ -2756,7 +2773,8 @@ is read when it is older than the account's `notifications_seen_at` (blank: `dat
 | `new_video` | `title` (the video's) | the video's YouTube watch page (`https://www.youtube.com/watch?v=<id>`) |
 
 `banner_ending` is the caller's own: a banner on their active plan (rows not excluded from
-the projection) whose confirmed end is within 24 hours.
+the projection) whose confirmed end is within 24 hours. A paid banner with an end of its own is
+listed at that end, under its own name (`names` is then empty), and not when its window ends.
 
 `new_video` is a long-form upload on Henry Handsome Derby's channel (`youtube_feed.py`; no
 streams, no Shorts), `id` `video-<YouTube id>`, `created_at` its publish time. Only videos
@@ -3480,6 +3498,7 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
   "id": 1,
   "kind": "step_up | scout | stamp",
   "banner_timeline": { ... },
+  "own_end": false,
   "anniversary_event": "12 | null",
   "name": "5th Anniversary ★3 Select Step-Up",
   "card_type": "uma | support",
@@ -3489,12 +3508,25 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
   "jp_cutoff_date": "ISO8601 date | null",
   "image": "url | null",
   "admin_comments": "string | null",
-  "order": 0
+  "order": 0,
+  "game_banners": [
+    { "id": 1, "game_id": 50201, "label": "Mile", "image": "url | null", "card_game_ids": [100201, 100301] }
+  ]
 }
 ```
 
+`game_banners` is what the game sells under this one row, in order: eight for a batch of eight
+scouts, one for a step-up or a Stamp Banner, none until an editor enters them. `card_game_ids` are
+the ★3 umas or SSR cards that scout can give, `game_id`s of `/umas` or `/support-cards`; empty on the
+other two kinds. It is only sent here and in `banner_step_up_hidden_data`: a planned row's nested
+`banner_step_up` leaves it out.
+
 `banner_timeline` is nested exactly as it is on `BannerUma` / `BannerSupport`, which is
-what lets the client resolve all three kinds of planner row through one code path.
+what lets the client resolve all three kinds of planner row through one code path. Its `end_date`
+and `is_predicted` are this banner's, though: a paid banner can stay open after its window
+(`docs/data-model.md`, "An end of its own"). `own_end` is true when it does, and every other key is
+the window's, `jp_end_date` and `global_end_date` included. A planned row's nested
+`banner_step_up` is resolved the same way.
 
 `kind` is what the banner sells: a five-step ladder with ten picks, guaranteed scouts at
 one flat price each (`calculation_constants.paid_scout_cost`), or pulls that collect stamps

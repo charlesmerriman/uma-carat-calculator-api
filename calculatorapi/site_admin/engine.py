@@ -375,8 +375,10 @@ def serialize_change(row, viewer=None):
     }
 
 
-def _row_field_schema(name, field, child):
-    schema = codec.field_schema(name, field, field.widget, resource_for=_resource_for, model=child)
+def _row_field_schema(name, form, child):
+    field = form.fields[name]
+    schema = codec.field_schema(name, field, field.widget, resource_for=_resource_for, model=child,
+                                picker_fields=getattr(form, "picker_fields", ()))
     if isinstance(field, forms.ModelChoiceField):
         schema["model"] = field.queryset.model._meta.label_lower  # pylint: disable=protected-access
     return schema
@@ -401,7 +403,7 @@ def _read_inlines(request, model_admin_, obj, instance, collected):  # pylint: d
             "label": capfirst(str(inline.verbose_name_plural or meta.verbose_name_plural)),
             "model": meta.label_lower,
             "resource": registry.resource_name(child) if registry.is_resource(child) else None,
-            "fields": [_row_field_schema(name, empty.fields[name], child) for name in names]
+            "fields": [_row_field_schema(name, empty, child) for name in names]
             + [_display_schema(name, child, inline) for name in readonly],
             "can_add": bool(inline.has_add_permission(request, obj)),
             "can_change": bool(inline.has_change_permission(request, obj)),

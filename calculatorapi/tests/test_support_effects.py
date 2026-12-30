@@ -157,7 +157,8 @@ class UniqueEffectTests(SimpleTestCase):
         Card 30053, whose game sentence is "Speed Bonus and Skill Point Bonus (Friendship Gauge 80+)"."""
         jp_style = {"level": 1, "effects": [{"type": 101, "value": 80, "params": [3, 1, 30, 1]}]}
         self.assertEqual(support_effects.unique_effect(jp_style), {
-            "level": 1, "text": "Speed Bonus 1 and Skill Point Bonus 1 (Friendship Gauge 80+)", "translated": False,
+            "level": 30, "level_latest": 40,
+            "text": "Speed Bonus 1 and Skill Point Bonus 1 (Friendship Gauge 80+)", "translated": False,
             "from_amounts": True,
             "amounts": [
                 {"type": 3, "name": "Speed Bonus", "value": 1, "format": "number", "condition": "Friendship Gauge 80+",
@@ -253,7 +254,7 @@ class FriendshipGaugeCheckTests(SimpleTestCase):
 
 def slot(kind, value, params=()):
     """One stored unique-effect slot, as the import writes it."""
-    return {"level": 1, "effects": [{"type": kind, "value": value, "params": list(params)}]}
+    return {"level": 30, "effects": [{"type": kind, "value": value, "params": list(params)}]}
 
 
 class UniqueTypeTests(SimpleTestCase):
@@ -319,7 +320,7 @@ class UniqueTypeTests(SimpleTestCase):
                 page = support_effects.unique_effect(unique)
                 self.assertEqual((page["text"], page["from_amounts"]), (line, True))
                 self.assertEqual(support_effects.unique_parts(unique),
-                                 {"level": 1, "values": sorted_values, "varies": sorted(sorted_values),
+                                 {"level": 30, "values": sorted_values, "varies": sorted(sorted_values),
                                   "conditional": False})
 
     def test_a_deck_effect_is_listed_but_never_sorted_or_multiplied(self):
@@ -373,6 +374,39 @@ class UniqueTypeTests(SimpleTestCase):
                         self.assertIn(found["condition"].split()[-1].rstrip("+"), unique["text"])
             checked += 1
         self.assertGreaterEqual(checked, 17)
+
+
+class UnlockLevelTests(SimpleTestCase):
+    """JP's file has level 1 for every card, so a card Global doesn't have yet has no level we know."""
+
+    @staticmethod
+    def rows(name):
+        rows = json.loads((SNAPSHOT.parent / name / "support_effects.json").read_text(encoding="utf-8"))
+        # A real card's id starts with its rarity: 30001 is an SSR.
+        return {row["id"]: (row["unique"], row["id"] // 10000) for row in rows if row["unique"]}
+
+    def test_a_card_only_jp_has_is_assumed_by_its_rarity(self):
+        for rarity, wanted in ((3, {"level": 30, "level_latest": 40}), (2, {"level": 25, "level_latest": 35}),
+                               (None, {"level": 30, "level_latest": 40})):
+            with self.subTest(rarity=rarity):
+                self.assertEqual(support_effects.unlock({"level": 1, "effects": []}, rarity), wanted)
+
+    def test_a_level_global_states_is_kept_even_a_level_1(self):
+        """If Global moves its cards to level 1 one day, that is their real level."""
+        self.assertEqual(support_effects.unlock(UNIQUE, 3), {"level": 30})
+        self.assertEqual(support_effects.unlock({**UNIQUE, "level": 1}, 3), {"level": 1})
+
+    def test_the_committed_files_hold_to_it(self):
+        """Every Global level is known and one of the two for its rarity; every card only JP has
+        is unknown. Fails when either game changes how its file states them."""
+        global_rows, jp_rows = self.rows("master_snapshot"), self.rows("jp_snapshot")
+        for card_id, (unique, rarity) in global_rows.items():
+            with self.subTest(card=card_id):
+                self.assertEqual(support_effects.unlock(unique, rarity), {"level": unique["level"]})
+                self.assertIn(unique["level"], support_effects.UNLOCK_LEVELS[rarity])
+        for card_id in jp_rows.keys() - global_rows.keys():
+            with self.subTest(card=card_id):
+                self.assertIn("level_latest", support_effects.unlock(*jp_rows[card_id]))
 
 
 class EffectImportTests(SimpleTestCase):
@@ -434,7 +468,8 @@ class EffectSortTests(SimpleTestCase):
         """Owner, 2026-11-14: counted as if the gauge is reached, and no "+?" mark."""
         gauge = {"level": 1, "effects": [{"type": 101, "value": 80, "params": [8, 10, 30, 2]}]}
         self.assertEqual(support_effects.unique_parts(gauge),
-                         {"level": 1, "values": {8: 10, 30: 2}, "varies": [8, 30], "conditional": False})
+                         {"level": 30, "level_latest": 40, "values": {8: 10, 30: 2}, "varies": [8, 30],
+                          "conditional": False})
         self.assertIsNone(support_effects.unique_parts(None))
 
     def test_a_steady_and_a_conditional_slot_on_one_type_varies(self):
@@ -445,6 +480,29 @@ class EffectSortTests(SimpleTestCase):
                          {"level": 30, "values": {8: 25, 15: 5}, "varies": [8], "conditional": False})
 
 
+class TrainingRuleTests(SimpleTestCase):
+    """What Compare's Training table works out for itself (notes/card-compare-plan-2.md)."""
+
+    def test_each_rule_with_its_effect_and_amount(self):
+        for effect, wanted in (
+            ({"type": 102, "value": 80, "params": [20, 0, 0, 0]}, {8: {"rule": "off_type", "value": 20}}),  # 30083
+            ({"type": 110, "value": 8, "params": [5, 0, 0, 0]}, {8: {"rule": "card", "value": 5}}),  # 30102
+            ({"type": 111, "value": 8, "params": [5, 0, 0, 0]}, {8: {"rule": "level", "value": 5}}),  # 30107
+            ({"type": 113, "value": 2, "params": [60, 0, 0, 0]}, {2: {"rule": "friendship", "value": 60}}),  # 30127
+            # Fans and a steady bonus: nothing the training decides.
+            ({"type": 104, "value": 10000, "params": [20, 0, 0, 0]}, {}),
+            ({"type": 8, "value": 5}, {}),
+        ):
+            with self.subTest(kind=effect["type"]):
+                self.assertEqual(support_effects.training_rules({"level": 30, "effects": [effect]}), wanted)
+        self.assertEqual(support_effects.training_rules(None), {})
+
+    def test_an_effect_two_slots_give_has_no_rule(self):
+        both = {"level": 30, "effects": [{"type": 8, "value": 5}, {"type": 111, "value": 8, "params": [5, 0, 0, 0]}]}
+        self.assertEqual(support_effects.training_rules(both), {})
+
+
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)  # a card page signs a picture address; CI has no bucket
 class CardEffectsRouteTests(CalculatorTestCase):
     def test_every_card_keyed_by_pk_with_the_types_any_card_has(self):
         card = SupportCard.objects.create(
@@ -460,6 +518,36 @@ class CardEffectsRouteTests(CalculatorTestCase):
         self.assertEqual(row["unique"], {"level": 30, "values": {"6": 1, "12": 20}, "varies": [],
                                          "conditional": False})
         self.assertEqual([entry["type"] for entry in body["types"]], [1, 2, 5, 8, 14, 17, 18, 19])
+
+    def test_a_unique_the_training_settles_carries_its_rule(self):
+        """30107: Training Effectiveness 5 per facility level. Its most stays in `values`, for the sort."""
+        card = SupportCard.objects.create(
+            name="Maruzensky", game_id=30107, rarity=3, card_type="speed", image="support_cards/30107.png",
+            effects=BRIGHTEST_STAR,
+            unique_effect={"level": 30, "effects": [{"type": 111, "value": 8, "params": [5, 0, 0, 0]}]},
+        )
+        unique = self.client.get("/encyclopedia/card-effects").json()["cards"][str(card.id)]["unique"]
+        self.assertEqual(unique, {"level": 30, "values": {"8": 25}, "varies": [8], "conditional": False,
+                                  "training": {"8": {"rule": "level", "value": 5}}})
+
+    def test_a_card_only_jp_has_sends_an_assumed_level_until_global_has_it(self):
+        """On both routes, and as a number: a tab from before this compares it with a level cap."""
+        jp_unique = {"level": 1, "effects": [{"type": 8, "value": 5}]}
+        card = SupportCard.objects.create(
+            name="Ahead", game_id=20900, rarity=2, card_type="speed", image="support_cards/20900.png",
+            effects=BRIGHTEST_STAR, unique_effect=jp_unique,
+        )
+
+        def levels():
+            return [{key: value for key, value in unique.items() if key.startswith("level")} for unique in (
+                self.client.get("/encyclopedia/card-effects").json()["cards"][str(card.id)]["unique"],
+                self.client.get("/encyclopedia/cards/20900").json()["unique_effect"],
+            )]
+        self.assertEqual(levels(), [{"level": 25, "level_latest": 35}] * 2)
+        # What the import writes once the Global file has the card.
+        card.unique_effect = {**jp_unique, "level": 35, "text": "Training Effectiveness"}
+        card.save()
+        self.assertEqual(levels(), [{"level": 35}] * 2)
 
     def test_a_guest_reads_it_like_the_pages(self):
         # Open to everyone since 2026-11-18; self.client is signed out.

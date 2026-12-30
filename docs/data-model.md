@@ -226,7 +226,19 @@ erDiagram
         string name
         string card_type "uma | support"
         int banner_count
+        datetime jp_end_date "null when it ends with its window"
+        datetime global_end_date "null until announced"
         string image
+        int order
+    }
+
+    PaidGameBanner {
+        int id PK
+        int banner_id FK
+        int game_id UK "the game's own banner id"
+        string label
+        string image "nullable"
+        json card_game_ids "what a scout can give"
         int order
     }
 
@@ -374,6 +386,7 @@ erDiagram
     UserPlannedBanner }o--o| BannerStepUp : "banner_step_up"
     BannerStepUp }o--|| BannerTimeline : "banner_timeline"
     BannerStepUp }o--o| AnniversaryEvent : "anniversary_event"
+    PaidGameBanner }o--|| BannerStepUp : "banner"
 
     StoryEvent }o--o| BannerTimeline : "banner_timeline"
     StoryEventCard }o--|| StoryEvent : "story_event"
@@ -982,7 +995,28 @@ so `unit` is `pulls` and its rows join a plan's pull total, unlike steps and sco
 `is_shown` off takes a banner of any kind out of everything a player can choose from
 (`banner_step_up_data`, the Timeline, Rankings). Planned rows keep working: a signed-in row
 nests its own banner, and ids are looked up in `banner_step_up_hidden_data`. PATCH accepts a
-hidden banner for the same reason. The rest of this section is a step-up.
+hidden banner for the same reason.
+
+**An end of its own.** The game keeps some paid banners open after the ordinary banner they opened
+with. `jp_end_date` and `global_end_date` hold that end, and both are empty on a banner that ends
+with its window. `predictions.paid_banner_dates` is the only place that applies them:
+
+| Filled in | The end |
+|---|---|
+| Neither | the window's |
+| `jp_end_date` | the window's, moved by the whole days between the two JP ends |
+| `global_end_date` | that date, whatever else is filled in |
+
+A window that ended 2025-11-19 in JP beside a Stamp Banner that ended 2025-12-26 is 37 days. While the
+site predicts that window's Global end as 2028-11-09, the stamp ends 2028-12-16, and a delay on the
+window moves both. The start is always the window's, so a plan's order never depends on these columns.
+An end worked out from JP is an estimate even beside a confirmed window, so those dates are served as
+predicted and the bell never announces them. `clean()` wants the window's dates on the same server
+first, and an end after its start. Every reader of a paid banner's dates asks this function (the
+serializer, `planned_effective_start`, `analytics/banners.py` and Rankings with it,
+`site_news.ending_soon`): one that looks the window up in the date map itself gets the wrong end.
+
+The rest of this section is a step-up.
 
 A Select Step-Up is not a banner you pull on; it is a five-step cost ladder bought with
 paid carats, where the fifth step of each round hands over a card the player chooses from
@@ -1004,6 +1038,25 @@ The cutoff is **folded onto the serialized step-up** as `jp_cutoff_date`, the sa
 `AnniversaryEventProductSerializer` folds it onto a selector product. The client reads it
 from there rather than joining the campaign: one place resolves the cutoff, and it is the
 server.
+
+### `PaidGameBanner` — a paid banner as the game sells it
+
+One row per banner in the game: its picture, what tells it from its batch ("Mile", "Medium 2")
+and, on a scout, the ★3 umas or SSR cards it can give. A batch of eight scouts is one
+`BannerStepUp` to plan and eight of these to look at; a step-up and a Stamp Banner have one each.
+The Timeline and the Selectors page draw them. **The planner never reads them**: `banner_count`
+alone says how much a plan may hold, so the two are never made to agree. The admin shows how many
+are entered and warns when the count isn't a whole multiple of it (the game sells some scouts twice
+each: a count of 4 from two banners).
+
+`card_game_ids` is a list of the game's ids, not two link tables. The game's file owns it, nobody
+edits it by hand, and the browser already has every card by game id. The price is that the database
+can't check the ids, so `clean()` refuses one the site has no card for. The browser skips an id it
+doesn't know.
+
+The picture is `paid_banners/<game id>.webp`. It never goes in `BannerStepUp.image`: the planner
+draws that one in a small square in place of the row's staircase, ticket or stamp.
+`scripts/upload_paid_banners.py` puts the pictures in the Space, run by hand.
 
 ### `UserStepUpSelection` — the ten cards a user would pick
 
@@ -2094,7 +2147,7 @@ list); `notes/comment-notifications-plan.md` has the design. PRIVATE and on
 - **Site news has no rows** (`site_news.py`): it's worked out from the tables that hold it (a new
   video from the YouTube feed, `youtube_feed.py`), cached 5 minutes in the `site-news` cache,
   the same list for everyone, and read against `notifications_seen_at`. The one personal kind,
-  `banner_ending` (a banner on the active plan ends within 24 hours), is never cached
+  `banner_ending` (a banner on the active plan ends within 24 hours, a paid one on its own end), is never cached
   (`ending_soon`). Three columns exist for it, all set by code and blank on rows
   older than the bell, so old content never makes news:
   `ChangelogEntry.created_at` (set on creation; `date` is the day a release is about, often
@@ -2445,7 +2498,7 @@ There are now four ways a model gets dates from `BannerTimeline`, and it is wort
 
 | # | Shape | Who | Dates |
 |---|---|---|---|
-| 1 | Content on a banner | `BannerUma`, `BannerSupport`, `BannerStepUp` | none of its own |
+| 1 | Content on a banner | `BannerUma`, `BannerSupport`, `BannerStepUp` | none of its own, but a paid banner can end on its own day |
 | 2 | Borrow the banner's window | `StoryEvent` with no dates of its own | start = banner start; end = banner end (the end varies by kind: see `StoryEvent` above) |
 | 3 | Span several "Parts" | `AnniversaryEvent` | earliest part start → latest part end |
 | 4 | **Borrow the banner's START only** | **`Scenario`**, `DailyLegendRaceRelease` | **start = banner start (+ `offset_days` on a release); no end, ever** |
@@ -3023,7 +3076,8 @@ id), `team_stadium_score_bonus` (named by 148), `support_card_team_score_bonus`,
 and `GET /team-trials/rules` serves it whole.
 
 **It and `affinity.json` are the two snapshot files the API serves whole, with no import
-and no model** (`gacha_pools.json` has none either, but goes out one banner at a time). Every
+and no model** (`gacha_pools.json` and `trainings.json` have none either, but the first goes out one banner at
+a time and the second is joined with a file of ours). Every
 other game table goes `master.mdb` → snapshot JSON → `import_game_data` → a model. These are
 only ever read whole, by one page, and never joined to anything, so a model each would be
 five models, five admin decisions and a migration for no query anyone runs. The cost is a
@@ -3042,6 +3096,24 @@ is confirmed about that sum is in `notes/affinity-notes.md`.
 so `TEAM_RANK_NAMES` in the extractor is a hand list of 75, read off the icons. A step the
 game adds later comes out with `name: null`; add its name to the list once its icon has been
 seen. A test holds the list to the committed file.
+
+### What a training gives: two files and no model (2026-12-30)
+
+Compare's Training table needs what each training gives at facility levels 1 to 5, before any card
+(`notes/card-compare-plan-2.md`). `calculatorapi/trainings.py` joins two files once per process, and
+`GET /encyclopedia/card-effects` sends the result as `trainings`:
+
+- **`trainings.json` in the global snapshot: levels 1 and 5**, from `single_mode_training_effect`
+  (`extract_trainings`; `result_state` 2, `sub_id` 1), with each scenario's start and full name. The game has a
+  row for level 1 and one for the summer camp, and a camp trains at level 5. The daily check refreshes it.
+- **`calculatorapi/data/training_levels.json`: all five levels, checked in by hand**, with the short name the
+  page shows. Only 2 to 4 are read from it. Its 1 and 5 are held to the snapshot by a test, so a game update
+  that moves a number fails there.
+
+**Levels 2 to 4 can't be worked out from the ends.** URA's Guts goes 8, 9, 10, 12, 13 where every other
+training's own stat climbs by one, and Guts training's second stats don't climb alike. So a scenario with no
+levels checked in isn't served, and the same test names it. **When a scenario comes to Global**, add its five
+levels and a short name (words from its own title) to `training_levels.json`. Nothing on the web changes.
 
 ### The JP snapshot and the UmaTL slice (2026-10-23)
 
@@ -3173,6 +3245,14 @@ A unique effect's Friendship Bonus or Specialty Priority multiplies with the car
 adding to it (the teammate, same reply), so the page never sums the two and is told which apply
 (`unique_effect.multiplies`). JP already has a type (32) the global client doesn't
 name; an effect of an unnamed type is left out of the page until its name is extracted.
+
+**The level a unique effect unlocks at is known only from Global's file** (since 2026-12-30). JP's file says
+level 1 for every card, the ones Global has at 25 to 40 included. `support_effects.unlock()` decides it
+when a payload is built, so the stored row stays a copy of the file and nothing needs a migration: a card without the
+game's English sentence is taken to unlock at 30 (SSR) or 25 (SR), sent with `level_latest` (40 or 35),
+the latest any Global card of its rarity does. The site shows no level for it, and marks as "est." a
+number the assumption can change: at 0LB and 1LB only, since both levels are reached from 2LB. Once the import
+brings the card's Global row, its real level is used and both marks go.
 
 ## `PatreonTier` / `PatreonSupporter`
 

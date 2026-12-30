@@ -490,6 +490,15 @@ competitions**, **Paid banners** under **Banners**.
 - **Paid banners**, kind **Stamp Banner**: one per banner, with a **banner count** of 1. The
   campaign is optional. Its price, its odds and the three guaranteed SSRs are the same for all of
   them, so there is nothing else to fill in.
+- **JP end date** and **Global end date** on a paid banner: leave both empty when it ends with its
+  banner. Some stay open longer in the game. Fill in the JP one and the site ends it as many days
+  after its banner on Global as it did in JP, as an estimate. Fill in the Global one once the game
+  announces it. Emptying them puts the banner's own end back.
+- **Banners in the game**, at the bottom of a paid banner's page: one row for each banner the game
+  sells, with its picture and a short **label** that tells it from the others ("Mile", "Medium 2").
+  Ten distance scouts are ten rows here; a step-up or a Stamp Banner is one. **Cards it can give** is
+  a list of game ids and only for scouts. The site shows these on the Timeline and the Selectors page;
+  with none entered it shows the plain chip. The **Artwork** image above it stays empty.
 - Untick **Shown on the site** to hide a paid banner of any kind. People who already planned it
   keep their row.
 - **Scenarios**: a name, an image and the banner it launched with, which gives it its date.

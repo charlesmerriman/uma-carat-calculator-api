@@ -90,6 +90,10 @@ What comes out, one file per concern (all sorted by id, so re-runs diff cleanly)
   characters.json     each character's two UI colours (see extract_characters).
                       Writing it also rewrites the API's merged copy,
                       calculatorapi/data/character_colours.json
+  trainings.json      global only: what each training gives in each scenario, at
+                      facility levels 1 and 5, the two the file holds (see
+                      extract_trainings). The API joins them with the levels
+                      between (calculatorapi/trainings.py)
   team_trials.json    global only: Team Trials' rule tables (see
                       extract_team_trials): the score lines, the bonuses, the
                       aptitude rates, the Team Rank steps and the classes. The
@@ -242,6 +246,7 @@ TEXT_MISSION_EVENT = 187
 TEXT_FAN_EVENT = 248
 # A gacha's own title ("Spotlight Pretty Derby Scout"), by gacha_data.id.
 TEXT_GACHA_NAME = 26
+TEXT_SCENARIO_NAME = 119    # "Unity Cup: Shine On, Team Spirit!", by single_mode_scenario.id
 # gacha_data.type -> what kind of banner it is, read off the Global client on
 # 2026-12-26: 3 the normal banners, 5 the paid ones each player can pull once,
 # 2 the guaranteed ticket scouts. 1 is the tutorial's, never written. A type
@@ -822,6 +827,8 @@ def extract_support_effects(conn, region="global"):
     extra numbers (`params`) nobody here has decoded, so the page words a
     unique effect with the game's OWN sentence (text_data 155, by card id),
     which only the global client has in English. Null for a card with none.
+    JP's file has level 1 for every card; support_effects.unlock() knows that
+    isn't Global's.
     """
     if not has_table(conn, "support_card_effect_table"):
         return []
@@ -1989,17 +1996,81 @@ def extract_affinity(conn):
     return {"relations": relations, "ranks": ranks, "saddles": saddles}
 
 
+# A training's command at facility level 1, and its summer camp one. A camp
+# trains at level 5, so that row is level 5's numbers.
+TRAINING_COMMANDS = {
+    "speed": (101, 601), "stamina": (105, 602), "power": (102, 603), "guts": (103, 604), "wit": (106, 605),
+}
+# single_mode_training_effect.target_type. Type 10 is Energy, which nothing here reads.
+TRAINING_GAINS = {1: "speed", 2: "stamina", 3: "power", 4: "guts", 5: "wit", 30: "sp"}
+TRAINING_SUCCEEDED = 2  # result_state
+
+
+def extract_trainings(conn):
+    """
+    What each training gives in each scenario, before any card or mood
+    (notes/card-compare-plan-2.md), for Compare's Training table. One list,
+    `scenarios`, in id order:
+
+      id         single_mode_scenario.id
+      title      the scenario's full name in the client's language
+      start      when it came out, UTC; None for the one there from launch
+      trainings  training -> facility level ("1" and "5") -> what a success
+                 gives: the stats and "sp" (skill points)
+
+    LEVELS 2 TO 4 ARE NOT IN THE FILE. It holds a row for level 1 and one for
+    the summer camp, which trains at level 5. The three between are checked in
+    by hand (calculatorapi/data/training_levels.json), and a test holds that
+    file to this one at both ends.
+
+    A training without its two rows is left out, and so is a scenario with none.
+    """
+    gains = {}
+    for row in conn.execute(
+        """
+        SELECT scenario_id, command_id, target_type, effect_value FROM single_mode_training_effect
+        WHERE result_state = ? AND sub_id = 1 ORDER BY scenario_id, command_id, target_type
+        """,
+        (TRAINING_SUCCEEDED,),
+    ):
+        if row["target_type"] in TRAINING_GAINS:
+            command = gains.setdefault((row["scenario_id"], row["command_id"]), {})
+            command[TRAINING_GAINS[row["target_type"]]] = row["effect_value"]
+    titles = text_map(conn, TEXT_SCENARIO_NAME)
+    scenarios = []
+    for row in conn.execute("SELECT id, start_date FROM single_mode_scenario ORDER BY id"):
+        trainings = {}
+        for training, (first, camp) in TRAINING_COMMANDS.items():
+            ends = {"1": gains.get((row["id"], first)), "5": gains.get((row["id"], camp))}
+            if all(ends.values()):
+                trainings[training] = ends
+        if not trainings:
+            continue
+        start = _unix(row["start_date"])
+        scenarios.append({
+            "id": row["id"],
+            # The game writes a line break as the two characters "\\n".
+            "title": " ".join(titles.get(row["id"], "").replace("\\n", " ").split()),
+            "start": start.isoformat() if start and start > GLOBAL_LAUNCH else None,
+            "trainings": trainings,
+        })
+    return {"scenarios": scenarios}
+
+
 # The snapshot files the API serves as they are, with no import and no model
-# (calculatorapi/team_trials_rules.py): the table that says the client has
+# (calculatorapi/team_trials_rules.py; trainings.json is joined with the levels
+# between first, calculatorapi/trainings.py): the table that says the client has
 # them, and the reader.
 SERVED_FILES = {
     "team_trials.json": ("team_stadium_raw_score", extract_team_trials),
     "affinity.json": ("succession_relation", extract_affinity),
+    "trainings.json": ("single_mode_training_effect", extract_trainings),
 }
 # What meta.json counts of each (count name: list): the lists that grow with the game.
 SERVED_COUNTS = {
     "team_trials.json": {"team_trials_scores": "scores", "team_trials_rank_steps": "rank_steps"},
     "affinity.json": {"affinity_relations": "relations", "affinity_saddles": "saddles"},
+    "trainings.json": {"training_scenarios": "scenarios"},
 }
 
 
@@ -2058,7 +2129,7 @@ def extract(mdb_path, region="global", skill_icons=None, keep_icons_from=None): 
                 },
                 "support_effect_types.json": extract_support_effect_types(conn),
             }
-            # Team Trials' rule tables and affinity's, served as they are (no import).
+            # Team Trials' rule tables, affinity's and the trainings: read by the API, no import.
             region_only.update(served_files(conn))
         # The course links come from JP's tables: they know every event
         # global will run, while global's stop at the events it has run.

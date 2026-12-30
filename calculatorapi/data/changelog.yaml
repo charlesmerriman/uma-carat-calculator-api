@@ -32,6 +32,20 @@
 # module changed. Newest entry first is conventional here but not required — the
 # page sorts by date.
 
+- key: training-gains
+  date: 2026-12-30
+  title: "Training gains on Compare, and wider pages"
+  version: "v3.5"
+  changes:
+    - added: "Compare shows what each training gives with a card on it. Choose the scenario, the level and your mood."
+    - added: "Selectors has a Show past selectors button. Look back at ended campaigns, see which cards their selectors could take, and change the card you picked for a ticket."
+    - changed: "Big screens get used properly. Rankings, the Encyclopedia's lists, Legend Races, your Collection, Library plans and the home page are now as wide as the top bar."
+    - changed: "The logo, page titles and everything under them line up."
+    - changed: "On Your posts, press a post to open it. The separate Open button is gone."
+    - fixed: "On phones and tablets, every banner in your plan has a Simulate button in its row options, even with the odds hidden."
+    - fixed: "The simulators' buttons stay in one place while you pull."
+    - fixed: "Support cards that aren't on Global yet no longer say their unique effect starts at level 1. Nobody knows that level yet, so Compare marks the numbers it could change as an estimate."
+
 - key: simulate-your-plan
   date: 2026-12-30
   title: "Simulate your whole plan"

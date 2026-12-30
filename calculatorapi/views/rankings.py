@@ -72,7 +72,7 @@ from rest_framework.response import Response
 from calculatorapi import benefits, gallery, pvp_teams, rankings_public
 from calculatorapi import rankings_guides as rankings_guides_count
 from calculatorapi.analytics.banners import (
-    BannerTally, DemandTally, banner_popularity, banner_timelines, demand_calendar, favourite_umas, fold,
+    BannerTally, DemandTally, banner_dates, banner_popularity, demand_calendar, favourite_umas, fold,
     live_banner_keys, step_up_popularity,
 )
 from calculatorapi.analytics.income_settings import income_settings, rank_distributions, selector_purchases
@@ -357,13 +357,13 @@ def pull_plans_payload():
     fold(); notes/rankings-speed-plan.md): it was seven, and 31 s on prod.
     """
     timeline_dates = build_effective_date_maps()[BannerTimeline]
-    timelines = banner_timelines()
-    popularity, demand = BannerTally(), DemandTally(timeline_dates, timelines, months=PULL_PLAN_DEMAND_MONTHS)
+    dates = banner_dates(timeline_dates)
+    popularity, demand = BannerTally(), DemandTally(timeline_dates, dates, months=PULL_PLAN_DEMAND_MONTHS)
     # A banner an editor hid stays off the site, whoever planned it before:
     # here from "also planning", and below from the list itself.
     hidden = {("step_up", pk) for pk in BannerStepUp.objects.filter(is_shown=False).values_list("pk", flat=True)}
     stamps = {("step_up", pk) for pk in BannerStepUp.objects.filter(kind=KIND_STAMP).values_list("pk", flat=True)}
-    figures = PlanFigures(live_banner_keys(timeline_dates, timelines) - hidden, stamps)
+    figures = PlanFigures(live_banner_keys(dates) - hidden, stamps)
     planners = fold(popularity, demand, figures)
 
     def window(row):
