@@ -18,6 +18,7 @@ sections:
   - UserCampaignNote
   - PullRecord
   - UserStepUpSelection
+  - UserLegendRaceMark
   - PvpTeam
   - PvpTeamMember
   - PvpTeamCard
@@ -152,10 +153,10 @@ tables:
   CustomUser: Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous
     handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches
     and notifications_off are account preferences written by PATCH /account; early_access, content_creator
-    and publishing_blocked are set only in the admin.
+    and publishing_blocked are set only in the admin. Production's table still holds
+    show_shared_plans_on_card, retired in migration 0238, until a later release drops it.
   UserPlannedBanner: Exactly one of the three banner FKs must be set. number_of_pulls stores STEPS for
-    step-up rows and pulls otherwise. reserved_copies are copies obtained without pulling. Production's
-    table still holds user_id, retired in migration 0229, until a later release drops it.
+    a step-up, scouts for a guaranteed scout and pulls otherwise. reserved_copies are copies obtained without pulling.
   UserPlannedPurchase: At most one selector target may be set; neither is valid for an unchosen target
     or a carat pack.
   PullRecord: What a player pulled on one banner, or picked with one selector.
@@ -164,12 +165,13 @@ tables:
   UserStepUpSelection: One filled slot per user and step-up. Slots 1..10 and matching card_type are
     validated in application code. Selections survive deleting a planned banner. An empty slot has no
     row.
+  UserLegendRaceMark: PRIVATE. An uma the player marked on the Legend Races page. The outfit, not the character.
   Token: DRF authentication token. TokenProxy is a proxy over this same table and has no separate table.
   BannerTimeline: Stores JP dates and confirmed global dates. Effective start/end dates and applied
     schedule offsets are computed. banner_category is separate from a planner row kind (Uma, Support,
     Step Up).
-  BannerStepUp: Paid-carats-only banners. max_steps (banner_count * 5, or banner_count on a scout) is
-    computed, not stored. Application validation requires banner_timeline to be a part of anniversary_event
+  BannerStepUp: Paid-carats-only banners. max_steps (banner_count * 5, banner_count on a scout, 170 on
+    a Stamp Banner) is computed, not stored. Application validation requires banner_timeline to be a part of anniversary_event
     when there is one.
   AnniversaryEvent: Campaign parts are linked through AnniversaryEventBanner. Start, end and main_start_date
     are derived from those parts, not database columns.
@@ -179,8 +181,6 @@ tables:
   PvpRun: PRIVATE. One ticket or the final of one CM / LoH event. One row per slot by partial unique
     constraints.
   TrainedUma: PRIVATE. A veteran. Teams and runs LINK it, never copy it.
-  GalleryPost: Production's table still holds plan_spending, retired in migration 0228, until a later
-    release drops it.
   CalculationConstants: 'Singleton: model save() pins pk=1 and instance delete() does nothing. These
     are application rules, not database check constraints.'
   PatreonSupporter: linked_user is optional and one-to-one. Account or tier deletion preserves the supporter.
@@ -219,7 +219,6 @@ columns:
       is not taking part in. No FK; shape checked by GameStatsSerializer.'
     display_name: Public beside their gallery posts and comments, and in the supporter list. Blanked
       by purge_user_pii.
-    show_shared_plans_on_card: 'Has no effect: the profile card lists no shared plans since 2026-12-01.'
     notifications_off: Keys of the bell kinds this person switched off (notifications.KINDS).
     notifications_seen_at: When they last opened the bell. NULL = since date_joined.
     content_creator: Set by staff. Turned off by purge_user_pii.

@@ -570,11 +570,20 @@ Constants live on `CalculationConstants` (editable in admin, served on every req
 | `step_up_target_rate` | 0.003 | The ~3% pool rate split across the player's 10 picks |
 | `step_up_max_rounds` | 7 | Not read by the engine today |
 | `paid_scout_cost` | 1500 | One guaranteed scout, the same price every time |
+| `stamp_pull_cost` | 150 | One pull on a Stamp Banner, on a 5-pull and a guaranteed 10-pull alike |
+| `stamp_odds` | [45, 35, 15, 3, 2] | The chance of 1 to 5 stamps from one of those, in percent; they add up to 100 |
 
 The ceiling is a step-up's own `banner_count * 5`.
 
 A **guaranteed scout** (`BannerStepUp.kind = scout`) is bought the same way, from paid carats
 only, with no ladder: `cost(n) = n * paid_scout_cost`, and the ceiling is `banner_count`.
+
+A **Stamp Banner** (`kind = stamp`) sells pulls: a 5-pull is 750 paid carats and rolls 1 to 5
+stamps, every ten stamps unlock a 1,500 carat 10-pull with a guaranteed SSR that rolls stamps
+too, and the third of those closes the banner. So 130 pulls are 19,500 carats whichever way they
+fall, and the plan is charged all of them, though a banner finished early stops costing. The
+ceiling is 170 pulls, 30 rolls of one stamp each. The sheets pay no carats. The odds are the web
+app's: `frontend/docs/resource-projection-logic.md` ("Stamp Banners").
 
 ### Rate-up rates (odds only, no carats)
 

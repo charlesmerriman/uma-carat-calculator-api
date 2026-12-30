@@ -647,3 +647,82 @@ class RetirePlanSpendingTests(MigrationTestCase):
         self.assertIn("plan_spending", columns_of(self.TABLE))
         with self.assertRaisesMessage(IntegrityError, self.RULE), transaction.atomic():
             self._post(self.old, "team", kind="pvp_team", champions_meeting_id=self.event, plan_spending="f2p")
+
+
+class DropRetiredColumns3Tests(MigrationTestCase):
+    """0237: the columns 0228 and 0229 retired go, and the live version's rows stay.
+
+    SQLite, like every test. That it never holds up a save on Postgres was
+    measured by hand (docs/data-model.md, "Removing a column takes two releases").
+    """
+
+    migrate_from = "0236_stamp_banners"
+    migrate_to = "0237_drop_retired_columns_3"
+    RETIRED = {f"{APP}_gallerypost": "plan_spending", f"{APP}_userplannedbanner": "user_id"}
+
+    def _written_by(self, models, name):
+        """A plan row and a plan post, saved the way that version saves them."""
+        user = models.get_model(APP, "CustomUser").objects.create(username=name)
+        plan = models.get_model(APP, "Plan").objects.create(user=user, name="Main plan", is_active=True)
+        timeline = models.get_model(APP, "BannerTimeline").objects.create(name=name)
+        banner = models.get_model(APP, "BannerUma").objects.create(banner_timeline=timeline, name=name)
+        models.get_model(APP, "UserPlannedBanner").objects.create(plan=plan, banner_uma=banner, number_of_pulls=7)
+        models.get_model(APP, "GalleryPost").objects.create(public_id=name, author=user, kind="plan", caption=name)
+
+    def test_the_columns_go_and_the_version_before_still_writes(self):
+        for table, column in self.RETIRED.items():
+            self.assertIn(column, columns_of(table))
+        # The live version's models: they left both columns behind already.
+        live = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        self._written_by(live, "before")
+
+        self.migrate(self.migrate_to)
+
+        for table, column in self.RETIRED.items():
+            self.assertNotIn(column, columns_of(table))
+        self._written_by(live, "after")
+        rows = live.get_model(APP, "UserPlannedBanner").objects.filter(number_of_pulls=7)
+        self.assertEqual(sorted(row.plan.user.username for row in rows), ["after", "before"])
+        self.assertEqual(live.get_model(APP, "GalleryPost").objects.get(public_id="before").caption, "before")
+
+    def test_going_back_past_the_retiring_ones_finds_every_owner_again(self):
+        live = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        self._written_by(live, "kept")
+        self.migrate(self.migrate_to)
+        old = self.migrate("0228_retire_plan_spending")
+        row = old.get_model(APP, "UserPlannedBanner").objects.get()
+        self.assertEqual((row.user.username, row.user_id), ("kept", row.plan.user_id))
+        self.assertIn("plan_spending", columns_of(f"{APP}_gallerypost"))
+
+
+class RetireSharedPlansSwitchTests(MigrationTestCase):
+    """0238: the switch leaves the accounts' model, its column stays for the version still running."""
+
+    migrate_from = "0237_drop_retired_columns_3"
+    migrate_to = "0238_retire_show_shared_plans_on_card"
+    TABLE, COLUMN = f"{APP}_customuser", "show_shared_plans_on_card"
+
+    def test_both_versions_make_and_save_accounts_afterwards(self):
+        old = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        old.get_model(APP, "CustomUser").objects.create(username="on", show_shared_plans_on_card=True)
+
+        new = self.migrate(self.migrate_to)
+
+        old_users, new_users = (models.get_model(APP, "CustomUser").objects for models in (old, new))
+        # This version saves an account and leaves its answer alone, and signs one up without it.
+        user = new_users.get(username="on")
+        user.display_name = "Edited"
+        user.save()
+        new_users.create(username="new-code")
+        old_users.create(username="old-code", show_shared_plans_on_card=True)
+        self.assertEqual(
+            dict(old_users.values_list("username", self.COLUMN)), {"on": True, "new-code": False, "old-code": True}
+        )
+
+    def test_it_reverses_after_a_later_table_rebuild_lost_the_column(self):
+        """What SQLite does the next time this table gains a field."""
+        self.migrate(self.migrate_to)
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {self.TABLE} DROP COLUMN {self.COLUMN}")
+        self.migrate(self.migrate_from)
+        self.assertIn(self.COLUMN, columns_of(self.TABLE))

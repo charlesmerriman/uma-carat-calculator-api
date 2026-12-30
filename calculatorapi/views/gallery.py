@@ -13,8 +13,6 @@ POST   /gallery/posts/<public_id>/copy    the team, for "Copy to my teams" (anyo
 GET    /gallery/my-posts                  the caller's own posts, hidden too (signed in)
 PUT    /gallery/posts/<public_id>/save    keep it in your saved list  (signed in)
 DELETE /gallery/posts/<public_id>/save    take it out of the list     (signed in)
-GET    /gallery/saved                     the caller's saved posts     (signed in)
-GET    /gallery/upvoted                   the posts the caller upvoted (signed in)
 GET    /gallery/posts/<public_id>/comments   the thread, oldest first (anyone)
 POST   /gallery/posts/<public_id>/comments   comment or reply      (signed in)
 PATCH  /gallery/comments/<id>             edit your comment       (its author)
@@ -86,7 +84,6 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from calculatorapi import (
-    benefits,
     comment_flair,
     gallery, gallery_access, gallery_parents, gallery_ranking, gallery_wins, guide_access, guide_gallery, plan_gallery,
     public_identity,
@@ -175,10 +172,15 @@ class GalleryViewThrottle(GalleryThrottle):
 
 
 class GallerySaveThrottle(GalleryThrottle):
-    """Saving and un-saving, at the vote's rate: clicking around a feed is
-    honest use, a script filling the table is capped (by benefits.SAVED_POSTS too)."""
+    """Saving at the vote's rate: clicking around a feed is honest use, a script
+    filling the table is capped (by benefits.SAVED_POSTS too). Taking saves
+    back has a budget of its own, enough to clear a whole list of 500 at once."""
 
     scope = "gallery_save"
+
+    def allow_request(self, request, view):
+        use_scope(self, "gallery_unsave" if request.method == "DELETE" else "gallery_save")
+        return super().allow_request(request, view)
 
 
 class GalleryCopyThrottle(GalleryThrottle):
@@ -380,11 +382,13 @@ _KIND_FIELDS = {
 }
 
 
-def serialize_posts(posts, viewer, *, full=False):
+def serialize_posts(posts, viewer, *, full=False, own_list=False):
     """Posts on the wire, in the order given. `posts` must carry
     `ups` and `downs` (gallery_ranking.with_points or ranked). `full` adds the
     long text, the copy count and each kind's full content (a team's team and
-    event), for the open post."""
+    event), for the open post. `own_list` is a feed row plus the two things the
+    account page's Saved and Upvoted rows also draw, the copy count and a team's
+    event: 500 plans in full were 12.6 MB."""
     signed_in = viewer is not None and viewer.is_authenticated
     voted = dict(
         GalleryVote.objects.filter(user=viewer, post__in=posts).values_list("post_id", "value")
@@ -425,7 +429,7 @@ def serialize_posts(posts, viewer, *, full=False):
             "my_save": (post.pk in saved) if signed_in else None,
             "poster": blocks[post.author_id],
         }
-        if full or post.is_plan:
+        if full or own_list or post.is_plan:
             # Community plans' list has a Copies column, so a plan's row
             # carries the count; a team's feed has no use for it.
             row["stats"]["copies"] = post.copy_count
@@ -439,6 +443,8 @@ def serialize_posts(posts, viewer, *, full=False):
                 # without set_words says `is_mine` too.
                 row["can_edit"] = row["is_mine"]
         row.update(_KIND_FIELDS[post.kind](post, full, known))
+        if own_list and post.is_team:
+            row["event"] = _event_field(post)
         rows.append(row)
     return rows
 
@@ -625,11 +631,7 @@ def gallery_my_posts(request):
     return Response(serialize_posts(list(posts), request.user, full=True))
 
 
-# ── Saved and upvoted ───────────────────────────────────────────────────────
-
-# The account page's two lists grow by "Load more" (a longer limit), never by
-# a page: the gallery's rule.
-SAVED_PAGE_SIZE = 20
+# ── Saving (the lists themselves are views/gallery_lists.py) ────────────────
 
 
 @api_view(["PUT", "DELETE"])
@@ -649,47 +651,6 @@ def gallery_post_save(request, public_id):
     except gallery.GalleryRefused as refusal:
         return refused(refusal)
     return Response({"my_save": request.method == "PUT"})
-
-
-def _own_list(request, posts):
-    """One of the caller's lists, as {results, has_more}: the posts they may
-    open, the first `limit` of them, in full (the account page draws a
-    team's umas and a plan's banners). Nothing says how many were left out:
-    that would tell the reader a private post still exists."""
-    try:
-        limit = int(request.query_params.get("limit", SAVED_PAGE_SIZE))
-    except ValueError:
-        limit = SAVED_PAGE_SIZE
-    # The most anyone keeps, not the caller's own number: a pledge that ended
-    # leaves saves past it, and they stay on the list.
-    limit = min(max(limit, 1), benefits.highest_limit(benefits.SAVED_POSTS))
-    opened = [post for post in posts if gallery_access.can_open(post, request.user)]
-    shown = [post.pk for post in opened[:limit]]
-    annotated = gallery_ranking.with_points(GalleryPost.objects.filter(pk__in=shown)).select_related(
-        "author", "champions_meeting", "league_of_heroes", "plan_range"
-    )
-    by_id = {post.pk: post for post in annotated}
-    rows = serialize_posts([by_id[pk] for pk in shown if pk in by_id], request.user, full=True)
-    return Response({"results": rows, "has_more": len(opened) > limit})
-
-
-@api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
-@throttle_classes([GalleryReadThrottle])
-def gallery_saved(request):
-    """GET /gallery/saved?limit=N: the caller's saved posts, newest save
-    first, every kind, link-only plans included."""
-    return _own_list(request, gallery.saved_posts(request.user))
-
-
-@api_view(["GET"])
-@permission_classes([permissions.IsAuthenticated])
-@throttle_classes([GalleryReadThrottle])
-def gallery_upvoted(request):
-    """GET /gallery/upvoted?limit=N: the posts the caller upvoted, newest
-    vote first. Taking one off the list is taking the vote back (DELETE
-    /gallery/posts/<id>/vote)."""
-    return _own_list(request, gallery.upvoted_posts(request.user))
 
 
 # ── Comments ────────────────────────────────────────────────────────────────

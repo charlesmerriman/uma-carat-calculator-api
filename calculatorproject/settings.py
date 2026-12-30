@@ -410,6 +410,12 @@ UNFOLD = {
                         "permission": _requires_perm("calculatorapi.view_userstepupselection"),
                     },
                     {
+                        "title": _("Legend race marks"),
+                        "icon": "sports_score",
+                        "link": reverse_lazy("admin:calculatorapi_userlegendracemark_changelist"),
+                        "permission": _requires_perm("calculatorapi.view_userlegendracemark"),
+                    },
+                    {
                         "title": _("Gallery reports"),
                         "icon": "flag",
                         "link": reverse_lazy("admin:calculatorapi_galleryreport_changelist"),
@@ -544,8 +550,10 @@ REST_FRAMEWORK = {
         # Every upvote and take-back. Generous: clicking around a feed is
         # honest use; a script running votes up is capped.
         "gallery_vote": "120/hour",
-        # Saving a post and taking it back, at the vote's rate.
+        # Saving a post, at the vote's rate, and taking saves back: a supporter
+        # may hold 500 and clear them in one sitting.
         "gallery_save": "120/hour",
+        "gallery_unsave": "600/hour",
         # Checked by hand, so an over-limit view is dropped rather than
         # answered 429 (the client fires and forgets).
         "gallery_view": "300/hour",
@@ -1104,11 +1112,11 @@ CACHES = {
 # people at once (a dorm, a mobile carrier), so its numbers stay high. An
 # ACCOUNT is one person: its minute limit is lower (2026-12-18), because 300
 # was more than this one-CPU server can serve a single browser, so a reload
-# loop never reached it. 240 is about twice the busiest honest minute the web
-# app can make (about 120, e.g. one save per tap in the Collection's grids;
-# rate_limit.py's docstring lists them). Keep both kinds on 60 s and 600 s
+# loop never reached it. 180 clears the busiest honest minute the web app can
+# make (about 125, clearing saved posts one press at a time; rate_limit.py's
+# docstring has the rest). Keep both kinds on 60 s and 600 s
 # windows: the summary line counts on it.
-RATE_LIMIT_ACCOUNT_WINDOWS = ((60, 240), (600, 1200))
+RATE_LIMIT_ACCOUNT_WINDOWS = ((60, 180), (600, 1200))
 RATE_LIMIT_ADDRESS_WINDOWS = ((60, 300), (600, 1200))
 RATE_LIMIT_BLOCK_SECONDS = 600
 # "enforce", "observe" or "off" (checked when the middleware loads). The

@@ -9,7 +9,72 @@ so `migrations.RemoveField` cannot name it, and the drop is written here as SQL.
 Not a migration itself: Django skips any file here whose name starts with `_`.
 """
 
-from django.db import migrations
+import time
+
+from django.db import OperationalError, migrations, transaction
+
+# `0229` measured these on a table this busy. Two waits of LOCK_WAIT fit well
+# inside Postgres's one-second deadlock_timeout, and it is the longest a request
+# can be held up by an attempt that comes to nothing.
+LOCK_WAIT = "200ms"
+ATTEMPTS = 40
+PAUSE_SECONDS = 0.3
+# For the lock no request ever waits behind, so there is no hurry. Over a second,
+# or the automatic vacuum never steps aside.
+PATIENT_WAIT = "15s"
+
+# Postgres's codes for "lock_timeout ran out" and "deadlock detected".
+_GAVE_WAY = ("55P03", "40P01")
+
+
+def with_table_to_itself(schema_editor, table, change):
+    """Run `change()`, an instant ALTER of `table`, without a queue behind it.
+
+    An ALTER needs the table to itself. A plain one waits its turn, and every
+    request that arrives meanwhile waits behind it: one slow read of the table is
+    enough to stop the site for as long as it lasts. So on Postgres this asks for
+    the table for LOCK_WAIT, lets go, and asks again. If a read outlasts all
+    ATTEMPTS (about 20 seconds), the migration fails having changed nothing, the
+    version before goes on answering, and the next deploy tries again.
+
+    First it takes the lock vacuum takes, which no read or save waits for. The
+    automatic vacuum steps aside only for somebody who has waited a full second,
+    and no attempt here waits that long.
+    """
+    if schema_editor.connection.vendor != "postgresql":
+        change()
+        return
+    name, alias = schema_editor.quote_name(table), schema_editor.connection.alias
+    with transaction.atomic(using=alias):
+        schema_editor.execute(f"SET LOCAL lock_timeout = '{PATIENT_WAIT}'")
+        schema_editor.execute(f"LOCK TABLE {name} IN SHARE UPDATE EXCLUSIVE MODE")
+        for attempt in range(1, ATTEMPTS + 1):
+            try:
+                # A savepoint: failing gives back what this attempt got, and
+                # keeps the lock above.
+                with transaction.atomic(using=alias):
+                    schema_editor.execute(f"SET LOCAL lock_timeout = '{LOCK_WAIT}'")
+                    schema_editor.execute(f"LOCK TABLE {name} IN ACCESS EXCLUSIVE MODE")
+                    change()
+                return
+            except OperationalError as error:
+                if getattr(error.__cause__, "pgcode", None) not in _GAVE_WAY or attempt == ATTEMPTS:
+                    raise
+            time.sleep(PAUSE_SECONDS)
+
+
+class AlterGivingWay(migrations.AlterField):
+    """An AlterField through with_table_to_itself, for the instant kind on a busy
+    table: giving a column its database default, the first step of retiring it.
+    Never for a foreign key, which locks a second table (`0229`)."""
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        # Django's database_backwards calls this too, so going back gives way as well.
+        table = to_state.apps.get_model(app_label, self.model_name)._meta.db_table
+        change = super().database_forwards
+        with_table_to_itself(
+            schema_editor, table, lambda: change(app_label, schema_editor, from_state, to_state)
+        )
 
 
 def _columns_in(schema_editor, table):
@@ -54,6 +119,9 @@ def drop_columns(table, columns):
     gone before this runs. (`DROP COLUMN IF EXISTS` would do on Postgres, but is
     a syntax error on SQLite.) It also makes a half-finished run safe to repeat.
 
+    The drop itself reads no rows, and with_table_to_itself keeps it from holding
+    up the site while it waits for the table.
+
     GIVE THE MIGRATION `atomic = False` WHEN IT NAMES MORE THAN ONE TABLE. Each
     ALTER locks out every reader of its table until the transaction ends. In one
     transaction the locks pile up, and a page reading two of the tables in the
@@ -63,9 +131,16 @@ def drop_columns(table, columns):
     def forwards(_apps, schema_editor):
         quote = schema_editor.quote_name
         present = _columns_in(schema_editor, table)
-        for name in columns:
-            if name in present:
+        going = [name for name in columns if name in present]
+        if not going:
+            return
+
+        def drop():
+            # A column at a time: SQLite takes no more in one statement.
+            for name in going:
                 schema_editor.execute(f"ALTER TABLE {quote(table)} DROP COLUMN {quote(name)}")
+
+        with_table_to_itself(schema_editor, table, drop)
 
     def backwards(_apps, schema_editor):
         _add_missing(schema_editor, table, columns)

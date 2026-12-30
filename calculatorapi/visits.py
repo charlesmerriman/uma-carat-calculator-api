@@ -89,6 +89,7 @@ KNOWN_ROUTES = frozenset({
     "/app/team-trials",
     # Account only and not prerendered, like /account, but a landing all the same.
     "/app/collection",
+    "/app/posts",
     "/account",
     "/login",
 })
@@ -108,6 +109,11 @@ _SHARED_PLAN_PATH = re.compile(r"^/app/[a-z0-9]{8}$")
 # bucket per KIND, "/app/umas/<id>", for the same reason a shared plan gets
 # one. About 2,650 pages would otherwise each be a row.
 _ENCYCLOPEDIA_PAGE = re.compile(r"^/app/(umas|cards|skills)/\d+$")
+
+# A Library plan's own page, /app/plans/<public_id>: one bucket for all of them,
+# for a shared plan's two reasons. The id's shape is a share id's.
+PLAN_POST_ROUTE = "/app/plans/<id>"
+_PLAN_POST_PATH = re.compile(r"^/app/plans/[a-z0-9]{8}$")
 
 OTHER = "other"
 # No referrer at all: a bookmark, a typed address, and most chat apps
@@ -141,6 +147,8 @@ def landing_route(path):
         return route
     if _SHARED_PLAN_PATH.match(route):
         return SHARED_PLAN_ROUTE
+    if _PLAN_POST_PATH.match(route):
+        return PLAN_POST_ROUTE
     if page := _ENCYCLOPEDIA_PAGE.match(route):
         return f"/app/{page.group(1)}/<id>"
     return OTHER

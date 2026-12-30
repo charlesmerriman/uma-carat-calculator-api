@@ -45,9 +45,8 @@ class YearlySpendTests(PlanGalleryFixture):
         self.assertEqual(publish(yearly_spend=0), 0)
         self.assertIsNone(publish(yearly_spend=None))
 
-    def test_a_tab_from_before_the_amounts_still_works(self):
-        """It sends its label on an update and in the feed's address, both ignored,
-        and loops over `filters.spending`, so the list is there and empty."""
+    def test_an_old_label_is_ignored(self):
+        """An update from before the amounts sends one, and an old link's address holds one."""
         user = self.member()
         self.publish(user, yearly_spend=120)
         response = self.client_for(user).post(
@@ -57,7 +56,8 @@ class YearlySpendTests(PlanGalleryFixture):
         self.assertEqual((response.status_code, response.data["yearly_spend"]), (200, 120), response.data)
         self.assertNotIn("spending", response.data)
         feed = self.feed(spending="whale").data
-        self.assertEqual((feed["count"], feed["filters"]["spending"]), (1, []))
+        self.assertEqual(feed["count"], 1)
+        self.assertNotIn("spending", feed["filters"])
 
     def test_the_author_changes_it_on_the_post_and_no_date_moves(self):
         author = self.member()

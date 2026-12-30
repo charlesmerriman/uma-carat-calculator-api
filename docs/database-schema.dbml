@@ -78,7 +78,6 @@ Table calculatorapi_customuser as CustomUser {
   display_name varchar(32) [not null, note: 'Django default: "". A name the person chose for themselves. Blank means they use the handle. Unique among non-blank names, ignoring case. Public beside their gallery posts and comments, and in the supporter list. Blanked by purge_user_pii.']
   show_supporter_badge boolean [not null, note: 'Django default: True. The person\'s choice to show their supporter tier on gallery posts and comments.']
   show_name_on_supporters boolean [not null, note: 'Django default: True. The person\'s choice to be named by their display name in the supporter list.']
-  show_shared_plans_on_card boolean [not null, note: 'Django default: False. The person\'s choice to list their shared plans on their profile card. Has no effect: the profile card lists no shared plans since 2026-12-01.']
   notifications_off jsonb [not null, note: 'Django default: []. Keys of the bell kinds this person switched off (notifications.KINDS).']
   notifications_seen_at "timestamp with time zone" [null, note: 'When they last opened the bell. NULL = since date_joined.']
   publishing_blocked boolean [not null, note: 'Django default: False. Stops this account posting, commenting, voting or reporting in the gallery, and hides what it already posted until unblocked.']
@@ -97,7 +96,7 @@ Table calculatorapi_customuser as CustomUser {
     `("content_creator" OR "channel_url" = '')` [name: 'channel_only_for_creators']
   }
 
-  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE ((LOWER("display_name"))) WHERE NOT ("display_name" = \'\').'
+  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Production\'s table still holds show_shared_plans_on_card, retired in migration 0238, until a later release drops it. Partial unique index unique_display_name_ci: UNIQUE ((LOWER("display_name"))) WHERE NOT ("display_name" = \'\').'
 }
 
 Table calculatorapi_socialaccount as SocialAccount {
@@ -147,7 +146,7 @@ Table calculatorapi_userplannedbanner as UserPlannedBanner {
     `(("banner_step_up_id" IS NULL AND "banner_support_id" IS NULL AND "banner_uma_id" IS NOT NULL) OR ("banner_step_up_id" IS NULL AND "banner_support_id" IS NOT NULL AND "banner_uma_id" IS NULL) OR ("banner_step_up_id" IS NOT NULL AND "banner_support_id" IS NULL AND "banner_uma_id" IS NULL))` [name: 'exactly_one_banner_target']
   }
 
-  Note: 'Django model: calculatorapi.UserPlannedBanner. Source: calculatorapi/models/user_planned_banner.py. Exactly one of the three banner FKs must be set. number_of_pulls stores STEPS for step-up rows and pulls otherwise. reserved_copies are copies obtained without pulling. Production\'s table still holds user_id, retired in migration 0229, until a later release drops it.'
+  Note: 'Django model: calculatorapi.UserPlannedBanner. Source: calculatorapi/models/user_planned_banner.py. Exactly one of the three banner FKs must be set. number_of_pulls stores STEPS for a step-up, scouts for a guaranteed scout and pulls otherwise. reserved_copies are copies obtained without pulling.'
 }
 
 Table calculatorapi_userplannedpurchase as UserPlannedPurchase {
@@ -243,6 +242,20 @@ Table calculatorapi_userstepupselection as UserStepUpSelection {
   }
 
   Note: 'Django model: calculatorapi.UserStepUpSelection. Source: calculatorapi/models/user_step_up_selection.py. One filled slot per user and step-up. Slots 1..10 and matching card_type are validated in application code. Selections survive deleting a planned banner. An empty slot has no row. Partial unique index one_step_up_target_per_banner: UNIQUE ("user_id", "banner_step_up_id") WHERE "is_target". Partial unique index one_step_up_pick_per_later_climb: UNIQUE ("user_id", "banner_step_up_id", "later_pick") WHERE "later_pick" IS NOT NULL.'
+}
+
+Table calculatorapi_userlegendracemark as UserLegendRaceMark {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+
+  indexes {
+    (user_id, uma_id) [unique, name: 'one_legend_race_mark_per_uma']
+    user_id
+    uma_id
+  }
+
+  Note: 'Django model: calculatorapi.UserLegendRaceMark. Source: calculatorapi/models/user_legend_race_mark.py. PRIVATE. An uma the player marked on the Legend Races page. The outfit, not the character.'
 }
 
 Table calculatorapi_pvpteam as PvpTeam {
@@ -848,13 +861,13 @@ Table calculatorapi_bannersupport as BannerSupport {
 
 Table calculatorapi_bannerstepup as BannerStepUp {
   id bigint [pk, increment, not null]
-  kind varchar(10) [not null, default: 'step_up', note: 'Django default: "step_up". Django choices: step_up (Select Step-Up); scout (Guaranteed scout). A five-step ladder with ten picks, or scouts at one flat price each.']
+  kind varchar(10) [not null, default: 'step_up', note: 'Django default: "step_up". Django choices: step_up (Select Step-Up); scout (Guaranteed scout); stamp (Stamp Banner). A five-step ladder with ten picks, scouts at one flat price each, or pulls that collect stamps.']
   is_shown boolean [not null, default: true, note: 'Django default: True. Off hides it from players: nobody new can plan it. Someone who already planned it keeps their row.']
   banner_timeline_id bigint [not null, note: 'Django on_delete: CASCADE. The banner window it runs alongside. For a campaign\'s, one of its parts, normally Part 2. Supplies the dates the projection uses.']
-  anniversary_event_id bigint [null, note: 'Django on_delete: CASCADE. The campaign selling it. A step-up needs one (it supplies the JP cutoff for the ten picks). A scout can go without.']
+  anniversary_event_id bigint [null, note: 'Django on_delete: CASCADE. The campaign selling it. A step-up needs one (it supplies the JP cutoff for the ten picks). A scout or a Stamp Banner can go without.']
   name varchar(255) [not null, note: 'As shown on the planner, e.g. \'5th Anniversary SSR Select Step-Up\'.']
   card_type varchar(10) [not null, note: 'Django default: "support". Django choices: uma (★3 Uma); support (SSR Support). Which pool this step-up draws from. Drives the odds labels.']
-  banner_count integer [not null, check: `"banner_count" >= 0`, note: 'Django default: 1. How many of this card type it sells: times a step-up can be climbed, or scouts in the batch. This is the hard ceiling on a plan. Application validator: MinValueValidator(1).']
+  banner_count integer [not null, check: `"banner_count" >= 0`, note: 'Django default: 1. How many of this card type it sells: times a step-up can be climbed, or scouts in the batch. This is the hard ceiling on a plan. 1 on a Stamp Banner. Application validator: MinValueValidator(1).']
   groups varchar(255) [not null, default: '', note: 'Django default: "". Scouts only: what each one gives cards from, as shown on the campaign card, e.g. \'Sprint, Mile, Medium, Long\'.']
   image varchar(100) [null, note: 'Stored file path, not binary data.']
   admin_comments text [null, note: 'Notes for editors.']
@@ -866,10 +879,10 @@ Table calculatorapi_bannerstepup as BannerStepUp {
   }
 
   checks {
-    `("anniversary_event_id" IS NOT NULL OR "kind" = 'scout')` [name: 'step_up_needs_a_campaign']
+    `("anniversary_event_id" IS NOT NULL OR NOT ("kind" = 'step_up'))` [name: 'step_up_needs_a_campaign']
   }
 
-  Note: 'Django model: calculatorapi.BannerStepUp. Source: calculatorapi/models/banner_step_up.py. Paid-carats-only banners. max_steps (banner_count * 5, or banner_count on a scout) is computed, not stored. Application validation requires banner_timeline to be a part of anniversary_event when there is one.'
+  Note: 'Django model: calculatorapi.BannerStepUp. Source: calculatorapi/models/banner_step_up.py. Paid-carats-only banners. max_steps (banner_count * 5, banner_count on a scout, 170 on a Stamp Banner) is computed, not stored. Application validation requires banner_timeline to be a part of anniversary_event when there is one.'
 }
 
 Table calculatorapi_gamegacha as GameGacha {
@@ -1555,6 +1568,8 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   step_up_target_rate numeric(6,4) [not null, note: 'Django default: "0.0030". Per-pull chance of the ONE card the player is chasing. Derived: the game\'s ~3% total ★3/SSR rate spread across the 10 cards they selected. Change it only if the pool size or the headline rate changes — it is not an independent dial. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   step_up_max_rounds integer [not null, note: 'Django default: 7. Safety bound on completed ladders, NOT the live constraint. Real cost and odds clamp at a banner\'s own banner_count x 5, which is always lower. The source sheet\'s 35-step cap is an artifact of its lookup table\'s extent rather than a game rule. Read by nothing today. Application validator: MinValueValidator(1).']
   paid_scout_cost integer [not null, default: 1500, note: 'Django default: 1500. Paid carats for one guaranteed scout (a 10-pull with a guaranteed ★3 or SSR). Application validator: MinValueValidator(0).']
+  stamp_pull_cost integer [not null, default: 150, note: 'Django default: 150. Paid carats for one pull on a Stamp Banner. The same on a 5-pull (750) and on the 10-pull a full sheet unlocks (1,500). Application validator: MinValueValidator(0).']
+  stamp_odds jsonb [not null, default: `'[45, 35, 15, 3, 2]'`, note: 'Django default: [45, 35, 15, 3, 2]. The chance of 1, 2, 3, 4 and 5 stamps from one 5-pull or guaranteed 10-pull on a Stamp Banner, in percent. They add up to 100. Application validator: WholeNumbers.']
   rate_up_rate_3 numeric(7,6) [not null, note: 'Django default: "0.007500". Per-pull chance of one ★3 / SSR rate-up card, as a decimal (0.0075 = 0.75%). Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   rate_up_pool_3 numeric(7,6) [not null, note: 'Django default: "0.030000". The most the ★3 / SSR rate-ups can share between them (0.03 = 3%). Only matters when there are more than four of them. Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
   rate_up_rate_2 numeric(7,6) [not null, note: 'Django default: "0.022500". Per-pull chance of one ★2 / SR rate-up card (0.0225 = 2.25%). Application validator: MinValueValidator(0). Application validator: MaxValueValidator(1).']
@@ -2159,7 +2174,7 @@ Table calculatorapi_gallerypost as GalleryPost {
     `("kind" = 'plan' OR ("plan_range_id" IS NULL AND "plan_sticker" = '' AND "plan_strategies" = '' AND "plan_sweat" = '' AND "plan_yearly_spend" IS NULL AND "source_plan_id" IS NULL))` [name: 'gallery_post_plan_matches_kind']
   }
 
-  Note: 'Django model: calculatorapi.GalleryPost. Source: calculatorapi/models/gallery.py. Production\'s table still holds plan_spending, retired in migration 0228, until a later release drops it. Partial unique index one_gallery_post_per_author_cm: UNIQUE ("author_id", "champions_meeting_id") WHERE ("champions_meeting_id" IS NOT NULL AND "kind" = \'pvp_team\'). Partial unique index one_gallery_post_per_author_loh: UNIQUE ("author_id", "league_of_heroes_id") WHERE ("kind" = \'pvp_team\' AND "league_of_heroes_id" IS NOT NULL). Partial unique index one_gallery_post_per_source_guide: UNIQUE ("source_guide_id") WHERE "source_guide_id" IS NOT NULL.'
+  Note: 'Django model: calculatorapi.GalleryPost. Source: calculatorapi/models/gallery.py. Partial unique index one_gallery_post_per_author_cm: UNIQUE ("author_id", "champions_meeting_id") WHERE ("champions_meeting_id" IS NOT NULL AND "kind" = \'pvp_team\'). Partial unique index one_gallery_post_per_author_loh: UNIQUE ("author_id", "league_of_heroes_id") WHERE ("kind" = \'pvp_team\' AND "league_of_heroes_id" IS NOT NULL). Partial unique index one_gallery_post_per_source_guide: UNIQUE ("source_guide_id") WHERE "source_guide_id" IS NOT NULL.'
 }
 
 Table calculatorapi_galleryvote as GalleryVote {
@@ -2669,6 +2684,8 @@ Ref: UserStepUpSelection.user_id > CustomUser.id
 Ref: UserStepUpSelection.banner_step_up_id > BannerStepUp.id
 Ref: UserStepUpSelection.uma_id > Uma.id
 Ref: UserStepUpSelection.support_id > SupportCard.id
+Ref: UserLegendRaceMark.user_id > CustomUser.id
+Ref: UserLegendRaceMark.uma_id > Uma.id
 Ref: PvpTeam.user_id > CustomUser.id
 Ref: PvpTeam.champions_meeting_id > ChampionsMeeting.id
 Ref: PvpTeam.league_of_heroes_id > LeagueOfHeroes.id
@@ -2836,6 +2853,7 @@ TableGroup Accounts_and_Plans {
   UserCampaignNote
   PullRecord
   UserStepUpSelection
+  UserLegendRaceMark
   PvpTeam
   PvpTeamMember
   PvpTeamCard

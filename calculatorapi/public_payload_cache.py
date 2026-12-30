@@ -137,7 +137,8 @@ from django.core.cache import cache
 # v4 (2026-12-02): `events_data` and the throughout fields left the payload.
 # v5 (2026-12-27): `hint_book_stock_data` joined it.
 # v6 (2026-12-28): `banner_step_up_hidden_data` and a paid banner's `kind` and `groups`.
-CACHE_KEY = "calculator_data:public:v6"
+# v7 (2026-12-29): the Stamp Banner's two constants.
+CACHE_KEY = "calculator_data:public:v7"
 
 # Level 6 is gzip's default. Level 9 saves another 3KB for twice the time,
 # level 1 costs 30KB more for less than half; neither moves the needle when
@@ -185,6 +186,7 @@ _IRRELEVANT_MODELS = frozenset({
     "userplannedpurchase",
     "usercampaignnote",
     "userstepupselection",
+    "userlegendracemark",
     # Plans, their stats blocks and oshis are user-scoped too. Plan and
     # IncomeProfile shipped on 2026-09-17 and 2026-09-21 WITHOUT being listed
     # here, and every auto-save touches Plan.updated_at (views/calculator.py),

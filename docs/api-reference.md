@@ -17,7 +17,7 @@ The read-only reference endpoints ("Reference Data" below) and `GET /calculator-
 
 **Any route may answer `429`** with `{"detail": "Too many requests. Try again in a few minutes."}`
 and a `Retry-After` header (seconds). That's the per-visitor request limit
-(`calculatorapi/rate_limit.py`): more than 240 requests in a minute, or 1,200 in ten minutes,
+(`calculatorapi/rate_limit.py`): more than 180 requests in a minute, or 1,200 in ten minutes,
 from one account blocks it for ten minutes. An address has its own, higher numbers (300 in a
 minute, 1,200 in ten: many people can share one), and only logs what it would refuse until
 `RATE_LIMIT_ADDRESS_MODE` is `enforce` (notes/rate-limit-plan.md, in the private notes repo).
@@ -105,7 +105,6 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "display_name": "Rhondal",
   "show_supporter_badge": true,
   "show_name_on_supporters": true,
-  "show_shared_plans_on_card": false,
   "avatar_url": "https://…/media/umas/special-week.png",
   "avatar_layers": null,
   "oshis": [
@@ -260,10 +259,8 @@ reflecting the write.
   `notifications.KINDS` (`comments`, `changelog`, `banner_confirmed`, `banner_started`,
   `banner_ending`, `pvp_registration`, `pvp_guide`, `new_video`). `400` for an unknown key; stored once
   each, in that order. `GET /account` answers with it and with `unread_notifications`.
-- **`show_supporter_badge`**, **`show_name_on_supporters`**, **`show_shared_plans_on_card`**:
-  booleans. The first shows their tier and look beside their gallery posts and comments, the
-  second names them on `/supporters`. The third is retired with the old share links: still
-  stored, read by nothing.
+- **`show_supporter_badge`**, **`show_name_on_supporters`**: booleans. The first shows their tier
+  and look beside their gallery posts and comments, the second names them on `/supporters`.
 
 - **`display_name`** — stripped of surrounding whitespace, at most 32
   characters, `""` to clear. `400` for a name containing control or invisible
@@ -380,7 +377,7 @@ Protected. Detaches the provider. **`204`** on success.
 
 Public. Returns a single aggregated payload containing all reference data and user-specific state. The frontend calls this once on mount.
 
-For anonymous requests, all reference keys are populated as usual but the user-scoped keys are empty: `user_stats_data` and `active_plan_id` are `null`, and `user_plans` / `user_planned_banner_data` / `user_planned_purchase_data` / `user_campaign_note_data` / `user_step_up_selection_data` are `[]`. The frontend uses the `null` stats to detect guest mode and seed local defaults.
+For anonymous requests, all reference keys are populated as usual but the user-scoped keys are empty: `user_stats_data` and `active_plan_id` are `null`, and `user_plans` / `user_planned_banner_data` / `user_planned_purchase_data` / `user_campaign_note_data` / `user_step_up_selection_data` / `user_legend_race_mark_data` are `[]`. The frontend uses the `null` stats to detect guest mode and seed local defaults.
 
 **`user_planned_banner_data` is the ACTIVE plan's rows.** `user_plans` lists every plan the
 account holds (`Plan` shape below) and `active_plan_id` says which one the rows belong to.
@@ -437,6 +434,7 @@ in that module).
   "user_planned_purchase_data":  [ UserPlannedPurchase ],
   "user_campaign_note_data":     [ UserCampaignNote ],
   "user_step_up_selection_data": [ UserStepUpSelection ],
+  "user_legend_race_mark_data":  [ 1042, 1088 ],
   "income_ledger":               [ IncomeLedgerRow ],
   "career_periods":              [ CareerPeriod ],
   "calculation_constants":       CalculationConstants,
@@ -444,7 +442,7 @@ in that module).
 }
 ```
 
-`user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. So does `user_campaign_note_data`. Step-up selections are the account's whichever plan is open.
+`user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. So does `user_campaign_note_data`. Step-up selections and Legend Race marks are the account's whichever plan is open.
 
 `user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `legend_race_event_data`, `story_event_data`, `optional_story_event_data`, `banner_step_up_data`, `banner_timeline_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
 
@@ -516,6 +514,11 @@ and `user_step_up_selection_data`:
 - The same campaign twice, or a note on a campaign that does not exist, is a `400`
 - An `id` on a row is ignored
 
+**`user_legend_race_mark_data` is a plain list of uma ids**, the whole list each time (`[1042, 1088]`):
+- Key absent (or `null`) → the marks are left alone; an id left out → its mark is taken off; `[]` takes off all
+- An id no uma has is dropped, never refused: an uma merged while a tab is open must not cost that tab its saves
+- Anything but a list of ids is a `400`
+
 The whole request is one transaction: if any section fails validation, **nothing** is
 written, including sections already applied earlier in the same request. This relies on
 `transaction.set_rollback(True)` — returning a `Response` from inside an atomic block
@@ -581,7 +584,8 @@ exits it normally, so Django would otherwise commit the accepted half.
   ],
   "user_campaign_note_data": [
     { "anniversary_event": 4, "note": "Uma selector here, skip the packs" }
-  ]
+  ],
+  "user_legend_race_mark_data": [1042, 1088]
 }
 ```
 
@@ -781,7 +785,8 @@ choices, with `note` only under `share_notes`, and never `pulls_already_made` or
 resolves names and art from the `/calculator-data` catalogue it already holds. Nothing else
 leaves the account here: no stats, no plan id, no plan name, nothing about the owner. `share_stats` / `share_notes` say what a copy would bring besides the rows.
 `pull_count` sums the ordinary rows' pulls, `step_count` the step-up rows' steps and
-`scout_count` the scout rows' scouts (that column counts what the banner sells); none is ever
+`scout_count` the scout rows' scouts (that column counts what the banner sells, and on a Stamp
+Banner that is pulls, which are in `pull_count`); none is ever
 converted into another. All leave out
 rows with `excluded_from_projection` on; `row_count` counts every row.
 
@@ -1879,7 +1884,7 @@ the largest share under the filters), and `demand` whole.
 ```
 
 `type` is `uma`, `support` or `step_up`; a step-up's figures are **steps** and a guaranteed
-scout's are **scouts** (`unit`), never pulls. A paid banner an editor hid is not sent. A banner's `share` is of everyone with any banner in their active plan, each once
+scout's are **scouts** (`unit`), never pulls. A Stamp Banner is a `step_up` too, in `pulls`. A paid banner an editor hid is not sent. A banner's `share` is of everyone with any banner in their active plan, each once
 (that total is never sent, nor a banner's total pulls: over its median it would give its
 planners away). Staff are left out and only active plans count; an implausible pull count
 still counts its planner but not the figures. Pulls count the ones already made
@@ -2331,7 +2336,7 @@ route, checked on the server: `403` without it. Nothing here is saved; keeping h
 - **Refusals** are `{"error": "<a sentence for the player>"}`: `400` not 9 digits, `403` no early
   access, `429` past 10 lookups in 10 minutes for the account (with `Retry-After`), `503` lookups
   unavailable or the waiting list full (15), each with its own sentence.
-- **The `GET`s have no limit of their own.** The per-visitor one (240 a minute, 1,200 in ten minutes)
+- **The `GET`s have no limit of their own.** The per-visitor one (180 a minute, 1,200 in ten minutes)
   holds: ten lookups each waited on for a minute are 610 requests.
 
 ### `/pull-records`
@@ -2481,7 +2486,7 @@ is kept exactly as stored.
 ## Gallery
 
 Posting a PvP team and everything about a post (`views/pvp_gallery.py`, `views/gallery.py`,
-`views/gallery_share.py`; rules in `gallery.py`). A refusal is `{"error": "<one sentence>"}`
+`views/gallery_lists.py`, `views/gallery_share.py`; rules in `gallery.py`). A refusal is `{"error": "<one sentence>"}`
 written for the player: `400` for something they can fix, `403` for something they may not
 do. A hidden post, a blocked author's post and an unknown id are the same `404`, except to
 the post's own author.
@@ -2525,9 +2530,9 @@ for a plan post.
 | `POST /gallery/posts/<public_id>/view` | anyone | always `204`; counted once per viewer per day |
 | `POST /gallery/posts/<public_id>/copy` | anyone | a team post: `{kind, event, members}` (here `kind` is the event's, `cm` or `loh`); the client adds the team through its own path. A guide post counts a "Use this deck" and answers `204`; `404` for a plan post |
 | `GET /gallery/my-posts` | signed in | a plain list of the caller's posts in full, every kind and level, last edited first, hidden ones too (`"hidden": true`) |
-| `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past `limits.saved_posts` is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Throttled at `gallery_save` (120/hour) |
-| `GET /gallery/saved?limit=N` | signed in | `{results: [post in full], has_more}`, newest save first, every kind, link-only plans included; a post now private, hidden or by a blocked author is left out with no count of what was left out. `limit` 20 by default, at most 500 |
-| `GET /gallery/upvoted?limit=N` | signed in | the same shape, the posts you upvoted, newest vote first, from your newest 200 upvotes. Taking one off is `DELETE .../vote` |
+| `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past `limits.saved_posts` is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Saving is throttled at `gallery_save` (120/hour), taking back at `gallery_unsave` (600/hour, so a full list can be cleared at once) |
+| `GET /gallery/saved?before=T&limit=N` | signed in | `{results: [row], has_more, next}`, newest save first, every kind, link-only plans included. A row is the feed's, with `stats.copies` and a team's `event`; a post's contents are on its own route. A post now private, hidden or by a blocked author is left out with no count of what was left out. `next` is when the last row was saved, sent back as `before` for the page after it, and `null` on the last page; a `before` that isn't a moment is `400`. `limit` is 20 by default and at most 50. With no `before` it may go up to 500, for a tab opened before the pages (2026-12-29), which asks from the top each time |
+| `GET /gallery/upvoted?before=T&limit=N` | signed in | the same shape, the posts you upvoted, newest vote first, from your newest 200 upvotes. Taking one off is `DELETE .../vote` |
 | `GET /gallery/posts/<public_id>/comments?page=N` | anyone | `{count, page, has_more, results: [comment]}`, 50 top comments per page |
 | `POST /gallery/posts/<public_id>/comments` `{body, parent?}` | signed in, display name | `201` the comment; `400` past `limits.comment_length` characters. An edit may also be as long as the comment is already |
 | `PATCH` / `DELETE /gallery/comments/<id>` `{body}` | its author | the comment / `204` |
@@ -2536,9 +2541,9 @@ for a plan post.
 | `POST /pvp-guides/<kind>/<event_id>/comments` `{body, parent?, section}` | signed in, display name | `201` the comment; `400` for a section that isn't `""` or a running style |
 | `POST /gallery/reports` `{post: public_id}` or `{comment: id}`, `reason`, `note?` | signed in | `201`, no body; `409` on a repeat |
 | `POST /plans/<id>/publish` `{caption, strategy?, yearly_spend?, sweat?, sticker?, strategies?: [style], include_notes?, include_income?, include_purchases?, include_resources?, confirm_public_identity, as_new?, visibility?}` | the plan's owner, with a display name | `201` a new post, `200` an update of the plan's NEWEST post (link, comments, votes kept). `as_new: true` always makes a new post (a plan may have several since 2026-11-24); left out, a plan with posts updates its newest. `sticker` is one of `advice`, `plan_guide`, `oshi` or `""` for none; left out, an update keeps the post's sticker. `yearly_spend` is a whole number of US dollars from 0 to 100,000, or null for none; left out, an update keeps the post's amount. `visibility` is the level (`private`, `link` or `public`, notes/pull-plan-database-plan-3.md); left out, a new post is `public` and an update keeps its level. `caption` is the title, required for `public` only (an untitled post is sent to readers as "Pull plan, N banners" with `untitled: true`); `strategy` is "About this plan"; the four include flags and the agree flag count only when literally `true` (`include_resources` posts the balances of the stats block the plan reads; `include_purchases` posts the planned selectors, packs and picked step-up cards of campaigns that have not ended; with `include_notes` also the notes on those campaigns), and the agree flag is needed for `link` and `public`. Refusals name a `field` (`caption`, `strategy`, `yearly_spend`, `sweat`, `sticker`, `strategies`, `notes`, `visibility`); a note refusal names its banner or campaign. At most 5 plan posts per person in the Library and 10 at every level together |
-| `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spend_min=<dollars>&spend_max=<dollars>&sweat=<v>&sticker=<v>&limit=N` | anyone | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`), plus up to 3 extra for a long write-up posted inside it (`gallery_ranking.py`; `stats.score` stays the real votes); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one; `spend_min` and `spend_max` include both ends, and a plan with no amount is left out once either is set. Unknown values are ignored. `filters` lists every choice with its `label`, the scenarios some visible plan reaches, and `spend_stops`, where the yearly spend slider can stop (the last one means "or more"; empty while no listed plan has an amount). It also has `spending`, always an empty list: the labels are gone, but a tab opened before v3.1 breaks without the key |
+| `GET /plan-gallery?sort=top\|new&window=day\|week\|month\|all&range=<scenario id>&strategy=front,pace&spend_min=<dollars>&spend_max=<dollars>&sweat=<v>&sticker=<v>&limit=N` | anyone | `{count, sort, window, limit, has_more, results: [row], filters}`. Top counts points received inside a rolling window (default `week`), plus up to 3 extra for a long write-up posted inside it (`gallery_ranking.py`; `stats.score` stays the real votes); `window` is null for `new`. `strategy` matches ANY listed style; `range` matches plans running up to that scenario or an earlier one; `spend_min` and `spend_max` include both ends, and a plan with no amount is left out once either is set. Unknown values are ignored. `filters` lists every choice with its `label`, the scenarios some visible plan reaches, and `spend_stops`, where the yearly spend slider can stop (the last one means "or more"; empty while no listed plan has an amount). |
 | `POST /plan-gallery/posts/<public_id>/copy` `{name}` | anyone | signed in: `201` `PlanWithRows` of a new, inactive plan with the posted rows (and their notes, if posted), never an income profile, a purchase or a campaign note; `400` at the plan cap. A guest: `{user_planned_banner_data, user_stats_data: null, user_planned_purchase_data: null}`. Counts a copy unless it is the author's own; `404` for a team post |
-| `GET /post/<public_id>` | anyone | HTML: link-preview tags, then on to the post in the app. **Not under `/api`** |
+| `GET /post/<public_id>` | anyone | HTML: link-preview tags, then on to the post in the app (`gallery.app_path`; a plan's own page, `/app/plans/<public_id>`, if the site's `/version.json` says `plan_pages`, else `/app/plans?post=<public_id>`). **Not under `/api`** |
 | `GET /post/<public_id>/preview.jpg?v=<version>` | anyone | the 1200x630 preview JPEG: the brand strip with the event's name, then the three umas (`gallery_preview.py`). The version is the team's hash plus the drawing's `LAYOUT`; an old one redirects. A plan post's shows its totals and its first five banners (`plan_preview.py`); a guide post has none (`404`, its page uses the site's own picture) |
 
 A feed row (the full post adds `strategy` (the long text, `""` when none; never on a row), `team`, `event` (`{kind, id, label}`, the label being the event's name), `hidden` and `stats.copies`):
@@ -2736,8 +2741,8 @@ comment item:
 - `where.kind`: `team`, `plan` or `guide` (a post), or `official_guide`; `own` is whether the
   post is the caller's; `event` the CM or LoH name (`null` on a plan); `section` an official
   guide's running style, `""` for the whole guide.
-- `link`: the in-app path that opens the thread (`gallery.app_path`, or the guide's section) at
-  the comment. `comment` is the comment's own id, the one the thread's route sends, and a
+- `link`: the in-app path that opens the thread (`gallery.app_path_for_any_build`, or the guide's section) at
+  the comment. A plan's is `/app/plans?post=<public_id>&comment=<id>`, which the site moves on to the plan's page. `comment` is the comment's own id, the one the thread's route sends, and a
   reply's link names the reply. Only the bell adds it.
 
 The site's news (`site_news.py`, only confirmed Global dates, the last 14 days). A news item
@@ -2780,7 +2785,7 @@ POST that needs no CORS preflight:
 
 | Param | Sent as | Counted as |
 |---|---|---|
-| `path` | the landing pathname, lowercased, no trailing slash or query | the route if it is in `visits.KNOWN_ROUTES`; `/app/<shared>` for a shared plan's link and `/app/umas/<id>` (`cards`, `skills`) for an Encyclopedia page, never the id itself; else `other` |
+| `path` | the landing pathname, lowercased, no trailing slash or query | the route if it is in `visits.KNOWN_ROUTES`; `/app/<shared>` for a shared plan's link, `/app/plans/<id>` for a Library plan's page and `/app/umas/<id>` (`cards`, `skills`) for an Encyclopedia page, never the id itself; else `other` |
 | `ref` | the referring page's hostname without `www.`, `""` when there is none | the hostname, or `direct` (empty, or our own site), or `other` (malformed, or a new site past the day's cap of 100) |
 
 A parameter that is ABSENT writes nothing, which is how an older frontend build
@@ -3330,6 +3335,11 @@ campaign without one has no row.
 { "anniversary_event": 4, "note": "Uma selector here, skip the packs" }
 ```
 
+### Legend Race marks (`user_legend_race_mark_data`)
+
+The umas the user marked on the Legend Races page, as `Uma` ids, lowest first: `[1042, 1088]`.
+The same ids as `daily_legend_race_data[].umas[].id` and `legend_race_event_data[].races[].uma_id`.
+
 ### `UserStepUpSelection` (from `user_step_up_selection_data`)
 
 One of the ten cards the user intends to select at a Select Step-Up banner. Keyed to the
@@ -3468,7 +3478,7 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
 ```json
 {
   "id": 1,
-  "kind": "step_up | scout",
+  "kind": "step_up | scout | stamp",
   "banner_timeline": { ... },
   "anniversary_event": "12 | null",
   "name": "5th Anniversary ★3 Select Step-Up",
@@ -3486,21 +3496,22 @@ uploaded, and the card then keeps its bordered `image`. A story event's cards ca
 `banner_timeline` is nested exactly as it is on `BannerUma` / `BannerSupport`, which is
 what lets the client resolve all three kinds of planner row through one code path.
 
-`kind` is what the banner sells: a five-step ladder with ten picks, or guaranteed scouts at
-one flat price each (`calculation_constants.paid_scout_cost`). `groups` is a scout batch's
+`kind` is what the banner sells: a five-step ladder with ten picks, guaranteed scouts at
+one flat price each (`calculation_constants.paid_scout_cost`), or pulls that collect stamps
+(`stamp_pull_cost` each, with the chances of 1 to 5 stamps in `stamp_odds`, in percent). `groups` is a scout batch's
 own words for what each one gives cards from; it is empty on a step-up.
 
 Two fields are derived server-side rather than left to the client:
 
-* `max_steps` — `banner_count * 5`, or `banner_count` on a scout. A step-up runs five steps
+* `max_steps` — `banner_count * 5`, `banner_count` on a scout, or 170 pulls on a Stamp Banner. A step-up runs five steps
   per banner, and sending the product keeps the count and the rule that interprets it together.
 * `jp_cutoff_date` — the **campaign's** cutoff, folded in the same way
   `AnniversaryEventProduct` folds it. A step-up's candidates are back-catalogue cards
   released on JP on or before this date. `null` means unrestricted. Read it from here
   rather than joining `anniversary_event_data`.
 
-`anniversary_event` and `jp_cutoff_date` are both `null`, never missing, on a scout sold
-with no campaign.
+`anniversary_event` and `jp_cutoff_date` are both `null`, never missing, on a scout or
+Stamp Banner sold with no campaign.
 
 `anniversary_event` is the campaign's **FK id only** — the campaign itself arrives in
 full under `anniversary_event_data`, and nesting it here would repeat the whole product
@@ -3929,7 +3940,7 @@ The `banner_timeline_data` key uses an expanded serializer that nests uma and su
 which picks its look on the Timeline. It is not the uma / support "banner type". Values and
 rule: `data-model.md`, "`BannerTimeline.banner_category`".
 
-**`banner_step_ups`.** Paid banners (step-ups and scouts, told apart by `kind`) running in this window, as a summary — the full
+**`banner_step_ups`.** Paid banners (step-ups, scouts and Stamp Banners, told apart by `kind`) running in this window, as a summary — the full
 records are sent under `banner_step_up_data`. Reusing `BannerStepUpSerializer` here would
 nest `banner_timeline`, which is the very row this hangs off, sending each timeline back
 inside itself.

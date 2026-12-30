@@ -25,6 +25,7 @@ from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
 
 from ..models import BannerStepUp, BannerSupport, BannerUma, UserOshi, UserPlannedBanner, UserStepUpSelection
+from ..models.banner_step_up import KIND_STAMP
 from .common import SANE_MAX_PULLS, SANE_MAX_STEPS
 
 # How many calendar months the demand calendar lists one by one, this one
@@ -298,11 +299,13 @@ class BannerTally:  # pylint: disable=too-few-public-methods
 
 def step_up_popularity(timeline_dates):
     """One row per paid banner anyone plans or has picked cards for: the
-    step-ups and the scouts, whose steps are the scouts themselves (`is_scout`).
+    step-ups, the scouts and the Stamp Banners. `unit` says what a row's figures
+    count, whatever their "_steps" names say.
 
     STEPS, NEVER PULLS. On a step-up row `number_of_pulls` holds the number of
     ladder STEPS (.claude/rules/step-up.md), so these figures are steps, are
     bounded by their own SANE_MAX_STEPS, and are never added to a pull total.
+    A Stamp Banner's are pulls, with the pulls' bound.
 
     `picked` counts people who chose their own ten cards for the step-up (any
     stored UserStepUpSelection). An untouched step-up shows a virtual default
@@ -314,7 +317,8 @@ def step_up_popularity(timeline_dates):
     BannerStepUp would join plan rows against selection rows, and the step
     SUM would count each plan row once per selection.
     """
-    sane = Q(number_of_pulls__lte=SANE_MAX_STEPS)
+    sane = Q(number_of_pulls__lte=SANE_MAX_STEPS) | Q(
+        banner_step_up__kind=KIND_STAMP, number_of_pulls__lte=SANE_MAX_PULLS)
     planned = {
         row["banner_step_up"]: row
         for row in (
@@ -348,8 +352,8 @@ def step_up_popularity(timeline_dates):
             "id": step_up.id,
             "name": step_up.name,
             "kind": step_up.get_kind_display(),
-            "is_scout": step_up.is_scout,
-            # A scout can be sold with no campaign.
+            "unit": step_up.unit,
+            # A scout or a Stamp Banner can be sold with no campaign.
             "campaign": step_up.anniversary_event.name if step_up.anniversary_event else "",
             "card_type": step_up.get_card_type_display(),
             **_dated(step_up.banner_timeline_id, timeline_dates, now),

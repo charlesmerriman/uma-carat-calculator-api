@@ -60,6 +60,7 @@ from .anniversary_event_banner import AnniversaryEventBanner
 from .anniversary_event_product import AnniversaryEventProduct
 from .user_planned_purchase import UserPlannedPurchase
 from .user_campaign_note import UserCampaignNote
+from .user_legend_race_mark import UserLegendRaceMark
 from .pull_record import (
     PULL_CARD_COPIES_MAX, PULL_COUNT_MAX, PULL_RECORD_CARDS_MAX, PULL_RECORD_DRAWS_MAX, PullRecord, PullRecordSource,
 )

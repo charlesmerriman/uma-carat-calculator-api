@@ -24,6 +24,7 @@ from calculatorapi.models import (
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.visits import (
     MAX_REFERRER_HOSTS_PER_DAY,
+    PLAN_POST_ROUTE,
     SHARED_PLAN_ROUTE,
     VISITOR_HASH_RETENTION_DAYS,
     build_visit_report,
@@ -232,6 +233,7 @@ class VisitLandingAndReferrerTests(CalculatorTestCase):
         self.assertEqual(landing_route('/App/'), '/app')
         self.assertEqual(landing_route('/faq?x=1#top'), '/faq')
         self.assertEqual(landing_route(''), '/')
+        self.assertEqual(landing_route('/app/posts?tab=saved'), '/app/posts')
 
     def test_shared_plan_links_share_one_bucket(self):
         """One row for every share link, never the id: an id in an analytics
@@ -249,6 +251,13 @@ class VisitLandingAndReferrerTests(CalculatorTestCase):
         self.assertEqual(landing_route('/app/cards/30001?x=1'), '/app/cards/<id>')
         self.assertEqual(landing_route('/app/skills/201351'), '/app/skills/<id>')
         self.assertEqual(landing_route('/app/skills/gourmand'), 'other')
+
+    def test_library_plan_pages_share_one_bucket(self):
+        self._hit(path='/app/plans/AbCd1234', ref='')
+        self._hit(path='/app/plans/zz99ZZ99/', ref='')
+        self.assertEqual(self._landing(), {PLAN_POST_ROUTE: 2})
+        self.assertEqual(landing_route('/app/plans'), '/app/plans')
+        self.assertEqual(landing_route('/app/plans/typo'), 'other')
 
     def test_an_eight_letter_app_route_is_still_itself(self):
         # "timeline" fits the share id's shape; the known route wins.

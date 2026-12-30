@@ -56,6 +56,7 @@ SANE_MAX_RESOURCE = 10_000_000
 # 50 is ten banners' worth, far past any step-up sold so far, and a flat number
 # matches how the two bounds above work. The planner clamps what it charges at
 # the real cap; this only decides what counts as a data point here.
+# A Stamp Banner's row counts pulls, up to 170, so it is held to SANE_MAX_PULLS.
 SANE_MAX_STEPS = 50
 
 

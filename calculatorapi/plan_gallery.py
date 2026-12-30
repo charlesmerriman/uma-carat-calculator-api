@@ -127,6 +127,7 @@ plans, This week:
 
 import datetime
 import hashlib
+from collections import Counter
 
 from django.core.cache import caches
 from django.db import transaction
@@ -157,7 +158,7 @@ from calculatorapi.models import (
     UserPlannedPurchase,
     UserStepUpSelection,
 )
-from calculatorapi.models.banner_step_up import KIND_SCOUT
+from calculatorapi.models.banner_step_up import UNITS
 from calculatorapi.models.pvp_guide import PvpStyle
 from calculatorapi.note_marks import plain_note
 from calculatorapi.predictions import (
@@ -820,9 +821,9 @@ def posted_plan_ids(user):
 
 
 def known_banners(snapshots):
-    """{"banner_uma": {ids}, ..., "scouts": {ids}}: the banners these snapshots
-    name that are still in the catalogue, and which of the paid ones are
-    scouts (a snapshot's row is an id, and their counts are summed apart).
+    """{"banner_uma": {ids}, ..., "paid_units": {id: unit}}: the banners these
+    snapshots name that are still in the catalogue, and what each paid one's
+    number counts (a snapshot's row is an id, and the units are summed apart).
     Three queries for a whole page at most, none when the page has no plan
     post."""
     wanted = {key: set() for key in _BANNER_KEYS}
@@ -838,7 +839,7 @@ def known_banners(snapshots):
         for key, ids in wanted.items()
     }
     known["banner_step_up"] = set(kinds)
-    known["scouts"] = {banner_id for banner_id, kind in kinds.items() if kind == KIND_SCOUT}
+    known["paid_units"] = {banner_id: UNITS[kind] for banner_id, kind in kinds.items()}
     return known
 
 
@@ -914,16 +915,17 @@ def purchases_for_display(snapshot, known):
 
 def summary(rows, known):
     """(row count, pulls, steps, scouts). `number_of_pulls` is STEPS on a
-    step-up row and scouts on a scout's (`known` is known_banners' answer, which
-    says which is which), so the three are summed apart (plan_public.plan_totals'
+    step-up row, scouts on a scout's and pulls on a Stamp Banner's (`known` is
+    known_banners' answer, which says which is which), so the three are summed
+    apart (plan_public.plan_totals'
     rule), and a row the author left out of their projection is left out of the
     totals."""
     counted = [row for row in rows if not row.get("excluded_from_projection")]
-    pulls = sum(row["number_of_pulls"] for row in counted if not row.get("banner_step_up"))
-    paid = [row for row in counted if row.get("banner_step_up")]
-    steps = sum(row["number_of_pulls"] for row in paid if row["banner_step_up"] not in known["scouts"])
-    scouts = sum(row["number_of_pulls"] for row in paid if row["banner_step_up"] in known["scouts"])
-    return len(rows), pulls, steps, scouts
+    totals = Counter()
+    for row in counted:
+        paid_id = row.get("banner_step_up")
+        totals[known["paid_units"][paid_id] if paid_id else "pulls"] += row["number_of_pulls"]
+    return len(rows), totals["pulls"], totals["steps"], totals["scouts"]
 
 
 def lead_rows(snapshot, known, count=LEAD_ROWS, now=None):
@@ -1051,12 +1053,6 @@ def filter_choices(bundle):
     the yearly spend slider has no stops until some visible plan has an amount
     (a slider over none would only empty the list)."""
     return {
-        # The labels the amounts replaced are gone. A tab opened before v3.1
-        # (2026-12-27) still loops over this list with no guard, in the sidebar
-        # and in the post dialog, and would crash without it. Empty, those two
-        # offer only "Any". It goes with the plan_spending column, a release
-        # after 0228.
-        "spending": [],
         "spend_stops": list(SPEND_STOPS) if any(entry[5] is not None for entry in bundle["entries"]) else [],
         "sweat": [{"value": value, "label": label} for value, label in PlanSweat.choices],
         "stickers": [{"value": value, "label": label} for value, label in PlanSticker.choices],

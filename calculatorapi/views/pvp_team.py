@@ -270,6 +270,7 @@ def _update(request, team):
     data = payload.validated_data
     # Both in one transaction, so a failing pin cannot leave a rename behind.
     with transaction.atomic():
+        pvp_teams.lock_team(team)
         if "name" in data:
             team.name = data["name"]
             team.save(update_fields=["name", "updated_at"])
@@ -283,14 +284,15 @@ def _update(request, team):
 def pvp_team_detail(request, team_id):
     try:
         team = pvp_teams.get_owned_team(request.user, team_id)
+        if request.method == "GET":
+            return Response(serialize_team(_fresh(team)))
+        if request.method == "PUT":
+            return _replace(request, team)
+        if request.method == "PATCH":
+            return _update(request, team)
+        pvp_teams.delete_team(team)
     except PvpTeam.DoesNotExist:
+        # Not theirs, never there, or deleted by another request while this
+        # one waited its turn (pvp_teams.lock_team).
         return Response(_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
-
-    if request.method == "GET":
-        return Response(serialize_team(_fresh(team)))
-    if request.method == "PUT":
-        return _replace(request, team)
-    if request.method == "PATCH":
-        return _update(request, team)
-    team.delete()
     return Response(status=status.HTTP_204_NO_CONTENT)

@@ -128,8 +128,6 @@ from calculatorapi.views.gallery import (
     guide_comments,
     gallery_my_posts,
     gallery_post_save,
-    gallery_saved,
-    gallery_upvoted,
     gallery_post_comments,
     gallery_post_copy,
     gallery_post_detail,
@@ -149,6 +147,7 @@ from calculatorapi.views.guide_gallery import (
     community_guides,
     pvp_guide_gallery_feed,
 )
+from calculatorapi.views.gallery_lists import gallery_saved, gallery_upvoted
 from calculatorapi.views.gallery_share import share_page, share_preview
 from calculatorapi.views.plan_share import share_page as plan_share_page
 from calculatorapi.views.plan_share import share_preview as plan_share_preview

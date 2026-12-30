@@ -222,7 +222,7 @@ erDiagram
         int id PK
         int banner_timeline_id FK
         int anniversary_event_id FK "null on a scout sold alone"
-        string kind "step_up | scout"
+        string kind "step_up | scout | stamp"
         string name
         string card_type "uma | support"
         int banner_count
@@ -410,11 +410,26 @@ live before a release must work on the database after it**, and a column leaves 
 
 | Release | Code | Database |
 |---|---|---|
-| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`, `0228`) |
-| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`, `0227`) |
+| Stop using it | the field leaves the model | `SeparateDatabaseAndState`: the state loses the field, the column stays with a `db_default` (`0184` to `0186`, `0204`, `0228`, `0238`) |
+| Drop it | no change | `drop_columns()` in `migrations/_retired_columns.py`: Django no longer knows the field, so `RemoveField` can't name it (`0202`, `0227`, `0237`) |
 
 A check constraint that names the column goes in the first step (`0204`), or is rewritten without
 it (`0228`): on Postgres, dropping a column drops every constraint that names it, silently.
+
+**An ALTER needs the table to itself, and one that waits its turn stops the site.** Every request that
+arrives while it waits for a slow read waits behind it. So `drop_columns()` asks for the table for
+200 ms, lets go and asks again (`with_table_to_itself`, `0229`'s way for one table). `AlterGivingWay`
+does the same for the default a retired column gets. Measured on
+Postgres 16 with 520,000 planned rows, the version before saving throughout, and one read of the table
+that takes 2.5 s:
+
+| | A plain `DROP COLUMN` | `drop_columns()` (`0237`) |
+|---|---|---|
+| Longest request while it waited | 2.2 s | 0.3 s, as with no migration at all |
+| The migration, both columns | 2.2 s | 2.2 s |
+
+A read that lasts longer than about 20 seconds fails the deploy with nothing changed, and the next
+deploy tries again.
 
 A column the live version uses to **find** rows takes one release more, before both: the code
 that finds them another way, still writing the old column.
@@ -642,6 +657,7 @@ and the calculator opens on the active one.
 | `UserPlannedPurchase` | the same stats block as the balances (`income_profile`, nullable) | money the person spends; it feeds income, so it follows the income it feeds |
 | `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
 | `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its step 5 picks say which card each climb's certain copy is of, and the first one dates a step-up row's reserved copies) |
+| `UserLegendRaceMark` | the account | the umas to farm, whatever is being planned |
 
 So the same plan projected for two people gives two different answers, which is the point.
 Worked example: Alice (80,000 carats, top ranks) and Bob (12,000 carats, middling ranks)
@@ -805,21 +821,20 @@ file and passes, which is why neither the suite nor `makemigrations --check` can
 
 #### Three releases: `UserPlannedBanner.user`
 
-A row belongs to its plan, and the plan to a person. `user` on the row is what is left from
-before plans. Dropping it takes one release more than "Removing a column takes two releases"
-above, because the version live before the first one uses it to **find** a row (`user` and `plan`
-together), not only to store it. If the code stopped writing it in one step and that release was
-rolled back, the older version would not find the rows saved meanwhile, and would refuse the
-whole save.
+A row belongs to its plan, and the plan to a person. `user` on the row was what was left from
+before plans. Dropping it took one release more than "Removing a column takes two releases"
+above, because the version live before the first one used it to **find** a row (`user` and `plan`
+together), not only to store it. If the code had stopped writing it in one step and that release was
+rolled back, the older version would not have found the rows saved meanwhile, and would have refused
+the whole save.
 
 | Release | Schema | Code |
 |---|---|---|
 | 1 (`0209`, `0210`) | rows with no plan join one; `plan` NOT NULL | finds and reads rows by `plan` only, still writes `user` |
 | 2 (`0229`) | `user_id` may be empty, its foreign key and index go | `user` leaves the model |
-| 3 | `user_id` dropped | no change |
+| 3 (`0237`) | `user_id` dropped | no change |
 
-Release 2 is `0229`. Rows saved since then have an empty `user_id`; the version before still
-writes it, and fills an empty one when it saves the row. Nothing reads either.
+`0237`'s reverse puts the column back empty, and `0229`'s fills it in from each row's plan.
 
 **`0210` does not use Django's own `AlterField` on Postgres.** That one drops the foreign key and
 puts it back, which locks the plans' table after the rows', while a save locks them the other way
@@ -921,6 +936,18 @@ A campaign has no row of the user's own to put a column on, hence a table.
   notes and purchases (`plan_gallery.posted_purchases`). The admin page shows whose note is on which
   campaign and never the text. It is in `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
 
+### `UserLegendRaceMark`: an uma to farm
+
+Migration `0235`. One row is an uma a player marked on the Legend Races page: `user`, `uma`, once each
+(`one_legend_race_mark_per_uma`).
+
+- **The uma, not her race.** Her pieces come from her daily race and from the limited event before it, and both
+  name her by the same `Uma` row. An editor can also move her between batches that have no date yet.
+- **The account's**, like the step-up picks: no plan, copy, share link or post carries them.
+- **An id with no uma is dropped by a save, not refused** (`views/user_legend_race_mark.py`): the same body holds the
+  player's stats and banners. `merge_duplicate_umas` moves a mark with its uma.
+- In `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
+
 ### `UserPlannedBanner` — exactly-one check constraint
 
 A DB-level `CheckConstraint` named `exactly_one_banner_target` enforces that every row has
@@ -936,7 +963,7 @@ has to be expressible in SQL and enumerating the legal combinations is what Djan
 This is the discriminated union that the frontend mirrors — narrowed with
 `plannedBannerTarget()`, never by checking which FK happens to be set.
 
-### `BannerStepUp` — the paid banners: Select Step-Ups and guaranteed scouts
+### `BannerStepUp` — the paid banners: Select Step-Ups, guaranteed scouts and Stamp Banners
 
 `kind` says which. A **scout** is one 10-pull with a guaranteed ★3 or SSR for a flat
 `CalculationConstants.paid_scout_cost`, each sold once: one row per batch and pool, with
@@ -946,7 +973,13 @@ no odds, no picks (`UserStepUpSelection` refuses it), and no campaign when it is
 `max_steps` is `banner_count` there. `step_up_needs_a_campaign` keeps `anniversary_event`
 required on a step-up, where it supplies the picks' cutoff.
 
-`is_shown` off takes a banner of either kind out of everything a player can choose from
+A **Stamp Banner** sells pulls at `CalculationConstants.stamp_pull_cost`, and stamps that unlock
+three guaranteed SSRs (`stamp_odds`; `docs/income-calculation.md`). One row is one banner, so
+`clean()` holds `banner_count` at 1, and `max_steps` is 170, the most pulls it can take. It has no
+picks here either: the game's three rate-up cards aren't stored. A plan on it counts real pulls,
+so `unit` is `pulls` and its rows join a plan's pull total, unlike steps and scouts.
+
+`is_shown` off takes a banner of any kind out of everything a player can choose from
 (`banner_step_up_data`, the Timeline, Rankings). Planned rows keep working: a signed-in row
 nests its own banner, and ids are looked up in `banner_step_up_hidden_data`. PATCH accepts a
 hidden banner for the same reason. The rest of this section is a step-up.
@@ -1934,8 +1967,8 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   scalar so it can sit in the check constraint), `plan_range` (the `Scenario` the plan runs
   up to, worked out at posting, SET_NULL) and `source_plan` (SET_NULL, never serialized;
   a plan may have several posts since `0145`, 2026-11-24). `plan_spending`, the F2P to Whale label
-  the amount replaced, left the model in `0228` and was never turned into an amount; its column stays,
-  with a database default of "", until the release after that one drops it. `caption` is a plan's title and `strategy`
+  the amount replaced, left the model in `0228` and the table in `0237`, and was never turned into an
+  amount. `caption` is a plan's title and `strategy`
   its "About this plan". **`visibility`** (`0159`, `GalleryPostVisibility`): `public`
   (listed, the default and the only level a team or guide post may have, by the
   `gallery_post_levels_are_plans` check), `link` (anyone with the address, listed nowhere) or
@@ -1976,7 +2009,8 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   CASCADE both ways. Any kind of post, a link-only plan included. **Private to the saver**:
   never counted or listed for anyone else, no admin page or inline, in `PRIVATE_MODELS` and
   `_IRRELEVANT_MODELS`, deleted by `gallery.erase_users`. At most `benefits.SAVED_POSTS`
-  (200, 500 with a pledge) per account, checked on a new save. The saver's list reads `gallery.readable_posts()`,
+  (200, 500 with a pledge) per account, checked on a new save. The saver's list comes a page at a time, each
+  starting after the moment the last row was saved, so taking posts off it never skips one. It reads `gallery.readable_posts()`,
   so a post that turned private, was hidden or whose author is blocked drops out silently
   and its row stays, bringing it back once it is readable again.
 - **`GalleryVote`**: `(post, user)` unique, `value` +1 or -1 (`VoteValue`, a check
@@ -2013,9 +2047,7 @@ to everyone today, since 2026-11-30 and 2026-12-01; an author always their own).
   notes, a guide's text), comments and display names, stored normalised
   (NFKC, invisible characters removed, casefolded), matched as a whole word or anywhere.
   Staff edit it in the admin; PRIVATE, so a local database starts empty.
-- **`CustomUser`** gains `show_shared_plans_on_card` (`0125`, default off: the person's switch for
-  listing their shared plans on their profile card; read by nothing since 2026-12-01, a later release
-  drops it), `show_supporter_badge` (their switch for their
+- **`CustomUser`** gains `show_supporter_badge` (their switch for their
   tier name and look on posts and comments), `show_name_on_supporters` (`0168`, default on:
   their switch for being named by their display name on the home page's supporter list,
   `notes/supporter-names-plan.md`) and `publishing_blocked` (admin only: no posting, commenting,

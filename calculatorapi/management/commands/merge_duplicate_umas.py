@@ -86,13 +86,18 @@ class Command(BaseCommand):
         at runtime.
 
         Reverse relations rather than a hand-written list so a model added later
-        is merged too. M2M entries are skipped: `BannerUma.umas` goes through
-        UmasOnUmaBanner, whose own FK is already in this list.
+        is merged too. `include_hidden` because a link declared with
+        `related_name="+"` is missing from `related_objects`, and those are the
+        players' own rows (teams, tickets, veterans, rosters): the delete at the
+        end would have taken them along, and the leftovers check, which reads
+        this same list, would have said nothing. M2M entries are skipped:
+        `BannerUma.umas` goes through UmasOnUmaBanner, whose own FK is already
+        in this list.
         """
         return [
-            (relation.related_model, relation.field.name)
-            for relation in self.model._meta.related_objects  # pylint: disable=protected-access
-            if not relation.many_to_many
+            (field.related_model, field.field.name)
+            for field in self.model._meta.get_fields(include_hidden=True)  # pylint: disable=protected-access
+            if field.auto_created and not field.concrete and not field.many_to_many
         ]
 
     def add_arguments(self, parser):

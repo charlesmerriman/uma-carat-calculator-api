@@ -45,7 +45,7 @@ class AccountPreferencesTests(CalculatorTestCase):  # pylint: disable=too-many-p
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             set(response.json()),
-            {"username", "display_name", "show_supporter_badge", "show_shared_plans_on_card",
+            {"username", "display_name", "show_supporter_badge",
              "show_name_on_supporters", "avatar_url",
              "avatar_layers", "oshis",
              "oshi_slots", "oshi_uma_ids", "oshi_variants", "limits", "highest_limits", "ad_free", "early_access",

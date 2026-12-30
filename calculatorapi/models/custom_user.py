@@ -51,13 +51,6 @@ class CustomUser(GameStats, AbstractUser):
         default=True,
         help_text="The person's choice to be named by their display name in the supporter list.",
     )
-    # The person's switch for listing their shared plans on their profile card
-    # (views/profile_card.py). Off until they turn it on: sharing a plan said
-    # "anyone with the link", and a list that anyone can open says more.
-    show_shared_plans_on_card = models.BooleanField(
-        default=False,
-        help_text="The person's choice to list their shared plans on their profile card.",
-    )
     # The bell (notes/comment-notifications-plan.md). The kinds this person
     # switched OFF, by key (notifications.KINDS): empty means every kind is
     # on, so a kind added later starts on for everyone with no migration.

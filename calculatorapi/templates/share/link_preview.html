@@ -31,7 +31,31 @@
   <meta name="twitter:description" content="{{ description }}">
   <meta name="twitter:image" content="{{ image_url }}">
   <meta name="twitter:image:alt" content="{{ image_alt }}">
+  {% if fallback_url %}
+  {% comment %}
+    The page this link opens is newer than some versions of the website
+    (gallery.app_path_for_any_build). The site's own /version.json says whether
+    the one running has it. No answer, or none in two seconds: the older
+    address, which every version opens.
+  {% endcomment %}
+  <script>
+    (function (page, fallback) {
+      var gone = false;
+      function go(to) {
+        if (gone) return;
+        gone = true;
+        window.location.replace(to);
+      }
+      setTimeout(function () { go(fallback); }, 2000);
+      fetch("/version.json", { cache: "no-store" })
+        .then(function (response) { return response.json(); })
+        .then(function (site) { go(site.plan_pages ? page : fallback); })
+        .catch(function () { go(fallback); });
+    })("{{ app_url|escapejs }}", "{{ fallback_url|escapejs }}");
+  </script>
+  {% else %}
   <script>window.location.replace("{{ app_url|escapejs }}");</script>
+  {% endif %}
 </head>
 <body style="background:#111827;color:#f3f4f6;font-family:system-ui,sans-serif">
   <noscript><p><a href="{{ app_url }}" style="color:#E6D28A">{{ open_label }}</a></p></noscript>

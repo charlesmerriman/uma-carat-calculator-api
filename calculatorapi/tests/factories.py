@@ -124,6 +124,14 @@ def make_paid_scout(name='Test Scout', card_type='support', banner_count=4, time
     )
 
 
+def make_stamp_banner(name='Test Stamp Banner', timeline=None, **fields):
+    """Create a Stamp Banner, with no campaign unless `anniversary_event` names one."""
+    return BannerStepUp.objects.create(
+        kind='stamp', name=name, card_type='support', banner_count=1,
+        banner_timeline=timeline or make_timeline(name=f'{name} Window'), **fields,
+    )
+
+
 def make_champions_meeting(name='Test CM', cm_number=1, jp_start_date=None,
                            jp_end_date=None, global_start_date=None,
                            global_end_date=None, schedule_offset_days=0):
