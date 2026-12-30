@@ -502,6 +502,7 @@ class TrainingRuleTests(SimpleTestCase):
         self.assertEqual(support_effects.training_rules(both), {})
 
 
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)  # a card page signs a picture address; CI has no bucket
 class CardEffectsRouteTests(CalculatorTestCase):
     def test_every_card_keyed_by_pk_with_the_types_any_card_has(self):
         card = SupportCard.objects.create(
