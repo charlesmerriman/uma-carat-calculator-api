@@ -668,7 +668,7 @@ def copy_snapshot(request, post):
     Teams only. The view answers 404 for any other kind first; this is the
     backstop for any other caller, before anything is counted."""
     if not post.is_team:
-        raise GalleryRefused("Only a team can be copied to My team.", status=404)
+        raise GalleryRefused("Only a team can be copied to My Team.", status=404)
     count_post_copy(request, post)
     return snapshot_for_display(post.team_snapshot)
 
