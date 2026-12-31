@@ -59,6 +59,7 @@ class LightPictureTests(ScratchStorage):
 
     def test_two_pictures_of_one_name_never_share_a_copy(self):
         self.assertNotEqual(light_name("scenarios/a.png"), light_name("scenarios/a.jpg"))
+        self.assertEqual(light_name("scenarios/a.JFIF"), "light_pictures/1280/scenarios/a.JFIF.webp")
         self.assertEqual(light_name("umas/a.png"), "")
         self.assertEqual(light_name(""), "")
 

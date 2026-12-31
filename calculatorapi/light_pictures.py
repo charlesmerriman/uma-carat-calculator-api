@@ -44,13 +44,15 @@ ROOT = "light_pictures"
 WIDTHS = (1280, 480)
 QUALITY = 88
 FOLDERS = ("champions_meetings", "league_of_heroes", "anniversary_events", "scenarios")
+# .jfif is a JPEG by another name: what Windows saves one from a browser as.
+EXTENSIONS = (*IMAGE_EXTENSIONS, ".jfif")
 MODELS = ("ChampionsMeeting", "LeagueOfHeroes", "AnniversaryEvent", "Scenario")
 
 
 def light_name(full_name, width=WIDTHS[0]):
     """Where a picture's copy lives, or "" for a picture that gets none."""
     folder, _, name = (full_name or "").rpartition("/")
-    if folder not in FOLDERS or not name.lower().endswith(IMAGE_EXTENSIONS):
+    if folder not in FOLDERS or not name.lower().endswith(EXTENSIONS):
         return ""
     return f"{ROOT}/{width}/{folder}/{name}.webp"
 
