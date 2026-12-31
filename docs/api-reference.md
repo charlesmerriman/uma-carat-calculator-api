@@ -1024,7 +1024,7 @@ may hold `==highlight==` spans the client renders red.
 ```json
 { "event_type": "champions_meeting", "event": 12, "visibility": "public",
   "updated_at": "ISO8601",
-  "scenario": {"id": 3, "name": "Grand Live", "image": "url | null"},
+  "scenario": {"id": 3, "name": "Grand Live", "image": "url | null", "image_small": "url | null"},
   "style_ranking": "Front >> Runaway >= End > Late > Pace",
   "short_description": "markdown", "meta_analysis": "markdown", "under_construction": false,
   "team_comps": [{"text": "2 Front + 1 Pace", "note": "61% in sims"}],
@@ -3249,7 +3249,7 @@ campaign's span. Full rule: `backend/docs/data-model.md`.
   "name": "3rd Anniversary",
   "event_type": "anniversary",
   "jp_cutoff_date": "2024-01-31",
-  "image": null,
+  "image": null, "image_small": null,
   "accent_label": "",
   "start_date": "2027-07-17T22:00:00Z",
   "main_start_date": "2027-07-27T22:00:00Z",
@@ -3291,11 +3291,16 @@ scenario has no linked banner, or that banner has no resolved start.
 `image` is frequently `null`: scenarios get entered before their art exists, and every
 consumer is expected to render without it.
 
+**`image` and `image_small`** on a scenario, an `AnniversaryEvent`, a `ChampionsMeeting`, a `LeagueOfHeroes` and a guide's
+`scenario`: `image` is the picture's light copy (WebP, at most 1280 px wide) once there is one, else the file the editor
+uploaded; `image_small` is the 480 px copy for a thumbnail, `null` until there is one, and then `image` is the one to draw.
+→ `calculatorapi/light_pictures.py`
+
 ```json
 {
   "id": 3,
   "name": "Hashire! Mecha Umamusume",
-  "image": null,
+  "image": null, "image_small": null,
   "banner_timeline": 142,
   "start_date": "2028-02-08T22:00:00Z",
   "is_predicted": true,
@@ -3497,8 +3502,9 @@ and outfit rows, the skill pages' umas, and the gallery `poster`. `GET /umas` ro
 `GET /account`'s `oshis` (as `layers`) and the profile card's `favorites` (as `layers`)
 carry it too, and `GET /account` sends `avatar_layers` beside `avatar_url`.
 
-**`portrait_layers_small`** is beside every `portrait_layers`, in the same shape: lossless copies of the two files, each
-176 px wide (the base 176x176, the foreground 176x189), for anywhere she is drawn at about 90 px or less. `null` until both
+**`portrait_layers_small`** is beside every `portrait_layers`, in the same shape: lossless copies of the two files (the base
+192x192, the foreground 209x224), for wherever that is as many pixels as the screen shows: 64 px wide on a phone's 3x
+screen, 192 on a plain one. The site lets the browser pick (frontend `utils/smallArt.ts`). `null` until both
 copies exist, and then `portrait_layers` is the one to draw. Beside a `layers` it is `layers_small`, and beside
 `avatar_layers`, `avatar_layers_small`. → `calculatorapi/small_uma_art.py`
 
@@ -4164,7 +4170,7 @@ the backstretch); `lastspurt==2` ("still going strong") is a state, worded in `n
   "global_end_date": "ISO8601 | null",
   "schedule_offset_days": 0,
   "applied_offset_days": 0,
-  "image": "url | null",
+  "image": "url | null", "image_small": "url | null",
   "track": "string", "surface_type": "string", "distance": "string", "length": "string",
   "track_condition": "string", "season": "string", "weather": "string", "direction": "string",
   "course": "RaceCourse (above) | null",
@@ -4195,7 +4201,7 @@ Same resolved-date contract as above, with its own anchor set (schedule offsets 
   "global_end_date": "ISO8601 | null",
   "schedule_offset_days": 0,
   "applied_offset_days": 0,
-  "image": "url | null",
+  "image": "url | null", "image_small": "url | null",
   "track": "string", "surface_type": "string", "distance": "string", "length": "string",
   "track_condition": "string", "season": "string", "weather": "string", "direction": "string",
   "course": "RaceCourse (above) | null",

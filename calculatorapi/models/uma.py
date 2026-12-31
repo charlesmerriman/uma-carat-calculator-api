@@ -458,9 +458,9 @@ class Uma(models.Model):
 
     @property
     def portrait_layers_small(self):
-        """`portrait_layers` in small copies 176 px wide (small_uma_art.py), or
-        None when either has none, and the full ones are drawn. For anywhere
-        that draws her at about 90 px or less."""
+        """`portrait_layers` in small copies, the base 192 px wide
+        (small_uma_art.py), or None when either has none, and the full ones are
+        drawn. The site picks between the two by the size she is drawn at."""
         return small_layers_from_names(
             str(self.image_layer_base or ""), str(self.image_layer_foreground or ""),
             self.small_layer_base, self.small_layer_foreground,

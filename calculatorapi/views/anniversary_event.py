@@ -65,6 +65,10 @@ class AnniversaryEventSerializer(AnniversaryEventDateMixin, serializers.ModelSer
 
     products = AnniversaryEventProductSerializer(many=True, read_only=True)
     banner_parts = serializers.SerializerMethodField()
+    # The light copy once there is one (light_pictures.py), and its 480 px twin
+    # for a thumbnail, null until then.
+    image = serializers.ImageField(source="picture", read_only=True)
+    image_small = serializers.ImageField(source="small_picture", read_only=True)
 
     class Meta:
         model = AnniversaryEvent
@@ -73,7 +77,7 @@ class AnniversaryEventSerializer(AnniversaryEventDateMixin, serializers.ModelSer
             "name",
             "event_type",
             "jp_cutoff_date",
-            "image",
+            "image", "image_small",
             "accent_label",
             "start_date",
             "main_start_date",

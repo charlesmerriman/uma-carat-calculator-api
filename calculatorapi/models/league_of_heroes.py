@@ -1,9 +1,10 @@
 from django.db import models
 
+from .light_picture import LightPicture
 from .source_notes import SourceNotes
 
 
-class LeagueOfHeroes(SourceNotes):
+class LeagueOfHeroes(LightPicture, SourceNotes):
     name = models.CharField(max_length=255)
     loh_number = models.IntegerField(
         default=0,

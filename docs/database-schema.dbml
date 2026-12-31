@@ -1074,6 +1074,7 @@ Table calculatorapi_supportsonsupportbanner as SupportsOnSupportBanner {
 
 Table calculatorapi_anniversaryevent as AnniversaryEvent {
   id bigint [pk, increment, not null]
+  light_image varchar(160) [not null, default: '', note: 'Django default: "". The picture\'s light copy in storage. Set by the site.']
   name varchar(255) [not null]
   event_type varchar(20) [not null, note: 'Django default: "anniversary". Django choices: anniversary (Anniversary); new_year (New Year); campaign (Campaign). Drives the timeline strip\'s label and styling.']
   jp_cutoff_date date [null, note: 'Selectors from this campaign can only pick cards released on JP on or before this date. Leave blank for no restriction.']
@@ -1120,6 +1121,7 @@ Table calculatorapi_anniversaryeventproduct as AnniversaryEventProduct {
 
 Table calculatorapi_scenario as Scenario {
   id bigint [pk, increment, not null]
+  light_image varchar(160) [not null, default: '', note: 'Django default: "". The picture\'s light copy in storage. Set by the site.']
   name varchar(255) [not null]
   image varchar(100) [null, note: 'Stored file path, not binary data.']
   banner_timeline_id bigint [null, note: 'Django on_delete: SET_NULL. The banner this scenario launches alongside — supplies its start date. A scenario has no end date.']
@@ -1137,6 +1139,7 @@ Table calculatorapi_championsmeeting as ChampionsMeeting {
   global_link varchar(500) [not null, note: 'Where global announced it, once it has.']
   extra_links jsonb [not null, note: 'Django default: []. Any other links, as [{"label": "...", "url": "https://..."}]. Application validator: validate_extra_links.']
   editor_notes text [not null, note: 'For the team only. Never shown on the site.']
+  light_image varchar(160) [not null, default: '', note: 'Django default: "". The picture\'s light copy in storage. Set by the site.']
   name varchar(255) [not null]
   cm_number integer [not null]
   jp_start_date "timestamp with time zone" [null]
@@ -1168,6 +1171,7 @@ Table calculatorapi_leagueofheroes as LeagueOfHeroes {
   global_link varchar(500) [not null, note: 'Where global announced it, once it has.']
   extra_links jsonb [not null, note: 'Django default: []. Any other links, as [{"label": "...", "url": "https://..."}]. Application validator: validate_extra_links.']
   editor_notes text [not null, note: 'For the team only. Never shown on the site.']
+  light_image varchar(160) [not null, default: '', note: 'Django default: "". The picture\'s light copy in storage. Set by the site.']
   name varchar(255) [not null]
   loh_number integer [not null, note: 'Django default: 0.']
   jp_start_date "timestamp with time zone" [null]

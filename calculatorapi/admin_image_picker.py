@@ -26,6 +26,7 @@ from django.utils.functional import cached_property
 from unfold.widgets import UnfoldAdminImageFieldWidget
 
 from .image_library import invalidate, is_valid_key, normalize_prefix
+from .models.light_picture import LightPicture
 
 
 def library_key_param(html_name):
@@ -125,6 +126,8 @@ class SpacesImagePickerForm(forms.ModelForm):
         # The whole trick: assigning the key string points the field at a file
         # that already exists in the Space. Nothing is uploaded or copied.
         setattr(self.instance, field_name, key)
+        if isinstance(self.instance, LightPicture):
+            self.instance.use_copy_in_storage()
 
 
 class SpacesImagePickerFieldsMixin:  # pylint: disable=too-few-public-methods

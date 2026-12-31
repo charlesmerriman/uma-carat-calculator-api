@@ -2,8 +2,14 @@
 Small copies of the layered uma art, for the places that draw an uma small.
 
 An uma's two layers are 360 and 392 px wide and about 130 KB together, and most
-of the site draws her at 22 to 130 px. Two copies 176 px wide are about 42 KB.
-They are lossless like the full files (webp_upload.py says why): only smaller.
+of the site draws her at 22 to 130 px. Two copies, the base 192 px wide, are
+about 50 KB. They are lossless like the full files (webp_upload.py says why):
+only smaller.
+
+192 is 64 px on a phone's 3x screen, the biggest face in a list there. The
+foreground is drawn 392/360 as wide as the base, so its copy is as much wider,
+and the two run out of pixels at the same size. The site asks for a copy only
+where it has enough of them (frontend utils/smallArt.ts, which holds the 192).
 
 A copy sits in a folder of its own under the full file's name:
 
@@ -32,7 +38,7 @@ from PIL import Image
 
 logger = logging.getLogger(__name__)
 
-SMALL_WIDTH = 176
+SMALL_WIDTHS = {"base": 192, "foreground": 209}
 FULL_ROOT = "umas_layered"
 SMALL_ROOT = "umas_layered_small"
 LAYERS = ("base", "foreground")
@@ -46,12 +52,18 @@ def small_name(full_name):
     return str(PurePosixPath(SMALL_ROOT, parts[1], parts[2]).with_suffix(".webp"))
 
 
-def small_copy(content):
+def layer_of(name):
+    """"base" or "foreground", from a layer's name in storage."""
+    return PurePosixPath(name).parts[1]
+
+
+def small_copy(content, layer):
     """The bytes of a layer's small copy, lossless WebP. Never enlarged."""
+    width = SMALL_WIDTHS[layer]
     picture = Image.open(io.BytesIO(content)).convert("RGBA")
-    if picture.width > SMALL_WIDTH:
-        height = round(picture.height * SMALL_WIDTH / picture.width)
-        picture = picture.resize((SMALL_WIDTH, height), Image.Resampling.LANCZOS)
+    if picture.width > width:
+        height = round(picture.height * width / picture.width)
+        picture = picture.resize((width, height), Image.Resampling.LANCZOS)
     buffer = io.BytesIO()
     picture.save(buffer, "WEBP", lossless=True)
     return buffer.getvalue()
@@ -77,7 +89,7 @@ def store_small_copy(full_name):
         return ""
     try:
         with default_storage.open(full_name, "rb") as handle:
-            content = small_copy(handle.read())
+            content = small_copy(handle.read(), layer_of(full_name))
         # The full file is new, so a copy already under its name is of an older
         # file since deleted.
         if default_storage.exists(name):

@@ -1,5 +1,7 @@
 from django.db import models
 
+from .light_picture import LightPicture
+
 
 EVENT_TYPE_CHOICES = [
     ("anniversary", "Anniversary"),
@@ -8,7 +10,7 @@ EVENT_TYPE_CHOICES = [
 ]
 
 
-class AnniversaryEvent(models.Model):
+class AnniversaryEvent(LightPicture):
     """A dated campaign that sells carat packs and/or grants selector tickets.
 
     Named for the dominant case, but the source sheet also plans "New Years"
