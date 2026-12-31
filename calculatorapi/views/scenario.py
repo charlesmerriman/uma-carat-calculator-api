@@ -20,12 +20,17 @@ class ScenarioSerializer(StartInstantDateMixin, serializers.ModelSerializer):
     same call AnniversaryEventSerializer.banner_parts makes.
     """
 
+    # The light copy once there is one (light_pictures.py), and its 480 px twin
+    # for a thumbnail, null until then.
+    image = serializers.ImageField(source="picture", read_only=True)
+    image_small = serializers.ImageField(source="small_picture", read_only=True)
+
     class Meta:
         model = Scenario
         fields = (
             "id",
             "name",
-            "image",
+            "image", "image_small",
             "banner_timeline",
             "start_date",
             "is_predicted",

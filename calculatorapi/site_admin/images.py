@@ -16,6 +16,8 @@ can add or change a table with a picture in that folder), at most 8 MB, a real
 image that Pillow can open, and an image file ending. The layered uma art is
 stored as lossless WebP, as the model does for a Django admin upload
 (webp_upload.py): a foreground PNG is ~18 times the size for the same pixels.
+An event's picture is stored as it came, with light copies beside it
+(light_pictures.py).
 """
 
 import io
@@ -29,6 +31,7 @@ from django.db import models
 from django.utils.text import get_valid_filename
 from PIL import Image
 
+from ..light_pictures import store_light_copies
 from ..small_uma_art import store_small_copy
 from ..image_library import (
     IMAGE_EXTENSIONS, image_prefixes, invalidate, list_images, listing_is_cached, normalize_prefix,
@@ -99,5 +102,8 @@ def upload(request, raw_prefix, upload_file):
     if prefix in WEBP_FOLDERS:
         # The uma this is picked for is linked to it by the next deploy.
         store_small_copy(key)
+    # An event's picture. The record it is picked for names the copies as it is
+    # saved (LightPicture.use_copy_in_storage).
+    store_light_copies(key)
     invalidate(prefix)
     return {"key": key, "url": default_storage.url(key)}

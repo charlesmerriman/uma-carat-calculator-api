@@ -105,9 +105,14 @@ def annotate_has_guide(queryset):
 # ── Embedded catalogue objects ───────────────────────────────────────────────
 
 class _ScenarioSerializer(serializers.ModelSerializer):
+    # The light copy once there is one (light_pictures.py), and its 480 px twin
+    # for a thumbnail, null until then.
+    image = serializers.ImageField(source="picture", read_only=True)
+    image_small = serializers.ImageField(source="small_picture", read_only=True)
+
     class Meta:
         model = Scenario
-        fields = ("id", "name", "image")
+        fields = ("id", "name", "image", "image_small")
 
 
 class _UniqueSkillSerializer(serializers.ModelSerializer):

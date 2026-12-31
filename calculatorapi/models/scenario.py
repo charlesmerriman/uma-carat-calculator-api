@@ -1,9 +1,10 @@
 from django.db import models
 
 from .banner_timeline import BannerTimeline
+from .light_picture import LightPicture
 
 
-class Scenario(models.Model):
+class Scenario(LightPicture):
     """A training scenario — a new, optional way to play the game (URA Finals,
     Aoharu, Grand Live, Hashire! Mecha Umamusume, ...).
 

@@ -201,6 +201,6 @@ class BannerTimelineForViewingSerializer(EventTypeMixin, RelativeOffsetMixin, Ef
             "name": event.name,
             "event_type": event.event_type,
             "accent_label": event.accent_label,
-            "image": event.image.url if event.image else None,
+            "image": event.picture.url if event.image else None,
             "part_number": link.part_number,
         }

@@ -578,7 +578,7 @@ class UploadLayeredUmasTests(CalculatorTestCase):
         sent = self.sent()
         self.assertEqual({key: Image.open(io.BytesIO(args["Body"])).width for key, args in sent.items()}, {
             f"umas_layered/base/{self.NAME}.webp": 360, f"umas_layered/foreground/{self.NAME}.webp": 360,
-            f"umas_layered_small/base/{self.NAME}.webp": 176, f"umas_layered_small/foreground/{self.NAME}.webp": 176,
+            f"umas_layered_small/base/{self.NAME}.webp": 192, f"umas_layered_small/foreground/{self.NAME}.webp": 209,
         })
         self.assertEqual({args["CacheControl"] for args in sent.values()}, {"public, max-age=604800"})
 

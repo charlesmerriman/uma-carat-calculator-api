@@ -100,8 +100,8 @@ erDiagram
         string image_borderless "the same art without the rarity border; umas_borderless/ in the Space; drawn through Uma.portrait"
         string image_layer_base "layered art, the square base under the frame; umas_layered/base/ (WebP)"
         string image_layer_foreground "layered art, what sticks out past the frame, drawn over it; 392x420; umas_layered/foreground/ (WebP); sent only with the base, as Uma.portrait_layers"
-        string small_layer_base "the base's 176 px copy; umas_layered_small/base/; blank until there is one"
-        string small_layer_foreground "the foreground's 176 px copy; umas_layered_small/foreground/; sent only with the base's, as Uma.portrait_layers_small"
+        string small_layer_base "the base's 192 px copy; umas_layered_small/base/; blank until there is one"
+        string small_layer_foreground "the foreground's 209 px copy; umas_layered_small/foreground/; sent only with the base's, as Uma.portrait_layers_small"
         string trained_icon "the game's trained-character icon, her portrait inside the horseshoe frame (gold _02, else silver _01); umas_trained/; Team Trials only; linked by race dress"
         string admin_comments
         string purpose "PUBLIC, max 100, never null; the Timeline tile's hover overlay"
@@ -284,6 +284,7 @@ erDiagram
         int id PK
         string name
         string image "nullable; art often lands after the row"
+        string light_image "the picture's 1280 px WebP copy, its 480 px one beside it; blank until there is one (light_pictures.py)"
         int banner_timeline_id FK "nullable; supplies the START only"
     }
 
@@ -327,6 +328,7 @@ erDiagram
         datetime global_end_date "nullable; set when confirmed"
         int schedule_offset_days "days to push this and every later date forward"
         string image
+        string light_image "the picture's 1280 px WebP copy, its 480 px one beside it; blank until there is one (light_pictures.py)"
         string track
         string surface_type
         string distance
@@ -347,6 +349,7 @@ erDiagram
         datetime global_end_date "nullable; set when confirmed"
         int schedule_offset_days "days to push this and every later date forward"
         string image
+        string light_image "the picture's 1280 px WebP copy, its 480 px one beside it; blank until there is one (light_pictures.py)"
         string track
         string surface_type
         string distance

@@ -40,6 +40,7 @@ import os
 import re
 import sys
 import zipfile
+from functools import partial
 from pathlib import Path, PurePosixPath
 
 # backend/, so the small copies come from the same code as everybody else's, and
@@ -139,7 +140,7 @@ def upload(found, names):
         sent, kept = 0, 0
         for name in names:
             key = f"{prefix}{PurePosixPath(name).with_suffix('.webp').name}"
-            for target, convert in ((key, to_webp), (small_name(key), small_copy)):
+            for target, convert in ((key, to_webp), (small_name(key), partial(small_copy, layer=layer))):
                 if target in existing:
                     kept += 1
                     continue

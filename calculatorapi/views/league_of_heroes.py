@@ -16,6 +16,10 @@ class LeagueOfHeroesSerializer(EventTypeMixin, EffectiveDateMixin, serializers.M
     guide_under_construction = serializers.SerializerMethodField()
     # The course the map draws, or null (views/race_course.py).
     course = serializers.SerializerMethodField()
+    # The light copy once there is one (light_pictures.py), and its 480 px twin
+    # for a thumbnail, null until then.
+    image = serializers.ImageField(source="picture", read_only=True)
+    image_small = serializers.ImageField(source="small_picture", read_only=True)
     event_type_value = "league_of_heroes"
 
     class Meta:
@@ -27,7 +31,7 @@ class LeagueOfHeroesSerializer(EventTypeMixin, EffectiveDateMixin, serializers.M
             "start_date", "end_date", "is_predicted",
             "jp_start_date", "jp_end_date", "global_start_date", "global_end_date",
             "schedule_offset_days", "applied_offset_days",
-            "image",
+            "image", "image_small",
             "track", "surface_type", "distance", "length",
             "track_condition", "season", "weather", "direction",
             "course",

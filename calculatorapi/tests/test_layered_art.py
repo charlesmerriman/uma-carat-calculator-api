@@ -142,7 +142,7 @@ SMALL_BASE, SMALL_FOREGROUND = small_name(BASE), small_name(FOREGROUND)
 
 
 class SmallCopyTests(ScratchStorage):
-    """The 176 px copies: how one is made, when one is sent, who makes them."""
+    """The small copies: how one is made, when one is sent, who makes them."""
 
     def _store(self, *names):
         for name in names:
@@ -163,10 +163,12 @@ class SmallCopyTests(ScratchStorage):
                 if default_storage.exists(f"umas_layered_small/{layer}")
                 for name in default_storage.listdir(f"umas_layered_small/{layer}")[1]}
 
-    def test_a_copy_is_176_wide_lossless_and_never_enlarged(self):
-        for size, wanted in (((360, 360), (176, 176)), ((392, 420), (176, 189)), ((100, 80), (100, 80))):
+    def test_a_copy_is_smaller_lossless_and_never_enlarged(self):
+        for layer, size, wanted in (
+                ("base", (360, 360), (192, 192)), ("foreground", (392, 420), (209, 224)),
+                ("base", (100, 80), (100, 80))):
             with self.subTest(size=size):
-                copy = Image.open(io.BytesIO(small_copy(png_bytes(size))))
+                copy = Image.open(io.BytesIO(small_copy(png_bytes(size), layer)))
                 self.assertEqual((copy.format, copy.size, copy.mode), ("WEBP", wanted, "RGBA"))
                 # Resizing weighs each pixel by its transparency, which rounds by one.
                 for got, drawn in zip(copy.getpixel((5, 5)), (200, 30, 30, 128)):

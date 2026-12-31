@@ -23,7 +23,7 @@ from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand
 
 from calculatorapi.management.commands.link_borderless_art import link_small_layers
-from calculatorapi.small_uma_art import LAYERS, missing_copies, small_copy
+from calculatorapi.small_uma_art import LAYERS, layer_of, missing_copies, small_copy
 
 
 def _read(name):
@@ -52,7 +52,8 @@ class Command(BaseCommand):
             full, name = next((pair for pair in missing if f"/{layer}/" in pair[0]), (None, None))
             if full:
                 content = _read(full)
-                self.stdout.write(f"    {full} ({len(content)} bytes) -> {name} ({len(small_copy(content))} bytes)")
+                small = len(small_copy(content, layer))
+                self.stdout.write(f"    {full} ({len(content)} bytes) -> {name} ({small} bytes)")
 
     def _make(self, missing):
         made, failed = 0, []
@@ -60,7 +61,7 @@ class Command(BaseCommand):
             # One at a time and one failure at a time: a picture that can't be
             # read must not stop the ones after it.
             try:
-                default_storage.save(name, ContentFile(small_copy(_read(full))))
+                default_storage.save(name, ContentFile(small_copy(_read(full), layer_of(full))))
                 made += 1
             except Exception as error:  # pylint: disable=broad-except
                 failed.append(f"{full}: {error!r}")
