@@ -2,40 +2,56 @@
 The free-written half of a changelog entry: a small, strict slice of Markdown.
 
 An entry in changelog.yaml is either the old `changes:` list (added / fixed /
-changed, one line each) or a `notes: |` block. The block holds four things and
+changed, one line each) or a `notes: |` block. The block holds five things and
 nothing else, so it stays easy to write by hand and hard to break:
 
     A paragraph.                      plain words, any number of lines
     ## A Heading                      a part of the site
     - A line.
       - A line under that line.       two spaces, one level, never deeper
+    ![What it shows](a-file.webp)     a picture
 
-Inside any of them: **bold** and [words](/a-page) or [words](https://...).
+Inside any of the first four: **bold** and [words](/a-page) or [words](https://...).
+
+A picture stands under the words it belongs to, lined up with them: two spaces
+under a line, four under an indented one, none under a paragraph or a heading.
+After an empty line it belongs to the whole part above, and has none. Its words
+are for whoever can't see it. The file is changelog_pictures.py's half.
 
 WHY A SLICE AND NOT ALL OF MARKDOWN
 -----------------------------------
 Three things draw this text: the page (react-markdown, which shows raw HTML as
 plain letters), Discord (its own Markdown) and an old tab that only knows the
-flat `changes` list. Tables, numbered lists, deeper indents and pictures come
-out different in each, or not at all. Refusing them here means a bad entry
-fails the test suite, not the release.
+flat `changes` list. Tables, numbered lists and deeper indents come out
+different in each, or not at all. Refusing them here means a bad entry fails
+the test suite, not the release. A picture is the exception that each of them
+treats in its own way: the page draws it, Discord gets the first one as a file
+(changelog_discord.py), and the flat list leaves it out.
 
-This module only reads text: no models, no Django.
+This module only reads text: no models, no files, no Django.
 """
 
 import re
+from typing import NamedTuple
 
 MAX_NOTES = 8000
 # One line of the block. Shorter than the old 500: a long line is what the
 # indent is for.
 MAX_LINE = 300
+# A picture is for the main thing of a release; more than this is a slideshow.
+MAX_PICTURES = 4
 
 HEADING = "heading"
 LINE = "line"
 SUBLINE = "subline"
 PARAGRAPH = "paragraph"
+PICTURE = "picture"
 
 LINK = re.compile(r"\[([^\[\]]+)\]\(([^()\s]+)\)")
+# A whole line that is a picture: its indent, its words, its file.
+PICTURE_LINE = re.compile(r"( *)!\[([^\[\]]*)\]\(([^()]*)\)$")
+# A name alone, so it can only be a file of ours.
+PICTURE_NAME = re.compile(r"[a-z0-9][a-z0-9-]*\.(?:webp|png|jpg)$")
 # A tag, a comment or an entity: never needed in a patch note.
 HTML = re.compile(r"<[a-zA-Z/!]|&[a-zA-Z#][a-zA-Z0-9]*;")
 # Marks other than bold. The page or Discord would eat them, and not the same
@@ -48,6 +64,47 @@ OTHER_STARTS = re.compile(r"\s|[-#+=>|]|\*(?!\*)|\d+[.)] |\[[^\]]*\]:")
 def clean(text):
     """`text` as it is stored: one kind of line end, no blank ends."""
     return "\n".join(text.splitlines()).strip()
+
+
+class Picture(NamedTuple):
+    """One picture of a block: its line, counted from 1, its words and its file."""
+    line: int
+    words: str
+    name: str
+
+
+def pictures(text):
+    """The pictures of the block, in order. One that parse() refuses for its
+    name is left out, so a name from here is always safe to look up as a file."""
+    found = []
+    for number, raw in enumerate(text.splitlines(), start=1):
+        match = PICTURE_LINE.match(raw.rstrip())
+        if match and PICTURE_NAME.match(match[3]):
+            found.append(Picture(number, match[2].strip(), match[3]))
+    return found
+
+
+def _picture_problems(match, indent, seen):
+    """What is wrong with a picture's line. `indent` is how far in the words
+    right above it start, `seen` how many pictures came before it."""
+    if match is None:
+        return ["a picture goes on a line of its own: ![what it shows](a-file.webp)"]
+    problems = []
+    if len(match[1]) != indent:
+        problems.append(
+            f"line the picture up with the words above it, {indent} spaces in, or leave a line empty above it"
+            if indent else "no spaces before a picture that isn't right under a line"
+        )
+    if not match[2].strip():
+        problems.append("a picture needs words that say what it shows")
+    if not PICTURE_NAME.match(match[3]):
+        problems.append(
+            f'the picture "{match[3]}" must be the name of a .webp, .png or .jpg file alone, '
+            "in small letters, numbers and dashes"
+        )
+    if seen >= MAX_PICTURES:
+        problems.append(f"more than {MAX_PICTURES} pictures")
+    return problems + _words(match[2])
 
 
 def parse(text):  # pylint: disable=too-many-branches
@@ -73,6 +130,17 @@ def parse(text):  # pylint: disable=too-many-branches
             continue
         if len(line) > MAX_LINE:
             problems.append(f"{where}: over {MAX_LINE} characters; split it with an indented line")
+        if "![" in line:
+            match = PICTURE_LINE.match(line)
+            # Markdown puts it inside the line right above it, whatever its
+            # indent: the indent has to say the same.
+            indent = {LINE: 2, SUBLINE: 4}.get(under, 0) if ran_on else 0
+            seen = sum(kind == PICTURE for kind, _ in blocks)
+            problems.extend(f"{where}: {problem}" for problem in _picture_problems(match, indent, seen))
+            blocks.append((PICTURE, match[2].strip() if match else ""))
+            # One inside a line leaves that line open for more under it.
+            under = under if indent else PICTURE
+            continue
         problems.extend(f"{where}: {problem}" for problem in _words(line))
         if line.startswith("## "):
             blocks.append((HEADING, line[3:].strip()))
@@ -89,7 +157,7 @@ def parse(text):  # pylint: disable=too-many-branches
             problems.append(
                 f'{where}: start it with "## ", "- ", two spaces and "- ", or a plain word'
             )
-        elif ran_on and under in (LINE, SUBLINE):
+        elif ran_on and under in (LINE, SUBLINE, PICTURE):
             # Markdown would fold it into the line above.
             problems.append(f"{where}: a paragraph needs an empty line before it")
         elif under == PARAGRAPH:
@@ -98,10 +166,20 @@ def parse(text):  # pylint: disable=too-many-branches
         else:
             blocks.append((PARAGRAPH, line))
             under = PARAGRAPH
-    for index, (kind, words) in enumerate(blocks):
-        if kind == HEADING and (index + 1 == len(blocks) or blocks[index + 1][0] == HEADING):
-            problems.append(f'the heading "{words}" has nothing under it')
-    return blocks, problems
+    return blocks, problems + _missing_words(blocks)
+
+
+def _missing_words(blocks):
+    """Where the block has no words and needs some: Discord and an old page show
+    a heading without its picture."""
+    written = [block for block in blocks if block[0] != PICTURE]
+    if blocks and not written:
+        return ["notes need words, not only pictures"]
+    return [
+        f'the heading "{words}" has nothing under it'
+        for index, (kind, words) in enumerate(written)
+        if kind == HEADING and (index + 1 == len(written) or written[index + 1][0] == HEADING)
+    ]
 
 
 def _words(line):
@@ -111,8 +189,6 @@ def _words(line):
         problems.append("HTML is not drawn; write plain words")
     if OTHER_MARKS.search(line.replace("**", "")):
         problems.append("only **bold** marks words")
-    if "![" in line:
-        problems.append("a picture; notes hold words only")
     if line.count("**") % 2:
         problems.append("a ** without its partner")
     for words, target in LINK.findall(line):
@@ -131,18 +207,19 @@ def plain(words):
 def flat_changes(text):
     """The block as the old `changes` list, for a page from before `notes`: a
     tab left open, or the old site in the minutes between the two deploys.
-    Every line is there, in order, without its heading."""
+    Every line is there, in order, without its heading. Pictures are left out."""
     blocks, _ = parse(text)
     return [
         {"id": -(index + 1), "category": "changed", "text": plain(words), "order": index}
         for index, (kind, words) in enumerate(blocks)
-        if kind != HEADING
+        if kind not in (HEADING, PICTURE)
     ]
 
 
 def _discord_groups(blocks, site_url):
     """The blocks as Discord Markdown, a line together with what is under it:
-    (is it a heading, its text, how many lines it holds)."""
+    (is it a heading, its text, how many lines it holds). Pictures are left out:
+    Discord doesn't draw them from text."""
 
     def link(match):
         site = site_url if match[2].startswith("/") else ""
@@ -150,6 +227,8 @@ def _discord_groups(blocks, site_url):
 
     groups = []
     for kind, words in blocks:
+        if kind == PICTURE:
+            continue
         words = LINK.sub(link, words)
         if kind == SUBLINE and groups:
             _, above, count = groups[-1]

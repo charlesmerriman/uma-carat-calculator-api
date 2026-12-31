@@ -1,7 +1,7 @@
 from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
 from rest_framework import serializers, status, permissions
-from calculatorapi import changelog_notes
+from calculatorapi import changelog_notes, changelog_pictures
 from calculatorapi.models import ChangelogEntry, ChangelogChange
 
 
@@ -27,6 +27,9 @@ class ChangelogEntrySerializer(serializers.ModelSerializer):
         # one release after v3.6 (notes/changelog-overhaul-plan.md).
         if instance.notes:
             data["changes"] = changelog_notes.flat_changes(instance.notes)
+            pictures = changelog_pictures.for_page(instance.notes)
+            if pictures:
+                data["pictures"] = pictures
         return data
 
 

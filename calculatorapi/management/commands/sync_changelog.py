@@ -45,7 +45,7 @@ from django.core.management.base import BaseCommand
 from django.core.validators import validate_slug
 from django.db import transaction
 
-from calculatorapi import changelog_discord, changelog_notes, discord_messages
+from calculatorapi import changelog_discord, changelog_notes, changelog_pictures, discord_messages
 from calculatorapi.models import ChangelogChange, ChangelogEntry
 
 # Default source file, resolved from the app directory so it does not depend on
@@ -125,7 +125,7 @@ def _validate_notes(label, raw_notes):
     if not isinstance(raw_notes, str):
         return "", [f"{label}: 'notes' must be text (notes: |)"]
     notes = changelog_notes.clean(raw_notes)
-    return notes, [f"{label}: {problem}" for problem in changelog_notes.parse(notes)[1]]
+    return notes, [f"{label}: {problem}" for problem in changelog_pictures.notes_problems(notes)]
 
 
 def _validate_key(label, key, seen_keys):

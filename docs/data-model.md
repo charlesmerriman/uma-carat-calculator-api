@@ -2614,8 +2614,8 @@ property, which is why nothing else gets this treatment.
 Markdown. `changelog_notes.parse()` is the only definition of what it may hold, and the file, the
 Django admin and Admin mode all go through it. A paragraph, `## ` headings, `- ` lines, `  - `
 lines under them (one level), `**bold**`, links to `/...` or `https://...`, 300 characters to a
-line. Everything else is refused by line number, because the page, Discord and an old tab would
-each draw it differently. Entries from before keep their `ChangelogChange` rows (added / fixed /
+line, and pictures (below). Everything else is refused by line number, because the page, Discord
+and an old tab would each draw it differently. Entries from before keep their `ChangelogChange` rows (added / fixed /
 changed) and a blank `notes`; nothing converts them, and the file refuses an entry with both.
 `GET /changelog` still sends `changes` for an entry with `notes`, flattened from them, for a page
 from before; that copy can go one release later.
@@ -2623,6 +2623,27 @@ from before; that copy can go one release later.
 **An entry's link is `ChangelogEntry.path`**, `/changelog#<anchor>`: the version, else the key,
 else the id. The page's Copy link, the bell and the Discord post's title all use it, so a version
 may be used once in the file.
+
+**A picture is a file in `calculatorapi/static/changelog/`** (`changelog_pictures.py`), committed
+with the entry that names it: `![what it shows](name.webp)` on a line of its own. No table, no
+upload.
+
+- **Limits**: `.webp`, `.png` or `.jpg`, 2000 px on the long side, 300 KB, four to an entry. The
+  same check runs for the file, the admin and Admin mode (`notes_problems`), and
+  `ShippedChangelogFileTests` checks every file in the folder, named by an entry or not.
+- **Its indent is the words' above it**: two spaces under a line, four under an indented one, none
+  under a paragraph or heading. Markdown puts it inside that line whatever its indent, so any other
+  is refused. After an empty line it stands at the entry's own edge.
+- **The page** reads it from `/static`, under the fingerprinted name `collectstatic` gives it.
+  `GET /changelog` adds each one's address and size. One whose file isn't there is left out:
+  during a deploy the old release already reads the new entry from the database.
+- **Why not the website's repo:** the static site answers a file it lacks with the app's page and a
+  200 that the edge keeps for a day. `/static` answers 404.
+- **Discord gets the file itself**, never the address. `sync_changelog` posts before the new release
+  answers requests, so `/static` is still the old release's, without the file. An embed has room
+  for one, so it is the entry's first; an edit replaces it or takes it off.
+- **A shipped file is never changed.** The notes would read the same, so the sync would see nothing
+  to update and Discord would keep the old one. A better picture gets a new name.
 
 Consequences worth knowing:
 
