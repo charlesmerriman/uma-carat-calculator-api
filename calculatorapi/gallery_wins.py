@@ -73,6 +73,7 @@ from django.utils import timezone
 
 from calculatorapi import predictions
 from calculatorapi.models import (
+    PVP_WINNER_NOT_SAID,
     CalculationConstants,
     ChampionsMeeting,
     GalleryPost,
@@ -163,6 +164,9 @@ def run_record(user, meeting_id, snapshot):
     in the team's order, a stand-in left out. A list and not {uma: wins}: JSON
     turns number keys into text, and the stored copy would never equal a fresh
     one. Call it while holding the post's lock (module docstring, "LOCKS").
+
+    A ticket with a win nobody was named for (PVP_WINNER_NOT_SAID) is left out
+    whole: the post can't show that win, so counting it would lower every rate.
     """
     if meeting_id is None:
         return None
@@ -174,10 +178,11 @@ def run_record(user, meeting_id, snapshot):
         runners = {runner.position: runner for runner in run.runners.all()}
         if not same_lineup(snapshot, _lineup_key((runner.uma_id, runner.style) for runner in runners.values())):
             continue
-        for race in run.races.all():
-            races += 1
-            if race.winner is not None:
-                wins[runners[race.winner].uma_id] += 1
+        winners = [race.winner for race in run.races.all()]
+        if PVP_WINNER_NOT_SAID in winners:
+            continue
+        races += len(winners)
+        wins.update(runners[winner].uma_id for winner in winners if winner is not None)
     if not races:
         return None
     team = [member["uma"] for member in snapshot]

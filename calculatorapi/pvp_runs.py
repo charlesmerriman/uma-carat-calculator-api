@@ -24,6 +24,7 @@ from calculatorapi.models import (
     PVP_RUN_DAYS,
     PVP_RUN_RACES,
     PVP_RUN_TICKETS,
+    PVP_WINNER_NOT_SAID,
     PvpRun,
     PvpRunRace,
     PvpRunRacePlace,
@@ -132,7 +133,7 @@ def _write_slot(user, kind, event, day, ticket, data):  # pylint: disable=too-ma
     runners, races = data["runners"], data["races"]
 
     positions = {runner["position"] for runner in runners}
-    _check_races(races, is_final, positions)
+    _check_races(races, is_final, positions, kind)
     _check_places(races, positions, kind)
     lost_to = _lost_to_umas(races)
     umas = pvp_teams.check_lineup([runner["uma"] for runner in runners], placeholders=True)
@@ -294,6 +295,8 @@ def _check_places(races, positions, kind):
     each is within the kind's field (1st to 9th in a CM, 1st to 12th in a
     LoH), names a spot with a runner, no two share a place, the winner is 1st
     when placed, a loss has nobody of yours 1st, and only a loss has a Won by.
+    A win with nobody named is one of yours who isn't placed yet, so nobody of
+    yours is 1st there and they aren't all placed (_places_name_the_winner).
 
     The same rules hold for a LoH (notes/loh-places-plan.md): `winner` keeps its
     meaning there, "one of yours finished 1st", even though a LoH race is
@@ -312,7 +315,12 @@ def _check_places(races, positions, kind):
             raise RunRefused("Two of your umas can't finish in the same place.")
         winner = race["winner"]
         firsts = [entry["position"] for entry in places if entry["place"] == 1]
-        if winner is not None and (firsts not in ([], [winner]) or any(
+        if winner == PVP_WINNER_NOT_SAID:
+            # The site never sends this. A tab from before the value can, when a
+            # place is typed on such a race there, so say what helps.
+            if _places_name_the_winner(places, positions):
+                raise RunRefused("This race was logged as won without saying who. Reload the page to change it.")
+        elif winner is not None and (firsts not in ([], [winner]) or any(
             entry["position"] == winner and entry["place"] != 1 for entry in places
         )):
             raise RunRefused("The uma that won finished 1st.")
@@ -320,6 +328,12 @@ def _check_places(races, positions, kind):
             raise RunRefused("On a loss, none of yours finished 1st.")
         if winner is not None and (race.get("lost_to") or race.get("lost_to_style")):
             raise RunRefused("Only a loss has a winner from another team.")
+
+
+def _places_name_the_winner(places, positions):
+    """Whether a race's places leave no room for "won, not sure who": one of
+    yours is 1st, or all of them are placed."""
+    return any(entry["place"] == 1 for entry in places) or len(places) >= len(positions)
 
 
 def _lost_to_umas(races):
@@ -344,8 +358,9 @@ def _kept_places(race, stored, positions):
     firsts = [entry["position"] for entry in places if entry["place"] == 1]
     agrees = all(entry["position"] in positions for entry in places) and (
         (winner is None and not firsts)
+        or (winner == PVP_WINNER_NOT_SAID and not _places_name_the_winner(places, positions))
         or (
-            winner is not None
+            winner not in (None, PVP_WINNER_NOT_SAID)
             and firsts in ([], [winner])
             and all(entry["place"] == 1 for entry in places if entry["position"] == winner)
         )
@@ -379,9 +394,13 @@ def _write_races(run, races, stored, lost_to, positions):
     )
 
 
-def _check_races(races, is_final, positions):
+def _check_races(races, is_final, positions, kind):
     """The rules only the whole ticket can check: how many races, each number
-    once, and a winner that names a spot somebody ran in."""
+    once, and a winner that names a spot somebody ran in.
+
+    PVP_WINNER_NOT_SAID is for a Champions Meeting's day tickets: the Finals
+    can say "1st" with no race logged, and a League of Heroes race is scored by
+    its places, so neither has a use for it."""
     most = PVP_FINAL_RACES if is_final else PVP_RUN_RACES
     numbers = [race["race"] for race in races]
     if len(races) > most or any(number > most for number in numbers):
@@ -390,7 +409,15 @@ def _check_races(races, is_final, positions):
         )
     if len(set(numbers)) != len(numbers):
         raise RunRefused("The same race is in there twice.")
-    if any(race["winner"] is not None and race["winner"] not in positions for race in races):
+    winners = {race["winner"] for race in races if race["winner"] is not None}
+    if PVP_WINNER_NOT_SAID in winners:
+        if is_final:
+            raise RunRefused("Pick your placement instead.")
+        if kind == "loh":
+            raise RunRefused("A League of Heroes race needs the uma that won.")
+        if not positions:
+            raise RunRefused("Pick the umas that ran it first.")
+    if not winners - {PVP_WINNER_NOT_SAID} <= positions:
         raise RunRefused("A race was won by an empty spot. Pick the uma first.")
 
 

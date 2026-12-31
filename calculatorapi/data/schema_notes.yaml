@@ -314,7 +314,7 @@ columns:
     uma_id: A copy of the lineup, never a team pointer.
     trained_uma_id: The linked veteran that ran.
   PvpRunRace:
-    winner: The winning runner position; NULL = lost. No row = not raced.
+    winner: The winning runner position; 9 = won, not said who; NULL = lost. No row = not raced.
     lost_to_uma_id: Who beat you; only on a loss (pvp_run_lost_to_only_on_loss).
     lost_to_style: Only on a loss.
   TrainedUma:

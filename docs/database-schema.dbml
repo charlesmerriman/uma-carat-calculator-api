@@ -432,7 +432,7 @@ Table calculatorapi_pvprunrace as PvpRunRace {
   id bigint [pk, increment, not null]
   run_id bigint [not null, note: 'Django on_delete: CASCADE.']
   race smallint [not null, check: `"race" >= 0`, note: 'Application validator: MinValueValidator(1). Application validator: MaxValueValidator(5).']
-  winner smallint [null, check: `"winner" >= 0`, note: 'The winning runner position; NULL = lost. No row = not raced. Application validator: MaxValueValidator(2).']
+  winner smallint [null, check: `"winner" >= 0`, note: 'The winning runner position; 9 = won, not said who; NULL = lost. No row = not raced.']
   lost_to_uma_id bigint [null, note: 'Django on_delete: SET_NULL. Who beat you; only on a loss (pvp_run_lost_to_only_on_loss).']
   lost_to_style varchar(10) [not null, note: 'Django choices: runaway (Runaway); front (Front); pace (Pace); late (Late); end (End); everyone (Everyone). Only on a loss.']
 
@@ -444,7 +444,7 @@ Table calculatorapi_pvprunrace as PvpRunRace {
 
   checks {
     `("race" >= 1 AND "race" <= 5)` [name: 'pvp_run_race_in_range']
-    `("winner" IS NULL OR "winner" <= 2)` [name: 'pvp_run_winner_in_range']
+    `("winner" IS NULL OR "winner" <= 2 OR "winner" = 9)` [name: 'pvp_run_winner_in_range']
     `("winner" IS NULL OR ("lost_to_uma_id" IS NULL AND "lost_to_style" = ''))` [name: 'pvp_run_lost_to_only_on_loss']
     `NOT ("lost_to_style" = 'everyone')` [name: 'pvp_run_lost_to_one_style']
   }

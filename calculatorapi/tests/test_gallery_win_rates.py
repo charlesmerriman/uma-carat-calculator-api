@@ -20,7 +20,7 @@ from calculatorapi.models import (
     PvpTeamCard,
     PvpTeamMember,
 )
-from calculatorapi.tests.factories import make_champions_meeting, make_league_of_heroes
+from calculatorapi.tests.factories import UNNAMED_WINS_DAY, make_champions_meeting, make_league_of_heroes
 from calculatorapi.tests.test_gallery_wins import NO_WIN, WinFixture
 from calculatorapi.tests.test_pvp_gallery import FORBIDDEN, all_keys
 
@@ -89,6 +89,12 @@ class WhatCountsTests(RatesFixture):
         ]
         self.api.put(self.ticket_url(), {"runners": self.runners(), "races": races}, format="json")
         self.assertEqual(self.show_rates().data["win_rates"], self.rates(2, 0, 0, 0))
+
+    def test_a_ticket_with_a_win_nobody_was_named_for_is_left_out(self):
+        # The worked example: tickets 1 and 4 count, 8 races of its 18.
+        for ticket, winners in enumerate(UNNAMED_WINS_DAY, start=1):
+            self.log_ticket(*winners, ticket=ticket, skipped=len(winners) < 5)
+        self.assertEqual(self.show_rates().data["win_rates"], self.rates(8, 2, 2, 0))
 
     def test_only_the_same_umas_in_the_same_styles(self):
         self.log_ticket(0, 0, ticket=1)
@@ -253,6 +259,22 @@ class LaterTests(RatesFixture):
         self.repost(show_win_rates=True)
         self.post_row.refresh_from_db()
         self.assertEqual((self.post_row.published_at, self.post_row.content_updated_at), before)
+
+
+class WinnerNotSaidTests(RatesFixture):
+
+    def test_the_rates_go_with_the_last_ticket_that_names_every_win(self):
+        self.show_two_of_three()
+        self.log_ticket(0, 9)
+        self.assertIsNone(self.stored())
+        # Nothing but the player puts them back.
+        self.log_ticket(0, 1)
+        self.assertIsNone(self.stored())
+
+    def test_no_ticket_left_to_show(self):
+        self.log_ticket(0, 9)
+        response = self.show_rates()
+        self.assertEqual((response.status_code, response.data), (400, {"error": NO_RACE}))
 
 
 class AskingTests(RatesFixture):
