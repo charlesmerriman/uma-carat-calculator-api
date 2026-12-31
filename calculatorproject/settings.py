@@ -911,6 +911,10 @@ STORAGES = {
             "file_overwrite": False,
             # Disable signed query params so CDN URLs are clean and cacheable.
             "querystring_auth": False,
+            # How long a browser may keep a picture: a week, where the CDN's own
+            # default is an hour. scripts/space_files.py says the same for the
+            # upload scripts. Files stored before this keep the hour.
+            "object_parameters": {"CacheControl": "public, max-age=604800"},
         },
     },
     "staticfiles": {

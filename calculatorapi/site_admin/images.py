@@ -29,6 +29,7 @@ from django.db import models
 from django.utils.text import get_valid_filename
 from PIL import Image
 
+from ..small_uma_art import store_small_copy
 from ..image_library import (
     IMAGE_EXTENSIONS, image_prefixes, invalidate, list_images, listing_is_cached, normalize_prefix,
 )
@@ -95,5 +96,8 @@ def upload(request, raw_prefix, upload_file):
         content = buffer.getvalue()
         name = PurePosixPath(name).with_suffix(".webp").name
     key = default_storage.save(f"{prefix}{name}", ContentFile(content))
+    if prefix in WEBP_FOLDERS:
+        # The uma this is picked for is linked to it by the next deploy.
+        store_small_copy(key)
     invalidate(prefix)
     return {"key": key, "url": default_storage.url(key)}

@@ -22,6 +22,8 @@ from pathlib import Path
 import requests
 from PIL import Image
 
+from space_files import CACHE_CONTROL
+
 LIST = Path(__file__).parent / "data" / "event_art.csv"
 DRIVE = "https://drive.google.com/uc"
 WEBP_QUALITY = 88
@@ -78,7 +80,10 @@ def upload(rows):
         except (requests.RequestException, ValueError, OSError) as error:
             failed.append(f"{row['name']}: {error}")
             continue
-        s3.put_object(Bucket=bucket, Key=row["name"], Body=body, ACL="public-read", ContentType="image/webp")
+        s3.put_object(
+            Bucket=bucket, Key=row["name"], Body=body,
+            ACL="public-read", CacheControl=CACHE_CONTROL, ContentType="image/webp",
+        )
         sent += 1
     print(f"space: {sent} uploaded, {kept} already present, {len(failed)} failed")
     for line in failed:

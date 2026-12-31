@@ -38,6 +38,7 @@ class LegendRaceSerializer(serializers.ModelSerializer):
     game_id = serializers.IntegerField(source="uma.game_id")
     portrait = serializers.ImageField(source="uma.portrait")
     portrait_layers = serializers.ReadOnlyField(source="uma.portrait_layers")
+    portrait_layers_small = serializers.ReadOnlyField(source="uma.portrait_layers_small")
     start_date = serializers.SerializerMethodField()
     end_date = serializers.SerializerMethodField()
     # True when `image` is her name logo alone: the site draws her portrait
@@ -46,7 +47,7 @@ class LegendRaceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = LegendRaceEntry
-        fields = ("id", "uma_id", "name", "game_id", "portrait", "portrait_layers", "image",
+        fields = ("id", "uma_id", "name", "game_id", "portrait", "portrait_layers", "portrait_layers_small", "image",
                   "image_is_logo", "start_date", "end_date",
                   "carat_amount", "ssr_shard_amount", "sr_shard_amount")
 

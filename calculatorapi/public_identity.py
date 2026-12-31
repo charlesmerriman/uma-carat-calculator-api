@@ -16,6 +16,7 @@ WHAT A BLOCK HOLDS, AND WHY NOTHING ELSE
     portrait       their account picture: the first favourite uma with art
     portrait_layers  the same uma's layered art ({"base", "foreground"}) or
                    null: the same picture, drawn in layers where it is framed
+    portrait_layers_small  small copies of those two files, or null
     tier_name      their Patreon tier's NAME, or null
     gallery_style  the look key (benefits.GALLERY_STYLE_LADDER), or null
     creator        whether staff marked them a content creator, for the label
@@ -76,6 +77,7 @@ def _oshi_row(position, row):
         # The same uma's layered art, or None (Uma.portrait_layers): the
         # favorites card and picker frame her, so they draw it.
         "layers": row.uma.portrait_layers,
+        "layers_small": row.uma.portrait_layers_small,
     }
 
 
@@ -95,12 +97,13 @@ def current_avatar_url(oshis, slots):
     return next((row["image"] for row in oshis if row["image"]), None)
 
 
-def current_avatar_layers(oshis, slots):
+def current_avatar_layers(oshis, slots, key="layers"):
     """The account picture's layered art: the row current_avatar_url picked,
-    or None. The same row, so the two can never show different umas."""
+    or None. The same row, so the two can never show different umas. `key` is
+    "layers_small" for the small copies."""
     if slots < 1:
         return None
-    return next((row["layers"] for row in oshis if row["image"]), None)
+    return next((row[key] for row in oshis if row["image"]), None)
 
 
 def favorite_umas(user):
@@ -110,7 +113,8 @@ def favorite_umas(user):
     greyed-out rows, and an uma with no art is left off.
     """
     return [
-        {"uma": row["id"], "label": row["name"], "image": row["image"], "layers": row["layers"]}
+        {"uma": row["id"], "label": row["name"], "image": row["image"], "layers": row["layers"],
+         "layers_small": row["layers_small"]}
         for row in oshi_rows(user)[:benefits.oshi_slots(user)]
         if row["image"]
     ]
@@ -164,6 +168,7 @@ def _block(user, supporter, oshis):
         "display_name": user.display_name,
         "portrait": current_avatar_url(oshis, slots),
         "portrait_layers": current_avatar_layers(oshis, slots),
+        "portrait_layers_small": current_avatar_layers(oshis, slots, "layers_small"),
         **_tier_fields(user, supporter),
         "creator": user.content_creator,
     }
@@ -201,16 +206,16 @@ def poster_blocks(users):
 
 
 def supporter_list_portraits(users):
-    """{user id: {"portrait", "portrait_layers"}} for the supporter list.
+    """{user id: {"portrait", "portrait_layers", "portrait_layers_small"}} for the supporter list.
 
     The caller (views/patreon_supporters.py) passes only the people the list
     names AND who clear benefits.SUPPORTER_LIST_PICTURE; this decides only
     what the picture is. Two queries for any number of people (poster_blocks),
-    none for nobody. The two keys are copied out by name, so the block's
-    display name, tier name and look never reach the list from here. Both
-    values are None for someone with no favourite that has art.
+    none for nobody. The keys are copied out by name, so the block's
+    display name, tier name and look never reach the list from here. All
+    are None for someone with no favourite that has art.
     """
     return {
-        user_id: {"portrait": block["portrait"], "portrait_layers": block["portrait_layers"]}
+        user_id: {key: block[key] for key in ("portrait", "portrait_layers", "portrait_layers_small")}
         for user_id, block in poster_blocks(users).items()
     }

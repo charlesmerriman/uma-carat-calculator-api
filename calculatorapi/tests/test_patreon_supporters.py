@@ -127,7 +127,8 @@ class PatreonSupporterEndpointTests(CalculatorTestCase):
         response = self.client.get("/supporters")
         row = response.data["supporters"][0]
         self.assertEqual(set(row), {
-            "id", "display_name", "tier_name", "tier_order", "portrait", "portrait_layers"})
+            "id", "display_name", "tier_name", "tier_order", "portrait", "portrait_layers",
+            "portrait_layers_small"})
         # Nothing about the account but the name it chose: not its handle.
         self.assertNotIn(b"handle_x", response.content)
 
@@ -271,7 +272,8 @@ class ChampionSupporterPictureTests(CalculatorTestCase):
         response = self.client.get("/supporters")
         row = response.data["supporters"][0]
         self.assertEqual(set(row), {
-            "id", "display_name", "tier_name", "tier_order", "portrait", "portrait_layers"})
+            "id", "display_name", "tier_name", "tier_order", "portrait", "portrait_layers",
+            "portrait_layers_small"})
         self.assertEqual(row["id"], supporter.pk)
         self.assertNotIn(b"champ@example.com", response.content)
         self.assertNotIn(b"handle_", response.content)

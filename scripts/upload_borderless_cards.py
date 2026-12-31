@@ -134,6 +134,8 @@ def upload(files):
     import boto3  # pylint: disable=import-outside-toplevel
     from dotenv import load_dotenv  # pylint: disable=import-outside-toplevel
 
+    from space_files import CACHE_CONTROL  # pylint: disable=import-outside-toplevel
+
     load_dotenv(Path(__file__).parent.parent / ".env")
     bucket = os.environ["DO_SPACES_BUCKET_NAME"]
     s3 = boto3.client(
@@ -155,7 +157,7 @@ def upload(files):
             continue
         s3.put_object(
             Bucket=bucket, Key=key, Body=to_webp(loader()),
-            ACL="public-read", ContentType="image/webp",
+            ACL="public-read", CacheControl=CACHE_CONTROL, ContentType="image/webp",
         )
         sent += 1
     print(f"space: {sent} uploaded, {kept} already present, under {SPACE_PREFIX}")

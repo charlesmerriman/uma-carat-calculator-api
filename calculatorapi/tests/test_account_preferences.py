@@ -47,7 +47,7 @@ class AccountPreferencesTests(CalculatorTestCase):  # pylint: disable=too-many-p
             set(response.json()),
             {"username", "display_name", "show_supporter_badge",
              "show_name_on_supporters", "avatar_url",
-             "avatar_layers", "oshis",
+             "avatar_layers", "avatar_layers_small", "oshis",
              "oshi_slots", "oshi_uma_ids", "oshi_variants", "limits", "highest_limits", "ad_free", "early_access",
              "content_creator", "channel", "guide_editor",
              "site_admin", "unread_notifications", "notifications_off", "linked_providers",
@@ -286,7 +286,8 @@ class UmaCatalogueTests(CalculatorTestCase):
         # public route should not carry. game_id is the outfit id, which the
         # picker's search reads her nicknames by.
         row = APIClient().get("/umas").json()[0]
-        self.assertEqual(set(row), {"id", "name", "image", "portrait_layers", "is_variant", "game_id"})
+        self.assertEqual(set(row), {
+            "id", "name", "image", "portrait_layers", "portrait_layers_small", "is_variant", "game_id"})
         self.assertTrue(row["image"])
 
     def test_image_is_the_storage_url(self):
