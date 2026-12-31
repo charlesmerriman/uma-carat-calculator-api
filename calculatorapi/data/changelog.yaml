@@ -50,11 +50,31 @@
 # module changed. Newest entry first is conventional here but not required: the
 # page sorts by date.
 
-- key: legend-races-one-screen
+- key: animations-and-legend-races
   date: 2026-12-31
-  title: "Legend Races on one page, a new Selectors page, and animations"
-  version: "v3.6"
+  title: "Animations, Legend Races on one page, and a new Selectors page"
+  version: "v4.0"
   notes: |
+    ## Animations
+    - Choose None, Some or Full in the menu. Some is how the site was, and None stops everything that moves.
+    - Full is new. Try it, and tell us if it runs slowly on your phone or computer.
+      - In your plan, a changed banner rolls the numbers in every row after it, and the forecast bends to its new shape.
+      - An added banner flies to its row. Open another plan and the banners in both glide to their new places.
+      - Reach a pity and a ring closes around your pulls. Go over budget and the number shakes.
+      - Stage a banner and it flies to the Calculator, whose icon counts what's waiting there.
+      - Search or filter the Timeline and what's left slides together.
+      - In the Encyclopedia, a picture flies into its page and home again. Filters slide the pictures to their new places.
+      - Open an uma's page from a link and she pops up into her frame. Press her and she ducks.
+      - A skill's page lights up each step in the order it happens. Press the row to see it again.
+      - Change a limit break and the numbers roll.
+      - A card you add to your Collection turns from gray to color.
+      - Team Rank going up turns the emblem over, and Make Ace swaps the two runners.
+      - A win you log in CM Runs flies to its race.
+      - Rankings lists open in last week's order, and whoever climbed passes the others.
+      - The course map bends between Schematic and Real shape.
+      - A new theme spreads from the button you press, and the top bar's highlight slides to the page you open.
+      - Oguri hops off when the page is ready.
+
     ## Legend Races
     - The [Legend Races](/app/legend-races) page shows every uma at once, under the anniversary she joins with.
       ![The Legend Races page: marked umas with the day each is ready, and every batch below](legend-races-one-page.webp)
@@ -99,25 +119,6 @@
 
     ## Encyclopedia
     - Searching the umas, support cards and skills is much quicker. So is searching your Collection.
-
-    ## Animations
-    - Choose None, Some or Full in the menu. Some is how the site was. None stops everything that moves. Full is new:
-      - In your plan, a changed banner rolls the numbers in every row after it, and the forecast bends to its new shape.
-      - An added banner flies to its row. Open another plan and the banners in both glide to their new places.
-      - Reach a pity and a ring closes around your pulls. Go over budget and the number shakes.
-      - Stage a banner and it flies to the Calculator, whose icon counts what's waiting there.
-      - Search or filter the Timeline and what's left slides together.
-      - In the Encyclopedia, a picture flies into its page and home again. Filters slide the pictures to their new places.
-      - Open an uma's page from a link and she pops up into her frame. Press her and she ducks.
-      - A skill's page lights up each step in the order it happens. Press the row to see it again.
-      - Change a limit break and the numbers roll.
-      - A card you add to your Collection turns from gray to color.
-      - Team Rank going up turns the emblem over, and Make Ace swaps the two runners.
-      - A win you log in CM Runs flies to its race.
-      - Rankings lists open in last week's order, and whoever climbed passes the others.
-      - The course map bends between Schematic and Real shape.
-      - A new theme spreads from the button you press, and the top bar's highlight slides to the page you open.
-      - Oguri hops off when the page is ready.
 
     ## Everything Else
     - The site opens faster, most of all on a phone. The planner and the Timeline are quicker again when you come back.
