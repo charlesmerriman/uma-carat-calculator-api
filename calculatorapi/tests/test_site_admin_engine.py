@@ -18,12 +18,14 @@ from PIL import Image
 
 from calculatorapi.models import (
     AdminChange,
+    BannerTimeline,
     BannerUma,
     ChampionsMeeting,
     ClubRank,
     LeagueOfHeroes,
     Plan,
     Skill,
+    StoryEvent,
     SupportCard,
     Uma,
     UmaSkill,
@@ -714,6 +716,16 @@ class SourceNotesTests(EngineTestCase):
         window.refresh_from_db()
         self.assertEqual(window.extra_links, [{"label": "Sheet", "url": "https://docs.google.com/spreadsheets/d/x"}])
         self.assertEqual(window.source_count(), 2)
+
+    def test_an_admin_opens_a_source_exactly_as_it_was_saved(self):
+        # Django would put "=" after a wiki's bare page name, which is another page.
+        page = "https://example.com/index.php?%E3%82%BF%E3%82%A6%E3%83%A9%E3%82%B9%E6%9D%AF"
+        for model in (BannerTimeline, ChampionsMeeting, LeagueOfHeroes, StoryEvent):
+            with self.subTest(model=model.__name__):
+                model_admin = admin.site._registry[model]  # pylint: disable=protected-access
+                box = model_admin.formfield_for_dbfield(model._meta.get_field("jp_link"), None).widget
+                self.assertIn(f'<a href="{page}"', box.render("jp_link", page))
+                self.assertNotIn("<a ", box.render("jp_link", "javascript:alert(1)"))
 
     def test_the_read_and_the_list_carry_the_links_for_the_site(self):
         window = make_timeline()
