@@ -96,7 +96,7 @@ Table calculatorapi_customuser as CustomUser {
     `("content_creator" OR "channel_url" = '')` [name: 'channel_only_for_creators']
   }
 
-  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Production\'s table still holds show_shared_plans_on_card, retired in migration 0238, until a later release drops it. Partial unique index unique_display_name_ci: UNIQUE ((LOWER("display_name"))) WHERE NOT ("display_name" = \'\').'
+  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE ((LOWER("display_name"))) WHERE NOT ("display_name" = \'\').'
 }
 
 Table calculatorapi_socialaccount as SocialAccount {
