@@ -70,7 +70,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from unfold.overrides import FORMFIELD_OVERRIDES_INLINE
-from unfold.widgets import UnfoldAdminExpandableTextareaWidget, UnfoldAdminSelectWidget
+from unfold.widgets import UnfoldAdminExpandableTextareaWidget, UnfoldAdminSelectWidget, UnfoldAdminURLInputWidget
 
 from .admin_image_picker import (
     SpacesImagePickerForm, SpacesImagePickerInlineMixin, SpacesImagePickerMixin, forget_uploads,
@@ -623,7 +623,30 @@ SOURCES_FIELDSET = (
 )
 
 
-class SourcesColumnMixin:  # pylint: disable=too-few-public-methods
+class SourceLinkInput(UnfoldAdminURLInputWidget):
+    """An address box whose "Currently" link opens exactly what was saved.
+
+    Django rebuilds the address first, and one whose query is a bare page name
+    (a wiki's `index.php?<page>`) comes out with "=" on the end: another page.
+    """
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        if context["url_valid"]:
+            context["widget"]["href"] = context["widget"]["value"]
+        return context
+
+
+class SourceLinksMixin:  # pylint: disable=too-few-public-methods
+    """Every record with SourceNotes: its links open as they were saved."""
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if isinstance(db_field, models.URLField):
+            kwargs["widget"] = SourceLinkInput
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+
+class SourcesColumnMixin(SourceLinksMixin):  # pylint: disable=too-few-public-methods
     """A "Sources" list column: how many links the record names."""
 
     @admin.display(description="Sources")
@@ -1360,7 +1383,7 @@ def _source_link(url, label):
 
 
 @admin.register(StoryEvent)
-class StoryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
+class StoryEventAdmin(SourceLinksMixin, ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     """An event: a row under a banner on the Timeline. A story event, a main
     story chapter, an anniversary's missions, a special event, or one of the
     kinds in Event kinds (`kind`).
