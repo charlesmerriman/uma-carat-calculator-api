@@ -123,9 +123,12 @@ class Command(BaseCommand):
         with ThreadPoolExecutor(AT_ONCE) as pool:
             results = by_result(keys, pool.map(partial(_or_failed, work), keys))
 
-        verb = "Would set" if options["dry_run"] else "Set"
+        self._report("Would set" if options["dry_run"] else "Set", header, results)
+
+    def _report(self, verb, header, results):
+        everything = sum(len(keys) for keys in results.values())
         done = results.pop("set", [])
-        self.stdout.write(self.style.SUCCESS(f"{verb} {header!r} on {len(done)} of {len(keys)} pictures."))
+        self.stdout.write(self.style.SUCCESS(f"{verb} {header!r} on {len(done)} of {everything} pictures."))
         for key in done[:3]:
             self.stdout.write(f"    {default_storage.url(key)}")
         for result, left in sorted(results.items()):
