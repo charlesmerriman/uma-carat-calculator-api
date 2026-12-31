@@ -208,7 +208,7 @@ class EventAdminTests(CalculatorTestCase):
         event = StoryEvent.objects.get()
         self.assertEqual((event.kind, event.payout_days, event.first_day_carats), ("login_gift", 10, 3000))
         self.assertEqual((event.later_days_at, event.in_income, event.show_on_timeline), ("reset", True, False))
-        self.assertEqual(event.source_count(), 1)
+        self.assertEqual(len(event.source_list()), 1)
 
     def test_first_day_carats_above_the_total_is_a_form_error_not_a_crash(self):
         response = self.client.post(

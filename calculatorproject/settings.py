@@ -10,6 +10,7 @@ from corsheaders.defaults import default_headers
 # reverse_lazy (NOT reverse) is required in the UNFOLD sidebar: settings.py is
 # imported before the URLconf is loaded, so eager reverse() would raise. The
 # lazy variant resolves the URL only when the sidebar is rendered.
+from django.templatetags.static import static
 from django.urls import reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
@@ -93,6 +94,8 @@ UNFOLD = {
     "ENVIRONMENT": "calculatorapi.admin_dashboard.environment_callback",
     # Populates the landing page with headline stat cards (see custom_index.html).
     "DASHBOARD_CALLBACK": "calculatorapi.admin_dashboard.dashboard_callback",
+    # The clock beside a time box offers the hours the schedule uses.
+    "SCRIPTS": [lambda request: static("admin/schedule-times.js")],
     # Header dropdown of quick links (view the live site, jump to analytics).
     "SITE_DROPDOWN": [
         {

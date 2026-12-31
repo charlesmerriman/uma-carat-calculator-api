@@ -637,26 +637,35 @@ class SourceLinkInput(UnfoldAdminURLInputWidget):
         return context
 
 
-class SourceLinksMixin:  # pylint: disable=too-few-public-methods
-    """Every record with SourceNotes: its links open as they were saved."""
+def _source_link(url, label):
+    """A source as a link that opens beside the admin, or an en dash for none
+    (.claude/rules/copy.md: an empty cell is an en dash, never an em dash)."""
+    if not url:
+        return "–"
+    return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', url, label)
+
+
+class SourceLinksMixin:
+    """Every record with SourceNotes: the list's JP and Global columns, each a
+    link to the source, and address boxes that open what was saved. The site's
+    own list (LibraryTable.tsx) finds the two columns by these names."""
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if isinstance(db_field, models.URLField):
             kwargs["widget"] = SourceLinkInput
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 
+    @admin.display(description="JP")
+    def jp_source(self, obj):
+        return _source_link(obj.jp_link, "JP")
 
-class SourcesColumnMixin(SourceLinksMixin):  # pylint: disable=too-few-public-methods
-    """A "Sources" list column: how many links the record names."""
-
-    @admin.display(description="Sources")
-    def source_links(self, obj):
-        count = obj.source_count()
-        return count or "—"
+    @admin.display(description="Global")
+    def global_source(self, obj):
+        return _source_link(obj.global_link, "Global")
 
 
 @admin.register(BannerTimeline)
-class BannerTimelineAdmin(EffectiveDatesMixin, SourcesColumnMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin,
+class BannerTimelineAdmin(EffectiveDatesMixin, SourceLinksMixin, GlobalDatesStatusMixin, ScheduleOffsetMixin,
                           ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     # THE FIRST THREE COLUMNS STAY WHERE THEY ARE: the site's Confirm dates tool
     # sorts this list by position (o=3 is jp_start_date), so a column put in
@@ -666,7 +675,7 @@ class BannerTimelineAdmin(EffectiveDatesMixin, SourcesColumnMixin, GlobalDatesSt
     # is expected, and Status says which it is. Eleven columns wrapped every
     # row to five lines.
     list_display = ("name", "banner_category", "jp_start_date", "starts", "ends",
-                    "global_dates_status", "schedule_offset_display", "source_links", "image_preview")
+                    "global_dates_status", "schedule_offset_display", "jp_source", "global_source", "image_preview")
     list_filter = ("banner_category", GlobalDatesFilter, EffectiveWhenFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
@@ -1374,14 +1383,6 @@ class EventDatesFilter(admin.SimpleListFilter):
         return queryset
 
 
-def _source_link(url, label):
-    """A source as a link that opens beside the admin, or an en dash for none
-    (.claude/rules/copy.md: an empty cell is an en dash, never an em dash)."""
-    if not url:
-        return "–"
-    return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', url, label)
-
-
 @admin.register(StoryEvent)
 class StoryEventAdmin(SourceLinksMixin, ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmin):
     """An event: a row under a banner on the Timeline. A story event, a main
@@ -1550,14 +1551,6 @@ class StoryEventAdmin(SourceLinksMixin, ImagePreviewMixin, SpacesImagePickerMixi
     @admin.display(description="On the Timeline", ordering="show_on_timeline")
     def timeline_switch(self, obj):
         return SHOW_ON_TIMELINE_LABELS[obj.show_on_timeline]
-
-    @admin.display(description="JP")
-    def jp_source(self, obj):
-        return _source_link(obj.jp_link, "JP")
-
-    @admin.display(description="Global")
-    def global_source(self, obj):
-        return _source_link(obj.global_link, "Global")
 
     def save_model(self, request, obj, form, change):
         # A reward an editor changes is theirs from now on: the import stops
@@ -1787,12 +1780,12 @@ class AnniversaryEventAdmin(ImagePreviewMixin, SpacesImagePickerMixin, ModelAdmi
 
 
 @admin.register(ChampionsMeeting)
-class ChampionsMeetingAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin,
+class ChampionsMeetingAdmin(EffectiveDatesMixin, SourceLinksMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin,
                             ScheduleOffsetMixin, ImagePreviewMixin,
                             SpacesImagePickerMixin, ModelAdmin):
     # The first three columns stay where they are (see BannerTimelineAdmin).
     list_display = ("name", "cm_number", "jp_start_date", "starts", "ends",
-                    "global_dates_status", "schedule_offset_display", "source_links", "image_preview")
+                    "global_dates_status", "schedule_offset_display", "jp_source", "global_source", "image_preview")
     list_filter = (GlobalDatesFilter, EffectiveWhenFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
@@ -1868,12 +1861,12 @@ class ChangelogEntryAdmin(ModelAdmin):
 
 
 @admin.register(LeagueOfHeroes)
-class LeagueOfHeroesAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin,
+class LeagueOfHeroesAdmin(EffectiveDatesMixin, SourceLinksMixin, PvpGuideLinkMixin, GlobalDatesStatusMixin,
                           ScheduleOffsetMixin, ImagePreviewMixin,
                           SpacesImagePickerMixin, ModelAdmin):
     # The first three columns stay where they are (see BannerTimelineAdmin).
     list_display = ("name", "loh_number", "jp_start_date", "starts", "ends",
-                    "global_dates_status", "schedule_offset_display", "source_links", "image_preview")
+                    "global_dates_status", "schedule_offset_display", "jp_source", "global_source", "image_preview")
     list_filter = (GlobalDatesFilter, EffectiveWhenFilter, ScheduleOffsetFilter)
     date_hierarchy = "global_start_date"
     ordering = ("-global_start_date",)
