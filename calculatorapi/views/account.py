@@ -471,6 +471,7 @@ def _account_summary(request):
         # The same picture's layered art, or null: drawn where the picture is
         # framed (the favorites card), never in the frameless navbar.
         "avatar_layers": public_identity.current_avatar_layers(oshis, slots),
+        "avatar_layers_small": public_identity.current_avatar_layers(oshis, slots, "layers_small"),
         # Every pick, in order, covered or not; and how many the account
         # covers (1 free, more by tier). Top-level and not inside the
         # supporter block because a free account has a count too.

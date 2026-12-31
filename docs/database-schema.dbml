@@ -96,7 +96,7 @@ Table calculatorapi_customuser as CustomUser {
     `("content_creator" OR "channel_url" = '')` [name: 'channel_only_for_creators']
   }
 
-  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Production\'s table still holds show_shared_plans_on_card, retired in migration 0238, until a later release drops it. Partial unique index unique_display_name_ci: UNIQUE ((LOWER("display_name"))) WHERE NOT ("display_name" = \'\').'
+  Note: 'Django model: calculatorapi.CustomUser. Source: calculatorapi/models/custom_user.py. Includes inherited AbstractUser authentication fields. Non-staff accounts use anonymous handles; supporter entitlement is derived, not stored. display_name, channel_url, the show_ switches and notifications_off are account preferences written by PATCH /account; early_access, content_creator and publishing_blocked are set only in the admin. Partial unique index unique_display_name_ci: UNIQUE ((LOWER("display_name"))) WHERE NOT ("display_name" = \'\').'
 }
 
 Table calculatorapi_socialaccount as SocialAccount {
@@ -256,6 +256,26 @@ Table calculatorapi_userlegendracemark as UserLegendRaceMark {
   }
 
   Note: 'Django model: calculatorapi.UserLegendRaceMark. Source: calculatorapi/models/user_legend_race_mark.py. PRIVATE. An uma the player marked on the Legend Races page. The outfit, not the character.'
+}
+
+Table calculatorapi_userstarpieces as UserStarPieces {
+  id bigint [pk, increment, not null]
+  user_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  uma_id bigint [not null, note: 'Django on_delete: CASCADE.']
+  pieces integer [null, check: `"pieces" >= 0`, note: 'How many the player said they have. Blank until they type it.']
+  pieces_at "timestamp with time zone" [null, note: 'When that count was true. Blank exactly when the count is.']
+  goal_kind varchar(8) [not null, note: 'Django default: "unlock". Django choices: unlock (Unlock her); star (A star level); number (A number of pieces).']
+  goal integer [null, check: `"goal" >= 0`, note: 'Blank to unlock her (her stars say how many), the star level (4 or 5), or the number of pieces.']
+  position smallint [not null, check: `"position" >= 0`, note: 'Django default: 0. Her place in the player\'s order, from 0.']
+  revision integer [not null, check: `"revision" >= 0`, note: 'Django default: 0. The save that last changed this row.']
+
+  indexes {
+    (user_id, uma_id) [unique, name: 'one_star_piece_count_per_uma']
+    user_id
+    uma_id
+  }
+
+  Note: 'Django model: calculatorapi.UserStarPieces. Source: calculatorapi/models/user_star_pieces.py. PRIVATE. A player\'s Star Piece count, goal and place in their order for one uma. Kept when she is unmarked. The highest revision of a player\'s rows is the version a save must name.'
 }
 
 Table calculatorapi_pvpteam as PvpTeam {
@@ -956,6 +976,8 @@ Table calculatorapi_uma as Uma {
   image_borderless varchar(100) [null, note: 'Stored file path, not binary data. The same art without the rarity border. Optional.']
   image_layer_base varchar(100) [null, note: 'Stored file path, not binary data. The layered portrait\'s square base, drawn under the frame. Optional.']
   image_layer_foreground varchar(100) [null, note: 'Stored file path, not binary data. What sticks out past the frame, drawn over it: the 392x420 export from the same set as the base. Shown only when both are set.']
+  small_layer_base varchar(120) [not null, default: '', note: 'Django default: "". The layered base\'s small copy in storage. Set by the site.']
+  small_layer_foreground varchar(120) [not null, default: '', note: 'Django default: "". The layered foreground\'s small copy in storage. Set by the site.']
   trained_icon varchar(100) [null, note: 'Stored file path, not binary data. The game\'s round portrait in its horseshoe frame, for Team Trials. Optional.']
   admin_comments text [null, note: 'Notes for editors.']
   is_placeholder boolean [not null, default: false, note: 'Django default: False. A stand-in for any filler uma. Always pickable in My team, more than once on a team, and shown nowhere else. Leave its game id blank.']
@@ -1052,6 +1074,7 @@ Table calculatorapi_supportsonsupportbanner as SupportsOnSupportBanner {
 
 Table calculatorapi_anniversaryevent as AnniversaryEvent {
   id bigint [pk, increment, not null]
+  light_image varchar(160) [not null, default: '', note: 'Django default: "". The picture\'s light copy in storage. Set by the site.']
   name varchar(255) [not null]
   event_type varchar(20) [not null, note: 'Django default: "anniversary". Django choices: anniversary (Anniversary); new_year (New Year); campaign (Campaign). Drives the timeline strip\'s label and styling.']
   jp_cutoff_date date [null, note: 'Selectors from this campaign can only pick cards released on JP on or before this date. Leave blank for no restriction.']
@@ -1098,6 +1121,7 @@ Table calculatorapi_anniversaryeventproduct as AnniversaryEventProduct {
 
 Table calculatorapi_scenario as Scenario {
   id bigint [pk, increment, not null]
+  light_image varchar(160) [not null, default: '', note: 'Django default: "". The picture\'s light copy in storage. Set by the site.']
   name varchar(255) [not null]
   image varchar(100) [null, note: 'Stored file path, not binary data.']
   banner_timeline_id bigint [null, note: 'Django on_delete: SET_NULL. The banner this scenario launches alongside — supplies its start date. A scenario has no end date.']
@@ -1115,6 +1139,7 @@ Table calculatorapi_championsmeeting as ChampionsMeeting {
   global_link varchar(500) [not null, note: 'Where global announced it, once it has.']
   extra_links jsonb [not null, note: 'Django default: []. Any other links, as [{"label": "...", "url": "https://..."}]. Application validator: validate_extra_links.']
   editor_notes text [not null, note: 'For the team only. Never shown on the site.']
+  light_image varchar(160) [not null, default: '', note: 'Django default: "". The picture\'s light copy in storage. Set by the site.']
   name varchar(255) [not null]
   cm_number integer [not null]
   jp_start_date "timestamp with time zone" [null]
@@ -1146,6 +1171,7 @@ Table calculatorapi_leagueofheroes as LeagueOfHeroes {
   global_link varchar(500) [not null, note: 'Where global announced it, once it has.']
   extra_links jsonb [not null, note: 'Django default: []. Any other links, as [{"label": "...", "url": "https://..."}]. Application validator: validate_extra_links.']
   editor_notes text [not null, note: 'For the team only. Never shown on the site.']
+  light_image varchar(160) [not null, default: '', note: 'Django default: "". The picture\'s light copy in storage. Set by the site.']
   name varchar(255) [not null]
   loh_number integer [not null, note: 'Django default: 0.']
   jp_start_date "timestamp with time zone" [null]
@@ -1621,6 +1647,8 @@ Table calculatorapi_calculationconstants as CalculationConstants {
   cm_finals_open_b_later_from integer [not null, check: `"cm_finals_open_b_later_from" >= 0`, note: 'Django default: 30. The first Champions Meeting that pays the later amounts.']
   cm_finals_open_b_uma_tickets jsonb [not null, note: 'Django default: [2, 2, 1]. Open League, Group B Finals: uma tickets for 1st, 2nd and 3rd. Application validator: WholeNumbers.']
   cm_finals_open_b_support_tickets jsonb [not null, note: 'Django default: [1, 0, 0]. Open League, Group B Finals: support tickets for 1st, 2nd and 3rd. Application validator: WholeNumbers.']
+  star_pieces_to_star_4 integer [null, check: `"star_pieces_to_star_4" >= 0`, note: 'Django default: 200. Star Pieces it takes to raise an uma from 3 to 4 stars. Leave blank to not offer that goal.']
+  star_pieces_to_star_5 integer [null, check: `"star_pieces_to_star_5" >= 0`, note: 'Django default: 300. Star Pieces it takes to raise an uma from 4 to 5 stars. Leave blank to not offer that goal.']
 
   Note: 'Django model: calculatorapi.CalculationConstants. Source: calculatorapi/models/calculation_constants.py. Singleton: model save() pins pk=1 and instance delete() does nothing. These are application rules, not database check constraints.'
 }
@@ -1631,6 +1659,7 @@ Table calculatorapi_changelogentry as ChangelogEntry {
   version varchar(50) [not null]
   date date [not null]
   key varchar(100) [null, unique, note: 'Leave blank. A key means this entry is written in the repository (calculatorapi/data/changelog.yaml) and edits made here are replaced on the next deploy — edit the file instead.']
+  notes text [not null, default: '', note: 'Django default: "". Plain text, with a few marks. \'- \' starts a line, two spaces and \'- \' a line under the one above, \'## \' a heading, and an empty line a new paragraph. **Two stars** make words bold, and [words](/app/timeline) links to a page. When this is filled in, the old lines below are not shown.']
   created_at "timestamp with time zone" [null]
 
   Note: 'Django model: calculatorapi.ChangelogEntry. Source: calculatorapi/models/changelog_entry.py.'
@@ -2704,6 +2733,8 @@ Ref: UserStepUpSelection.uma_id > Uma.id
 Ref: UserStepUpSelection.support_id > SupportCard.id
 Ref: UserLegendRaceMark.user_id > CustomUser.id
 Ref: UserLegendRaceMark.uma_id > Uma.id
+Ref: UserStarPieces.user_id > CustomUser.id
+Ref: UserStarPieces.uma_id > Uma.id
 Ref: PvpTeam.user_id > CustomUser.id
 Ref: PvpTeam.champions_meeting_id > ChampionsMeeting.id
 Ref: PvpTeam.league_of_heroes_id > LeagueOfHeroes.id
@@ -2873,6 +2904,7 @@ TableGroup Accounts_and_Plans {
   PullRecord
   UserStepUpSelection
   UserLegendRaceMark
+  UserStarPieces
   PvpTeam
   PvpTeamMember
   PvpTeamCard

@@ -31,8 +31,11 @@ THE CONTRACT, SAME AS gallery_moderation.alert
   key before posting; a key that already has a row is skipped.
 """
 
+import json
 import logging
+import mimetypes
 import time
+from typing import NamedTuple
 
 import requests
 from django.conf import settings
@@ -44,6 +47,10 @@ logger = logging.getLogger(__name__)
 
 API_BASE = "https://discord.com/api/v10"
 TIMEOUT_SECONDS = 3
+# With a file, Discord answers only once it has stored it. Giving up on a post
+# that did arrive would hand its key back, and the next run would post it again.
+# Reaching Discord at all still gets the short wait: this is on the boot path.
+UPLOAD_TIMEOUT_SECONDS = (TIMEOUT_SECONDS, 15)
 # Discord answers a rate-limited call with 429 and how long to wait. We wait
 # once, and only this long at most: a deploy or a request blocked for longer
 # than that is worse than a missed message, which the next run can still send.
@@ -60,6 +67,18 @@ def _allowed_mentions(ping_roles=()):
     return {"parse": [], "roles": [str(role) for role in ping_roles]}
 
 
+class File(NamedTuple):
+    """A file sent with a message. An embed draws it with `url`."""
+    name: str
+    # What it shows, for whoever can't see it: Discord's own alt text.
+    words: str
+    data: bytes
+
+    @property
+    def url(self):
+        return f"attachment://{self.name}"
+
+
 def is_configured(channel_id=""):
     """Whether the site can post: a token, and the channel it would post to."""
     return bool(settings.DISCORD_BOT_TOKEN and channel_id)
@@ -74,15 +93,23 @@ def _headers():
     }
 
 
-def _call(method, path, body):
+def _call(method, path, body, files=None):
     """One REST call with a single 429 retry. Returns the parsed JSON on a 2xx,
     None on anything else (already logged)."""
     url = f"{API_BASE}{path}"
+    if files:
+        # Discord's form for a message with files: the JSON as one part, each
+        # file as another, matched by number to `attachments` (_payload).
+        parts = {
+            f"files[{index}]": (file.name, file.data, mimetypes.guess_type(file.name)[0])
+            for index, file in enumerate(files)
+        }
+        sent = {"data": {"payload_json": json.dumps(body)}, "files": parts, "timeout": UPLOAD_TIMEOUT_SECONDS}
+    else:
+        sent = {"json": body, "timeout": TIMEOUT_SECONDS}
     for attempt in (1, 2):
         try:
-            response = requests.request(
-                method, url, json=body, headers=_headers(), timeout=TIMEOUT_SECONDS,
-            )
+            response = requests.request(method, url, headers=_headers(), **sent)  # pylint: disable=missing-timeout
         except requests.RequestException:
             logger.warning("Discord %s %s failed", method, path, exc_info=True)
             return None
@@ -110,7 +137,7 @@ def _call(method, path, body):
     return None
 
 
-def _payload(content, embed, ping_roles=(), components=None):
+def _payload(content, embed, ping_roles=(), components=None, files=None):
     body = {"allowed_mentions": _allowed_mentions(ping_roles)}
     if content is not None:
         body["content"] = content
@@ -120,6 +147,13 @@ def _payload(content, embed, ping_roles=(), components=None):
     # an empty list takes them all off.
     if components is not None:
         body["components"] = components
+    # The same for files: None leaves them, and a list is all the message has
+    # afterwards, so an empty one takes a file off.
+    if files is not None:
+        body["attachments"] = [
+            {"id": index, "filename": file.name, "description": file.words}
+            for index, file in enumerate(files)
+        ]
     return body
 
 
@@ -133,12 +167,14 @@ def recorded_keys(keys):
     return set(DiscordMessage.objects.filter(key__in=list(keys)).values_list("key", flat=True))
 
 
-def send(key, channel_id, *, content=None, embed=None, ping_roles=(), components=None):  # pylint: disable=too-many-arguments
+def send(  # pylint: disable=too-many-arguments
+    key, channel_id, *, content=None, embed=None, ping_roles=(), components=None, files=None,
+):
     """Post a message under `key`, once ever. Returns nothing: the post happens
     after the transaction commits.
 
     `ping_roles` are the role ids the message may ping; any other mention in
-    `content` renders but notifies nobody.
+    `content` renders but notifies nobody. `files` are File tuples sent with it.
 
     The claim (inserting the row) happens inside the deferred callback, not
     here, so a rolled-back transaction leaves no orphaned claim behind.
@@ -156,7 +192,8 @@ def send(key, channel_id, *, content=None, embed=None, ping_roles=(), components
             return
         sent = _call(
             "POST", f"/channels/{channel_id}/messages",
-            _payload(content, embed, ping_roles, components),
+            _payload(content, embed, ping_roles, components, files),
+            files,
         )
         if sent is None:
             # Give the key back, so the next run (the next deploy, for a
@@ -169,8 +206,9 @@ def send(key, channel_id, *, content=None, embed=None, ping_roles=(), components
     transaction.on_commit(post)
 
 
-def edit(key, *, content=None, embed=None, components=None):
-    """Replace the text of the message sent under `key`. A key never sent, or
+def edit(key, *, content=None, embed=None, components=None, files=None):
+    """Replace the text of the message sent under `key`, and its files when
+    `files` is a list. A key never sent, or
     still in flight, is left alone: there is nothing to edit yet. A failure is
     marked on the row: no text is kept here, so the caller rebuilds the message."""
     if not settings.DISCORD_BOT_TOKEN:
@@ -183,7 +221,8 @@ def edit(key, *, content=None, embed=None, components=None):
         if _call(
             "PATCH",
             f"/channels/{row.channel_id}/messages/{row.message_id}",
-            _payload(content, embed, components=components),
+            _payload(content, embed, components=components, files=files),
+            files,
         ) is not None:
             row.edit_failed = False
             row.save(update_fields=["edit_failed", "updated_at"])

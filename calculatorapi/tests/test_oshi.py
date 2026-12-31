@@ -205,11 +205,11 @@ class OshiPictureTests(OshiTestCase):
             body["oshis"],
             [
                 {"position": 0, "id": self.umas[2].id, "name": "Uma 2",
-                 "image": self.umas[2].image.url, "layers": None},
+                 "image": self.umas[2].image.url, "layers": None, "layers_small": None},
                 {"position": 1, "id": self.umas[0].id, "name": "Uma 0",
-                 "image": self.umas[0].image.url, "layers": None},
+                 "image": self.umas[0].image.url, "layers": None, "layers_small": None},
                 {"position": 2, "id": self.umas[1].id, "name": "Uma 1",
-                 "image": self.umas[1].image.url, "layers": None},
+                 "image": self.umas[1].image.url, "layers": None, "layers_small": None},
             ],
         )
 

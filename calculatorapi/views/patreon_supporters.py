@@ -64,6 +64,7 @@ class PatreonSupporterSerializer(serializers.ModelSerializer):
     # looks the row up. The map is keyed by user id, and that key stays here.
     portrait = serializers.SerializerMethodField()
     portrait_layers = serializers.SerializerMethodField()
+    portrait_layers_small = serializers.SerializerMethodField()
 
     def _portrait(self, obj):
         return self.context.get("portraits", {}).get(obj.linked_user_id, {})
@@ -73,6 +74,9 @@ class PatreonSupporterSerializer(serializers.ModelSerializer):
 
     def get_portrait_layers(self, obj):
         return self._portrait(obj).get("portrait_layers")
+
+    def get_portrait_layers_small(self, obj):
+        return self._portrait(obj).get("portrait_layers_small")
 
     class Meta:
         model = PatreonSupporter
@@ -84,7 +88,8 @@ class PatreonSupporterSerializer(serializers.ModelSerializer):
         # public and unauthenticated, so adding it here would publish the
         # address of every supporter to the internet. This explicit list is the
         # thing stopping that — see the field comment on PatreonSupporter.
-        fields = ("id", "display_name", "tier_name", "tier_order", "portrait", "portrait_layers")
+        fields = ("id", "display_name", "tier_name", "tier_order", "portrait", "portrait_layers",
+                  "portrait_layers_small")
 
 
 class PatreonSupporterViewSet(ViewSet):

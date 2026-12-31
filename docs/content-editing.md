@@ -560,11 +560,22 @@ owner (see the technical section below).
 
 **Changelog entries** are the update notes shown on the public Changelog page.
 Each entry has a **title**, a **date**, and an optional **version** label (e.g.
-`v1.2` — leave it blank if you don't use versions). The individual update lines
-are edited in the table at the bottom of the entry's page: give each line a
-**category** (Added / Fixed / Changed), the **text** of the change, and an
-**order** number (lower numbers show first). Entries appear newest-first on the
-site, and the home page shows how long ago the most recent entry was posted.
+`v1.2`; leave it blank if you don't use versions). What it says goes in **Notes**,
+as plain text with a few marks:
+
+- `- ` starts a line, and two spaces and `- ` a line that belongs to the one above it.
+- `## ` starts a heading, for a part of the site (`## Calculator`). Only a long entry needs them.
+- An empty line starts a new paragraph.
+- `**Two stars**` make words bold, and `[the Timeline](/app/timeline)` is a link.
+- `![What it shows](a-file.webp)` on a line of its own is a picture that is already on the site's
+  changelog. You can't upload one here: a new picture is added in the project's code, so ask for it.
+  Under a line, put two spaces before it.
+
+Nothing else works there, and saving tells you which line is wrong. Entries appear
+newest-first on the site, and the home page shows how long ago the most recent entry
+was posted. Older entries have a table of **old lines** at the bottom
+of their page instead, each with a category (Added / Fixed / Changed) and an order number.
+Leave it empty on a new entry.
 
 **Check the "Source" column before you edit one.** Entries marked *Written here*
 are yours — they behave like every other page in this admin. Entries marked *Repo

@@ -57,7 +57,8 @@ class ChangelogNewsTests(SiteNewsFixture):
     def test_a_new_entry_is_a_link_to_the_changelog(self):
         ChangelogEntry.objects.create(title="Bells", version="v2.28", date=self.now.date())
         [item] = self.news("changelog")
-        self.assertEqual(item["link"], "/changelog")
+        # Open at that entry, not only at the page.
+        self.assertEqual(item["link"], "/changelog#v2.28")
         self.assertEqual(item["version"], "v2.28")
         self.assertFalse(item["read"])
 

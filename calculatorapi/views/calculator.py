@@ -18,6 +18,7 @@ from calculatorapi.ledger import (
     KIND_LEAGUE_OF_HEROES,
     build_income_ledger,
 )
+from calculatorapi.not_changed import answer_or_not_changed
 from calculatorapi.predictions import (
     build_anniversary_event_date_map,
     build_daily_legend_race_date_map,
@@ -68,6 +69,7 @@ from calculatorapi.views.user_step_up_selection import UserStepUpSelectionSerial
 from calculatorapi.views.user_legend_race_mark import (
     replace_legend_race_marks, serialize_legend_race_marks,
 )
+from calculatorapi.views.star_pieces import NO_STAR_PIECES, serialize_star_pieces
 from calculatorapi.views.user_campaign_note import (
     replace_campaign_notes, serialize_campaign_notes,
 )
@@ -355,6 +357,7 @@ USER_PAYLOAD_KEYS = frozenset({
     "user_campaign_note_data",
     "user_step_up_selection_data",
     "user_legend_race_mark_data",
+    "user_star_piece_data",
     "user_stats_data",
 })
 
@@ -367,8 +370,8 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
 
     Planned banners are the ACTIVE PLAN's, and so are the stats, the
     purchases and the campaign notes: a plan reads either the account's own or its income profile's
-    (plans.stats_target, plans.purchase_scope). Step-up selections and Legend
-    Race marks belong to the account and are the same whichever plan is open --
+    (plans.stats_target, plans.purchase_scope). Step-up selections, Legend
+    Race marks and Star Pieces belong to the account and are the same whichever plan is open --
     see models/plan.py for why the line falls there.
     """
     # Creates the account's first plan if it has none, so everything below can
@@ -404,6 +407,7 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
             step_up_selections, many=True
         ).data,
         "user_legend_race_mark_data": serialize_legend_race_marks(user),
+        "user_star_piece_data": serialize_star_pieces(user),
         "user_stats_data": stats_serializer(plans.stats_target(active_plan)).data,
     }
 
@@ -438,6 +442,16 @@ def _payload_response(request, gzipped):
     return response
 
 
+def _compressed(payload):
+    """One shape of the public payload, ready to store.
+
+    Rendered twice, once per rebuild: the full guest response, and the "head"
+    signed-in responses are stitched onto, which leaves the user keys to them.
+    """
+    head = {k: v for k, v in payload.items() if k not in USER_PAYLOAD_KEYS}
+    return public_payload_cache.compressed(JSONRenderer().render(payload), JSONRenderer().render(head))
+
+
 class CalculatorViewSet(ViewSet):
     def get_permissions(self):
         # GET serves mostly reference data, so guests may read it; the PATCH
@@ -456,6 +470,10 @@ class CalculatorViewSet(ViewSet):
         per-user. On a cache hit neither branch runs a single catalogue query:
         a guest is answered straight from the cached bytes, and a signed-in user
         has only their own user-scoped keys read and stitched onto them.
+
+        A browser that already holds this exact answer is told so and sent no
+        body (calculatorapi/not_changed.py). `?timeline=refs` asks for the
+        smaller shape ("TWO SHAPES OF ONE ANSWER" in public_payload_cache).
         """
         entry = public_payload_cache.read_entry()
         if entry is None:
@@ -466,13 +484,12 @@ class CalculatorViewSet(ViewSet):
                 entry = public_payload_cache.read_entry()
                 if entry is None:
                     payload = self._build_public_payload()
-                    # Rendered twice, once per rebuild: the full guest
-                    # response, and the "head" signed-in responses are
-                    # stitched onto, which leaves the user keys to them.
-                    head = {k: v for k, v in payload.items() if k not in USER_PAYLOAD_KEYS}
-                    entry = public_payload_cache.store(
-                        JSONRenderer().render(payload), JSONRenderer().render(head)
-                    )
+                    refs = {
+                        **payload,
+                        "banner_timeline_data": public_payload_cache.banner_refs(payload["banner_timeline_data"]),
+                    }
+                    entry = public_payload_cache.store(nested=_compressed(payload), refs=_compressed(refs))
+        shape = entry.refs if request.query_params.get("timeline") == "refs" else entry.nested
 
         # A guest is answered with the cached bytes exactly as stored. This
         # used to json.loads them and let DRF render them straight back to the
@@ -485,7 +502,9 @@ class CalculatorViewSet(ViewSet):
         # renderer anyway) and `.data` on the test client, so these tests read
         # `res.json()`.
         if not request.user.is_authenticated:
-            return _payload_response(request, entry.guest_gzip)
+            return answer_or_not_changed(
+                request, shape.guest_tag, lambda: _payload_response(request, shape.guest_gzip)
+            )
 
         # A signed-in user's own ~9KB is the only part rendered and compressed
         # here; it is stitched onto the cached catalogue as it stands. Until
@@ -499,9 +518,11 @@ class CalculatorViewSet(ViewSet):
             anniversary_emap=anniversary_emap,
             card_context=card_context,
         )
-        return _payload_response(
+        user_json = JSONRenderer().render(user_payload)
+        return answer_or_not_changed(
             request,
-            public_payload_cache.signed_in_gzip(entry, JSONRenderer().render(user_payload)),
+            public_payload_cache.signed_in_tag(shape, user_json),
+            lambda: _payload_response(request, public_payload_cache.signed_in_gzip(shape, user_json)),
         )
 
     def _build_public_payload(self):
@@ -754,6 +775,7 @@ class CalculatorViewSet(ViewSet):
             "user_campaign_note_data": [],
             "user_step_up_selection_data": [],
             "user_legend_race_mark_data": [],
+            "user_star_piece_data": NO_STAR_PIECES,
             "anniversary_event_data": AnniversaryEventSerializer(
                 anniversary_event_data, many=True,
                 context={"effective_dates": anniversary_emap}

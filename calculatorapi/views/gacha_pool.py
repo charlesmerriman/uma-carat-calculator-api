@@ -43,6 +43,7 @@ def _uma_art(uma):
         "image": image_url(uma.image.name) if uma else None,
         "portrait": image_url(uma.portrait.name) if uma else None,
         "portrait_layers": uma.portrait_layers if uma else None,
+        "portrait_layers_small": uma.portrait_layers_small if uma else None,
     }
 
 

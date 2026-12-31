@@ -286,7 +286,7 @@ class AccountEndpointTests(CalculatorTestCase):
             set(res.data),
             {'username', 'display_name', 'show_supporter_badge',
              'show_name_on_supporters', 'avatar_url',
-             'avatar_layers', 'oshis',
+             'avatar_layers', 'avatar_layers_small', 'oshis',
              'oshi_slots', 'oshi_uma_ids', 'oshi_variants', 'limits', 'highest_limits',
              'ad_free', 'early_access', 'content_creator',
              'channel', 'guide_editor', 'site_admin', 'unread_notifications', 'notifications_off',

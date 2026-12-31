@@ -3,6 +3,7 @@ import re
 from django.core.files.storage import default_storage
 from django.db import models
 
+from calculatorapi.small_uma_art import small_layers_from_names, store_small_copy
 from calculatorapi.webp_upload import as_webp
 
 # The six-digit card id at the front of an uma image filename
@@ -167,6 +168,18 @@ class Uma(models.Model):
             "What sticks out past the frame, drawn over it: the 392x420 export from "
             "the same set as the base. Shown only when both are set."
         ),
+    )
+    # The names of the two layers' small copies (small_uma_art.py), blank until
+    # there are any. Plain names and not ImageFields: nobody picks or uploads
+    # one, and an ImageField would offer its folder in the picture library. The
+    # database defaults are for the version still running during the deploy.
+    small_layer_base = models.CharField(
+        max_length=120, blank=True, default="", db_default="", editable=False,
+        help_text="The layered base's small copy in storage. Set by the site.",
+    )
+    small_layer_foreground = models.CharField(
+        max_length=120, blank=True, default="", db_default="", editable=False,
+        help_text="The layered foreground's small copy in storage. Set by the site.",
     )
     # The game's own "trained character" icon (notes/team-trials-plan-2.md,
     # PR 3): her portrait already inside the game's horseshoe frame, gold
@@ -443,12 +456,29 @@ class Uma(models.Model):
         # str() of a FieldFile is its stored name ("" when unset).
         return layers_from_names(str(self.image_layer_base or ""), str(self.image_layer_foreground or ""))
 
+    @property
+    def portrait_layers_small(self):
+        """`portrait_layers` in small copies, the base 192 px wide
+        (small_uma_art.py), or None when either has none, and the full ones are
+        drawn. The site picks between the two by the size she is drawn at."""
+        return small_layers_from_names(
+            str(self.image_layer_base or ""), str(self.image_layer_foreground or ""),
+            self.small_layer_base, self.small_layer_foreground,
+        )
+
     def save(self, *args, **kwargs):
+        layers = {"small_layer_base": self.image_layer_base, "small_layer_foreground": self.image_layer_foreground}
+        uploaded = [name for name, layer in layers.items() if layer and not getattr(layer, "_committed", True)]
         # A PNG uploaded to either layer is stored as lossless WebP
         # (webp_upload.py). Files picked from storage are left alone.
         as_webp(self.image_layer_base)
         as_webp(self.image_layer_foreground)
         super().save(*args, **kwargs)
+        if uploaded:
+            # After the save, which is what gives an upload its final name.
+            for name in uploaded:
+                setattr(self, name, store_small_copy(layers[name].name))
+            super().save(update_fields=uploaded, using=self._state.db)
 
     @property
     def is_three_star(self):

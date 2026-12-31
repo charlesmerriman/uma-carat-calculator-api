@@ -82,6 +82,25 @@ the database and drawing them, all of it catalogue data: a map of each
 banner's finished JSON, kept beside the payload, would remove most of that
 too, and has not been built.
 
+TWO SHAPES OF ONE ANSWER
+------------------------
+Each banner on `banner_timeline_data` nests its uma and support banners, which
+are also, field for field, in `banner_uma_data` and `banner_support_data`: 42 KB
+of a 209 KB answer (2026-12-30). `?timeline=refs` answers with `banner_refs()`
+in their place, and the client joins them up. It is asked for, never the
+default, so a tab opened before it existed still gets the shape it reads.
+Both shapes come out of ONE rebuild and sit in ONE cache value, so neither can
+be older than the other, or be evicted and cost a rebuild of its own.
+
+"NOT CHANGED" (THE ETAG)
+------------------------
+Every answer carries a fingerprint, and a browser that already holds that
+answer sends it back and is told 304, with no body (views/calculator.py). The
+catalogue's half is worked out here, once per rebuild; a signed-in answer's
+also covers the person's own keys. A real digest and not the gzip trailer's
+CRC-32: a false "not changed" would show an old plan, and the next auto-save
+would write it back over the new one.
+
 WHY IT IS SAFE TO HOLD INDEFINITELY
 -----------------------------------
 The public payload does not depend on the current date. ``predictions.py``,
@@ -121,6 +140,7 @@ else in this module needs to change.
 """
 
 import gzip
+import hashlib
 import struct
 import threading
 import zlib
@@ -140,7 +160,8 @@ from django.core.cache import cache
 # v7 (2026-12-29): the Stamp Banner's two constants.
 # v8 (2026-12-30): a paid banner's `game_banners`.
 # v9 (2026-12-30): a paid banner's `own_end`.
-CACHE_KEY = "calculator_data:public:v9"
+# v10 (2026-12-30): both shapes of the Timeline's banners, and the fingerprints.
+CACHE_KEY = "calculator_data:public:v10"
 
 # Level 6 is gzip's default. Level 9 saves another 3KB for twice the time,
 # level 1 costs 30KB more for less than half; neither moves the needle when
@@ -189,6 +210,7 @@ _IRRELEVANT_MODELS = frozenset({
     "usercampaignnote",
     "userstepupselection",
     "userlegendracemark",
+    "userstarpieces",
     # Plans, their stats blocks and oshis are user-scoped too. Plan and
     # IncomeProfile shipped on 2026-09-17 and 2026-09-21 WITHOUT being listed
     # here, and every auto-save touches Plan.updated_at (views/calculator.py),
@@ -309,8 +331,8 @@ _IRRELEVANT_MODELS = frozenset({
 })
 
 
-class CachedPayload(NamedTuple):
-    """The one cache value: both compressed forms of the public payload."""
+class CachedShape(NamedTuple):
+    """One shape of the public payload, in both of its compressed forms."""
 
     # The whole guest response, gzipped. Sent exactly as it is.
     guest_gzip: bytes
@@ -321,6 +343,18 @@ class CachedPayload(NamedTuple):
     # trailer of every stitched response is continued from.
     head_crc: int
     head_length: int
+    # Fingerprints of the guest JSON and of the head's (see "NOT CHANGED").
+    guest_tag: str
+    head_tag: str
+
+
+class CachedPayload(NamedTuple):
+    """The one cache value: the payload in both shapes (see "TWO SHAPES")."""
+
+    # What /calculator-data has always answered.
+    nested: CachedShape
+    # The answer to ?timeline=refs.
+    refs: CachedShape
 
 
 # A minimal gzip header (RFC 1952): magic, deflate, no flags, no timestamp,
@@ -336,7 +370,7 @@ def _raw_deflater():
 
 
 def read_entry():
-    """The cached CachedPayload, or None on a miss."""
+    """The CachedPayload, or None on a miss."""
     return cache.get(CACHE_KEY)
 
 
@@ -346,16 +380,70 @@ def read():
     ``gzip.decompress()`` it for the JSON itself.
     """
     entry = read_entry()
-    return None if entry is None else entry.guest_gzip
+    return None if entry is None else entry.nested.guest_gzip
 
 
-def store(guest_json, head_json):
-    """Compress and keep the public payload, and return the CachedPayload.
+def fingerprint(*parts):
+    """A short digest of some bytes, for an ETag."""
+    digest = hashlib.blake2b(digest_size=16)
+    for part in parts:
+        digest.update(part)
+    return digest.hexdigest()
+
+
+def signed_in_tag(shape, user_json):
+    """The fingerprint of a signed-in answer: the catalogue's and the person's own keys'."""
+    return fingerprint(shape.head_tag.encode(), user_json)
+
+
+def banner_refs(timeline_rows):
+    """`banner_timeline_data` with each nested banner replaced by what its copy
+    in `banner_uma_data` / `banner_support_data` doesn't say.
+
+    That is the recommendation, which is per card ON a banner, sent only where
+    one is written. An uma banner's ref also lists its umas: the two copies
+    read them through different queries, and neither sets an order.
+    Takes the drawn rows, so it can't disagree with the nested shape.
+    """
+    def ref(banner, *card_lists):
+        return {
+            "id": banner["id"],
+            "recommendations": {
+                card["id"]: card["recommendation"]
+                for cards in card_lists for card in banner[cards] if card["recommendation"]
+            },
+        }
+
+    return [
+        {
+            **{key: value for key, value in row.items() if key not in ("banner_umas", "banner_supports")},
+            "banner_uma_refs": [
+                {**ref(banner, "umas"), "umas": [uma["id"] for uma in banner["umas"]]}
+                for banner in row["banner_umas"]
+            ],
+            "banner_support_refs": [
+                ref(banner, "support_cards", "other_rate_ups") for banner in row["banner_supports"]
+            ],
+        }
+        for row in timeline_rows
+    ]
+
+
+def store(nested, refs):
+    """Keep both shapes of the public payload, and return the CachedPayload, so
+    the request that paid for the rebuild can answer from it without a second
+    cache read. Each argument is a CachedShape from `compressed()`.
+    """
+    entry = CachedPayload(nested=nested, refs=refs)
+    cache.set(CACHE_KEY, entry, CACHE_TTL_SECONDS)
+    return entry
+
+
+def compressed(guest_json, head_json):
+    """One shape's CachedShape.
 
     `guest_json` is the full guest response; `head_json` is the same payload
     rendered WITHOUT the user-scoped keys, which signed-in responses supply.
-    Returned so the request that paid for the rebuild can answer from it
-    without a second cache read.
     """
     # Drop the closing brace: the user keys are appended after the head's last
     # value, and signed_in_gzip() supplies the brace that closes them.
@@ -364,17 +452,17 @@ def store(guest_json, head_json):
     # Z_SYNC_FLUSH, not finish: everything so far is written out and
     # byte-aligned, but the stream stays open for the tail to continue it.
     head_deflate = deflater.compress(head) + deflater.flush(zlib.Z_SYNC_FLUSH)
-    entry = CachedPayload(
+    return CachedShape(
         guest_gzip=gzip.compress(guest_json, compresslevel=GZIP_LEVEL),
         head_deflate=head_deflate,
         head_crc=zlib.crc32(head),
         head_length=len(head),
+        guest_tag=fingerprint(guest_json),
+        head_tag=fingerprint(head),
     )
-    cache.set(CACHE_KEY, entry, CACHE_TTL_SECONDS)
-    return entry
 
 
-def signed_in_gzip(entry, user_json):
+def signed_in_gzip(shape, user_json):
     """One gzip file: the cached head with `user_json`'s keys stitched on.
 
     `user_json` is the rendered user-scoped half, a JSON object. Only it is
@@ -392,11 +480,11 @@ def signed_in_gzip(entry, user_json):
         "<II",
         # zlib.crc32's second argument continues a running CRC, so the CRC of
         # head + tail comes without the head's bytes in hand.
-        zlib.crc32(tail, entry.head_crc),
+        zlib.crc32(tail, shape.head_crc),
         # gzip stores the uncompressed length modulo 2**32.
-        (entry.head_length + len(tail)) & 0xFFFFFFFF,
+        (shape.head_length + len(tail)) & 0xFFFFFFFF,
     )
-    return _GZIP_HEADER + entry.head_deflate + tail_deflate + trailer
+    return _GZIP_HEADER + shape.head_deflate + tail_deflate + trailer
 
 
 # The date lookups a signed-in request needs to order and annotate its own rows

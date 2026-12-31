@@ -82,7 +82,7 @@ from .admin_pvp import PVP_GUIDE_FIELDSET, PicturePickersMixin, PvpGuideLinkMixi
 from . import admin_gallery  # noqa: F401  pylint: disable=unused-import
 from . import admin_race_course  # noqa: F401  pylint: disable=unused-import
 from . import admin_game_data  # noqa: F401  pylint: disable=unused-import
-from . import channel_links, digitalocean_api, patreon_api, skill_text
+from . import changelog_notes, changelog_pictures, channel_links, digitalocean_api, patreon_api, skill_text
 from .admin_patreon_import import (
     PatreonCsvImportForm,
     PatreonSyncForm,
@@ -115,6 +115,7 @@ from .models import (
     UserPlannedPurchase,
     UserCampaignNote,
     UserLegendRaceMark,
+    UserStarPieces,
     UserStepUpSelection,
     CalculationConstants,
     PatreonTier, PatreonSupporter, PatreonCredentials,
@@ -245,10 +246,12 @@ class SkillEvolutionConditionInline(TabularInline):
 
 
 class ChangelogChangeInline(TabularInline):
-    """The individual change lines of a changelog entry, edited on its page."""
+    """The lines of an entry from before `notes`, edited on its page."""
     model = ChangelogChange
+    verbose_name = "old line"
+    verbose_name_plural = "old lines (entries from before Notes)"
     fields = ("order", "category", "text")
-    extra = 1
+    extra = 0
 
 
 class AnniversaryEventBannerInline(PicturePickersMixin, TabularInline):
@@ -1798,8 +1801,21 @@ class ChampionsMeetingAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLin
     )
 
 
+class ChangelogEntryForm(forms.ModelForm):
+    """`notes` passes the same check here as in changelog.yaml. Admin mode saves
+    through this form too, so there is one rule for all three."""
+
+    def clean_notes(self):
+        notes = changelog_notes.clean(self.cleaned_data["notes"])
+        problems = changelog_pictures.notes_problems(notes)
+        if problems:
+            raise forms.ValidationError(problems)
+        return notes
+
+
 @admin.register(ChangelogEntry)
 class ChangelogEntryAdmin(ModelAdmin):
+    form = ChangelogEntryForm
     list_display = ("title", "version", "date", "source")
     date_hierarchy = "date"
     ordering = ("-date",)
@@ -1807,7 +1823,7 @@ class ChangelogEntryAdmin(ModelAdmin):
     inlines = (ChangelogChangeInline,)
     fieldsets = (
         (None, {
-            "fields": ("title", "version", "date"),
+            "fields": ("title", "version", "date", "notes"),
         }),
         # Separated because it is not really content: it is the switch between an
         # entry written here and one written in the repo. See the field help text
@@ -2338,6 +2354,22 @@ class UserLegendRaceMarkAdmin(ModelAdmin):
         return False
 
 
+@admin.register(UserStarPieces)
+class UserStarPiecesAdmin(ModelAdmin):
+    """A player's Star Piece counts and goals. Theirs to change, on the Legend
+    Races page, so nothing is added or edited here."""
+    list_display = ("user", "uma", "pieces", "pieces_at", "goal_kind", "goal", "position")
+    list_filter = ("goal_kind",)
+    list_select_related = ("user", "uma")
+    search_fields = ("user__username", "uma__name")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
 # Group is registered by django.contrib.auth with a plain ModelAdmin;
 # re-register it on unfold's base class so it picks up the theme.
 admin.site.unregister(Group)
@@ -2548,6 +2580,10 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "cm_finals_open_b_uma_tickets",
                 "cm_finals_open_b_support_tickets",
             ),
+        }),
+        ("Star Pieces", {
+            "description": "The star goals on the Legend Races page. They change no carat total.",
+            "fields": ("star_pieces_to_star_4", "star_pieces_to_star_5"),
         }),
     )
 

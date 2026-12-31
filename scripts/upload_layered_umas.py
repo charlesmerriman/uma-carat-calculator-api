@@ -7,7 +7,12 @@ DigitalOcean Space as lossless WebP:
     layers/base/<id>-<Name>.png                -> umas_layered/base/<id>-<Name>.webp
     layers/foreground/392x420/<id>-<Name>.png  -> umas_layered/foreground/<id>-<Name>.webp
 
-which is where `manage.py link_borderless_art --kind layers` looks for them.
+which is where `manage.py link_borderless_art --kind layers` looks for them,
+and a small copy of each beside them (calculatorapi/small_uma_art.py), so a new
+uma is never the one heavy face in a list:
+
+    umas_layered_small/base/<id>-<Name>.webp
+    umas_layered_small/foreground/<id>-<Name>.webp
 
 The source is a teammate's Drive export ("Characters"), a zip or an extracted
 folder. Only the `layers/` files are read: the flattened 360x420 / 392x420
@@ -22,7 +27,7 @@ WebP greys the art's one-pixel coloured edges.
 
 Files already in the Space are not re-uploaded, so a re-run after the export gains
 outfits sends only the new ones. A REPLACED file (same name, new art) is
-therefore skipped too: delete it from the Space first.
+therefore skipped too: delete it from the Space first, and its small copy.
 
 Run from backend/:
     python scripts/upload_layered_umas.py ~/Characters.zip            # report only
@@ -33,8 +38,19 @@ import argparse
 import io
 import os
 import re
+import sys
 import zipfile
+from functools import partial
 from pathlib import Path, PurePosixPath
+
+# backend/, so the small copies come from the same code as everybody else's, and
+# this folder, for a test that loads the file by its path.
+sys.path.extend(str(folder) for folder in Path(__file__).resolve().parents[:2])
+# pylint: disable=wrong-import-position
+from space_files import CACHE_CONTROL
+
+from calculatorapi.small_uma_art import small_copy, small_name
+# pylint: enable=wrong-import-position
 
 SPACE_PREFIXES = {"base": "umas_layered/base/", "foreground": "umas_layered/foreground/"}
 # Where each layer sits inside the export, as path parts (folder or zip).
@@ -97,8 +113,16 @@ def to_webp(png_bytes):
     return buffer.getvalue()
 
 
+def _keys(s3, bucket, prefix):
+    return {
+        obj["Key"] for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix)
+        for obj in page.get("Contents", [])
+    }
+
+
 def upload(found, names):
-    """Put each pair in the Space, public-read, skipping keys already there."""
+    """Put each pair and its small copies in the Space, public-read, skipping
+    keys already there."""
     # Imported here so the report-only run works without boto3 or credentials.
     import boto3  # pylint: disable=import-outside-toplevel
     from dotenv import load_dotenv  # pylint: disable=import-outside-toplevel
@@ -112,21 +136,20 @@ def upload(found, names):
         aws_secret_access_key=os.environ["DO_SPACES_SECRET_KEY"],
     )
     for layer, prefix in SPACE_PREFIXES.items():
-        existing = set()
-        for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
-            existing.update(obj["Key"] for obj in page.get("Contents", []))
+        existing = _keys(s3, bucket, prefix) | _keys(s3, bucket, f"umas_layered_small/{layer}/")
         sent, kept = 0, 0
         for name in names:
             key = f"{prefix}{PurePosixPath(name).with_suffix('.webp').name}"
-            if key in existing:
-                kept += 1
-                continue
-            s3.put_object(
-                Bucket=bucket, Key=key, Body=to_webp(found[layer][name]()),
-                ACL="public-read", ContentType="image/webp",
-            )
-            sent += 1
-        print(f"space: {sent} uploaded, {kept} already present, under {prefix}")
+            for target, convert in ((key, to_webp), (small_name(key), partial(small_copy, layer=layer))):
+                if target in existing:
+                    kept += 1
+                    continue
+                s3.put_object(
+                    Bucket=bucket, Key=target, Body=convert(found[layer][name]()),
+                    ACL="public-read", CacheControl=CACHE_CONTROL, ContentType="image/webp",
+                )
+                sent += 1
+        print(f"space: {sent} uploaded, {kept} already present, {layer} (full and small)")
 
 
 def main():

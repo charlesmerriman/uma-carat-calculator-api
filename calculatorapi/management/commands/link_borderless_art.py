@@ -24,7 +24,9 @@ SSR Speed card") have a made-up id and never have a file, so they are skipped.
 
 `--kind layers` links the layered uma art the same way, from two folders
 (umas_layered/base/ and umas_layered/foreground/, put there by
-scripts/upload_layered_umas.py), setting both fields of a row together.
+scripts/upload_layered_umas.py), setting both fields of a row together. Then it
+points every uma at the small copies of her two layers (small_uma_art.py), the
+ones linked long ago included.
 
 `--kind trained` links `Uma.trained_icon`, the game's portrait in its
 horseshoe frame (Team Trials), from umas_trained/. Those files keep the game's
@@ -59,6 +61,7 @@ from django.db import transaction
 from calculatorapi import pvp_catalogue_cache, pvp_guide_cache
 from calculatorapi.game_data_sources import SNAPSHOT_DIR
 from calculatorapi.models import SupportCard, Uma
+from calculatorapi.small_uma_art import LAYERS, SMALL_ROOT, files_in, small_name
 
 # A deploy log should stay readable while a whole set waits for its upload.
 REPORT_LIMIT = 20
@@ -190,6 +193,43 @@ def _layer_files(stdout, style):
 
 def link_layers(dry_run, stdout, style):
     """The whole run for --kind layers."""
+    _link_full_layers(dry_run, stdout, style)
+    link_small_layers(dry_run, stdout, style)
+
+
+def link_small_layers(dry_run, stdout, style):
+    """Point every uma with both layers at their small copies, where both are in
+    storage and she doesn't name them yet. A layer an editor swapped gets its
+    own copy's name here, over the old one's."""
+    try:
+        copies = {name for layer in LAYERS for name in files_in(f"{SMALL_ROOT}/{layer}")}
+    except Exception as error:  # pylint: disable=broad-except
+        # The deploy rule in link(): a Space that can't be listed skips the link.
+        stdout.write(style.WARNING(f"Link skipped, {SMALL_ROOT}/ could not be listed: {error!r}"))
+        return
+    planned, without = [], 0
+    for row in Uma.objects.order_by("game_id"):
+        if not (row.image_layer_base and row.image_layer_foreground):
+            continue
+        names = (small_name(row.image_layer_base.name), small_name(row.image_layer_foreground.name))
+        if not copies.issuperset(names):
+            without += 1
+        elif names != (row.small_layer_base, row.small_layer_foreground):
+            planned.append((row, *names))
+
+    verb = "Would link" if dry_run else "Linking"
+    stdout.write(f"{verb} {len(planned)} uma(s) to their small copies. {without} have none in storage.")
+    if dry_run or not planned:
+        return
+    with transaction.atomic():
+        for row, base, foreground in planned:
+            row.small_layer_base, row.small_layer_foreground = base, foreground
+            row.save(update_fields=["small_layer_base", "small_layer_foreground"])
+    pvp_catalogue_cache.invalidate()
+    pvp_guide_cache.invalidate()
+
+
+def _link_full_layers(dry_run, stdout, style):
     files = _layer_files(stdout, style)
     if files is None:
         return

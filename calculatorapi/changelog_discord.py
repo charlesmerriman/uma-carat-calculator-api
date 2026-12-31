@@ -26,6 +26,13 @@ Why "dated in the last week" rather than "just created by this sync":
 A managed entry the sync UPDATED (a typo fixed in the file) edits its existing
 post instead, whatever its date. Hand-written entries are never edited from
 here: the admin is not hooked up, and they change rarely enough not to need it.
+
+A PICTURE
+---------
+Discord doesn't draw a picture from Markdown, so the entry's FIRST one hangs under
+the text, where an embed has room for one; its title opens the entry with the
+rest. The file goes with the message, never as an address: this runs before the
+release that holds the file answers requests (changelog_pictures.py).
 """
 
 import datetime
@@ -34,7 +41,7 @@ import logging
 from django.conf import settings
 from django.utils import timezone
 
-from calculatorapi import discord_messages
+from calculatorapi import changelog_notes, changelog_pictures, discord_messages
 from calculatorapi.models import ChangelogEntry
 
 logger = logging.getLogger(__name__)
@@ -60,24 +67,44 @@ def _site_date(day):
     return f"{day.year}/{day.month}/{day.day}"
 
 
+def _more(hidden):
+    return f"…and {hidden} more on the changelog"
+
+
 def build_embed(entry):
-    """The Discord embed for one entry: its title, one line per change in the
-    file's order, a link to the changelog page, and its date."""
+    """The Discord embed for one entry: its title, which opens that entry on the
+    page, its words, and its date. An entry from before `notes` is one line per
+    change, in the file's order."""
     title = f"{entry.version}: {entry.title}" if entry.version else entry.title
-    lines = [
-        f"**{_CATEGORY_LABELS.get(change.category, change.category.title())}:** {change.text}"
-        for change in entry.changes.all()
-    ]
+    if entry.notes:
+        description = changelog_notes.discord_text(
+            entry.notes, settings.FRONTEND_URL, discord_messages.EMBED_DESCRIPTION_LIMIT, _more,
+        )
+    else:
+        description = discord_messages.cut_lines(
+            [
+                f"**{_CATEGORY_LABELS.get(change.category, change.category.title())}:** {change.text}"
+                for change in entry.changes.all()
+            ],
+            discord_messages.EMBED_DESCRIPTION_LIMIT,
+            _more,
+        )
     return {
         "title": title[: discord_messages.EMBED_TITLE_LIMIT],
-        "url": f"{settings.FRONTEND_URL}/changelog",
-        "description": discord_messages.cut_lines(
-            lines,
-            discord_messages.EMBED_DESCRIPTION_LIMIT,
-            lambda hidden: f"…and {hidden} more on the changelog",
-        ),
+        "url": f"{settings.FRONTEND_URL}{entry.path}",
+        "description": description,
         "footer": {"text": f"{_site_date(entry.date)} · {VOICE_THANKS}"},
     }
+
+
+def build_message(entry):
+    """(the embed, the files it needs) for one entry: its first picture, if any."""
+    embed = build_embed(entry)
+    picture = changelog_pictures.first(entry.notes)
+    if picture is None:
+        return embed, []
+    file = discord_messages.File(*picture)
+    return {**embed, "image": {"url": file.url}}, [file]
 
 
 def _ping():
@@ -125,12 +152,15 @@ def announce(updated_keys=()):
     for entry in recent:
         if discord_messages.has_message(message_key(entry)):
             continue
-        discord_messages.send(message_key(entry), channel, embed=build_embed(entry), **_ping())
+        embed, files = build_message(entry)
+        discord_messages.send(message_key(entry), channel, embed=embed, files=files or None, **_ping())
         posted += 1
 
     edited = 0
     for entry in ChangelogEntry.objects.filter(key__in=list(updated_keys)).prefetch_related("changes"):
         if discord_messages.has_message(message_key(entry)):
-            discord_messages.edit(message_key(entry), embed=build_embed(entry))
+            embed, files = build_message(entry)
+            # Always a list: a picture taken out of the entry leaves the post too.
+            discord_messages.edit(message_key(entry), embed=embed, files=files)
             edited += 1
     return posted, edited

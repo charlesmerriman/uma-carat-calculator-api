@@ -118,7 +118,7 @@ class EndpointTests(CalculatorTestCase):
         self.assertEqual(res.status_code, 200)
         # And Henry's latest video, null here: a test run never reads the
         # feed (tests/test_youtube_feed.py covers it with requests mocked).
-        self.assertEqual(set(res.json()), {"pages", "faq", "latest_video"})
+        self.assertEqual(set(res.json()), {"pages", "faq", "latest_video", "changelog_date"})
         self.assertIsNone(res.json()["latest_video"])
 
     def test_page_shape(self):

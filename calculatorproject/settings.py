@@ -416,6 +416,12 @@ UNFOLD = {
                         "permission": _requires_perm("calculatorapi.view_userlegendracemark"),
                     },
                     {
+                        "title": _("Star Piece counts"),
+                        "icon": "stars",
+                        "link": reverse_lazy("admin:calculatorapi_userstarpieces_changelist"),
+                        "permission": _requires_perm("calculatorapi.view_userstarpieces"),
+                    },
+                    {
                         "title": _("Gallery reports"),
                         "icon": "flag",
                         "link": reverse_lazy("admin:calculatorapi_galleryreport_changelist"),
@@ -905,6 +911,10 @@ STORAGES = {
             "file_overwrite": False,
             # Disable signed query params so CDN URLs are clean and cacheable.
             "querystring_auth": False,
+            # How long a browser may keep a picture: a week, where the CDN's own
+            # default is an hour. scripts/space_files.py says the same for the
+            # upload scripts. Files stored before this keep the hour.
+            "object_parameters": {"CacheControl": "public, max-age=604800"},
         },
     },
     "staticfiles": {

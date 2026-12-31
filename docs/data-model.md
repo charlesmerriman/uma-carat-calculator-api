@@ -100,6 +100,8 @@ erDiagram
         string image_borderless "the same art without the rarity border; umas_borderless/ in the Space; drawn through Uma.portrait"
         string image_layer_base "layered art, the square base under the frame; umas_layered/base/ (WebP)"
         string image_layer_foreground "layered art, what sticks out past the frame, drawn over it; 392x420; umas_layered/foreground/ (WebP); sent only with the base, as Uma.portrait_layers"
+        string small_layer_base "the base's 192 px copy; umas_layered_small/base/; blank until there is one"
+        string small_layer_foreground "the foreground's 209 px copy; umas_layered_small/foreground/; sent only with the base's, as Uma.portrait_layers_small"
         string trained_icon "the game's trained-character icon, her portrait inside the horseshoe frame (gold _02, else silver _01); umas_trained/; Team Trials only; linked by race dress"
         string admin_comments
         string purpose "PUBLIC, max 100, never null; the Timeline tile's hover overlay"
@@ -282,6 +284,7 @@ erDiagram
         int id PK
         string name
         string image "nullable; art often lands after the row"
+        string light_image "the picture's 1280 px WebP copy, its 480 px one beside it; blank until there is one (light_pictures.py)"
         int banner_timeline_id FK "nullable; supplies the START only"
     }
 
@@ -325,6 +328,7 @@ erDiagram
         datetime global_end_date "nullable; set when confirmed"
         int schedule_offset_days "days to push this and every later date forward"
         string image
+        string light_image "the picture's 1280 px WebP copy, its 480 px one beside it; blank until there is one (light_pictures.py)"
         string track
         string surface_type
         string distance
@@ -345,6 +349,7 @@ erDiagram
         datetime global_end_date "nullable; set when confirmed"
         int schedule_offset_days "days to push this and every later date forward"
         string image
+        string light_image "the picture's 1280 px WebP copy, its 480 px one beside it; blank until there is one (light_pictures.py)"
         string track
         string surface_type
         string distance
@@ -671,6 +676,7 @@ and the calculator opens on the active one.
 | `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
 | `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its step 5 picks say which card each climb's certain copy is of, and the first one dates a step-up row's reserved copies) |
 | `UserLegendRaceMark` | the account | the umas to farm, whatever is being planned |
+| `UserStarPieces` | the account | how many Star Pieces they have for each, and what for |
 
 So the same plan projected for two people gives two different answers, which is the point.
 Worked example: Alice (80,000 carats, top ranks) and Bob (12,000 carats, middling ranks)
@@ -959,6 +965,25 @@ Migration `0235`. One row is an uma a player marked on the Legend Races page: `u
 - **The account's**, like the step-up picks: no plan, copy, share link or post carries them.
 - **An id with no uma is dropped by a save, not refused** (`views/user_legend_race_mark.py`): the same body holds the
   player's stats and banners. `merge_duplicate_umas` moves a mark with its uma.
+- In `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
+
+### `UserStarPieces`: a count, a goal and a place in the order
+
+Migration `0241`. One row for each (user, uma), `one_star_piece_count_per_uma`: `pieces` and when they were true
+(`pieces_at`), `goal_kind` with `goal`, `position`, and `revision`. Saved by `PUT /star-pieces`
+(`views/star_pieces.py`) and read as `user_star_piece_data`.
+
+- **Its own table, so a count outlives its mark.** The marks are saved as a whole list, and an old tab can take one off.
+  Nothing in the route deletes a row: one left out of a save is kept, after the ones sent.
+- **The day she is ready is never stored.** The page plays out one race a day in total from `pieces_at`, so the day holds
+  however long the player stays away.
+- **`goal`** is blank for `unlock`, the star (4 or 5) for `star`, the pieces for `number`. The star and never its cost:
+  the costs are `CalculationConstants.star_pieces_to_star_4` and `_5` (200 and 300), one step each, so a correction reaches
+  every saved goal. A blank cost means that star isn't offered.
+- **`revision` is the save that last changed the row**, and the highest of a player's rows is their list's version. A save
+  names the version it was read at and gets a 409 when the account has moved on. A counter, since a time loses its
+  microseconds in a browser. The save locks the account's row, because the first one has no count to lock.
+- **The account's**: no plan, copy, share link or post carries them. `merge_duplicate_umas` keeps the later count.
 - In `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
 
 ### `UserPlannedBanner` — exactly-one check constraint
@@ -2552,7 +2577,7 @@ place in the order; none is stored.
 
 ### `DailyLegendRaceRelease`: shape 4 with a day offset
 
-A batch of umas joining the **Daily Legend Races** (one race a day per uma, forever, one Star Piece each). It began as the source sheet's "Daily Legend Race Schedule" tab and backs the `/app/legend-races` page and a note on its banner's Timeline card (hence `banner_timeline` on the wire). Plan and decisions: `notes/archive/legend-races-plan.md`.
+A batch of umas joining the **Daily Legend Races** (one race a day in total, for one uma of the player's choice, one Star Piece a win). It began as the source sheet's "Daily Legend Race Schedule" tab and backs the `/app/legend-races` page and a note on its banner's Timeline card (hence `banner_timeline` on the wire). Plan and decisions: `notes/archive/legend-races-plan.md`.
 
 - **Shape 4, like `Scenario`**: a nullable `banner_timeline` FK (`SET_NULL`), a start borrowed from it, no end. A batch arrives and stays. Resolved by `daily_legend_race_effective_dates()`, serialized with `StartInstantDateMixin`.
 - **Plus a signed `offset_days`.** A batch often lands a day or three after the banner it arrives with (the sheet's `+1` / `+3`). The offset is added **after** `apply_schedule_offsets` and is **not** counted in `applied_offset_days`: it is a nudge for this one release, not a schedule slip that cascades to later rows. A schedule offset on the banner still moves the release, because the banner's date already includes it.
@@ -2562,7 +2587,7 @@ A batch of umas joining the **Daily Legend Races** (one race a day per uma, fore
 - **`image` is unused.** It was art for a Timeline card of the batch's own; a batch is a pill on its banner's card now, nothing draws the image, and the admin form leaves the field off. The column and the wire key stay, so bringing the art back needs no migration.
 - **One release per uma**, as the `one_daily_legend_race_per_uma` `UniqueConstraint` on `DailyLegendRaceUma.uma`. The admin inline reports a clash as a form error; `merge_duplicate_umas` treats the clash as "drop the duplicate's row", with no change needed.
 - **Rarity is derived, never stored.** The serializer sends `rarity` as `Uma.rarity or 3` (blank counts as ★3, the `is_three_star` rule), and the page groups on it.
-- **No income, and no grind maths.** Star Pieces buy nothing the projection counts, so nothing here reaches the ledger. The grind guidance (1 a day, ~80 from the original event, 70 or 140 days) is prose in the `daily-legend-races` site page, so an editor changes the numbers where they change the words. Three `CalculationConstants` fields briefly held them (0073) and were dropped before release (0075) once the page stopped calculating.
+- **No income.** Star Pieces buy nothing the projection counts, so nothing here reaches the ledger. The day an uma is ready is worked out in the page from the player's own count (`UserStarPieces`). The grind guidance (1 a day, ~80 from the original event, 70 or 140 days) is prose in the `daily-legend-races` site page, so an editor changes the numbers where they change the words. Three `CalculationConstants` fields briefly held them (0073) and were dropped before release (0075) once the page stopped calculating.
 
 ### The changelog is authored in the repo, and synced on deploy
 
@@ -2582,11 +2607,48 @@ property, which is why nothing else gets this treatment.
 
 | `key` | Written by | On a deploy |
 |---|---|---|
-| set | `changelog.yaml` | title, version, date and **every** change line are replaced from the file |
+| set | `changelog.yaml` | title, version, date, `notes` and **every** change line are replaced from the file |
 | NULL | a person, in the admin | untouched |
 
-Three consequences worth knowing:
+**An entry's words are its `notes`** (since 2026-12-31): one block of text in a small slice of
+Markdown. `changelog_notes.parse()` is the only definition of what it may hold, and the file, the
+Django admin and Admin mode all go through it. A paragraph, `## ` headings, `- ` lines, `  - `
+lines under them (one level), `**bold**`, links to `/...` or `https://...`, 300 characters to a
+line, and pictures (below). Everything else is refused by line number, because the page, Discord
+and an old tab would each draw it differently. Entries from before keep their `ChangelogChange` rows (added / fixed /
+changed) and a blank `notes`; nothing converts them, and the file refuses an entry with both.
+`GET /changelog` still sends `changes` for an entry with `notes`, flattened from them, for a page
+from before; that copy can go one release later.
 
+**An entry's link is `ChangelogEntry.path`**, `/changelog#<anchor>`: the version, else the key,
+else the id. The page's Copy link, the bell and the Discord post's title all use it, so a version
+may be used once in the file.
+
+**A picture is a file in `calculatorapi/static/changelog/`** (`changelog_pictures.py`), committed
+with the entry that names it: `![what it shows](name.webp)` on a line of its own. No table, no
+upload.
+
+- **Limits**: `.webp`, `.png` or `.jpg`, 2000 px on the long side, 300 KB, four to an entry. The
+  same check runs for the file, the admin and Admin mode (`notes_problems`), and
+  `ShippedChangelogFileTests` checks every file in the folder, named by an entry or not.
+- **Its indent is the words' above it**: two spaces under a line, four under an indented one, none
+  under a paragraph or heading. Markdown puts it inside that line whatever its indent, so any other
+  is refused. After an empty line it stands at the entry's own edge.
+- **The page** reads it from `/static`, under the fingerprinted name `collectstatic` gives it.
+  `GET /changelog` adds each one's address and size. One whose file isn't there is left out:
+  during a deploy the old release already reads the new entry from the database.
+- **Why not the website's repo:** the static site answers a file it lacks with the app's page and a
+  200 that the edge keeps for a day. `/static` answers 404.
+- **Discord gets the file itself**, never the address. `sync_changelog` posts before the new release
+  answers requests, so `/static` is still the old release's, without the file. An embed has room
+  for one, so it is the entry's first; an edit replaces it or takes it off.
+- **A shipped file is never changed.** The notes would read the same, so the sync would see nothing
+  to update and Discord would keep the old one. A better picture gets a new name.
+
+Consequences worth knowing:
+
+- **The sync creates the oldest entry first**, whatever the file's order, because the page and
+  Discord take the higher id for the newer of two entries with one date.
 - **`key` is NULL, not `""`, for a hand-written entry.** It is `unique`, and a
   unique column permits any number of NULLs but only one empty string — so a
   blank default would make the *second* admin-written entry an `IntegrityError`.
@@ -2610,7 +2672,9 @@ when `DISCORD_BOT_TOKEN` and `DISCORD_CHANGELOG_CHANNEL_ID` are both set. Any en
 **dated in the last 7 days** with no post yet is posted, file or admin alike; an
 entry the sync rewrote edits its post. A week, not "created by this sync", so a post
 that failed or predates the token goes out on the next deploy, while the first
-deploy with a token never floods the channel with history. With
+deploy with a token never floods the channel with history. An entry's `notes` go out as Discord
+Markdown with whole links; too long, they are cut between whole lines (a line and what is under
+it) and never end on a heading. With
 `DISCORD_CHANGELOG_PING_ROLE_ID` set, a new post pings that role (and only it); an
 edit never pings again. `DISCORD_CHANGELOG_START_DATE` (YYYY-MM-DD) keeps anything dated
 before it off Discord, so releases announced by hand before the bot went live don't repeat;

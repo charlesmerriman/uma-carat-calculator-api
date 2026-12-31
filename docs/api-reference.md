@@ -107,8 +107,9 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "show_name_on_supporters": true,
   "avatar_url": "https://…/media/umas/special-week.png",
   "avatar_layers": null,
+  "avatar_layers_small": null,
   "oshis": [
-    { "position": 0, "id": 42, "name": "Special Week", "image": "https://…/media/umas/special-week.png", "layers": null }
+    { "position": 0, "id": 42, "name": "Special Week", "image": "https://…/media/umas/special-week.png", "layers": null, "layers_small": null }
   ],
   "oshi_slots": 3,
   "oshi_uma_ids": [42, 57],
@@ -377,7 +378,7 @@ Protected. Detaches the provider. **`204`** on success.
 
 Public. Returns a single aggregated payload containing all reference data and user-specific state. The frontend calls this once on mount.
 
-For anonymous requests, all reference keys are populated as usual but the user-scoped keys are empty: `user_stats_data` and `active_plan_id` are `null`, and `user_plans` / `user_planned_banner_data` / `user_planned_purchase_data` / `user_campaign_note_data` / `user_step_up_selection_data` / `user_legend_race_mark_data` are `[]`. The frontend uses the `null` stats to detect guest mode and seed local defaults.
+For anonymous requests, all reference keys are populated as usual but the user-scoped keys are empty: `user_stats_data` and `active_plan_id` are `null`, and `user_plans` / `user_planned_banner_data` / `user_planned_purchase_data` / `user_campaign_note_data` / `user_step_up_selection_data` / `user_legend_race_mark_data` are `[]`, and `user_star_piece_data` is `{ "version": 0, "rows": [] }`. The frontend uses the `null` stats to detect guest mode and seed local defaults.
 
 **`user_planned_banner_data` is the ACTIVE plan's rows.** `user_plans` lists every plan the
 account holds (`Plan` shape below) and `active_plan_id` says which one the rows belong to.
@@ -399,12 +400,34 @@ assumption it rests on, in `calculatorapi/public_payload_cache.py`.
 rendered JSON compressed once at store time, and a guest whose `Accept-Encoding` lists
 `gzip` (every browser, and Cloudflare in front of the ingress) gets exactly those bytes
 with `Content-Encoding: gzip`; anyone else gets them decompressed. Both carry
-`Vary: Accept-Encoding, Accept, origin`. The JSON is identical either way. **A signed-in
+`Vary: Accept-Encoding, Authorization, Accept, origin`. The JSON is identical either way. **A signed-in
 response is gzipped the same way**, but is never the shared bytes: the cache also keeps the
 catalogue without the six user keys as an open-ended compressed stream, and each signed-in
 request compresses only its own six keys and stitches them onto the end, one valid gzip
 file whose JSON carries every key once (`public_payload_cache.signed_in_gzip`, "STITCHING"
 in that module).
+
+**A browser that already holds the answer gets a `304` with no body** (since 2026-12-30;
+`calculatorapi/not_changed.py`, which `GET /pvp-catalogue` uses too). Every answer carries a weak
+`ETag`, a digest of its JSON (a signed-in one's own keys included), and `Cache-Control: private,
+no-cache`: only that browser may keep it, and it asks again before every use. So nothing in the
+answer may change by itself, such as the time it was made: that would cost every visit the download.
+
+**`?timeline=refs` is the smaller shape, and what the site asks for.** By default each
+`banner_timeline_data` row nests its uma and support banners, which are also in `banner_uma_data`
+and `banner_support_data`: a fifth of the download, twice. With the parameter a row has, in place of
+`banner_umas` and `banner_supports`:
+
+```json
+"banner_uma_refs":     [{ "id": 5, "umas": [12, 9], "recommendations": { "12": "string" } }],
+"banner_support_refs": [{ "id": 7, "recommendations": { "31": "string" } }]
+```
+
+`umas` is their order on the Timeline; `recommendations` is by card id, and holds only the ones
+written (SR and R rate-ups included). Everything else is the same. The frontend joins them back
+(`utils/timelineBanners.ts`), so a field added to a banner's own serializer reaches the Timeline by
+itself, while one added ONLY to the Timeline's nested copy must go in `public_payload_cache.banner_refs`.
+Any other value, or none, gets the nested shape: tabs opened before the parameter read that one.
 
 **Response `200`**
 ```json
@@ -435,6 +458,7 @@ in that module).
   "user_campaign_note_data":     [ UserCampaignNote ],
   "user_step_up_selection_data": [ UserStepUpSelection ],
   "user_legend_race_mark_data":  [ 1042, 1088 ],
+  "user_star_piece_data":        StarPieces,
   "income_ledger":               [ IncomeLedgerRow ],
   "career_periods":              [ CareerPeriod ],
   "calculation_constants":       CalculationConstants,
@@ -442,7 +466,7 @@ in that module).
 }
 ```
 
-`user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. So does `user_campaign_note_data`. Step-up selections and Legend Race marks are the account's whichever plan is open.
+`user_stats_data` is the **active plan's** stats: the account's own, or, when that plan has `separate_income` on, its income profile's. Same shape either way (`Plan.income_profile_id` says which). `user_planned_purchase_data` follows the same rule: the purchases of that same stats block. So does `user_campaign_note_data`. Step-up selections, Legend Race marks and Star Pieces are the account's whichever plan is open.
 
 `user_planned_banner_data`, `banner_uma_data`, `banner_support_data`, `champions_meeting_data`, `league_of_heroes_event_data`, `anniversary_event_data`, `scenario_data`, `daily_legend_race_data`, `legend_race_event_data`, `story_event_data`, `optional_story_event_data`, `banner_step_up_data`, `banner_timeline_data` and `user_planned_purchase_data` are all ordered by each row's **resolved** (confirmed-or-predicted) global start date, sorted server-side in Python since predicted dates aren't a DB column.
 
@@ -651,6 +675,35 @@ cutoff — see `calculatorapi/eligibility.py`. A pairing already stored on the r
 ```json
 { "message": "Data updated successfully" }
 ```
+
+### `PUT /star-pieces`
+
+Signed in only (`401` without). Saves the caller's Star Piece counts, goals and order: the Legend Races page's, kept out
+of `PATCH /calculator-data` so that a tab left open can't put old counts back.
+
+```json
+{
+  "version": 7,
+  "rows": [
+    { "uma": 1042, "pieces": 112, "pieces_at": "2026-12-30T18:04:11.120Z", "goal_kind": "unlock", "goal": null },
+    { "uma": 1088, "pieces": 40, "pieces_at": "2026-12-28T09:00:00.000Z", "goal_kind": "star", "goal": 4 },
+    { "uma": 1101, "pieces": null, "pieces_at": null, "goal_kind": "number", "goal": 90 }
+  ]
+}
+```
+
+- `version` is the one last read (in `user_star_piece_data`, or this route's answer); `0` for an account with none.
+- The rows are in the player's order. **One left out is kept**, after the ones sent: nothing here deletes a count.
+- `pieces` (0 to 99,999) and `pieces_at` are both set or both `null`. A time in the future is stored as now.
+- `goal_kind`: `unlock` with `goal` null, `star` with `goal` 4 or 5 (the star, never its cost), `number` with 1 to 99,999.
+- An id no uma has is dropped, never refused. The same uma twice is a `400`.
+
+Every key is required. `200` answers with the list as stored, the shape of `user_star_piece_data`. A save that changes
+nothing keeps its version.
+
+`409` when the account's list has changed since `version`, with nothing written:
+`{ "error": "...", "current": { "version": 9, "rows": [...] } }`. `400` with `{ "error": "..." }` for a new star goal whose
+cost is blank in `calculation_constants`; one already saved still passes. Any other `400` is keyed by field.
 
 ---
 
@@ -876,10 +929,10 @@ The rank tables and the site's other small public lists. All are public and read
 | `GET /championsmeetingranks` | Champions Meeting placement tiers and per-event income amounts |
 | `GET /leagueofheroesranks` | League of Heroes rank tiers and income amounts |
 | `GET /leagueofheroes` | The League of Heroes **events**, not the ranks, with confirmed dates only (`LeagueOfHeroes` below). There is no Champions Meeting equivalent: those reach a client only through `/calculator-data` |
-| `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
+| `GET /changelog` | Patch-note entries (newest first), each its `notes` or its older change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus the YouTube channel's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
-| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder and the stand-in uma), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
+| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, portrait_layers_small, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder and the stand-in uma), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
 
 All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object of `pages`, `faq` and `latest_video`; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters`, `/site-content` and `/leagueofheroes` have no retrieve action.
 
@@ -971,7 +1024,7 @@ may hold `==highlight==` spans the client renders red.
 ```json
 { "event_type": "champions_meeting", "event": 12, "visibility": "public",
   "updated_at": "ISO8601",
-  "scenario": {"id": 3, "name": "Grand Live", "image": "url | null"},
+  "scenario": {"id": 3, "name": "Grand Live", "image": "url | null", "image_small": "url | null"},
   "style_ranking": "Front >> Runaway >= End > Late > Pace",
   "short_description": "markdown", "meta_analysis": "markdown", "under_construction": false,
   "team_comps": [{"text": "2 Front + 1 Pace", "note": "61% in sims"}],
@@ -2548,7 +2601,7 @@ for a plan post.
 | `POST /gallery/posts/<public_id>/copy` | anyone | a team post: `{kind, event, members}` (here `kind` is the event's, `cm` or `loh`); the client adds the team through its own path. A guide post counts a "Use this deck" and answers `204`; `404` for a plan post |
 | `GET /gallery/my-posts` | signed in | a plain list of the caller's posts in full, every kind and level, last edited first, hidden ones too (`"hidden": true`) |
 | `PUT` / `DELETE /gallery/posts/<public_id>/save` | signed in | keep the post in your saved list, or take it out; answers `{my_save}`. Saving twice is not an error; a NEW save past `limits.saved_posts` is `403` ("You can save up to 200 posts. Remove one to save another."); a post you can't open is `404`. Saving is throttled at `gallery_save` (120/hour), taking back at `gallery_unsave` (600/hour, so a full list can be cleared at once) |
-| `GET /gallery/saved?before=T&limit=N` | signed in | `{results: [row], has_more, next}`, newest save first, every kind, link-only plans included. A row is the feed's, with `stats.copies` and a team's `event`; a post's contents are on its own route. A post now private, hidden or by a blocked author is left out with no count of what was left out. `next` is when the last row was saved, sent back as `before` for the page after it, and `null` on the last page; a `before` that isn't a moment is `400`. `limit` is 20 by default and at most 50. With no `before` it may go up to 500, for a tab opened before the pages (2026-12-29), which asks from the top each time |
+| `GET /gallery/saved?before=T&limit=N` | signed in | `{results: [row], has_more, next}`, newest save first, every kind, link-only plans included. A row is the feed's, with `stats.copies` and a team's `event`; a post's contents are on its own route. A post now private, hidden or by a blocked author is left out with no count of what was left out. `next` is when the last row was saved, sent back as `before` for the page after it, and `null` on the last page; a `before` that isn't a moment is `400`. `limit` is 20 by default and at most 50. |
 | `GET /gallery/upvoted?before=T&limit=N` | signed in | the same shape, the posts you upvoted, newest vote first, from your newest 200 upvotes. Taking one off is `DELETE .../vote` |
 | `GET /gallery/posts/<public_id>/comments?page=N` | anyone | `{count, page, has_more, results: [comment]}`, 50 top comments per page |
 | `POST /gallery/posts/<public_id>/comments` `{body, parent?}` | signed in, display name | `201` the comment; `400` past `limits.comment_length` characters. An edit may also be as long as the comment is already |
@@ -2709,7 +2762,7 @@ in (`views/gallery.py` `read_scope`); `gallery_vote` 120/h,
 through what they posted because an account has no public id.
 
 ```json
-{ "favorites": [{"uma": 41, "label": "Oguri Cap", "image": "url", "layers": null}],
+{ "favorites": [{"uma": 41, "label": "Oguri Cap", "image": "url", "layers": null, "layers_small": null}],
   "posts": [{"public_id": "aB3dE5gH", "kind": "pvp_team", "caption": "Pace core", "score": 12,
              "event": {"kind": "cm", "id": 21, "label": "Capricorn Cup"}}],
   "channel": null,
@@ -2767,7 +2820,7 @@ is read when it is older than the account's `notifications_seen_at` (blank: `dat
 
 | `kind` | Extra keys | `link` |
 |---|---|---|
-| `changelog` | `version` | `/changelog` |
+| `changelog` | `version` | `/changelog#<anchor>`, open at that entry |
 | `banner_confirmed`, `banner_started`, `banner_ending` | `banner: {id, title, names, image, starts_at, ends_at}` | the Timeline card (`/app` for `banner_ending`) |
 | `pvp_registration`, `pvp_guide` | `event` (the CM or LoH name) | the event's PvP page |
 | `new_video` | `title` (the video's) | the video's YouTube watch page (`https://www.youtube.com/watch?v=<id>`) |
@@ -3196,7 +3249,7 @@ campaign's span. Full rule: `backend/docs/data-model.md`.
   "name": "3rd Anniversary",
   "event_type": "anniversary",
   "jp_cutoff_date": "2024-01-31",
-  "image": null,
+  "image": null, "image_small": null,
   "accent_label": "",
   "start_date": "2027-07-17T22:00:00Z",
   "main_start_date": "2027-07-27T22:00:00Z",
@@ -3238,11 +3291,16 @@ scenario has no linked banner, or that banner has no resolved start.
 `image` is frequently `null`: scenarios get entered before their art exists, and every
 consumer is expected to render without it.
 
+**`image` and `image_small`** on a scenario, an `AnniversaryEvent`, a `ChampionsMeeting`, a `LeagueOfHeroes` and a guide's
+`scenario`: `image` is the picture's light copy (WebP, at most 1280 px wide) once there is one, else the file the editor
+uploaded; `image_small` is the 480 px copy for a thumbnail, `null` until there is one, and then `image` is the one to draw.
+→ `calculatorapi/light_pictures.py`
+
 ```json
 {
   "id": 3,
   "name": "Hashire! Mecha Umamusume",
-  "image": null,
+  "image": null, "image_small": null,
   "banner_timeline": 142,
   "start_date": "2028-02-08T22:00:00Z",
   "is_predicted": true,
@@ -3358,6 +3416,19 @@ campaign without one has no row.
 The umas the user marked on the Legend Races page, as `Uma` ids, lowest first: `[1042, 1088]`.
 The same ids as `daily_legend_race_data[].umas[].id` and `legend_race_event_data[].races[].uma_id`.
 
+### `StarPieces` (from `user_star_piece_data`)
+
+```json
+{
+  "version": 7,
+  "rows": [
+    { "uma": 1042, "pieces": 112, "pieces_at": "2026-12-30T18:04:11.120Z", "goal_kind": "unlock", "goal": null }
+  ]
+}
+```
+
+In the player's order, the umas they unmarked included. Written by `PUT /star-pieces`, never by `PATCH /calculator-data`.
+
 ### `UserStepUpSelection` (from `user_step_up_selection_data`)
 
 One of the ten cards the user intends to select at a Select Step-Up banner. Keyed to the
@@ -3430,6 +3501,12 @@ the PvP catalogue and guide umas, the Daily Legend Races umas, the Encyclopedia'
 and outfit rows, the skill pages' umas, and the gallery `poster`. `GET /umas` rows,
 `GET /account`'s `oshis` (as `layers`) and the profile card's `favorites` (as `layers`)
 carry it too, and `GET /account` sends `avatar_layers` beside `avatar_url`.
+
+**`portrait_layers_small`** is beside every `portrait_layers`, in the same shape: lossless copies of the two files (the base
+192x192, the foreground 209x224), for wherever that is as many pixels as the screen shows: 64 px wide on a phone's 3x
+screen, 192 on a plain one. The site lets the browser pick (frontend `utils/smallArt.ts`). `null` until both
+copies exist, and then `portrait_layers` is the one to draw. Beside a `layers` it is `layers_small`, and beside
+`avatar_layers`, `avatar_layers_small`. → `calculatorapi/small_uma_art.py`
 
 `support_cards` are the banner's SSRs (rarity 3 or null), the cards a planner row draws;
 `other_rate_ups` its SR and R rate-ups, SRs first, each with `display`, how the Timeline
@@ -3769,8 +3846,10 @@ saying what it is. The frontend mirrors the shape in
 `src/types/constants.ts` and falls back to `DEFAULT_CONSTANTS` when the key is
 absent.
 
-Four things to know:
+Five things to know:
 
+- **`star_pieces_to_star_4` (200) and `star_pieces_to_star_5` (300) are one step each**: what a player at 3 stars has to
+  hold, then at 4. `null` means that star isn't offered as a goal.
 - **The Champions Meeting ticket table is lists**: `cm_carats_graded_round1`,
   `cm_carats_graded_round2_a`, `cm_carats_graded_round2_b` and the three `cm_carats_open_...`
   are carats for 0 to 5 wins (six numbers each); `cm_finals_open_b_carats`, `..._later_carats`,
@@ -3798,16 +3877,30 @@ Four things to know:
 
 ### `ChangelogEntry` (from `GET /changelog`)
 
-Entries are returned newest-first by `date`. Each entry nests its `changes`,
-ordered by their `order` field. `version` is an optional label (empty string when
-unset). `category` is one of `"added"`, `"fixed"`, `"changed"`.
+Entries are returned newest-first by `date`, then `id`. `version` is an optional label
+(empty string when unset). `anchor` names the entry in a link, `/changelog#<anchor>`: its
+version, else its key, else its id.
+
+`notes` holds the entry's words in a small slice of Markdown: paragraphs, `## ` headings, `- `
+lines, `  - ` lines under them, `**bold**`, links to `/...` or `https://...`, and
+`![words](name.webp)` pictures (`changelog_notes.py`). It is `""` on an entry from before 2026-12-31, whose words are its
+`changes`, ordered by `order`, each `category` one of `"added"`, `"fixed"`, `"changed"`.
+An entry with `notes` also gets `changes`, made from them for a page that can't read `notes`:
+every line flat, `"changed"`, with a negative `id`. Draw `notes` when there are any. That
+copy goes one release after it ships.
+
+`pictures` is there only when the notes have some: `{"name.webp": {"src":
+"/static/changelog/name.1a2b3c4d5e6f.webp", "width": 1440, "height": 900}}`, by the name in the
+notes. `src` is on the API's server, outside `/api`. Draw nothing for a name that isn't in it.
 
 ```json
 {
   "id": 1,
+  "anchor": "v1.2",
   "title": "string",
   "version": "v1.2",
   "date": "YYYY-MM-DD",
+  "notes": "",
   "changes": [
     {
       "id": 1,
@@ -3822,7 +3915,7 @@ unset). `category` is one of `"added"`, `"fixed"`, `"changed"`.
 ### `SiteContent` (from `GET /site-content`)
 
 Public, read-only. Everything the admin's **Site content → Pages** and
-**FAQ** hold, uncached, in one response, plus `latest_video`. The frontend build fetches it once and bakes the
+**FAQ** hold, uncached, in one response, plus `latest_video` and `changelog_date`. The frontend build fetches it once and bakes the
 words into the prerendered HTML (`scripts/prerender.mjs`); a loaded page fetches
 it once more after hydration and swaps in anything edited since. Writes happen
 only in the Django admin.
@@ -3838,6 +3931,9 @@ Handsome Derby's channel (no streams, no Shorts), which the home page plays. The
 YouTube's public feed at most every 15 minutes (`youtube_feed.py`, 5 s timeout) and keeps the
 last good answer for 7 days through a failed fetch. `null` when no fetch has ever worked; the
 home page then plays its fixed video.
+
+`changelog_date` is the newest changelog entry's date, `null` with no entries: the home page's
+"Updated 2 days ago", which used to cost it the whole of `GET /changelog`.
 
 ```json
 {
@@ -3868,7 +3964,8 @@ home page then plays its fixed video.
     "video_id": "string (11 characters)",
     "title": "string",
     "published_at": "YYYY-MM-DDTHH:MM:SSZ"
-  }
+  },
+  "changelog_date": "YYYY-MM-DD"
 }
 ```
 
@@ -4087,7 +4184,7 @@ the backstretch); `lastspurt==2` ("still going strong") is a state, worded in `n
   "global_end_date": "ISO8601 | null",
   "schedule_offset_days": 0,
   "applied_offset_days": 0,
-  "image": "url | null",
+  "image": "url | null", "image_small": "url | null",
   "track": "string", "surface_type": "string", "distance": "string", "length": "string",
   "track_condition": "string", "season": "string", "weather": "string", "direction": "string",
   "course": "RaceCourse (above) | null",
@@ -4118,7 +4215,7 @@ Same resolved-date contract as above, with its own anchor set (schedule offsets 
   "global_end_date": "ISO8601 | null",
   "schedule_offset_days": 0,
   "applied_offset_days": 0,
-  "image": "url | null",
+  "image": "url | null", "image_small": "url | null",
   "track": "string", "surface_type": "string", "distance": "string", "length": "string",
   "track_condition": "string", "season": "string", "weather": "string", "direction": "string",
   "course": "RaceCourse (above) | null",

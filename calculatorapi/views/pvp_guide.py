@@ -105,9 +105,14 @@ def annotate_has_guide(queryset):
 # ── Embedded catalogue objects ───────────────────────────────────────────────
 
 class _ScenarioSerializer(serializers.ModelSerializer):
+    # The light copy once there is one (light_pictures.py), and its 480 px twin
+    # for a thumbnail, null until then.
+    image = serializers.ImageField(source="picture", read_only=True)
+    image_small = serializers.ImageField(source="small_picture", read_only=True)
+
     class Meta:
         model = Scenario
-        fields = ("id", "name", "image")
+        fields = ("id", "name", "image", "image_small")
 
 
 class _UniqueSkillSerializer(serializers.ModelSerializer):
@@ -128,6 +133,7 @@ class _UmaSerializer(serializers.ModelSerializer):
     portrait = serializers.ImageField(read_only=True)
     # The layered art drawn in that frame when it is set (Uma.portrait_layers).
     portrait_layers = serializers.ReadOnlyField()
+    portrait_layers_small = serializers.ReadOnlyField()
     # Her unique skill, or null: read from a dict the view builds in one query
     # (context["unique_skill_of_uma"]), the way `unique_of` is on a skill.
     unique = serializers.SerializerMethodField()
@@ -139,7 +145,7 @@ class _UmaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Uma
-        fields = ("id", "name", "image", "portrait", "portrait_layers", "apt", "unique")
+        fields = ("id", "name", "image", "portrait", "portrait_layers", "portrait_layers_small", "apt", "unique")
 
     def get_apt(self, uma):
         return {key: getattr(uma, f"apt_{key}") for key in APTITUDE_FIELDS}
@@ -428,10 +434,11 @@ class _UmaMentionSerializer(serializers.ModelSerializer):
 
     portrait = serializers.ImageField(read_only=True)
     portrait_layers = serializers.ReadOnlyField()
+    portrait_layers_small = serializers.ReadOnlyField()
 
     class Meta:
         model = Uma
-        fields = ("id", "name", "portrait", "portrait_layers")
+        fields = ("id", "name", "portrait", "portrait_layers", "portrait_layers_small")
 
 
 def _mentioned_umas(texts, context):

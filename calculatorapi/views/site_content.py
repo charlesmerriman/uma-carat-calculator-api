@@ -15,6 +15,10 @@ read from YouTube's public feed and cached for 15 minutes
 already reads it: the build bakes the then-latest video into the HTML, and
 the fetch after hydration swaps in a newer one only if he posted since.
 Null when no fetch has ever worked; the home page then plays its fixed video.
+
+`changelog_date` is the newest changelog entry's date ("2026-12-29", null with no
+entries), for the home page's Changelog tile. The page used to download the whole
+changelog, 36 KB and growing, to read that one date.
 """
 
 from rest_framework import permissions, serializers
@@ -22,7 +26,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from calculatorapi import youtube_feed
-from calculatorapi.models import FaqCategory, FaqItem, SitePage
+from calculatorapi.models import ChangelogEntry, FaqCategory, FaqItem, SitePage
 
 
 class SitePageSerializer(serializers.ModelSerializer):
@@ -55,4 +59,6 @@ def site_content(request):
         "pages": SitePageSerializer(pages, many=True).data,
         "faq": FaqCategorySerializer(categories, many=True).data,
         "latest_video": youtube_feed.latest(),
+        # The same "newest" as GET /changelog's first entry.
+        "changelog_date": ChangelogEntry.objects.order_by("-date", "-id").values_list("date", flat=True).first(),
     })

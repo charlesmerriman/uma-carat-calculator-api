@@ -112,6 +112,7 @@ from rest_framework import permissions
 from rest_framework.decorators import api_view, permission_classes
 
 from calculatorapi import character_colours, outside_gacha, pvp_catalogue_cache
+from calculatorapi.not_changed import answer_or_not_changed
 from calculatorapi.global_release import game_release_passed, released_cards, released_umas
 from calculatorapi.skill_types import skill_type
 from calculatorapi.models import (
@@ -219,6 +220,7 @@ def _uma_row(uma, on_global, skills):
         "portrait": _url(uma.portrait.name),
         # The layered art for every framed tile, or None (Uma.portrait_layers).
         "portrait_layers": uma.portrait_layers,
+        "portrait_layers_small": uma.portrait_layers_small,
         # The game's horseshoe portrait (Uma.trained_icon), or None: the
         # Team Trials page draws it in place of its drawn ring.
         "trained_icon": _url(uma.trained_icon.name if uma.trained_icon else ""),
@@ -343,17 +345,22 @@ def build_catalogue():
 
 @api_view(["GET"])
 @permission_classes([permissions.AllowAny])
-def pvp_catalogue(request):  # pylint: disable=unused-argument
+def pvp_catalogue(request):
     """Answered with the cached bytes verbatim. Unlike /calculator-data there
-    is no per-user half to merge in, so nothing here needs the parsed dict."""
-    body = pvp_catalogue_cache.read()
-    if body is None:
+    is no per-user half to merge in, so nothing here needs the parsed dict. A
+    browser that already holds these bytes is told so instead."""
+    entry = pvp_catalogue_cache.read()
+    if entry is None:
         # Re-read under the lock: a thread that waited finds the stored bytes.
         with pvp_catalogue_cache.rebuild_lock:
-            body = pvp_catalogue_cache.read()
-            if body is None:
-                body = json.dumps(build_catalogue(), separators=(",", ":")).encode()
-                pvp_catalogue_cache.store(body)
+            entry = pvp_catalogue_cache.read()
+            if entry is None:
+                entry = pvp_catalogue_cache.store(
+                    json.dumps(build_catalogue(), separators=(",", ":")).encode()
+                )
     # Bytes already rendered, so JsonResponse (which serialises a dict) would
     # undo the point of caching them.
-    return HttpResponse(body, content_type="application/json")  # pylint: disable=http-response-with-content-type-json
+    return answer_or_not_changed(
+        request, entry.tag,
+        lambda: HttpResponse(entry.json, content_type="application/json"),  # pylint: disable=http-response-with-content-type-json
+    )

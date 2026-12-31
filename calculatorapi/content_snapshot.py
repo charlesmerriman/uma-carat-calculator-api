@@ -107,6 +107,8 @@ PRIVATE_MODELS = (
     "UserStepUpSelection",
     # The umas a player wants to farm (the Legend Races page).
     "UserLegendRaceMark",
+    # How many Star Pieces they have for each, and what they are saving for.
+    "UserStarPieces",
     "UserOshi",
     "PvpTeam",
     "PvpTeamMember",

@@ -16,6 +16,7 @@ class UmaSerializer(FirstJpDateMixin, serializers.ModelSerializer):
     # The layered art, {"base", "foreground"} or null (Uma.portrait_layers):
     # every framed uma draws it in place of `portrait` when it is set.
     portrait_layers = serializers.ReadOnlyField()
+    portrait_layers_small = serializers.ReadOnlyField()
 
     class Meta:
         model = Uma
@@ -24,7 +25,7 @@ class UmaSerializer(FirstJpDateMixin, serializers.ModelSerializer):
             "name",
             "image",
             "portrait",
-            "portrait_layers",
+            "portrait_layers", "portrait_layers_small",
             "admin_comments",
             # Public and rendered: the Timeline tile's hover overlay.
             "purpose",
@@ -65,12 +66,13 @@ class UmaOptionSerializer(serializers.ModelSerializer):
     is_variant = serializers.BooleanField(source="is_costume_variant", read_only=True)
     # The picker's tiles are framed, so they draw the layered art when it is set.
     portrait_layers = serializers.ReadOnlyField()
+    portrait_layers_small = serializers.ReadOnlyField()
 
     class Meta:
         model = Uma
         # game_id: an outfit id, `<character><outfit>`, so the favorites
         # picker's search finds a character by her nicknames.
-        fields = ("id", "name", "image", "portrait_layers", "is_variant", "game_id")
+        fields = ("id", "name", "image", "portrait_layers", "portrait_layers_small", "is_variant", "game_id")
 
 
 class UmaViewSet(viewsets.ReadOnlyModelViewSet):  # pylint: disable=too-many-ancestors
