@@ -400,12 +400,34 @@ assumption it rests on, in `calculatorapi/public_payload_cache.py`.
 rendered JSON compressed once at store time, and a guest whose `Accept-Encoding` lists
 `gzip` (every browser, and Cloudflare in front of the ingress) gets exactly those bytes
 with `Content-Encoding: gzip`; anyone else gets them decompressed. Both carry
-`Vary: Accept-Encoding, Accept, origin`. The JSON is identical either way. **A signed-in
+`Vary: Accept-Encoding, Authorization, Accept, origin`. The JSON is identical either way. **A signed-in
 response is gzipped the same way**, but is never the shared bytes: the cache also keeps the
 catalogue without the six user keys as an open-ended compressed stream, and each signed-in
 request compresses only its own six keys and stitches them onto the end, one valid gzip
 file whose JSON carries every key once (`public_payload_cache.signed_in_gzip`, "STITCHING"
 in that module).
+
+**A browser that already holds the answer gets a `304` with no body** (since 2026-12-30;
+`calculatorapi/not_changed.py`, which `GET /pvp-catalogue` uses too). Every answer carries a weak
+`ETag`, a digest of its JSON (a signed-in one's own keys included), and `Cache-Control: private,
+no-cache`: only that browser may keep it, and it asks again before every use. So nothing in the
+answer may change by itself, such as the time it was made: that would cost every visit the download.
+
+**`?timeline=refs` is the smaller shape, and what the site asks for.** By default each
+`banner_timeline_data` row nests its uma and support banners, which are also in `banner_uma_data`
+and `banner_support_data`: a fifth of the download, twice. With the parameter a row has, in place of
+`banner_umas` and `banner_supports`:
+
+```json
+"banner_uma_refs":     [{ "id": 5, "umas": [12, 9], "recommendations": { "12": "string" } }],
+"banner_support_refs": [{ "id": 7, "recommendations": { "31": "string" } }]
+```
+
+`umas` is their order on the Timeline; `recommendations` is by card id, and holds only the ones
+written (SR and R rate-ups included). Everything else is the same. The frontend joins them back
+(`utils/timelineBanners.ts`), so a field added to a banner's own serializer reaches the Timeline by
+itself, while one added ONLY to the Timeline's nested copy must go in `public_payload_cache.banner_refs`.
+Any other value, or none, gets the nested shape: tabs opened before the parameter read that one.
 
 **Response `200`**
 ```json
@@ -3873,7 +3895,7 @@ unset). `category` is one of `"added"`, `"fixed"`, `"changed"`.
 ### `SiteContent` (from `GET /site-content`)
 
 Public, read-only. Everything the admin's **Site content → Pages** and
-**FAQ** hold, uncached, in one response, plus `latest_video`. The frontend build fetches it once and bakes the
+**FAQ** hold, uncached, in one response, plus `latest_video` and `changelog_date`. The frontend build fetches it once and bakes the
 words into the prerendered HTML (`scripts/prerender.mjs`); a loaded page fetches
 it once more after hydration and swaps in anything edited since. Writes happen
 only in the Django admin.
@@ -3889,6 +3911,9 @@ Handsome Derby's channel (no streams, no Shorts), which the home page plays. The
 YouTube's public feed at most every 15 minutes (`youtube_feed.py`, 5 s timeout) and keeps the
 last good answer for 7 days through a failed fetch. `null` when no fetch has ever worked; the
 home page then plays its fixed video.
+
+`changelog_date` is the newest changelog entry's date, `null` with no entries: the home page's
+"Updated 2 days ago", which used to cost it the whole of `GET /changelog`.
 
 ```json
 {
@@ -3919,7 +3944,8 @@ home page then plays its fixed video.
     "video_id": "string (11 characters)",
     "title": "string",
     "published_at": "YYYY-MM-DDTHH:MM:SSZ"
-  }
+  },
+  "changelog_date": "YYYY-MM-DD"
 }
 ```
 

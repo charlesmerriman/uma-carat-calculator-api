@@ -21,12 +21,14 @@ The payload does not depend on the date or the viewer, so it is safe to hold
 until one of those six tables changes.
 """
 
+import hashlib
 import threading
+from typing import NamedTuple
 
 from django.core.cache import cache
 
 # Bump the suffix when the payload's SHAPE changes.
-CACHE_KEY = "pvp_catalogue:v10"
+CACHE_KEY = "pvp_catalogue:v11"
 
 # Backstop only, as in public_payload_cache.py. Left at five minutes: this
 # rebuild is ~4MB, not ~47MB, and runs only while someone has the builder open.
@@ -47,13 +49,22 @@ _RELEVANT_MODELS = frozenset({
 })
 
 
+class CachedCatalogue(NamedTuple):
+    json: bytes
+    # A digest of `json`, for the answer's ETag (calculatorapi/not_changed.py).
+    tag: str
+
+
 def read():
-    """The cached catalogue as JSON bytes, or None on a miss."""
+    """The CachedCatalogue, or None on a miss."""
     return cache.get(CACHE_KEY)
 
 
 def store(json_bytes):
-    cache.set(CACHE_KEY, json_bytes, CACHE_TTL_SECONDS)
+    """Keep the catalogue, and return its CachedCatalogue."""
+    entry = CachedCatalogue(json_bytes, hashlib.blake2b(json_bytes, digest_size=16).hexdigest())
+    cache.set(CACHE_KEY, entry, CACHE_TTL_SECONDS)
+    return entry
 
 
 def invalidate(**_kwargs):
