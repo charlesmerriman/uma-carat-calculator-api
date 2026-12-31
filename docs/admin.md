@@ -272,7 +272,7 @@ editor who changes a *Repo file* entry will see the edit reverted by the next
 deploy, and nothing else on the page would explain why. The `key` field sits in
 its own "Managed entries" fieldset with help text saying to leave it blank.
 
-`notes` is checked by `ChangelogEntryForm.clean_notes`, the same `changelog_notes.parse()` the
+`notes` is checked by `ChangelogEntryForm.clean_notes`, the same `changelog_pictures.notes_problems()` the
 file goes through; Admin mode saves through that form, so it needs nothing of its own. The
 "old lines" inline is for entries from before `notes`.
 

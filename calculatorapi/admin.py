@@ -82,7 +82,7 @@ from .admin_pvp import PVP_GUIDE_FIELDSET, PicturePickersMixin, PvpGuideLinkMixi
 from . import admin_gallery  # noqa: F401  pylint: disable=unused-import
 from . import admin_race_course  # noqa: F401  pylint: disable=unused-import
 from . import admin_game_data  # noqa: F401  pylint: disable=unused-import
-from . import changelog_notes, channel_links, digitalocean_api, patreon_api, skill_text
+from . import changelog_notes, changelog_pictures, channel_links, digitalocean_api, patreon_api, skill_text
 from .admin_patreon_import import (
     PatreonCsvImportForm,
     PatreonSyncForm,
@@ -1807,7 +1807,7 @@ class ChangelogEntryForm(forms.ModelForm):
 
     def clean_notes(self):
         notes = changelog_notes.clean(self.cleaned_data["notes"])
-        problems = changelog_notes.parse(notes)[1]
+        problems = changelog_pictures.notes_problems(notes)
         if problems:
             raise forms.ValidationError(problems)
         return notes

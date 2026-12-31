@@ -29,7 +29,15 @@
 #       ## Calculator
 #       - A line.
 #         - A line that needs the one above it (two spaces, one level).
+#         ![What the picture shows](a-file.webp)
 #       - Another, with **bold** and a link to [the Timeline](/app/timeline).
+#
+# A picture's file goes in calculatorapi/static/changelog/, in the same commit: .webp,
+# .png or .jpg, up to 2000 px on its long side and 300 KB, four to an entry. It lines up
+# with the words right above it (two spaces under a line, four under an indented one,
+# none under a paragraph or heading), or stands alone after an empty line. The words in
+# [ ] are read out to people who can't see it. Discord shows the first one. Never change
+# a file that has shipped: a better picture gets a new name.
 #
 # That is all `notes` may hold, 300 characters to a line. calculatorapi/
 # changelog_notes.py checks it and names the line that is wrong. Quotes, colons

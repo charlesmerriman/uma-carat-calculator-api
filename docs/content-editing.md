@@ -567,6 +567,9 @@ as plain text with a few marks:
 - `## ` starts a heading, for a part of the site (`## Calculator`). Only a long entry needs them.
 - An empty line starts a new paragraph.
 - `**Two stars**` make words bold, and `[the Timeline](/app/timeline)` is a link.
+- `![What it shows](a-file.webp)` on a line of its own is a picture that is already on the site's
+  changelog. You can't upload one here: a new picture is added in the project's code, so ask for it.
+  Under a line, put two spaces before it.
 
 Nothing else works there, and saving tells you which line is wrong. Entries appear
 newest-first on the site, and the home page shows how long ago the most recent entry

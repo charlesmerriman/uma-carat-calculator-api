@@ -3882,12 +3882,16 @@ Entries are returned newest-first by `date`, then `id`. `version` is an optional
 version, else its key, else its id.
 
 `notes` holds the entry's words in a small slice of Markdown: paragraphs, `## ` headings, `- `
-lines, `  - ` lines under them, `**bold**` and links to `/...` or `https://...`
-(`changelog_notes.py`). It is `""` on an entry from before 2026-12-31, whose words are its
+lines, `  - ` lines under them, `**bold**`, links to `/...` or `https://...`, and
+`![words](name.webp)` pictures (`changelog_notes.py`). It is `""` on an entry from before 2026-12-31, whose words are its
 `changes`, ordered by `order`, each `category` one of `"added"`, `"fixed"`, `"changed"`.
 An entry with `notes` also gets `changes`, made from them for a page that can't read `notes`:
 every line flat, `"changed"`, with a negative `id`. Draw `notes` when there are any. That
 copy goes one release after it ships.
+
+`pictures` is there only when the notes have some: `{"name.webp": {"src":
+"/static/changelog/name.1a2b3c4d5e6f.webp", "width": 1440, "height": 900}}`, by the name in the
+notes. `src` is on the API's server, outside `/api`. Draw nothing for a name that isn't in it.
 
 ```json
 {
