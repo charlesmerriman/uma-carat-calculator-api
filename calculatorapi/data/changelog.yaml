@@ -50,6 +50,87 @@
 # module changed. Newest entry first is conventional here but not required: the
 # page sorts by date.
 
+- key: animations-and-legend-races
+  date: 2026-12-31
+  title: "Animations, Legend Races on one page, and a new Selectors page"
+  version: "v4.0"
+  notes: |
+    ## Animations
+    - Choose None, Some or Full in the menu. Some is how the site was, and None stops everything that moves.
+    - Full is new. Try it, and tell us if it runs slowly on your phone or computer.
+      - In your plan, a changed banner rolls the numbers in every row after it, and the forecast bends to its new shape.
+      - An added banner flies to its row. Open another plan and the banners in both glide to their new places.
+      - Reach a pity and a ring closes around your pulls. Go over budget and the number shakes.
+      - Stage a banner and it flies to the Calculator, whose icon counts what's waiting there.
+      - Search or filter the Timeline and what's left slides together.
+      - In the Encyclopedia, a picture flies into its page and home again. Filters slide the pictures to their new places.
+      - Open an uma's page from a link and she pops up into her frame. Press her and she ducks.
+      - A skill's page lights up each step in the order it happens. Press the row to see it again.
+      - Change a limit break and the numbers roll.
+      - A card you add to your Collection turns from gray to color.
+      - Team Rank going up turns the emblem over, and Make Ace swaps the two runners.
+      - A win you log in CM Runs flies to its race.
+      - Rankings lists open in last week's order, and whoever climbed passes the others.
+      - The course map bends between Schematic and Real shape.
+      - A new theme spreads from the button you press, and the top bar's highlight slides to the page you open.
+      - Oguri hops off when the page is ready.
+
+    ## Legend Races
+    - The [Legend Races](/app/legend-races) page shows every uma at once, under the anniversary she joins with.
+      ![The Legend Races page: marked umas with the day each is ready, and every batch below](legend-races-one-page.webp)
+      - Type in your Star Pieces and see the day each uma you marked is ready.
+      - Put them in the order you want to race. There's one race a day, so whoever is on top goes first.
+      - Save for her unlock, for ★4 or ★5, or for a number of your own.
+      - Show only the umas who are out, who are coming, or who you marked.
+      - Share the schedule or your own list as a picture.
+
+    ## Selectors
+    - [Selectors](/app/selectors) has a new look, and every campaign comes with its picture.
+      ![The 4th Anniversary on the Selectors page, with its picture, packs, selectors and step-ups](selectors-new-look.webp)
+      - All ten step-up picks are in view. The guaranteed ones glow.
+      - Paid scouts and Stamp Banners show the game's own pictures.
+    - Forgot to tick a selector before its campaign ended? You can still do it afterwards.
+
+    ## Calculator
+    - Stamp Banners can be planned. You see the chance of each guaranteed SSR and what you'd spend on average.
+    - Deleting a banner no longer asks first. Press Undo and it's back, with its pulls and its note.
+    - The plan simulator just shows your result. The titles and story lines are gone.
+    - Some step-ups and scouts stay open longer than the banner beside them. The planner knows that now.
+    - Long plans keep up with your typing.
+    - Choosing Uma or Support on a new paid banner no longer makes the row jump.
+    - The picture you share of a plan has plain numbers for its odds, without the bars.
+
+    ## Pull Plan Library
+    - Notes on an opened plan are bigger and use the whole page. Zooming in doesn't squeeze them anymore.
+
+    ## Timeline
+    - Paid banners show the game's own pictures. Press one to see who's in it and stage it.
+      ![A Timeline card with its paid banners' pictures beneath it](timeline-paid-banners.webp)
+    - The filter can show only the cards with paid banners, or just the step-ups, the scouts or the Stamp Banners.
+    - Two reruns that share a picture sit side by side, each with its own Stage button.
+    - Staging a banner no longer makes the page stutter.
+
+    ## PvP
+    - Skills on This Course marks evolved skills and shows whose they are.
+      - Search an uma's name to find hers.
+      - Untick Uniques & Evolved to see only what any uma can run.
+      - On a phone, the row you press stays where it is.
+    - Changing a deck's budget no longer waits for the new cards' pictures.
+
+    ## Encyclopedia
+    - Searching the umas, support cards and skills is much quicker. So is searching your Collection.
+
+    ## Everything Else
+    - The site opens faster, most of all on a phone. The planner and the Timeline are quicker again when you come back.
+    - The changelog is easier to read, with a heading for each part of the site and pictures.
+      - Entries you haven't seen yet are marked New.
+      - Each one has its own link to copy.
+    - The site opens in browsers set to block cookies. Nothing can be saved there, so your plan is gone when you close the page.
+    - Right after an update, the home page could open without its colors and layout. That's fixed.
+    - The bell marks what came in since you last opened it, every time.
+    - Deleting your account has a page of its own, away from the other settings.
+    - On a keyboard, one press of Tab lets you skip straight to the page.
+
 - key: training-gains
   date: 2026-12-30
   title: "Training gains on Compare, and wider pages"
