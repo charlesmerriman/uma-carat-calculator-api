@@ -22,14 +22,24 @@
 #   - key: some-slug           # required, unique, stable
 #     date: 2026-09-01         # required, ISO. What the page shows and sorts by.
 #     title: "Open beta"       # required, <= 255 chars
-#     version: "v1.0"          # optional badge, <= 50 chars. Omit for none.
-#     changes:                 # optional; each item is one {category: text} pair
-#       - added: "..."         #   categories: added | fixed | changed
-#       - fixed: "..."         #   text <= 500 chars
-#       - changed: "..."       #   displayed in the order written here
+#     version: "v1.0"          # optional badge, <= 50 chars, unique. Omit for none.
+#     notes: |                 # the entry's words, as they should read
+#       An opening line, when there is one main thing to say.
+#
+#       ## Calculator
+#       - A line.
+#         - A line that needs the one above it (two spaces, one level).
+#       - Another, with **bold** and a link to [the Timeline](/app/timeline).
+#
+# That is all `notes` may hold, 300 characters to a line. calculatorapi/
+# changelog_notes.py checks it and names the line that is wrong. Quotes, colons
+# and # need no care inside the block.
+#
+# Entries from before 2026-12-31 have `changes:` instead, a list of
+# {added | fixed | changed: text}. They stay as they shipped. New ones don't use it.
 #
 # Write for a player, not a developer: say what is different for them, not which
-# module changed. Newest entry first is conventional here but not required — the
+# module changed. Newest entry first is conventional here but not required: the
 # page sorts by date.
 
 - key: training-gains

@@ -19,10 +19,116 @@ from rest_framework.test import APIClient
 from calculatorapi.management.commands.sync_changelog import (
     load_entries as load_changelog_entries,
 )
-from calculatorapi import changelog_discord
+from calculatorapi import changelog_discord, changelog_notes, visits
 from calculatorapi.models import ChangelogEntry, ChangelogChange, DiscordMessage
-from calculatorapi.tests.base import CalculatorTestCase
+from calculatorapi.tests.base import PLAIN_TEST_STORAGES, CalculatorTestCase
 from calculatorapi.tests.factories import make_user, auth_client
+
+# One of everything a `notes` block may hold.
+NOTES = (
+    'Introducing the Pulls tab in your [Collection](/app/collection).\n'
+    '\n'
+    '## Calculator\n'
+    '- Set the date your balances are from.\n'
+    '  - **Banners** that ended in between can be planned.\n'
+    '- See [the game](https://umamusume.com).\n'
+    '\n'
+    '## Everything Else\n'
+    '- Long names fit on phones.'
+)
+
+
+def notes_entry(key, day, title, notes, version=''):
+    """One entry of the file in the form with `notes`."""
+    block = ''.join(f'    {line}\n' if line else '\n' for line in notes.split('\n'))
+    return (
+        f'- key: {key}\n  date: {day}\n  title: "{title}"\n  version: "{version}"\n'
+        f'  notes: |\n{block}'
+    )
+
+
+class ChangelogNotesTests(CalculatorTestCase):
+    """What an entry's `notes` may hold (changelog_notes.py)."""
+
+    def problems(self, text):
+        return changelog_notes.parse(text)[1]
+
+    def test_everything_it_may_hold(self):
+        blocks, problems = changelog_notes.parse(NOTES)
+        self.assertEqual(problems, [])
+        self.assertEqual(
+            [kind for kind, _ in blocks],
+            ['paragraph', 'heading', 'line', 'subline', 'line', 'heading', 'line'],
+        )
+
+    def test_plain_punctuation_is_plain(self):
+        for line in (
+            '- Quotes "like these", a colon: and a # sign.',
+            '- Symboli Kris S [Onyx Soldier] is here.',
+            '- Notes find evolved skills when you type [[.',
+            '- The random user_ handle, 9★ Dirt and Tom & Jerry.',
+            'Two lines of\none paragraph.',
+        ):
+            with self.subTest(line):
+                self.assertEqual(self.problems(line), [])
+
+    def test_everything_else_is_refused_by_line(self):
+        for text, says in (
+            ('  - Alone', 'needs a line above it'),
+            ('## Head\n  - Under a heading', 'needs a line above it'),
+            ('- One\n    - Three deep', 'start it with'),
+            ('- One\n - One space', 'start it with'),
+            ('- One\n\t- Tab', 'a tab'),
+            ('- One\nrun on', 'needs an empty line'),
+            ('# Big', 'start it with'),
+            ('### Small', 'start it with'),
+            ('* Star', 'start it with'),
+            ('1. First', 'start it with'),
+            ('> Quote', 'start it with'),
+            ('Words\n===', 'start it with'),
+            ('[a]: /b', 'start it with'),
+            ('-', 'start it with'),
+            ('## Empty', 'nothing under it'),
+            ('## One\n## Two\n- Line', 'nothing under it'),
+            ('- <b>Bold</b>', 'HTML'),
+            ('- <script>alert(1)</script>', 'HTML'),
+            ('- &nbsp;', 'HTML'),
+            ('- *Slanted*', 'only **bold**'),
+            ('- _Slanted_', 'only **bold**'),
+            ('- __Bold__', 'only **bold**'),
+            ('- `Code`', 'only **bold**'),
+            ('- ~~Gone~~', 'only **bold**'),
+            ('- **Open', 'without its partner'),
+            ('- ![A picture](/a.png)', 'a picture'),
+            ('- [Words](app/timeline)', 'must start with'),
+            ('- [Words](//evil.example)', 'must start with'),
+            ('- [Words](http://plain.example)', 'must start with'),
+            ('- [Words](javascript:alert)', 'must start with'),
+            ('- [Words](/app/timeline', 'not closed'),
+            ('- ' + 'x' * 299, 'over 300'),
+        ):
+            with self.subTest(text[:40]):
+                problems = self.problems(text)
+                self.assertTrue(any(says in problem for problem in problems), problems)
+
+    def test_a_problem_names_its_line(self):
+        self.assertTrue(self.problems('- Fine.\n\n- Fine.\n* Not.')[0].startswith('notes line 4:'))
+
+    def test_three_hundred_characters_fit(self):
+        self.assertEqual(self.problems('- ' + 'x' * 298), [])
+
+    def test_the_flat_lines_keep_every_line(self):
+        changes = changelog_notes.flat_changes(NOTES)
+        self.assertEqual([change['text'] for change in changes], [
+            'Introducing the Pulls tab in your Collection.',
+            'Set the date your balances are from.',
+            'Banners that ended in between can be planned.',
+            'See the game.',
+            'Long names fit on phones.',
+        ])
+        # A page from before `notes` looks the category up, so it must be one it knows.
+        self.assertEqual({change['category'] for change in changes}, {'changed'})
+        self.assertEqual(len({change['id'] for change in changes}), 5)
 
 
 class ChangelogEndpointTests(CalculatorTestCase):
@@ -79,6 +185,26 @@ class ChangelogEndpointTests(CalculatorTestCase):
             ChangelogChange.objects.create(entry=entry, category=ChangelogChange.FIXED, text='A fix.')
         self.assertEqual(queries(), before)
 
+    def test_an_entry_with_notes(self):
+        self.newer.notes = NOTES
+        self.newer.save()
+        newest, older = APIClient().get('/changelog').json()
+        self.assertEqual(newest['notes'], NOTES)
+        # Its own rows are left out: `changes` is the notes, flat.
+        self.assertEqual(len(newest['changes']), 5)
+        self.assertEqual(older['notes'], '')
+
+    def test_what_names_an_entry_in_a_link(self):
+        keyed = ChangelogEntry.objects.create(title='K', key='a-key', date=datetime.date(2026, 6, 1))
+        bare = ChangelogEntry.objects.create(title='B', date=datetime.date(2026, 5, 1))
+        odd = ChangelogEntry.objects.create(title='O', version='v2 beta', date=datetime.date(2026, 4, 1))
+        anchors = {entry['title']: entry['anchor'] for entry in APIClient().get('/changelog').json()}
+        self.assertEqual(anchors['Changelog added'], 'v1.1')
+        self.assertEqual(anchors['K'], 'a-key')
+        self.assertEqual(anchors['B'], str(bare.id))
+        self.assertEqual(keyed.path, '/changelog#a-key')
+        self.assertEqual(odd.path, '/changelog#v2%20beta')
+
     def test_retrieve_is_public(self):
         res = APIClient().get(f'/changelog/{self.newer.id}')
         self.assertEqual(res.status_code, 200)
@@ -112,6 +238,21 @@ class ShippedChangelogFileTests(CalculatorTestCase):
             self.assertTrue(entry['key'])
             self.assertTrue(entry['title'])
             self.assertIsInstance(entry['date'], datetime.date)
+
+    def test_links_go_to_pages_that_exist(self):
+        for entry in load_changelog_entries():
+            for _, target in changelog_notes.LINK.findall(entry['notes']):
+                if target.startswith('/'):
+                    with self.subTest(entry['key'], link=target):
+                        self.assertNotEqual(visits.landing_route(target), visits.OTHER)
+
+    def test_the_shipped_file_changes_nothing_that_is_already_there(self):
+        # An entry the sync calls updated is rewritten and its Discord post
+        # edited, so a second run over the real file has to touch none.
+        call_command('sync_changelog', stdout=StringIO())
+        out = StringIO()
+        call_command('sync_changelog', stdout=out)
+        self.assertIn(f'0 created, 0 updated, {len(load_changelog_entries())} unchanged', out.getvalue())
 
 
 class SyncChangelogCommandTests(CalculatorTestCase):
@@ -184,6 +325,48 @@ class SyncChangelogCommandTests(CalculatorTestCase):
             [(c.category, c.text) for c in entry.changes.all()],
             [('changed', 'Only line now.')],
         )
+
+    def test_notes_are_written_and_a_second_run_is_a_no_op(self):
+        self._write(notes_entry('fresh', '2026-12-31', 'Fresh', NOTES))
+        self._run()
+        entry = ChangelogEntry.objects.get(key='fresh')
+        self.assertEqual(entry.notes, NOTES)
+        self.assertEqual(entry.changes.count(), 0)
+        self.assertIn('0 created, 0 updated, 1 unchanged', self._run())
+
+    def test_edited_notes_are_an_update(self):
+        self._write(notes_entry('fresh', '2026-12-31', 'Fresh', '- One.'))
+        self._run()
+        self._write(notes_entry('fresh', '2026-12-31', 'Fresh', '- One.\n  - Two.'))
+        self.assertIn('0 created, 1 updated', self._run())
+        self.assertEqual(ChangelogEntry.objects.get(key='fresh').notes, '- One.\n  - Two.')
+
+    def test_bad_notes_are_refused_by_entry_and_line(self):
+        self._write(notes_entry('fresh', '2026-12-31', 'Fresh', '- One.\n* Two.'))
+        self.assertIn('entry "fresh": notes line 2:', self._run())
+        self.assertEqual(ChangelogEntry.objects.count(), 0)
+
+    def test_notes_and_changes_together_are_refused(self):
+        self._write(notes_entry('fresh', '2026-12-31', 'Fresh', '- One.') + '  changes:\n    - added: "Two."\n')
+        self.assertIn("'notes' or 'changes', never both", self._run())
+
+    def test_a_version_is_used_once(self):
+        self._write(
+            notes_entry('two', '2026-12-31', 'Two', '- Two.', version='v3.6')
+            + notes_entry('one', '2026-12-30', 'One', '- One.', version='v3.6')
+        )
+        self.assertIn('version v3.6 is taken', self._run())
+
+    def test_two_entries_of_one_day_keep_the_file_s_order(self):
+        # Newest first in the file; created together in one deploy.
+        self._write(
+            notes_entry('third', '2026-12-31', 'Third', '- C.')
+            + notes_entry('second', '2026-12-31', 'Second', '- B.')
+            + notes_entry('first', '2026-12-30', 'First', '- A.')
+        )
+        self._run()
+        titles = [entry['title'] for entry in APIClient().get('/changelog').json()]
+        self.assertEqual(titles, ['Third', 'Second', 'First'])
 
     def test_hand_written_entries_are_untouched(self):
         # An entry authored in the admin has no key and must survive a sync
@@ -380,7 +563,7 @@ class ChangelogDiscordTests(CalculatorTestCase):
         embed = changelog_discord.build_embed(ChangelogEntry.objects.get(key='fresh'))
         self.assertEqual(embed['title'], 'v3.0: Fresh release')
         self.assertEqual(embed['description'], '**Added:** A new thing.\n**Fixed:** An old bug.')
-        self.assertTrue(embed['url'].endswith('/changelog'))
+        self.assertTrue(embed['url'].endswith('/changelog#v3.0'))
         day = self.today
         self.assertEqual(
             embed['footer']['text'], f'{day.year}/{day.month}/{day.day} · {changelog_discord.VOICE_THANKS}',
@@ -403,3 +586,97 @@ class ChangelogDiscordTests(CalculatorTestCase):
         self.assertTrue(description.endswith('more on the changelog'))
         # Every kept line is whole.
         self.assertTrue(all(line.endswith('x') for line in description.split('\n')[:-1]))
+
+    def test_notes_in_the_embed(self):
+        entry = ChangelogEntry.objects.create(title='By hand', date=self.today, notes=NOTES)
+        with self.settings(FRONTEND_URL='https://site.example'):
+            embed = changelog_discord.build_embed(entry)
+        # No version and no key: the link is the entry's id.
+        self.assertEqual(embed['url'], f'https://site.example/changelog#{entry.id}')
+        self.assertEqual(embed['description'], (
+            'Introducing the Pulls tab in your [Collection](https://site.example/app/collection).\n'
+            '### Calculator\n'
+            '- Set the date your balances are from.\n'
+            '  - **Banners** that ended in between can be planned.\n'
+            '- See [the game](https://umamusume.com).\n'
+            '### Everything Else\n'
+            '- Long names fit on phones.'
+        ))
+
+    def test_long_notes_are_cut_between_whole_lines(self):
+        part = '## Part\n' + '\n'.join(f'- {"x" * 200}\n  - {"y" * 200}' for _ in range(4))
+        entry = ChangelogEntry.objects.create(title='Huge', date=self.today, notes='\n'.join([part] * 4))
+        lines = changelog_discord.build_embed(entry)['description'].split('\n')
+        self.assertLessEqual(len('\n'.join(lines)), 4096)
+        kept = sum(line.startswith(('- ', '  - ')) for line in lines)
+        self.assertEqual(lines[-1], f'…and {32 - kept} more on the changelog')
+        # The last thing kept is a line with everything under it, never a
+        # heading and never a line whose own lines were left behind.
+        self.assertTrue(lines[-2].startswith('  - y'))
+
+    def test_notes_post_once_and_edit_their_own_post(self):
+        with open(self.path, 'w', encoding='utf-8') as handle:
+            handle.write(notes_entry('fresh', self.today.isoformat(), 'Fresh', '- One.'))
+        output, call = self._run()
+        self.assertIn('1 to post, 0 to edit', output)
+        call.assert_called_once()
+        _, call = self._run()
+        call.assert_not_called()
+        with open(self.path, 'w', encoding='utf-8') as handle:
+            handle.write(notes_entry('fresh', self.today.isoformat(), 'Fresh', '- One.\n- Two.'))
+        output, call = self._run()
+        self.assertIn('0 to post, 1 to edit', output)
+        self.assertEqual(call.call_args.args[0], 'PATCH')
+        self.assertEqual(DiscordMessage.objects.count(), 1)
+
+
+@override_settings(STORAGES=PLAIN_TEST_STORAGES)
+class ChangelogAdminTests(CalculatorTestCase):
+    """An entry written by hand goes through the same check, in the Django
+    admin and in Admin mode."""
+
+    def setUp(self):
+        self.root = make_user('root', is_staff=True)
+        self.root.is_superuser = True
+        self.root.save(update_fields=['is_superuser'])
+        self.client.force_login(self.root)
+        self.entry = ChangelogEntry.objects.create(title='By hand', date=datetime.date(2026, 12, 31))
+        self.url = f'/admin/calculatorapi/changelogentry/{self.entry.pk}/change/'
+
+    def post(self, notes):
+        return self.client.post(self.url, {
+            'title': 'By hand', 'version': '', 'date': '2026-12-31', 'key': '', 'notes': notes,
+            'changes-TOTAL_FORMS': '0', 'changes-INITIAL_FORMS': '0',
+            'changes-MIN_NUM_FORMS': '0', 'changes-MAX_NUM_FORMS': '1000',
+        })
+
+    def test_the_box_is_on_the_page(self):
+        page = self.client.get(self.url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'name="notes"')
+
+    def test_saving_notes(self):
+        # A browser sends a text box's line ends as CR LF.
+        response = self.post(NOTES.replace('\n', '\r\n') + '\r\n')
+        self.assertEqual(response.status_code, 302)
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.notes, NOTES)
+
+    def test_bad_notes_are_refused(self):
+        response = self.post('- One.\n* Two.')
+        self.assertContains(response, 'notes line 2:')
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.notes, '')
+
+    def test_admin_mode_uses_the_same_check(self):
+        api, _ = auth_client(self.root)
+        url = f'/site-admin/changelogentry/{self.entry.pk}'
+        record = api.get(url).json()
+        good = api.patch(url, {'version': record['version'], 'fields': {'notes': NOTES}}, format='json')
+        self.assertEqual(good.status_code, 200, good.content[:500])
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.notes, NOTES)
+        bad = api.patch(
+            url, {'version': api.get(url).json()['version'], 'fields': {'notes': '* No'}}, format='json')
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn('notes line 1:', bad.content.decode())

@@ -45,7 +45,7 @@ from django.core.management.base import BaseCommand
 from django.core.validators import validate_slug
 from django.db import transaction
 
-from calculatorapi import changelog_discord, discord_messages
+from calculatorapi import changelog_discord, changelog_notes, discord_messages
 from calculatorapi.models import ChangelogChange, ChangelogEntry
 
 # Default source file, resolved from the app directory so it does not depend on
@@ -120,6 +120,14 @@ def _validate_changes(label, raw_changes):
     return changes, problems
 
 
+def _validate_notes(label, raw_notes):
+    """Validate one entry's free text, returning (notes, problems)."""
+    if not isinstance(raw_notes, str):
+        return "", [f"{label}: 'notes' must be text (notes: |)"]
+    notes = changelog_notes.clean(raw_notes)
+    return notes, [f"{label}: {problem}" for problem in changelog_notes.parse(notes)[1]]
+
+
 def _validate_key(label, key, seen_keys):
     """Validate the entry's identity field, returning its problems."""
     problems = []
@@ -183,7 +191,12 @@ def _validate_entry(item, index, seen_keys):
     changes, change_problems = _validate_changes(label, item.get("changes") or [])
     problems.extend(change_problems)
 
-    unknown = set(item) - {"key", "title", "version", "date", "changes"}
+    notes, notes_problems = _validate_notes(label, item.get("notes") or "")
+    problems.extend(notes_problems)
+    if notes and changes:
+        problems.append(f"{label}: 'notes' or 'changes', never both")
+
+    unknown = set(item) - {"key", "title", "version", "date", "notes", "changes"}
     if unknown:
         # Loud rather than ignored: a misspelled field would otherwise mean a
         # silently missing version badge or date.
@@ -192,7 +205,8 @@ def _validate_entry(item, index, seen_keys):
     if date is None:
         return None, problems
     return (
-        {"key": key, "title": title, "version": version, "date": date, "changes": changes},
+        {"key": key, "title": title, "version": version, "date": date,
+         "notes": notes, "changes": changes},
         problems,
     )
 
@@ -224,10 +238,15 @@ def load_entries(path=DEFAULT_PATH):
     problems = []
     entries = []
     seen_keys = set()
+    seen_versions = set()
     for index, item in enumerate(raw):
         entry, entry_problems = _validate_entry(item, index, seen_keys)
         problems.extend(entry_problems)
         if entry is not None:
+            if entry["version"] and entry["version"] in seen_versions:
+                # /changelog#v3.5 has to mean one entry.
+                problems.append(f'entry "{entry["key"]}": version {entry["version"]} is taken by another entry')
+            seen_versions.add(entry["version"])
             seen_keys.add(entry["key"])
             entries.append(entry)
 
@@ -272,7 +291,10 @@ class Command(BaseCommand):
 
         created = updated = unchanged = 0
         updated_keys = []
-        for entry in entries:
+        # Oldest first. The file is written newest first, so two entries of one
+        # day that are created together would otherwise get their ids backwards,
+        # and the page and Discord both take the higher id for the newer entry.
+        for entry in sorted(reversed(entries), key=lambda entry: entry["date"]):
             action = self._sync_entry(entry, dry_run=dry_run)
             if action == "created":
                 created += 1
@@ -317,9 +339,9 @@ class Command(BaseCommand):
         existing = ChangelogEntry.objects.filter(key=entry["key"]).first()
 
         if existing is not None:
-            current = (existing.title, existing.version, existing.date)
+            current = (existing.title, existing.version, existing.date, existing.notes)
             current_changes = [(c.category, c.text) for c in existing.changes.all()]
-            if current == (entry["title"], entry["version"], entry["date"]) and \
+            if current == (entry["title"], entry["version"], entry["date"], entry["notes"]) and \
                     current_changes == entry["changes"]:
                 return "unchanged"
 
@@ -332,6 +354,7 @@ class Command(BaseCommand):
                 "title": entry["title"],
                 "version": entry["version"],
                 "date": entry["date"],
+                "notes": entry["notes"],
             },
         )
         obj.changes.all().delete()

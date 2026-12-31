@@ -272,6 +272,10 @@ editor who changes a *Repo file* entry will see the edit reverted by the next
 deploy, and nothing else on the page would explain why. The `key` field sits in
 its own "Managed entries" fieldset with help text saying to leave it blank.
 
+`notes` is checked by `ChangelogEntryForm.clean_notes`, the same `changelog_notes.parse()` the
+file goes through; Admin mode saves through that form, so it needs nothing of its own. The
+"old lines" inline is for entries from before `notes`.
+
 The repo-side half is `calculatorapi/data/changelog.yaml` plus
 `manage.py sync_changelog` — see `backend/docs/data-model.md`, "The changelog is
 authored in the repo, and synced on deploy".

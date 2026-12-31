@@ -131,8 +131,8 @@ def _changelog(since, until):
             "key": f"changelog-{entry.pk}",
             "kind": CHANGELOG,
             "created_at": entry.created_at,
-            # The owner: "Changelog should just have a link to the changelog."
-            "link": "/changelog",
+            # The changelog, open at that entry (the owner, 2026-12-31).
+            "link": entry.path,
             "version": entry.version,
         }
         for entry in ChangelogEntry.objects.filter(created_at__gte=since, created_at__lte=until)

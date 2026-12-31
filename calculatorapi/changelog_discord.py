@@ -34,7 +34,7 @@ import logging
 from django.conf import settings
 from django.utils import timezone
 
-from calculatorapi import discord_messages
+from calculatorapi import changelog_notes, discord_messages
 from calculatorapi.models import ChangelogEntry
 
 logger = logging.getLogger(__name__)
@@ -60,22 +60,32 @@ def _site_date(day):
     return f"{day.year}/{day.month}/{day.day}"
 
 
+def _more(hidden):
+    return f"…and {hidden} more on the changelog"
+
+
 def build_embed(entry):
-    """The Discord embed for one entry: its title, one line per change in the
-    file's order, a link to the changelog page, and its date."""
+    """The Discord embed for one entry: its title, which opens that entry on the
+    page, its words, and its date. An entry from before `notes` is one line per
+    change, in the file's order."""
     title = f"{entry.version}: {entry.title}" if entry.version else entry.title
-    lines = [
-        f"**{_CATEGORY_LABELS.get(change.category, change.category.title())}:** {change.text}"
-        for change in entry.changes.all()
-    ]
+    if entry.notes:
+        description = changelog_notes.discord_text(
+            entry.notes, settings.FRONTEND_URL, discord_messages.EMBED_DESCRIPTION_LIMIT, _more,
+        )
+    else:
+        description = discord_messages.cut_lines(
+            [
+                f"**{_CATEGORY_LABELS.get(change.category, change.category.title())}:** {change.text}"
+                for change in entry.changes.all()
+            ],
+            discord_messages.EMBED_DESCRIPTION_LIMIT,
+            _more,
+        )
     return {
         "title": title[: discord_messages.EMBED_TITLE_LIMIT],
-        "url": f"{settings.FRONTEND_URL}/changelog",
-        "description": discord_messages.cut_lines(
-            lines,
-            discord_messages.EMBED_DESCRIPTION_LIMIT,
-            lambda hidden: f"…and {hidden} more on the changelog",
-        ),
+        "url": f"{settings.FRONTEND_URL}{entry.path}",
+        "description": description,
         "footer": {"text": f"{_site_date(entry.date)} · {VOICE_THANKS}"},
     }
 
