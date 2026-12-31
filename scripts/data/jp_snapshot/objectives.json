@@ -11062,5 +11062,72 @@
     "race_instance_id": 101701
    }
   ]
+ },
+ {
+  "chara_id": 1152,
+  "goals": [
+   {
+    "turn": 12,
+    "kind": 1,
+    "race": "ジュニア級メイクデビュー",
+    "grade": 900,
+    "top": 0,
+    "race_instance_id": 904182
+   },
+   {
+    "turn": 25,
+    "kind": 1,
+    "race": "シンザン記念",
+    "grade": 300,
+    "top": 5,
+    "race_instance_id": 300301
+   },
+   {
+    "turn": 34,
+    "kind": 2,
+    "condition_id": 300,
+    "value_1": 1,
+    "value_2": 1
+   },
+   {
+    "turn": 50,
+    "kind": 2,
+    "condition_id": 300,
+    "value_1": 1,
+    "value_2": 1
+   },
+   {
+    "turn": 55,
+    "kind": 1,
+    "race": "ダービー卿チャレンジトロフィー",
+    "grade": 300,
+    "top": 1,
+    "race_instance_id": 302501
+   },
+   {
+    "turn": 59,
+    "kind": 1,
+    "race": "安田記念",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 101101
+   },
+   {
+    "turn": 68,
+    "kind": 1,
+    "race": "天皇賞（秋）",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 101601
+   },
+   {
+    "turn": 70,
+    "kind": 1,
+    "race": "マイルチャンピオンシップ",
+    "grade": 100,
+    "top": 1,
+    "race_instance_id": 101801
+   }
+  ]
  }
 ]

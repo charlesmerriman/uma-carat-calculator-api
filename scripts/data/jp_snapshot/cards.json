@@ -31508,5 +31508,115 @@
    }
   ],
   "start_date": 1789095600
+ },
+ {
+  "id": 115201,
+  "chara_id": 1152,
+  "chara_name": "モーリス",
+  "name": "[Radiant Hero]モーリス",
+  "title": "[Radiant Hero]",
+  "default_rarity": 3,
+  "running_style": "late",
+  "growth": {
+   "speed": 0,
+   "stamina": 0,
+   "power": 10,
+   "guts": 0,
+   "wit": 20
+  },
+  "race_dress_id": 115201,
+  "stars": [
+   {
+    "star": 3,
+    "unique_skill_id": 101521,
+    "stats": {
+     "speed": 93,
+     "stamina": 78,
+     "power": 91,
+     "guts": 96,
+     "wit": 92
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 4,
+     "mile": 7,
+     "medium": 7,
+     "long": 2,
+     "front": 1,
+     "pace": 7,
+     "late": 7,
+     "end": 5
+    }
+   },
+   {
+    "star": 4,
+    "unique_skill_id": 101521,
+    "stats": {
+     "speed": 103,
+     "stamina": 86,
+     "power": 101,
+     "guts": 106,
+     "wit": 104
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 4,
+     "mile": 7,
+     "medium": 7,
+     "long": 2,
+     "front": 1,
+     "pace": 7,
+     "late": 7,
+     "end": 5
+    }
+   },
+   {
+    "star": 5,
+    "unique_skill_id": 101521,
+    "stats": {
+     "speed": 113,
+     "stamina": 95,
+     "power": 111,
+     "guts": 117,
+     "wit": 114
+    },
+    "max_stats": {
+     "speed": 1200,
+     "stamina": 1200,
+     "power": 1200,
+     "guts": 1200,
+     "wit": 1200
+    },
+    "aptitude": {
+     "turf": 7,
+     "dirt": 1,
+     "short": 4,
+     "mile": 7,
+     "medium": 7,
+     "long": 2,
+     "front": 1,
+     "pace": 7,
+     "late": 7,
+     "end": 5
+    }
+   }
+  ],
+  "start_date": 1798729200
  }
 ]

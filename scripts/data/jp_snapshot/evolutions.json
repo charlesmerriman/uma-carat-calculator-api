@@ -19951,6 +19951,70 @@
      "text": "基礎能力[根性]が600以上になる"
     }
    ]
+  },
+  {
+   "skill_id": 115201111,
+   "card_id": 115201,
+   "rank": 3,
+   "start_date": 1798729200,
+   "conditions": [
+    {
+     "id": 11520101,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "「切れ者」を持つ状態で育成を完了する"
+    },
+    {
+     "id": 11520102,
+     "num": 1,
+     "sub_num": 2,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[パワー]が800以上になる"
+    },
+    {
+     "id": 11520103,
+     "num": 2,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "基礎能力[賢さ]が800以上になる"
+    }
+   ]
+  },
+  {
+   "skill_id": 115201211,
+   "card_id": 115201,
+   "rank": 5,
+   "start_date": 1798729200,
+   "conditions": [
+    {
+     "id": 11520104,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜マイル＞のスキルを4個以上所持する"
+    }
+   ]
+  },
+  {
+   "skill_id": 115201221,
+   "card_id": 115201,
+   "rank": 5,
+   "start_date": 1798729200,
+   "conditions": [
+    {
+     "id": 11520105,
+     "num": 1,
+     "sub_num": 1,
+     "timing_type": 1,
+     "count_type": 1,
+     "text": "＜中距離＞のスキルを4個以上所持する"
+    }
+   ]
   }
  ],
  "scenario": [
