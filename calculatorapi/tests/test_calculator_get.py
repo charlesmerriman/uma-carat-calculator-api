@@ -659,7 +659,7 @@ class PublicPayloadRebuildLockTests(CalculatorTestCase):
             every_thread_has_looked.wait(timeout=5)
             # A stand-in payload: the real build would query the test DB from
             # threads that have no connection to it.
-            return {'stand_in': True}
+            return {'stand_in': True, 'banner_timeline_data': []}
 
         def guest_load():
             statuses.append(APIClient().get('/calculator-data').status_code)
