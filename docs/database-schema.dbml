@@ -1659,7 +1659,7 @@ Table calculatorapi_changelogentry as ChangelogEntry {
   version varchar(50) [not null]
   date date [not null]
   key varchar(100) [null, unique, note: 'Leave blank. A key means this entry is written in the repository (calculatorapi/data/changelog.yaml) and edits made here are replaced on the next deploy — edit the file instead.']
-  notes text [not null, note: 'Django default: "". The words, in the slice of Markdown changelog_notes.py allows. Blank on entries from before it, which keep their ChangelogChange rows.']
+  notes text [not null, default: '', note: 'Django default: "". Plain text, with a few marks. \'- \' starts a line, two spaces and \'- \' a line under the one above, \'## \' a heading, and an empty line a new paragraph. **Two stars** make words bold, and [words](/app/timeline) links to a page. When this is filled in, the old lines below are not shown.']
   created_at "timestamp with time zone" [null]
 
   Note: 'Django model: calculatorapi.ChangelogEntry. Source: calculatorapi/models/changelog_entry.py.'
