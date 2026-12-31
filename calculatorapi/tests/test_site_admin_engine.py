@@ -715,7 +715,7 @@ class SourceNotesTests(EngineTestCase):
         self.assertEqual(response.status_code, 200, response.content[:400])
         window.refresh_from_db()
         self.assertEqual(window.extra_links, [{"label": "Sheet", "url": "https://docs.google.com/spreadsheets/d/x"}])
-        self.assertEqual(window.source_count(), 2)
+        self.assertEqual(len(window.source_list()), 2)
 
     def test_an_admin_opens_a_source_exactly_as_it_was_saved(self):
         # Django would put "=" after a wiki's bare page name, which is another page.
@@ -726,6 +726,17 @@ class SourceNotesTests(EngineTestCase):
                 box = model_admin.formfield_for_dbfield(model._meta.get_field("jp_link"), None).widget
                 self.assertIn(f'<a href="{page}"', box.render("jp_link", page))
                 self.assertNotIn("<a ", box.render("jp_link", "javascript:alert(1)"))
+
+    def test_every_list_has_a_jp_and_a_global_link(self):
+        for model in (BannerTimeline, ChampionsMeeting, LeagueOfHeroes, StoryEvent):
+            with self.subTest(model=model.__name__):
+                model_admin = admin.site._registry[model]  # pylint: disable=protected-access
+                columns = list(model_admin.list_display)
+                at = columns.index("jp_source")
+                self.assertEqual(columns[at + 1], "global_source")
+                row = model(jp_link="https://example.com/?page")
+                self.assertIn('<a href="https://example.com/?page" target="_blank"', model_admin.jp_source(row))
+                self.assertEqual(model_admin.global_source(row), "–")
 
     def test_the_read_and_the_list_carry_the_links_for_the_site(self):
         window = make_timeline()
@@ -809,7 +820,7 @@ class EffectiveDateListTests(EngineTestCase):
         self.assertEqual(
             [column["name"] for column in answer["columns"]],
             ["name", "banner_category", "jp_start_date", "starts", "ends",
-             "global_dates_status", "schedule_offset_display", "source_links", "image_preview"])
+             "global_dates_status", "schedule_offset_display", "jp_source", "global_source", "image_preview"])
         self.assertTrue(next(column for column in answer["columns"] if column["name"] == "starts")["sortable"])
 
     def test_the_list_opens_newest_first_by_that_date(self):
