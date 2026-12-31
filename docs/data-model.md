@@ -2607,11 +2607,27 @@ property, which is why nothing else gets this treatment.
 
 | `key` | Written by | On a deploy |
 |---|---|---|
-| set | `changelog.yaml` | title, version, date and **every** change line are replaced from the file |
+| set | `changelog.yaml` | title, version, date, `notes` and **every** change line are replaced from the file |
 | NULL | a person, in the admin | untouched |
 
-Three consequences worth knowing:
+**An entry's words are its `notes`** (since 2026-12-31): one block of text in a small slice of
+Markdown. `changelog_notes.parse()` is the only definition of what it may hold, and the file, the
+Django admin and Admin mode all go through it. A paragraph, `## ` headings, `- ` lines, `  - `
+lines under them (one level), `**bold**`, links to `/...` or `https://...`, 300 characters to a
+line. Everything else is refused by line number, because the page, Discord and an old tab would
+each draw it differently. Entries from before keep their `ChangelogChange` rows (added / fixed /
+changed) and a blank `notes`; nothing converts them, and the file refuses an entry with both.
+`GET /changelog` still sends `changes` for an entry with `notes`, flattened from them, for a page
+from before; that copy can go one release later.
 
+**An entry's link is `ChangelogEntry.path`**, `/changelog#<anchor>`: the version, else the key,
+else the id. The page's Copy link, the bell and the Discord post's title all use it, so a version
+may be used once in the file.
+
+Consequences worth knowing:
+
+- **The sync creates the oldest entry first**, whatever the file's order, because the page and
+  Discord take the higher id for the newer of two entries with one date.
 - **`key` is NULL, not `""`, for a hand-written entry.** It is `unique`, and a
   unique column permits any number of NULLs but only one empty string — so a
   blank default would make the *second* admin-written entry an `IntegrityError`.
@@ -2635,7 +2651,9 @@ when `DISCORD_BOT_TOKEN` and `DISCORD_CHANGELOG_CHANNEL_ID` are both set. Any en
 **dated in the last 7 days** with no post yet is posted, file or admin alike; an
 entry the sync rewrote edits its post. A week, not "created by this sync", so a post
 that failed or predates the token goes out on the next deploy, while the first
-deploy with a token never floods the channel with history. With
+deploy with a token never floods the channel with history. An entry's `notes` go out as Discord
+Markdown with whole links; too long, they are cut between whole lines (a line and what is under
+it) and never end on a heading. With
 `DISCORD_CHANGELOG_PING_ROLE_ID` set, a new post pings that role (and only it); an
 edit never pings again. `DISCORD_CHANGELOG_START_DATE` (YYYY-MM-DD) keeps anything dated
 before it off Discord, so releases announced by hand before the bot went live don't repeat;

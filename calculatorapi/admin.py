@@ -82,7 +82,7 @@ from .admin_pvp import PVP_GUIDE_FIELDSET, PicturePickersMixin, PvpGuideLinkMixi
 from . import admin_gallery  # noqa: F401  pylint: disable=unused-import
 from . import admin_race_course  # noqa: F401  pylint: disable=unused-import
 from . import admin_game_data  # noqa: F401  pylint: disable=unused-import
-from . import channel_links, digitalocean_api, patreon_api, skill_text
+from . import changelog_notes, channel_links, digitalocean_api, patreon_api, skill_text
 from .admin_patreon_import import (
     PatreonCsvImportForm,
     PatreonSyncForm,
@@ -246,10 +246,12 @@ class SkillEvolutionConditionInline(TabularInline):
 
 
 class ChangelogChangeInline(TabularInline):
-    """The individual change lines of a changelog entry, edited on its page."""
+    """The lines of an entry from before `notes`, edited on its page."""
     model = ChangelogChange
+    verbose_name = "old line"
+    verbose_name_plural = "old lines (entries from before Notes)"
     fields = ("order", "category", "text")
-    extra = 1
+    extra = 0
 
 
 class AnniversaryEventBannerInline(PicturePickersMixin, TabularInline):
@@ -1799,8 +1801,21 @@ class ChampionsMeetingAdmin(EffectiveDatesMixin, SourcesColumnMixin, PvpGuideLin
     )
 
 
+class ChangelogEntryForm(forms.ModelForm):
+    """`notes` passes the same check here as in changelog.yaml. Admin mode saves
+    through this form too, so there is one rule for all three."""
+
+    def clean_notes(self):
+        notes = changelog_notes.clean(self.cleaned_data["notes"])
+        problems = changelog_notes.parse(notes)[1]
+        if problems:
+            raise forms.ValidationError(problems)
+        return notes
+
+
 @admin.register(ChangelogEntry)
 class ChangelogEntryAdmin(ModelAdmin):
+    form = ChangelogEntryForm
     list_display = ("title", "version", "date", "source")
     date_hierarchy = "date"
     ordering = ("-date",)
@@ -1808,7 +1823,7 @@ class ChangelogEntryAdmin(ModelAdmin):
     inlines = (ChangelogChangeInline,)
     fieldsets = (
         (None, {
-            "fields": ("title", "version", "date"),
+            "fields": ("title", "version", "date", "notes"),
         }),
         # Separated because it is not really content: it is the switch between an
         # entry written here and one written in the repo. See the field help text

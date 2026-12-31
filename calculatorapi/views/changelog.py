@@ -1,6 +1,7 @@
 from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
 from rest_framework import serializers, status, permissions
+from calculatorapi import changelog_notes
 from calculatorapi.models import ChangelogEntry, ChangelogChange
 
 
@@ -17,7 +18,16 @@ class ChangelogEntrySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChangelogEntry
-        fields = ("id", "title", "version", "date", "changes")
+        # `anchor` names the entry in a link: /changelog#v3.5.
+        fields = ("id", "anchor", "title", "version", "date", "notes", "changes")
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # For a page from before `notes`, which draws `changes` alone. To drop
+        # one release after v3.6 (notes/changelog-overhaul-plan.md).
+        if instance.notes:
+            data["changes"] = changelog_notes.flat_changes(instance.notes)
+        return data
 
 
 class ChangelogEntryViewSet(ViewSet):

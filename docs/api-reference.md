@@ -929,7 +929,7 @@ The rank tables and the site's other small public lists. All are public and read
 | `GET /championsmeetingranks` | Champions Meeting placement tiers and per-event income amounts |
 | `GET /leagueofheroesranks` | League of Heroes rank tiers and income amounts |
 | `GET /leagueofheroes` | The League of Heroes **events**, not the ranks, with confirmed dates only (`LeagueOfHeroes` below). There is no Champions Meeting equivalent: those reach a client only through `/calculator-data` |
-| `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
+| `GET /changelog` | Patch-note entries (newest first), each its `notes` or its older change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus the YouTube channel's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
 | `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, portrait_layers_small, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder and the stand-in uma), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
@@ -2820,7 +2820,7 @@ is read when it is older than the account's `notifications_seen_at` (blank: `dat
 
 | `kind` | Extra keys | `link` |
 |---|---|---|
-| `changelog` | `version` | `/changelog` |
+| `changelog` | `version` | `/changelog#<anchor>`, open at that entry |
 | `banner_confirmed`, `banner_started`, `banner_ending` | `banner: {id, title, names, image, starts_at, ends_at}` | the Timeline card (`/app` for `banner_ending`) |
 | `pvp_registration`, `pvp_guide` | `event` (the CM or LoH name) | the event's PvP page |
 | `new_video` | `title` (the video's) | the video's YouTube watch page (`https://www.youtube.com/watch?v=<id>`) |
@@ -3877,16 +3877,26 @@ Five things to know:
 
 ### `ChangelogEntry` (from `GET /changelog`)
 
-Entries are returned newest-first by `date`. Each entry nests its `changes`,
-ordered by their `order` field. `version` is an optional label (empty string when
-unset). `category` is one of `"added"`, `"fixed"`, `"changed"`.
+Entries are returned newest-first by `date`, then `id`. `version` is an optional label
+(empty string when unset). `anchor` names the entry in a link, `/changelog#<anchor>`: its
+version, else its key, else its id.
+
+`notes` holds the entry's words in a small slice of Markdown: paragraphs, `## ` headings, `- `
+lines, `  - ` lines under them, `**bold**` and links to `/...` or `https://...`
+(`changelog_notes.py`). It is `""` on an entry from before 2026-12-31, whose words are its
+`changes`, ordered by `order`, each `category` one of `"added"`, `"fixed"`, `"changed"`.
+An entry with `notes` also gets `changes`, made from them for a page that can't read `notes`:
+every line flat, `"changed"`, with a negative `id`. Draw `notes` when there are any. That
+copy goes one release after it ships.
 
 ```json
 {
   "id": 1,
+  "anchor": "v1.2",
   "title": "string",
   "version": "v1.2",
   "date": "YYYY-MM-DD",
+  "notes": "",
   "changes": [
     {
       "id": 1,
