@@ -94,8 +94,12 @@ UNFOLD = {
     "ENVIRONMENT": "calculatorapi.admin_dashboard.environment_callback",
     # Populates the landing page with headline stat cards (see custom_index.html).
     "DASHBOARD_CALLBACK": "calculatorapi.admin_dashboard.dashboard_callback",
-    # The clock beside a time box offers the hours the schedule uses.
-    "SCRIPTS": [lambda request: static("admin/schedule-times.js")],
+    # The clock beside a time box offers the hours the schedule uses, and an
+    # empty Global source can be filled in from the JP one.
+    "SCRIPTS": [
+        lambda request: static("admin/schedule-times.js"),
+        lambda request: static("admin/global-link.js"),
+    ],
     # Header dropdown of quick links (view the live site, jump to analytics).
     "SITE_DROPDOWN": [
         {
