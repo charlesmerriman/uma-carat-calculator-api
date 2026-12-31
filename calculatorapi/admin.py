@@ -115,6 +115,7 @@ from .models import (
     UserPlannedPurchase,
     UserCampaignNote,
     UserLegendRaceMark,
+    UserStarPieces,
     UserStepUpSelection,
     CalculationConstants,
     PatreonTier, PatreonSupporter, PatreonCredentials,
@@ -2338,6 +2339,22 @@ class UserLegendRaceMarkAdmin(ModelAdmin):
         return False
 
 
+@admin.register(UserStarPieces)
+class UserStarPiecesAdmin(ModelAdmin):
+    """A player's Star Piece counts and goals. Theirs to change, on the Legend
+    Races page, so nothing is added or edited here."""
+    list_display = ("user", "uma", "pieces", "pieces_at", "goal_kind", "goal", "position")
+    list_filter = ("goal_kind",)
+    list_select_related = ("user", "uma")
+    search_fields = ("user__username", "uma__name")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
 # Group is registered by django.contrib.auth with a plain ModelAdmin;
 # re-register it on unfold's base class so it picks up the theme.
 admin.site.unregister(Group)
@@ -2548,6 +2565,10 @@ class CalculationConstantsAdmin(ModelAdmin):
                 "cm_finals_open_b_uma_tickets",
                 "cm_finals_open_b_support_tickets",
             ),
+        }),
+        ("Star Pieces", {
+            "description": "The star goals on the Legend Races page. They change no carat total.",
+            "fields": ("star_pieces_to_star_4", "star_pieces_to_star_5"),
         }),
     )
 

@@ -28,6 +28,7 @@ from Uma's reverse relations, so a model added later is merged too rather than
 silently cascaded away. Where re-pointing would collide with a row the kept uma
 already has (the same banner listing both, the same person picking both as
 oshis) the duplicate's row is dropped, since it says nothing the kept row does not.
+The one exception is a player's Star Piece count, where the later count wins.
 
 Idempotent: a second run finds no pairs and does nothing.
 
@@ -49,6 +50,7 @@ from calculatorapi import public_payload_cache
 from calculatorapi.models import (
     Uma,
     UmasOnUmaBanner,
+    UserStarPieces,
 )
 from calculatorapi.models.uma import game_id_from_image
 
@@ -221,6 +223,9 @@ class Command(BaseCommand):
             if model.objects.filter(**{partner_field: partner, field_name: kept}).exists():
                 return False
 
+        if model is UserStarPieces:
+            self._keep_the_later_count(row, kept)
+
         setattr(row, field_name, kept)
         # A savepoint, so a unique-constraint clash (the person already picked
         # the kept uma as an oshi, say) rolls back only this one UPDATE and the
@@ -231,6 +236,24 @@ class Command(BaseCommand):
         except IntegrityError:
             return False
         return True
+
+    @staticmethod
+    def _keep_the_later_count(row, kept):
+        """A player who typed Star Pieces for both umas keeps the count typed
+        last, with its goal and place: the other row goes, whichever uma it is
+        on. No count at all is older than any."""
+        other = UserStarPieces.objects.filter(user_id=row.user_id, uma=kept).first()
+        if other is None:
+            return
+        later = row.pieces_at and (other.pieces_at is None or row.pieces_at > other.pieces_at)
+        stays, goes = (row, other) if later else (other, row)
+        # The highest revision is the list's version, so it must not go back.
+        stays.revision = max(row.revision, other.revision)
+        stays.save(update_fields=["revision"])
+        if goes is other:
+            # Out of the way of the re-point. The other way round, the unique
+            # constraint refuses it and the caller drops the row.
+            other.delete()
 
     def _report(self, planned, problems, dry_run):
         verb = "Would merge" if dry_run else "Merging"

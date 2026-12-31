@@ -101,6 +101,7 @@ from calculatorapi.views.rankings import (
     rankings_gallery, rankings_guides, rankings_players, rankings_pull_plans, rankings_pvp, rankings_team_trials,
 )
 from calculatorapi.views.skills import skill_detail, skill_list
+from calculatorapi.views.star_pieces import star_pieces
 from calculatorapi.views.team_trials import (
     team_trials_affinity_view,
     team_trials_lineup_detail, team_trials_lineup_list, team_trials_match_detail, team_trials_match_list,
@@ -388,6 +389,9 @@ urlpatterns = [
     path("encyclopedia/card-effects", encyclopedia_card_effects, name="encyclopedia-card-effects"),
     # The id of every Encyclopedia page, for the web build's documents and sitemap.
     path("encyclopedia/index", encyclopedia_index, name="encyclopedia-index"),
+    # A signed-in player's Star Piece counts, goals and order (the Legend Races
+    # page), read in /calculator-data. → views/star_pieces.py
+    path("star-pieces", star_pieces, name="star-pieces"),
     # A signed-in player's PvP teams. Guests keep theirs on the device.
     # → views/pvp_team.py
     path("pvp-teams", pvp_team_list, name="pvp-team-list"),

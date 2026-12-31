@@ -68,6 +68,7 @@ from calculatorapi.views.user_step_up_selection import UserStepUpSelectionSerial
 from calculatorapi.views.user_legend_race_mark import (
     replace_legend_race_marks, serialize_legend_race_marks,
 )
+from calculatorapi.views.star_pieces import NO_STAR_PIECES, serialize_star_pieces
 from calculatorapi.views.user_campaign_note import (
     replace_campaign_notes, serialize_campaign_notes,
 )
@@ -355,6 +356,7 @@ USER_PAYLOAD_KEYS = frozenset({
     "user_campaign_note_data",
     "user_step_up_selection_data",
     "user_legend_race_mark_data",
+    "user_star_piece_data",
     "user_stats_data",
 })
 
@@ -367,8 +369,8 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
 
     Planned banners are the ACTIVE PLAN's, and so are the stats, the
     purchases and the campaign notes: a plan reads either the account's own or its income profile's
-    (plans.stats_target, plans.purchase_scope). Step-up selections and Legend
-    Race marks belong to the account and are the same whichever plan is open --
+    (plans.stats_target, plans.purchase_scope). Step-up selections, Legend
+    Race marks and Star Pieces belong to the account and are the same whichever plan is open --
     see models/plan.py for why the line falls there.
     """
     # Creates the account's first plan if it has none, so everything below can
@@ -404,6 +406,7 @@ def _build_user_payload(user, *, emap, anniversary_emap, card_context):
             step_up_selections, many=True
         ).data,
         "user_legend_race_mark_data": serialize_legend_race_marks(user),
+        "user_star_piece_data": serialize_star_pieces(user),
         "user_stats_data": stats_serializer(plans.stats_target(active_plan)).data,
     }
 
@@ -754,6 +757,7 @@ class CalculatorViewSet(ViewSet):
             "user_campaign_note_data": [],
             "user_step_up_selection_data": [],
             "user_legend_race_mark_data": [],
+            "user_star_piece_data": NO_STAR_PIECES,
             "anniversary_event_data": AnniversaryEventSerializer(
                 anniversary_event_data, many=True,
                 context={"effective_dates": anniversary_emap}

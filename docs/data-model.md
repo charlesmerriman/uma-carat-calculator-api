@@ -671,6 +671,7 @@ and the calculator opens on the active one.
 | `UserCampaignNote` | the same stats block (`income_profile`, nullable) | what the person wrote about a campaign, read beside its purchases |
 | `UserStepUpSelection` | the account | already keyed to the banner, and changes no rate (its step 5 picks say which card each climb's certain copy is of, and the first one dates a step-up row's reserved copies) |
 | `UserLegendRaceMark` | the account | the umas to farm, whatever is being planned |
+| `UserStarPieces` | the account | how many Star Pieces they have for each, and what for |
 
 So the same plan projected for two people gives two different answers, which is the point.
 Worked example: Alice (80,000 carats, top ranks) and Bob (12,000 carats, middling ranks)
@@ -959,6 +960,25 @@ Migration `0235`. One row is an uma a player marked on the Legend Races page: `u
 - **The account's**, like the step-up picks: no plan, copy, share link or post carries them.
 - **An id with no uma is dropped by a save, not refused** (`views/user_legend_race_mark.py`): the same body holds the
   player's stats and banners. `merge_duplicate_umas` moves a mark with its uma.
+- In `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
+
+### `UserStarPieces`: a count, a goal and a place in the order
+
+Migration `0241`. One row for each (user, uma), `one_star_piece_count_per_uma`: `pieces` and when they were true
+(`pieces_at`), `goal_kind` with `goal`, `position`, and `revision`. Saved by `PUT /star-pieces`
+(`views/star_pieces.py`) and read as `user_star_piece_data`.
+
+- **Its own table, so a count outlives its mark.** The marks are saved as a whole list, and an old tab can take one off.
+  Nothing in the route deletes a row: one left out of a save is kept, after the ones sent.
+- **The day she is ready is never stored.** The page plays out one race a day in total from `pieces_at`, so the day holds
+  however long the player stays away.
+- **`goal`** is blank for `unlock`, the star (4 or 5) for `star`, the pieces for `number`. The star and never its cost:
+  the costs are `CalculationConstants.star_pieces_to_star_4` and `_5` (200 and 300), one step each, so a correction reaches
+  every saved goal. A blank cost means that star isn't offered.
+- **`revision` is the save that last changed the row**, and the highest of a player's rows is their list's version. A save
+  names the version it was read at and gets a 409 when the account has moved on. A counter, since a time loses its
+  microseconds in a browser. The save locks the account's row, because the first one has no count to lock.
+- **The account's**: no plan, copy, share link or post carries them. `merge_duplicate_umas` keeps the later count.
 - In `PRIVATE_MODELS` and `_IRRELEVANT_MODELS`.
 
 ### `UserPlannedBanner` — exactly-one check constraint
@@ -2552,7 +2572,7 @@ place in the order; none is stored.
 
 ### `DailyLegendRaceRelease`: shape 4 with a day offset
 
-A batch of umas joining the **Daily Legend Races** (one race a day per uma, forever, one Star Piece each). It began as the source sheet's "Daily Legend Race Schedule" tab and backs the `/app/legend-races` page and a note on its banner's Timeline card (hence `banner_timeline` on the wire). Plan and decisions: `notes/archive/legend-races-plan.md`.
+A batch of umas joining the **Daily Legend Races** (one race a day in total, for one uma of the player's choice, one Star Piece a win). It began as the source sheet's "Daily Legend Race Schedule" tab and backs the `/app/legend-races` page and a note on its banner's Timeline card (hence `banner_timeline` on the wire). Plan and decisions: `notes/archive/legend-races-plan.md`.
 
 - **Shape 4, like `Scenario`**: a nullable `banner_timeline` FK (`SET_NULL`), a start borrowed from it, no end. A batch arrives and stays. Resolved by `daily_legend_race_effective_dates()`, serialized with `StartInstantDateMixin`.
 - **Plus a signed `offset_days`.** A batch often lands a day or three after the banner it arrives with (the sheet's `+1` / `+3`). The offset is added **after** `apply_schedule_offsets` and is **not** counted in `applied_offset_days`: it is a nudge for this one release, not a schedule slip that cascades to later rows. A schedule offset on the banner still moves the release, because the banner's date already includes it.
@@ -2562,7 +2582,7 @@ A batch of umas joining the **Daily Legend Races** (one race a day per uma, fore
 - **`image` is unused.** It was art for a Timeline card of the batch's own; a batch is a pill on its banner's card now, nothing draws the image, and the admin form leaves the field off. The column and the wire key stay, so bringing the art back needs no migration.
 - **One release per uma**, as the `one_daily_legend_race_per_uma` `UniqueConstraint` on `DailyLegendRaceUma.uma`. The admin inline reports a clash as a form error; `merge_duplicate_umas` treats the clash as "drop the duplicate's row", with no change needed.
 - **Rarity is derived, never stored.** The serializer sends `rarity` as `Uma.rarity or 3` (blank counts as ★3, the `is_three_star` rule), and the page groups on it.
-- **No income, and no grind maths.** Star Pieces buy nothing the projection counts, so nothing here reaches the ledger. The grind guidance (1 a day, ~80 from the original event, 70 or 140 days) is prose in the `daily-legend-races` site page, so an editor changes the numbers where they change the words. Three `CalculationConstants` fields briefly held them (0073) and were dropped before release (0075) once the page stopped calculating.
+- **No income.** Star Pieces buy nothing the projection counts, so nothing here reaches the ledger. The day an uma is ready is worked out in the page from the player's own count (`UserStarPieces`). The grind guidance (1 a day, ~80 from the original event, 70 or 140 days) is prose in the `daily-legend-races` site page, so an editor changes the numbers where they change the words. Three `CalculationConstants` fields briefly held them (0073) and were dropped before release (0075) once the page stopped calculating.
 
 ### The changelog is authored in the repo, and synced on deploy
 

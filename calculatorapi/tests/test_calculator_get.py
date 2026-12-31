@@ -24,6 +24,7 @@ from calculatorapi.models import (
     Uma,
     UserCampaignNote,
     UserOshi,
+    UserStarPieces,
 )
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (
@@ -55,6 +56,7 @@ _EXPECTED_GET_KEYS = {
     'user_campaign_note_data',
     'user_step_up_selection_data',
     'user_legend_race_mark_data',
+    'user_star_piece_data',
     'user_plans', 'active_plan_id',
     'income_ledger', 'calculation_constants', 'hint_book_stock_data',
     # When a career costs half the TP or its races pay more (career_periods.py).
@@ -565,6 +567,9 @@ class PublicPayloadCacheTests(CalculatorTestCase):
         UserOshi.objects.create(user=self.user, uma=oshi_uma, position=0)
         self.assertIsNotNone(public_payload_cache.read(), 'an oshi pick dropped the cache')
 
+        UserStarPieces.objects.create(user=self.user, uma=oshi_uma)
+        self.assertIsNotNone(public_payload_cache.read(), 'a Star Piece count dropped the cache')
+
         UserCampaignNote.objects.create(
             user=self.user, income_profile=profile, anniversary_event=campaign, note='later')
         self.assertIsNotNone(public_payload_cache.read(), 'a campaign note dropped the cache')
@@ -590,6 +595,7 @@ class PublicPayloadCacheTests(CalculatorTestCase):
         self.assertEqual(guest.json()['user_planned_purchase_data'], [])
         self.assertEqual(guest.json()['user_campaign_note_data'], [])
         self.assertEqual(guest.json()['user_step_up_selection_data'], [])
+        self.assertEqual(guest.json()['user_star_piece_data'], {'version': 0, 'rows': []})
 
     def test_signed_in_rows_merge_over_a_guest_cached_payload(self):
         # The reverse order: a guest warms the cache, then a signed-in user must
