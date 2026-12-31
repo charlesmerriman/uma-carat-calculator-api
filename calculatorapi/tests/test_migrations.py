@@ -726,3 +726,27 @@ class RetireSharedPlansSwitchTests(MigrationTestCase):
             cursor.execute(f"ALTER TABLE {self.TABLE} DROP COLUMN {self.COLUMN}")
         self.migrate(self.migrate_from)
         self.assertIn(self.COLUMN, columns_of(self.TABLE))
+
+
+class DropSharedPlansSwitchTests(MigrationTestCase):
+    """0245: the column 0238 retired goes, and the live version's accounts stay."""
+
+    migrate_from = "0244_changelog_notes"
+    migrate_to = "0245_drop_retired_columns_4"
+    TABLE, COLUMN = f"{APP}_customuser", "show_shared_plans_on_card"
+
+    def test_the_column_goes_and_the_version_before_still_writes(self):
+        live = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        users = live.get_model(APP, "CustomUser").objects
+        users.create(username="before", display_name="Kept")
+
+        self.migrate(self.migrate_to)
+
+        self.assertNotIn(self.COLUMN, columns_of(self.TABLE))
+        self.assertEqual(users.get(username="before").display_name, "Kept")
+        users.create(username="after")
+
+    def test_it_reverses(self):
+        self.migrate(self.migrate_to)
+        self.migrate(self.migrate_from)
+        self.assertIn(self.COLUMN, columns_of(self.TABLE))

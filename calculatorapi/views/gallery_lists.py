@@ -15,7 +15,7 @@ from rest_framework import permissions, status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 
-from calculatorapi import benefits, gallery, gallery_access, gallery_ranking
+from calculatorapi import gallery, gallery_access, gallery_ranking
 from calculatorapi.models import GalleryPost
 from calculatorapi.views.gallery import GalleryReadThrottle, serialize_posts
 
@@ -55,16 +55,12 @@ def _own_list(request, marks):
         limit = int(request.query_params.get("limit", PAGE_SIZE))
     except ValueError:
         limit = PAGE_SIZE
-    # A tab opened before the pages (2026-12-29) asks again from the top with a
-    # longer `limit`, up to the most anyone keeps, and never sends `before`.
-    longest = benefits.highest_limit(benefits.SAVED_POSTS)
     if "before" in request.query_params:
         before = _instant(request.query_params["before"])
         if before is None:
             return Response({"error": "That page of the list doesn't exist."}, status=status.HTTP_400_BAD_REQUEST)
         marks = [mark for mark in marks if mark[1] < before]
-        longest = PAGE_LONGEST
-    limit = min(max(limit, 1), longest)
+    limit = min(max(limit, 1), PAGE_LONGEST)
     opened = _openable(marks, limit + 1, request.user)
     shown = [post.pk for post, _when in opened[:limit]]
     has_more = len(opened) > limit

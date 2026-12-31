@@ -221,8 +221,7 @@ class SavedPagesTests(SaveFixture):
         ids = [self.newest_first[index] for index in (1, 3, 4, 5)]
         self.assertEqual(self.pages(limit=2), [ids[:2], ids[2:]])
 
-    def test_a_tab_from_before_the_pages_still_grows_its_list(self):
-        """It asks from the top with a longer limit, and never sends `before`."""
+    def test_a_page_is_as_long_as_it_is_asked_to_be(self):
         for limit, shown in ((3, 3), (6, 6), (9, 7)):
             page = self.saved(limit=limit)
             self.assertEqual([row["public_id"] for row in page["results"]], self.newest_first[:shown])
@@ -230,8 +229,9 @@ class SavedPagesTests(SaveFixture):
 
     def test_a_page_is_never_longer_than_the_most(self):
         with mock.patch("calculatorapi.views.gallery_lists.PAGE_LONGEST", 2):
-            page = self.saved(limit=500, before="2999-01-01T00:00:00+00:00")
-        self.assertEqual((len(page["results"]), page["has_more"]), (2, True))
+            for asked in ({}, {"before": "2999-01-01T00:00:00+00:00"}):
+                page = self.saved(limit=500, **asked)
+                self.assertEqual((len(page["results"]), page["has_more"]), (2, True))
 
     def test_a_page_that_makes_no_sense_is_refused(self):
         for before in ("", "3", "2026-13-01T00:00:00Z", "2026-01-01T00:00:00"):
