@@ -107,8 +107,9 @@ meaning anything instead of rendering a signed-in shell around nothing.
   "show_name_on_supporters": true,
   "avatar_url": "https://…/media/umas/special-week.png",
   "avatar_layers": null,
+  "avatar_layers_small": null,
   "oshis": [
-    { "position": 0, "id": 42, "name": "Special Week", "image": "https://…/media/umas/special-week.png", "layers": null }
+    { "position": 0, "id": 42, "name": "Special Week", "image": "https://…/media/umas/special-week.png", "layers": null, "layers_small": null }
   ],
   "oshi_slots": 3,
   "oshi_uma_ids": [42, 57],
@@ -909,7 +910,7 @@ The rank tables and the site's other small public lists. All are public and read
 | `GET /changelog` | Patch-note entries (newest first) with nested, ordered change lines |
 | `GET /site-content` | The admin-editable pages (About, the Daily Legend Races intro, the PvP guides intro, ...) and the whole FAQ, plus the YouTube channel's latest video, in one object — **not** an array, see below |
 | `GET /supporters` | Patreon thank-you list — **not** an array, see below |
-| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder and the stand-in uma), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
+| `GET /umas` | The uma catalogue as picker options: `{ id, name, image, portrait_layers, portrait_layers_small, is_variant, game_id }` (`game_id`, the outfit id, is what the picker's search reads her nicknames by), **`Uma.pickable()` only** (with an image, minus the `(All)` placeholder and the stand-in uma), sorted by name. The same list for everyone; `is_variant` flags costume variants, which only supporters, content creators and staff may add (`oshi_variants` on `GET /account`). `image` is the uma's portrait: the borderless art (`Uma.image_borderless`) when the row has it, else the bordered card art; the oshi rows and `avatar_url` on `GET /account` follow the same rule (`Uma.portrait`). Feeds the oshi picker on `/account`, which never loads `/calculator-data`. Nothing else from the uma row (no `admin_comments`, no selector gates). |
 
 All list responses return an array of the resource object, **except `/supporters`** (an object — the anonymous count is not derivable from the rows) **and `/site-content`** (an object of `pages`, `faq` and `latest_video`; it is a plain view, not a viewset). Retrieve by appending `/<id>`; `/supporters`, `/site-content` and `/leagueofheroes` have no retrieve action.
 
@@ -2739,7 +2740,7 @@ in (`views/gallery.py` `read_scope`); `gallery_vote` 120/h,
 through what they posted because an account has no public id.
 
 ```json
-{ "favorites": [{"uma": 41, "label": "Oguri Cap", "image": "url", "layers": null}],
+{ "favorites": [{"uma": 41, "label": "Oguri Cap", "image": "url", "layers": null, "layers_small": null}],
   "posts": [{"public_id": "aB3dE5gH", "kind": "pvp_team", "caption": "Pace core", "score": 12,
              "event": {"kind": "cm", "id": 21, "label": "Capricorn Cup"}}],
   "channel": null,
@@ -3473,6 +3474,11 @@ the PvP catalogue and guide umas, the Daily Legend Races umas, the Encyclopedia'
 and outfit rows, the skill pages' umas, and the gallery `poster`. `GET /umas` rows,
 `GET /account`'s `oshis` (as `layers`) and the profile card's `favorites` (as `layers`)
 carry it too, and `GET /account` sends `avatar_layers` beside `avatar_url`.
+
+**`portrait_layers_small`** is beside every `portrait_layers`, in the same shape: lossless copies of the two files, each
+176 px wide (the base 176x176, the foreground 176x189), for anywhere she is drawn at about 90 px or less. `null` until both
+copies exist, and then `portrait_layers` is the one to draw. Beside a `layers` it is `layers_small`, and beside
+`avatar_layers`, `avatar_layers_small`. → `calculatorapi/small_uma_art.py`
 
 `support_cards` are the banner's SSRs (rarity 3 or null), the cards a planner row draws;
 `other_rate_ups` its SR and R rate-ups, SRs first, each with `display`, how the Timeline

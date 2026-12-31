@@ -219,6 +219,7 @@ def _uma_row(uma, on_global, skills):
         "portrait": _url(uma.portrait.name),
         # The layered art for every framed tile, or None (Uma.portrait_layers).
         "portrait_layers": uma.portrait_layers,
+        "portrait_layers_small": uma.portrait_layers_small,
         # The game's horseshoe portrait (Uma.trained_icon), or None: the
         # Team Trials page draws it in place of its drawn ring.
         "trained_icon": _url(uma.trained_icon.name if uma.trained_icon else ""),

@@ -976,6 +976,8 @@ Table calculatorapi_uma as Uma {
   image_borderless varchar(100) [null, note: 'Stored file path, not binary data. The same art without the rarity border. Optional.']
   image_layer_base varchar(100) [null, note: 'Stored file path, not binary data. The layered portrait\'s square base, drawn under the frame. Optional.']
   image_layer_foreground varchar(100) [null, note: 'Stored file path, not binary data. What sticks out past the frame, drawn over it: the 392x420 export from the same set as the base. Shown only when both are set.']
+  small_layer_base varchar(120) [not null, default: '', note: 'Django default: "". The layered base\'s small copy in storage. Set by the site.']
+  small_layer_foreground varchar(120) [not null, default: '', note: 'Django default: "". The layered foreground\'s small copy in storage. Set by the site.']
   trained_icon varchar(100) [null, note: 'Stored file path, not binary data. The game\'s round portrait in its horseshoe frame, for Team Trials. Optional.']
   admin_comments text [null, note: 'Notes for editors.']
   is_placeholder boolean [not null, default: false, note: 'Django default: False. A stand-in for any filler uma. Always pickable in My team, more than once on a team, and shown nowhere else. Leave its game id blank.']

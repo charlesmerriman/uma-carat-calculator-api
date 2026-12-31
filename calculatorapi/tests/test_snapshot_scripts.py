@@ -1,7 +1,7 @@
 """
 The game-data scripts under scripts/: rebuilding a JP mdb from a CSV export,
-the extractor's effects, evolutions and race dresses, the UmaTL slice, and the borderless
-card upload's file picking, naming and resize.
+the extractor's effects, evolutions and race dresses, the UmaTL slice, the borderless
+card upload's file picking, naming and resize, and what the layered upload sends.
 
 The scripts are not a package, so each is loaded from its path. Everything
 runs against tiny made-up databases in a temp folder; no game file is needed.
@@ -15,6 +15,7 @@ import sqlite3
 import tempfile
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image
 
@@ -34,6 +35,7 @@ rebuild_script = load_script("jp_export_to_mdb")
 extractor = load_script("extract_master_snapshot")
 umatl = load_script("fetch_umatl")
 card_upload = load_script("upload_borderless_cards")
+layered_upload = load_script("upload_layered_umas")
 
 
 def write_export(root, tables, counts=None):
@@ -546,3 +548,40 @@ class UploadBorderlessCardsTests(CalculatorTestCase):
 
         with Image.open(io.BytesIO(webp)) as image:
             self.assertEqual((image.format, image.size), ("WEBP", (450, 600)))
+
+
+class UploadLayeredUmasTests(CalculatorTestCase):
+    """scripts/upload_layered_umas.py, against a stand-in for the Space."""
+
+    NAME = "100101-Special-Week"
+
+    def sent(self, *there):
+        """{key: put_object's arguments} for one pair, with `there` in the Space."""
+        def picture():
+            out = io.BytesIO()
+            Image.new("RGBA", (360, 360), (200, 40, 40, 255)).save(out, "PNG")
+            return out.getvalue()
+
+        space = mock.Mock()
+        space.get_paginator.return_value.paginate.side_effect = lambda **wanted: [
+            {"Contents": [{"Key": key} for key in there if key.startswith(wanted["Prefix"])]}]
+        secrets = {f"DO_SPACES_{name}": "x" for name in ("BUCKET_NAME", "ENDPOINT_URL", "ACCESS_KEY", "SECRET_KEY")}
+        with (
+            mock.patch("boto3.client", return_value=space), mock.patch("dotenv.load_dotenv"),
+            mock.patch.dict("os.environ", secrets), mock.patch("builtins.print"),
+        ):
+            layered_upload.upload(
+                {layer: {f"{self.NAME}.png": picture} for layer in ("base", "foreground")}, [f"{self.NAME}.png"])
+        return {call.kwargs["Key"]: call.kwargs for call in space.put_object.call_args_list}
+
+    def test_new_art_goes_up_in_both_sizes(self):
+        sent = self.sent()
+        self.assertEqual({key: Image.open(io.BytesIO(args["Body"])).width for key, args in sent.items()}, {
+            f"umas_layered/base/{self.NAME}.webp": 360, f"umas_layered/foreground/{self.NAME}.webp": 360,
+            f"umas_layered_small/base/{self.NAME}.webp": 176, f"umas_layered_small/foreground/{self.NAME}.webp": 176,
+        })
+        self.assertEqual({args["CacheControl"] for args in sent.values()}, {"public, max-age=604800"})
+
+    def test_what_is_there_is_never_sent_again(self):
+        there = (f"umas_layered/base/{self.NAME}.webp", f"umas_layered/foreground/{self.NAME}.webp")
+        self.assertEqual(set(self.sent(*there)), {name.replace("layered", "layered_small") for name in there})
