@@ -750,3 +750,32 @@ class DropSharedPlansSwitchTests(MigrationTestCase):
         self.migrate(self.migrate_to)
         self.migrate(self.migrate_from)
         self.assertIn(self.COLUMN, columns_of(self.TABLE))
+
+
+class WinnerNotSaidTests(MigrationTestCase):
+    """0246: a race can be won with nobody named, and the results from before stay."""
+
+    migrate_from = "0245_drop_retired_columns_4"
+    migrate_to = "0246_pvp_run_winner_not_said"
+
+    def test_old_results_stay_and_the_new_value_is_taken(self):
+        old = MigrationExecutor(connection).loader.project_state([(APP, self.migrate_from)]).apps
+        user = old.get_model(APP, "CustomUser").objects.create(username="player")
+        meeting = old.get_model(APP, "ChampionsMeeting").objects.create(name="Libra Cup", cm_number=21)
+        run = old.get_model(APP, "PvpRun").objects.create(
+            user=user, champions_meeting=meeting, stage="day", day=1, ticket=1,
+        )
+        races = old.get_model(APP, "PvpRunRace").objects
+        races.create(run=run, race=1, winner=2)
+        races.create(run=run, race=2, winner=None)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            races.create(run=run, race=3, winner=9)
+
+        races = self.migrate(self.migrate_to).get_model(APP, "PvpRunRace").objects
+
+        races.create(run_id=run.pk, race=3, winner=9)
+        self.assertEqual(list(races.order_by("race").values_list("winner", flat=True)), [2, None, 9])
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            races.create(run_id=run.pk, race=4, winner=3)
+        # Going back is only possible with none of them left.
+        races.filter(winner=9).delete()

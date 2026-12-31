@@ -58,6 +58,14 @@ PVP_FINAL_RACES = 1
 PVP_RACE_RUNNERS = {"cm": 9, "loh": 12}
 PVP_MAX_RACE_RUNNERS = max(PVP_RACE_RUNNERS.values())
 
+# PvpRunRace.winner for a win whose uma the player didn't name: "one of mine won,
+# not sure who" (notes/runs-without-winners-plan.md). A day's ticket of a Champions
+# Meeting only (pvp_runs._check_races). A `winner` value and not a flag beside it,
+# so everything that asks "won or lost" still reads one column and stays right. 9
+# and not 3, so it is never mistaken for a fourth spot. Anything that looks the
+# winner up among the runners must ask for this first.
+PVP_WINNER_NOT_SAID = 9
+
 # The highest day and ticket number per event kind ("cm" / "loh"), checked by
 # pvp_runs.py rather than the database so a game change is one line here.
 # CM: Round 1 is days 1-2 and Round 2 days 3-4, four attempts a day (GameTora,
@@ -305,12 +313,10 @@ class PvpRunRace(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(PVP_RUN_RACES)]
     )
     # The spot (PvpRunRunner.position) of the player's uma that finished
-    # first, or NULL for a loss. pvp_runs.py checks the spot has a runner.
-    winner = models.PositiveSmallIntegerField(
-        null=True,
-        blank=True,
-        validators=[MaxValueValidator(PVP_TEAM_SIZE - 1)],
-    )
+    # first, PVP_WINNER_NOT_SAID when one of theirs did and they didn't say
+    # which, or NULL for a loss. pvp_runs.py checks the spot has a runner.
+    # pvp_run_winner_in_range below holds the values, so no validator repeats it.
+    winner = models.PositiveSmallIntegerField(null=True, blank=True)
     # On a loss, the uma that won it, or NULL (skippable; a catalogue delete
     # leaves the loss standing). Its style only from a replay: a guessed style
     # would muddy the stats (notes/cm-runs-plan-2.md, "Won by"). Never another
@@ -327,7 +333,9 @@ class PvpRunRace(models.Model):
                 name="pvp_run_race_in_range",
             ),
             models.CheckConstraint(
-                condition=Q(winner__isnull=True) | Q(winner__lte=PVP_TEAM_SIZE - 1),
+                condition=(
+                    Q(winner__isnull=True) | Q(winner__lte=PVP_TEAM_SIZE - 1) | Q(winner=PVP_WINNER_NOT_SAID)
+                ),
                 name="pvp_run_winner_in_range",
             ),
             models.CheckConstraint(
@@ -340,7 +348,9 @@ class PvpRunRace(models.Model):
         ]
 
     def __str__(self):
-        return f"race {self.race}: {'lost' if self.winner is None else f'spot {self.winner}'}"
+        if self.winner is None:
+            return f"race {self.race}: lost"
+        return f"race {self.race}: {'won' if self.winner == PVP_WINNER_NOT_SAID else f'spot {self.winner}'}"
 
 
 class PvpLossReason(models.TextChoices):

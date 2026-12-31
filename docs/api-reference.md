@@ -1981,7 +1981,8 @@ wins uma's build shares). `built` is **every finished saved team**
 (`PvpTeam` with three umas, posted or not, staff out) by the gallery route's rule and shares
 (`count_teams`, `team_shares`), without the gallery's `posts` and `decks`. `runs` is CM Runs per uma and
 strategy: a runner ran every race of her ticket that has a result and won those whose
-winner is her spot; skipped tickets and staff never count.
+winner is her spot; skipped tickets and staff never count, and a ticket with a win nobody was
+named for (`winner: 9`) counts only in the places and `beaten_by`.
 
 ```json
 { "generated_at": "...",
@@ -2190,7 +2191,9 @@ race logged by hand. **A race whose PUT leaves `places` or `lost_to` out keeps w
 (while it still agrees with the race as sent), so a tab on an older build never wipes them.
 
 `winner` is the `position` of the player's uma that won, `null` for a loss; a race that is
-not in the list has not been run. `skipped: true` (a day's ticket only) is the player saying
+not in the list has not been run. **`9` is a win whose uma the player didn't name**, on a
+Champions Meeting's day ticket with umas on it only: the Finals, a League of Heroes and an empty
+lineup refuse it. It goes with any places but a 1st, and not with every uma placed. `skipped: true` (a day's ticket only) is the player saying
 the races not in the list never will be: with none listed the ticket went unused, with some
 they stopped after those. A `PUT` without it un-skips, which is how a player who was only
 slow to type takes it back. Slots: CM days 1..4 with tickets 1..4, plus the final;
@@ -2688,7 +2691,8 @@ a League of Heroes team):
 
 - `races` is how many races that team (the post's umas in the post's styles, any order) has logged at
   that Champions Meeting, tickets and the Finals together. It is one number for all three umas.
-  A loss counts as a race; a race not logged, or skipped, doesn't. The wins can add up to less than
+  A loss counts as a race; a race not logged, or skipped, doesn't, and a ticket with a win nobody was
+  named for (`winner: 9`) is left out whole. The wins can add up to less than
   `races`, by the races lost. Numbers only, never a percentage.
 - `umas` is in the team's order, without an uma who left the catalogue. `umas` and `team` on the
   post itself are unchanged, and a copy of the team carries none of this.

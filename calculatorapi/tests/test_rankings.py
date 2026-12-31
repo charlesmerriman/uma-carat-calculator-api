@@ -16,6 +16,7 @@ from calculatorapi.models import (
 from calculatorapi.rankings_shares import SMALL, run_shares, share
 from calculatorapi.tests.base import CalculatorTestCase
 from calculatorapi.tests.factories import (
+    UNNAMED_WINS_DAY,
     auth_client,
     make_anniversary_event,
     make_champions_meeting,
@@ -28,7 +29,7 @@ from calculatorapi.tests.factories import (
     make_uma_banner,
     make_user,
 )
-from calculatorapi.views.rankings import deck_tier, guides_payload
+from calculatorapi.views.rankings import deck_tier, guides_payload, run_results
 
 URL = "/rankings/guides"
 
@@ -530,6 +531,38 @@ class PvpRankingsTests(CalculatorTestCase):  # pylint: disable=too-many-instance
             {"uma": self.oguri.id, "style": "pace", "rate": 0.4, **unplaced},
             {"uma": self.maru.id, "style": "front", "rate": 0.2, **unplaced},
         ])
+
+    def test_a_ticket_with_a_win_nobody_was_named_for_is_left_out(self):
+        """The worked example: only tickets 1 and 4 name every win."""
+        def results(stopped):
+            PvpRun.objects.all().delete()
+            for ticket, winners in enumerate(UNNAMED_WINS_DAY, start=1):
+                self.log_run(self.player, winners, ticket=ticket, skipped=stopped and len(winners) < 5)
+            for run in PvpRun.objects.all():
+                PvpRunRunner.objects.create(run=run, position=2, uma=self.haru, style="end")
+            # Somebody whose only ticket names nobody isn't one of the players behind the rows.
+            self.log_run(make_user(f"unsure-{stopped}"), [9, None])
+            found = run_results({"champions_meeting": self.cm})
+            return found["players"], found["races"], [(row["uma"], row["races"], row["wins"]) for row in found["rows"]]
+
+        oguri, maru, haru = self.oguri.id, self.maru.id, self.haru.id
+        self.assertEqual(results(stopped=False), (1, 8, [(oguri, 8, 2), (maru, 8, 2), (haru, 8, 0)]))
+        # A ticket marked stopped has never counted here, so only ticket 1 is left.
+        self.assertEqual(results(stopped=True), (1, 5, [(oguri, 5, 2), (maru, 5, 1), (haru, 5, 0)]))
+
+    def test_the_places_and_named_losses_of_such_a_ticket_still_count(self):
+        # The four tickets of test_average_place_and_top_three below, each with
+        # one win nobody was named for: no win rate, the same average place.
+        ticket = [(0, 1, 5, None), (9, 2, None, None), (None, 3, 7, self.haru), (None, 4, 8, None), (1, 2, None, None)]
+        for slot in range(4):
+            self.log_placed(self.player, slot, ticket)
+        found = run_results({"champions_meeting": self.cm})
+        self.assertEqual((found["players"], found["races"], found["named_losses"]), (0, 0, 4))
+        self.assertEqual(
+            {row["uma"]: (row["races"], row["placed"], row["place_total"]) for row in found["rows"]},
+            {self.oguri.id: (0, 20, 48), self.maru.id: (0, 12, 80)},
+        )
+        self.assertEqual(self.client.get(self.url).json()["runs"], [])
 
     def test_a_win_rate_under_the_floor_is_never_sent(self):
         self.log_run(self.player, [0, None, 1])
