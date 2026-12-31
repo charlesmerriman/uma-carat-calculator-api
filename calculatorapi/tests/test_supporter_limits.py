@@ -11,6 +11,7 @@ from django.core import signing
 from django.db import connection
 from django.test import SimpleTestCase
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from calculatorapi import benefits, gallery, plans
 from calculatorapi.models import (
@@ -229,11 +230,15 @@ class SavedPostTests(SaveFixture):  # pylint: disable=too-many-ancestors
         author = self.person()
         set_pledge(self.saver, 2)
         posts = [make_plan_post(author) for _ in range(203)]
-        GallerySave.objects.bulk_create(GallerySave(user=self.saver, post=post) for post in posts[:202])
+        saved_at = timezone.now() - datetime.timedelta(days=1)
+        GallerySave.objects.bulk_create(
+            GallerySave(user=self.saver, post=post, created_at=saved_at + datetime.timedelta(seconds=number))
+            for number, post in enumerate(posts[:202])
+        )
         self.assertEqual(self.save(posts[202]).status_code, 200)
         set_pledge(self.saver, 2, active=False)
-        listed = self.saved(limit=500)
-        self.assertEqual((len(listed["results"]), listed["has_more"]), (203, False))
+        listed = [post for page in self.pages(limit=50) for post in page]
+        self.assertEqual(listed, [post.public_id for post in reversed(posts)])
         # One it already holds is fine, a new one is not, removing always works.
         self.assertEqual(self.save(posts[0]).status_code, 200)
         refused = self.save(self.post(self.person()))

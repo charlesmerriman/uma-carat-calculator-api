@@ -48,6 +48,19 @@ class SaveFixture(RouteFixture):
     def saved_ids(self):
         return [row["public_id"] for row in self.saved()["results"]]
 
+    def pages(self, between=lambda page: None, limit=3):
+        """Every page's ids, walked through `next` as the site does. `between`
+        gets each page before the next one is asked for."""
+        pages, params = [], {"limit": limit}
+        while True:
+            page = self.saved(**params)
+            pages.append([row["public_id"] for row in page["results"]])
+            self.assertEqual(page["has_more"], page["next"] is not None)
+            if not page["has_more"]:
+                return pages
+            between(page)
+            params["before"] = page["next"]
+
 
 class SaveRouteTests(SaveFixture):
 
@@ -185,19 +198,6 @@ class SavedPagesTests(SaveFixture):
         for post in self.posts:
             self.save(post)
         self.newest_first = [post.public_id for post in reversed(self.posts)]
-
-    def pages(self, between=lambda page: None, limit=3):
-        """Every page's ids, walked through `next` as the site does. `between`
-        gets each page before the next one is asked for."""
-        pages, params = [], {"limit": limit}
-        while True:
-            page = self.saved(**params)
-            pages.append([row["public_id"] for row in page["results"]])
-            self.assertEqual(page["has_more"], page["next"] is not None)
-            if not page["has_more"]:
-                return pages
-            between(page)
-            params["before"] = page["next"]
 
     def test_the_pages_hold_every_save_once(self):
         ids = self.newest_first
