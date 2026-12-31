@@ -13558,5 +13558,53 @@
   "skill_id": 204691,
   "source": "awakening",
   "level": 5
+ },
+ {
+  "card_id": 115201,
+  "skill_id": 101521,
+  "source": "unique",
+  "level": 3
+ },
+ {
+  "card_id": 115201,
+  "skill_id": 204982,
+  "source": "innate",
+  "level": null
+ },
+ {
+  "card_id": 115201,
+  "skill_id": 204992,
+  "source": "innate",
+  "level": null
+ },
+ {
+  "card_id": 115201,
+  "skill_id": 205002,
+  "source": "innate",
+  "level": null
+ },
+ {
+  "card_id": 115201,
+  "skill_id": 203792,
+  "source": "awakening",
+  "level": 2
+ },
+ {
+  "card_id": 115201,
+  "skill_id": 204981,
+  "source": "awakening",
+  "level": 3
+ },
+ {
+  "card_id": 115201,
+  "skill_id": 204462,
+  "source": "awakening",
+  "level": 4
+ },
+ {
+  "card_id": 115201,
+  "skill_id": 204991,
+  "source": "awakening",
+  "level": 5
  }
 ]

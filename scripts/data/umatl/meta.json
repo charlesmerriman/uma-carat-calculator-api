@@ -3,7 +3,7 @@
  "path": "localized_data/text_data_dict.json",
  "commit": "a8f1f91a077613ee21ac0b5c4c98043efc52d5c6",
  "committed_at": "2026-12-25T21:02:10Z",
- "fetched_at": "2026-12-28T17:16:12+00:00",
+ "fetched_at": "2026-12-31T14:54:56+00:00",
  "counts": {
   "skill_names": 1755,
   "skill_descriptions": 1856,
@@ -11,7 +11,7 @@
   "outfit_titles": 186,
   "card_titles": 501,
   "unique_effects": 421,
-  "race_names": 152
+  "race_names": 153
  },
  "kept": {
   "card_titles": {
