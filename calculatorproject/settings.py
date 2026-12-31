@@ -416,6 +416,12 @@ UNFOLD = {
                         "permission": _requires_perm("calculatorapi.view_userlegendracemark"),
                     },
                     {
+                        "title": _("Star Piece counts"),
+                        "icon": "stars",
+                        "link": reverse_lazy("admin:calculatorapi_userstarpieces_changelist"),
+                        "permission": _requires_perm("calculatorapi.view_userstarpieces"),
+                    },
+                    {
                         "title": _("Gallery reports"),
                         "icon": "flag",
                         "link": reverse_lazy("admin:calculatorapi_galleryreport_changelist"),

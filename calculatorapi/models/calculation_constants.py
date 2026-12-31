@@ -616,6 +616,20 @@ class CalculationConstants(models.Model):
         help_text="Open League, Group B Finals: support tickets for 1st, 2nd and 3rd.",
     )
 
+    # ── Star Pieces ──────────────────────────────────────────────────────────
+    # What ONE step costs, since the pieces are spent on the way: a player at 4
+    # stars has to hold the second number, not the two added up. Blank hides
+    # that star from the goals on the Legend Races page. What the first steps
+    # cost isn't confirmed, so they have no column.
+    star_pieces_to_star_4 = models.PositiveIntegerField(
+        default=200, null=True, blank=True,
+        help_text="Star Pieces it takes to raise an uma from 3 to 4 stars. Leave blank to not offer that goal.",
+    )
+    star_pieces_to_star_5 = models.PositiveIntegerField(
+        default=300, null=True, blank=True,
+        help_text="Star Pieces it takes to raise an uma from 4 to 5 stars. Leave blank to not offer that goal.",
+    )
+
     class Meta:
         verbose_name = "calculation constants"
         verbose_name_plural = "calculation constants"

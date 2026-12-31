@@ -7,9 +7,9 @@ from .uma import Uma
 class DailyLegendRaceRelease(models.Model):
     """A batch of umas joining the Daily Legend Races, e.g. "2nd Anniversary".
 
-    Once an uma is in the daily races a player can run one race a day for her,
-    forever, each giving a fixed number of pieces. Every uma has her own daily
-    race, so several can be ground at once. Before that, an uma's only source
+    A player runs ONE daily race a day in total, for one uma of their choice
+    who is in by then (the game's ticket has a limit of one), and each win gives
+    a fixed number of pieces. An uma stays in forever. Before that, her only source
     was her original limited Legend Race event (a few days, three races a day).
 
     A SINGLE dated instant, like Scenario: the batch arrives and then stays.
