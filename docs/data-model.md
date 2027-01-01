@@ -437,7 +437,8 @@ it (`0228`): on Postgres, dropping a column drops every constraint that names it
 **An ALTER needs the table to itself, and one that waits its turn stops the site.** Every request that
 arrives while it waits for a slow read waits behind it. So `drop_columns()` asks for the table for
 200 ms, lets go and asks again (`with_table_to_itself`, `0229`'s way for one table). `AlterGivingWay`
-does the same for the default a retired column gets. Measured on
+does the same for the default a retired column gets, and `GivingWay` for ordinary operations that are
+over in a blink (a check swapped for a wider one, `0246`). Measured on
 Postgres 16 with 520,000 planned rows, the version before saving throughout, and one read of the table
 that takes 2.5 s:
 
@@ -1611,6 +1612,11 @@ plan for linking veterans: `notes/pvp-planner-plan.md` ("R3 CM Runs").
   that ran, the same column `PvpTeamMember` has (stats live only on the veteran).
 - **`PvpRunRace`**: `race` 1..5 and `winner`, the spot of the player's uma that won, NULL
   for a loss. **No row = not raced yet**, which a win rate leaves out of its denominator.
+  **9 (`PVP_WINNER_NOT_SAID`, `0246`) = one of theirs won and they didn't say which**, on a
+  Champions Meeting's day ticket only. A `winner` value and not a flag, so "empty means a loss"
+  holds and whatever only asks "won or lost" needs no change. Whatever compares umas and can't
+  show the unnamed wins beside them (Rankings, a post's win rates) leaves the whole ticket out
+  (`notes/runs-without-winners-plan.md`).
 - **`PvpRunRacePlace`** (`0146`, notes/cm-runs-plan-2.md; LoH `0148`, notes/loh-places-plan.md):
   where one of the player's umas finished a race, 1st to 9th in a CM and 1st to 12th in a LoH
   (`PVP_RACE_RUNNERS`; the CHECK holds the largest, `pvp_runs._check_places` each kind's own; a

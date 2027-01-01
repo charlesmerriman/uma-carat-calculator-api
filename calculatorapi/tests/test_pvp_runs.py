@@ -5,7 +5,7 @@ from django.test import override_settings
 from rest_framework.test import APIClient
 
 from calculatorapi import public_payload_cache
-from calculatorapi.models import PvpRun, PvpRunRace, PvpRunRunner, PvpTeam
+from calculatorapi.models import PVP_TEAM_SIZE, PVP_WINNER_NOT_SAID, PvpRun, PvpRunRace, PvpRunRunner, PvpTeam
 from calculatorapi.pvp_teams import unraced_runs
 from calculatorapi.tests.base import CalculatorTestCase, PLAIN_TEST_STORAGES
 from calculatorapi.tests.factories import (
@@ -371,6 +371,47 @@ class EventAnswerTests(PvpRunFixture):
         self.assertFalse(unraced_runs().exists())
 
 
+class WinnerNotSaidTests(PvpRunFixture):
+    """A race won without saying who won it (notes/runs-without-winners-plan.md)."""
+
+    def test_it_is_saved_and_read_back(self):
+        races = self.races(PVP_WINNER_NOT_SAID, 0, None)
+        response = self.put(self.ticket_url(), races=races)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([race["winner"] for race in response.json()["races"]], [9, 0, None])
+        # An older tab sends back what it was given, 9 included.
+        self.assertEqual(self.put(self.ticket_url(), races=response.json()["races"]).status_code, 200)
+        listed = self.client.get(f"/pvp-runs/cm/{self.cm.id}").json()
+        self.assertEqual([race["winner"] for race in listed[0]["races"]], [9, 0, None])
+
+    def test_the_bulk_route_takes_it_too(self):
+        run = {"runners": self.runners(self.oguri), "races": self.races(PVP_WINNER_NOT_SAID)}
+        response = self.client.put(
+            f"/pvp-runs/cm/{self.cm.id}/slots",
+            {"slots": [{"stage": "day", "day": 1, "ticket": 1, "run": run}]}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()[0]["races"][0]["winner"], 9)
+
+    def test_only_on_a_champions_meeting_ticket_somebody_ran(self):
+        won = self.races(PVP_WINNER_NOT_SAID)
+        for message, response in (
+            ("Pick your placement instead.", self.put(self.final_url(), races=won)),
+            ("A League of Heroes race needs the uma that won.", self.put(self.ticket_url(kind="loh"), races=won)),
+            ("Pick the umas that ran it first.", self.put(self.ticket_url(), runners=[], races=won)),
+        ):
+            self.assertEqual((response.status_code, response.json()), (400, {"error": message}))
+        self.assertFalse(PvpRunRace.objects.exists())
+
+    def test_no_other_number_is_a_winner(self):
+        for number in (-1, 3, 8, 10):
+            self.assertEqual(self.put(self.ticket_url(), races=self.races(number)).status_code, 400, number)
+        run = PvpRun.objects.create(user=self.user, champions_meeting=self.cm, stage="day", day=1, ticket=1)
+        PvpRunRace.objects.create(run=run, race=1, winner=PVP_WINNER_NOT_SAID)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            PvpRunRace.objects.create(run=run, race=2, winner=PVP_TEAM_SIZE)
+
+
 class SkipTests(PvpRunFixture):
     """A skip is the player's word that the races a ticket doesn't list never ran."""
 
@@ -618,6 +659,33 @@ class PlacesTests(PvpRunFixture):
         # Sent empty, they are cleared.
         res = self.put(self.ticket_url(), races=[{"race": 1, "winner": None, "places": [], "lost_to": None}])
         self.assertEqual((res.json()["races"][0]["places"], res.json()["races"][0]["lost_to"]), ([], None))
+
+    def test_a_win_with_nobody_named_leaves_room_for_the_one_who_won(self):
+        won, reload_first = PVP_WINNER_NOT_SAID, "Reload the page"
+        for places, answer in (
+            ([(0, 4)], 200), ([(0, 4), (2, 9)], 200),
+            # All three placed and nobody 1st is a loss, and a 1st says who won.
+            ([(0, 4), (1, 2), (2, 9)], 400), ([(1, 1)], 400),
+        ):
+            res = self.put(self.ticket_url(), races=self.placed(won, *places))
+            self.assertEqual(res.status_code, answer, (places, res.content))
+            if answer == 400:
+                self.assertIn(reload_first, res.json()["error"])
+        res = self.put(self.ticket_url(), races=self.placed(won, lost_to=self.oguri_xmas.id))
+        self.assertEqual(res.json()["error"], "Only a loss has a winner from another team.")
+
+    def test_a_put_without_places_keeps_them_beside_a_win_with_nobody_named(self):
+        def after(*places):
+            """The places left when a tab on an older build turns the race into such a win."""
+            sent = self.put(self.ticket_url(), races=self.placed(0 if (0, 1) in places else None, *places))
+            self.assertEqual(sent.status_code, 200, sent.content)
+            race = self.put(self.ticket_url(), races=self.races(PVP_WINNER_NOT_SAID)).json()["races"][0]
+            self.assertEqual(race["winner"], PVP_WINNER_NOT_SAID)
+            return [(place["position"], place["place"]) for place in race["places"]]
+
+        self.assertEqual(after((0, 2), (1, 5)), [(0, 2), (1, 5)])
+        self.assertEqual(after((0, 1), (1, 5)), [])
+        self.assertEqual(after((0, 2), (1, 5), (2, 6)), [])
 
     def test_win_rates_read_the_winner_alone(self):
         self.put(self.ticket_url(), races=[{"race": 1, "winner": None, "places": [{"position": 0, "place": 2}]}])

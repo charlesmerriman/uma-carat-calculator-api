@@ -74,7 +74,3 @@ class SourceNotes(models.Model):
             if isinstance(link, dict) and isinstance(link.get("url"), str) and link["url"]:
                 links.append({"label": link.get("label") or "Link", "url": link["url"]})
         return links
-
-    def source_count(self):
-        """How many sources the record names: the list column's figure."""
-        return len(self.source_list())

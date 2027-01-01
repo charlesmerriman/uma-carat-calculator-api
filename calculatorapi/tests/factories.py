@@ -24,6 +24,14 @@ from calculatorapi.models import (
 
 # A global release date already past, for a test row that should read "on
 # global" by the game's own date (global_release.py), with no banner needed.
+# The worked example of notes/runs-without-winners-plan.md: one Champions Meeting
+# day, Oguri Cap, Maruzensky and Gold Ship in spots 0 to 2 on every ticket. A
+# ticket is its races' winners: a spot, None for a loss, 9 for a win nobody was
+# named for. 10 of 18 won; the fourth was stopped after 3. The web's tests hold
+# the same day (src/test/unnamedWins.ts).
+UNNAMED_WINS_DAY = ([0, None, 0, 1, None], [9, 9, 9, None, None], [0, 9, 2, None, None], [None, 1, None])
+
+
 RELEASED_ON_GLOBAL = datetime.datetime(2025, 7, 1, tzinfo=datetime.timezone.utc)
 
 

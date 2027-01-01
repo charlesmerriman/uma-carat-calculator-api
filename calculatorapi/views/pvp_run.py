@@ -26,7 +26,9 @@ GET /pvp-catalogue):
 A PUT body is the same minus kind, event, stage, day, ticket and updated_at
 (the URL says those). `winner` is the spot (a runner's position) of the uma
 that won, or null for a loss; a race not in the list has not been run yet,
-unless `skipped` says it never will be (a day's ticket only).
+unless `skipped` says it never will be (a day's ticket only). On a Champions
+Meeting's day ticket it may also be PVP_WINNER_NOT_SAID (9): one of theirs won,
+and they didn't say which.
 
 `places` are where the player's umas finished, each optional: 1st to 9th in
 a CM, 1st to 12th in a LoH (PVP_RACE_RUNNERS; a LoH's points come from them,
@@ -68,6 +70,7 @@ from calculatorapi.models import (
     PvpLossReason,
     PVP_RUN_RACES,
     PVP_TEAM_SIZE,
+    PVP_WINNER_NOT_SAID,
     PvpFinalsGroup,
     PvpFinalsLeague,
     PvpRunStage,
@@ -100,7 +103,8 @@ class _PlaceInput(serializers.Serializer):  # pylint: disable=abstract-method
 
 class _RaceInput(serializers.Serializer):  # pylint: disable=abstract-method
     race = serializers.IntegerField(min_value=1, max_value=PVP_RUN_RACES)
-    winner = serializers.IntegerField(min_value=0, max_value=PVP_TEAM_SIZE - 1, allow_null=True)
+    # Where PVP_WINNER_NOT_SAID is allowed is pvp_runs._check_races's.
+    winner = serializers.ChoiceField(choices=[*range(PVP_TEAM_SIZE), PVP_WINNER_NOT_SAID], allow_null=True)
     # Left out = kept as stored (no defaults, so the keys stay absent).
     places = _PlaceInput(many=True, required=False)
     lost_to = serializers.IntegerField(min_value=1, allow_null=True, required=False)

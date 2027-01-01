@@ -80,9 +80,9 @@ from calculatorapi.analytics.people import engaged_subset, non_staff_users
 from calculatorapi.analytics.team_trials import tally as team_trials_tally
 from calculatorapi.analytics.team_trials_sitewide import match_tally, training_tally
 from calculatorapi.models import (
-    PUBLISHED_VISIBILITIES, PVP_DECK_SIZE, PVP_TEAM_SIZE, BannerStepUp, BannerTimeline, PvpDeckSlot, PvpGuide,
-    PvpRunRace, PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember, PvpUmaRecommendation, Scenario, SupportCard,
-    Uma, UserPlannedPurchase,
+    PUBLISHED_VISIBILITIES, PVP_DECK_SIZE, PVP_TEAM_SIZE, PVP_WINNER_NOT_SAID, BannerStepUp, BannerTimeline,
+    PvpDeckSlot, PvpGuide, PvpRunRace, PvpRunRacePlace, PvpRunRunner, PvpTeamCard, PvpTeamMember,
+    PvpUmaRecommendation, Scenario, SupportCard, Uma, UserPlannedPurchase,
 )
 from calculatorapi.models.banner_step_up import KIND_STAMP
 from calculatorapi.predictions import build_effective_date_maps
@@ -458,6 +458,13 @@ def run_results(event):
     ticket's wins. Skipped tickets never count; staff never do. `min_races`
     is the floor under which the client shows no rate.
 
+    A ticket with a win nobody was named for (PVP_WINNER_NOT_SAID) gives no
+    races or wins to anybody, its losses included: the page has no row for that
+    win, so counting the ticket would lower every rate on it. `players` and
+    `races` leave it out too. Its places and named losses are facts of their
+    own and count (notes/runs-without-winners-plan.md, "How a mixed run is
+    counted").
+
     Places are optional (notes/cm-runs-plan-2.md), so a row's places count
     only the races she has one in: `placed` of them, their sum for the
     average, and how many were 1st to 3rd. A race logged without places
@@ -472,7 +479,7 @@ def run_results(event):
     lookup = {f"run__{field}": value for field, value in event.items()}
     base = {"run__user__is_staff": False, "run__skipped": False, **lookup}
     races, beaten_by = _race_results(base)
-    totals =defaultdict(lambda: {"races": 0, "wins": 0, "placed": 0, "place_total": 0, "top3": 0})
+    totals = defaultdict(lambda: {"races": 0, "wins": 0, "placed": 0, "place_total": 0, "top3": 0})
     players = set()
     # (run, spot) -> the row its runner counts in, for the places below.
     spots = {}
@@ -483,17 +490,19 @@ def run_results(event):
     ):
         if not races[run_id]:
             continue
-        players.add(user_id)
         row = totals[(uma_id, style)]
-        row["races"] += len(races[run_id])
-        row["wins"] += sum(1 for winner in races[run_id] if winner == position)
         spots[(run_id, position)] = row
+        if PVP_WINNER_NOT_SAID in races[run_id]:
+            continue
+        players.add(user_id)
+        row["races"] += len(races[run_id])
+        row["wins"] += races[run_id].count(position)
     _add_places(base, spots)
     rows = [{"uma": uma, "style": style, **counts} for (uma, style), counts in totals.items()]
     rows.sort(key=lambda row: (-row["races"], row["uma"], row["style"]))
     return {
         "players": len(players),
-        "races": sum(len(results) for results in races.values()),
+        "races": sum(len(winners) for winners in races.values() if PVP_WINNER_NOT_SAID not in winners),
         "min_races": MIN_RACES,
         "rows": rows,
         "named_losses": sum(beaten_by.values()),

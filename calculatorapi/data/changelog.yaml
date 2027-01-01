@@ -50,6 +50,86 @@
 # module changed. Newest entry first is conventional here but not required: the
 # page sorts by date.
 
+- key: new-year-animations
+  date: 2027-01-01
+  title: "Happy New Year! Further animations and polish."
+  version: "v4.1"
+  notes: |
+    ## Animations
+    - The choices are None, Normal and Max now. Normal is what Full was, plus most of what's below. If you were on Some, you're on Normal now. Pick None in the menu to stop everything that moves.
+    - Max is new, and adds the bigger ones. They can run slower on an older phone.
+      - Your favorite uma runs along your forecast, counting the carats as she goes.
+      - Log a won Champions Meeting Finals as 1st, and your winner gets a card with her cup.
+      - An uma you marked on Legend Races tells you when you have all her Star Pieces.
+      - When a page takes a while, Oguri stops spinning and eats carrots.
+    - Tabs, windows and menus move the same way on every page.
+      - The mark under the open tab slides to the one you press.
+      - Windows and menus grow out of what you pressed, and are gone the moment you close them.
+      - Open something with a small arrow and what's below slides to make room.
+    - A finished save flips Oguri over to a green tick in the top bar. The bell rings once when there's something new.
+    - Follow a link to a banner and a line is drawn around it.
+    - How It Works on the home page lights up step by step. On Max, a carat drops in beside the headline.
+
+    ## Calculator
+    - The umas you marked on Legend Races show between your banners, on the day you'll have their Star Pieces.
+      ![A plan with Hishi Amazon and Agnes Digital on lines of their own between the banners, each with her day](marked-umas-in-plan.webp)
+      - Untick Marked umas above your banners to hide them.
+    - Uncap Crystals says how many SSR crystals are left after your other planned banners.
+    - On a phone, the banner list comes up from the bottom. Pull it down to close it.
+    - Your income totals roll when something changes them.
+    - Set a copy you already own and the chances slide over one limit break.
+    - Simulate rings the result you landed on. Run it again and the last run stays behind as a faint line.
+    - A step-up's badge fills one stair for each step you plan.
+    - On Max, switching the forecast from Carats to Pulls bends one into the other.
+
+    ## Selectors
+    - The uma or card you pick flies to its ticket.
+
+    ## Pull Plan Library
+    - Plans slide to their new places when you sort or filter. On a phone, filtering does it on Max only.
+    - A banner you add from a plan flies to the Calculator, and a plan you copy is dealt out row by row.
+
+    ## Timeline
+    - On the day a banner or a race ends, its card counts down the hours and minutes.
+    - It opens from today, and the cards are there sooner.
+
+    ## PvP
+    - In CM Runs, you can log a race as won without saying who won it.
+    - Logging a race rolls every number it changes. Finish a day and its carats fly up into the total.
+    - On My Team, umas and cards slide when you move them.
+      - A card added from Guide Picks flies to its slot, and the skills it brings get their ticks.
+      - A better affinity mark is stamped over the old one.
+    - Votes hop and count.
+    - Opening a team in the Gallery on a phone starts at the top of the team. It used to open partway down.
+    - On Max, a Team Trials match you add counts up race by race.
+
+    ## Legend Races
+    - An uma you mark flies up to her place, and two trade places when you change their order.
+    - Change a goal and every day it moves rolls over.
+
+    ## Rankings
+    - Narrow a list or change its order and the rows slide.
+
+    ## Encyclopedia
+    - The bar on an uma's or a card's page shows which part you're reading.
+    - On a wide screen, the letters beside the lists show where you are. On Max they swell under your mouse.
+    - Stats roll when you change her stars or a card's limit break.
+    - In Compare, the other cards make room for a copy.
+
+    ## Collection
+    - Limit breaks and stars land on the picture when you set them.
+    - Sort or filter your veterans and pulls and they slide to their places.
+    - Import from the game and the page goes to what's new.
+    - Opening a veteran stamps her grade on her card. On a computer, that one is on Max.
+    - On Max, All Sparks unfolds the rest below the ones already showing.
+
+    ## Everything Else
+    - Every loading screen has the spinning Oguri now.
+    - On a slow connection, a thin line moves under the top bar while the next page is on its way.
+    - On a phone, the row with search and the menu follows your thumb.
+    - Pick a favorite on your account page and her frame turns rainbow.
+    - The Changelog opens at once.
+
 - key: animations-and-legend-races
   date: 2026-12-31
   title: "Animations, Legend Races on one page, and a new Selectors page"
